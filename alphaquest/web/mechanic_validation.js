@@ -161,7 +161,9 @@
     const metrics = table('Outcome metrics',['Metric','AlphaQuest value','Same as MultiCharts?']); metrics.section.id = 'mechanic-metrics';
     for (const metric of workflow.metrics) {
       const row = node('tr'); row.dataset.metric = metric.id;
-      row.append(node('td',metric.label),node('td',metric.value == null ? 'N/A' : String(metric.value)),checkbox('metric_checks',metric.id,`MC parity · ${metric.label}`,workflow,passed)); metrics.body.append(row);
+      let value = metric.value == null ? 'N/A' : String(metric.value);
+      if (metric.id === 'win_rate_pct' && metric.value != null) value = Number(metric.value).toFixed(2);
+      row.append(node('td',metric.label),node('td',value),checkbox('metric_checks',metric.id,`MC parity · ${metric.label}`,workflow,passed)); metrics.body.append(row);
     }
     host.append(metrics.section);
     window.attachRiskDiagnostics(host,workflow.run_id,{tradeIds:workflow.trade_samples.map(s=>String(s.id))});
