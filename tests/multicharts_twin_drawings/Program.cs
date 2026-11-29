@@ -281,30 +281,42 @@ class Program
         var c=new TwinCore {AtrU=8,StpL=90,StpS=110,BO_TargetMult=2,BO_MaxStopMult=1.5};
         var entries=new List<TwinOrder> {new TwinOrder("BO-L",null,"Buy","stop",110,2),
             new TwinOrder("BO-S",null,"SellShort","stop",90,2)};
-        var pending=TwinProtectionPlan.Build(c,entries,0,null);
+        var pending=TwinProtectionPlan.ForPendingEntries(c,entries);
         Check(pending.Setup=="BO" && pending.TargetDistance==16 && pending.StopDistance==12,"native fill-relative BO target/cap distances");
         Check(pending.SwingStops.Count==2 && pending.SwingStops[0].Price==90 && pending.SwingStops[1].Price==110,
             "both conditional swing stops exist before a parent fills");
         Check(pending.SwingStops[0].Entry=="BO-L" && pending.SwingStops[1].Entry=="BO-S" && pending.SwingStops.All(o=>o.Quantity==2),
             "staged stops preserve parent ownership and planned quantity while flat");
-        var held=TwinProtectionPlan.Build(c,new List<TwinOrder>(),1,"BO");
-        Check(held.TargetDistance==16 && held.StopDistance==12,"native amounts renewed while held");
-        Check(120.25+held.TargetDistance.Value==136.25,"gap fill preserves actual-fill target instead of trigger-price target");
+        var held=TwinOrderRouting.Active(c.Step(new DateTime(2024,1,10,10,0,0),122,119,121,1,120.25,0),1,"BO");
+        Check(held.Count==2 && held.All(o=>o.Entry=="BO-L"),"held native setup routes both named price exits to the filled parent");
+        Check(held.Any(o=>o.Name=="BO-LT" && o.Price==136.25),"named held target uses the actual gap fill");
+        Check(held.Any(o=>o.Name=="BO-LS" && o.Price==108.25),"named held stop preserves the tighter ATR cap");
+        var timed=TwinOrderRouting.Active(c.Step(new DateTime(2024,1,10,15,45,0),130,125,126,1,120.25,0),1,"BO");
+        Check(timed.Count==1 && timed[0].Name=="BO-LX","timed close retains precedence over fresh held brackets");
         Check(TwinProtectionPlan.StopPrice(108.15,.25,true)==108 && TwinProtectionPlan.StopPrice(112.35,.25,false)==112.5,
             "absolute/capped stops use the same adverse tick rounding as native stop amounts");
+        Check(TwinProtectionPlan.LimitPrice(136.05,.25,true)==136.25 && TwinProtectionPlan.LimitPrice(104.45,.25,false)==104.25,
+            "held target prices round outward on both sides");
+        double nqTick=TwinProtectionPlan.TickSize(25,100);
+        Check(nqTick==.25,"MultiCharts supplies the NQ scale denominator");
+        Check(TwinProtectionPlan.LimitPrice(5807.69,nqTick,true)==5807.75 &&
+            TwinProtectionPlan.LimitPrice(7614.25,nqTick,false)==7614.25,
+            "named targets use the actual NQ tick grid");
+        Check(TwinProtectionPlan.DistancePoints(75,nqTick)*20==1500,
+            "native momentum stop stays 75 points at the NQ point value");
         c.BO_MaxStopMult=0;c.BO_TargetMult=0;
-        var disabled=TwinProtectionPlan.Build(c,entries,0,null);
+        var disabled=TwinProtectionPlan.ForPendingEntries(c,entries);
         Check(!disabled.TargetDistance.HasValue && !disabled.StopDistance.HasValue && disabled.SwingStops.Count==2,
             "zero target/cap leaves only conditional absolute swing protection");
-        var mo=TwinProtectionPlan.Build(c,new List<TwinOrder> {new TwinOrder("MO-S",null,"SellShort","market",0,1)},0,null);
+        var mo=TwinProtectionPlan.ForPendingEntries(c,new List<TwinOrder> {new TwinOrder("MO-S",null,"SellShort","market",0,1)});
         Check(mo.Setup=="MO" && mo.StopDistance==75 && !mo.TargetDistance.HasValue && mo.SwingStops.Count==0,
             "MO has a native fixed-distance stop and no inherited BO target");
-        Check(TwinProtectionPlan.Build(c,new List<TwinOrder>(),0,"MO").Setup==null,"flat without a pending parent does not retain old setup protection");
+        Check(TwinProtectionPlan.ForPendingEntries(c,new List<TwinOrder>()).Setup==null,"flat without a pending parent has no protection");
         bool rejected=false;
-        try {TwinProtectionPlan.Build(c,new List<TwinOrder>(),1,null);} catch(InvalidOperationException) {rejected=true;}
+        try {TwinOrderRouting.Active(new List<TwinOrder>(),1,null);} catch(InvalidOperationException) {rejected=true;}
         Check(rejected,"unidentified holding rejects rather than applying the wrong setup stop");
         c.AtrU=0;c.BO_TargetMult=2;rejected=false;
-        try {TwinProtectionPlan.Build(c,entries,0,null);} catch(InvalidOperationException) {rejected=true;}
+        try {TwinProtectionPlan.ForPendingEntries(c,entries);} catch(InvalidOperationException) {rejected=true;}
         Check(rejected,"zero frozen ATR cannot silently disable an enabled native target/cap");
         return new {pending_swing_stops=2,bo_target_distance=16,bo_stop_cap_distance=12,mo_stop_distance=75,
             actual_fill_gap_example_target=136.25};

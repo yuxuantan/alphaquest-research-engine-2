@@ -47,12 +47,26 @@ namespace AlphaQuest.Twin
         public double? StopDistance, TargetDistance;
         public readonly List<TwinOrder> SwingStops=new List<TwinOrder>();
 
+        public static double TickSize(double minimumMove,double priceScale)
+        {
+            // IInstrumentSettings supplies the scale denominator (NQ: 25 / 100).
+            double tick=minimumMove/priceScale;
+            if(double.IsNaN(tick) || double.IsInfinity(tick) || minimumMove<=0 || priceScale<=0 || tick<=0)
+                throw new ArgumentException("Immediate protection requires a positive symbol tick size.");
+            return tick;
+        }
+
         public static double StopPrice(double price,double tick,bool longPosition)
         {
             if(double.IsNaN(price) || double.IsInfinity(price) || double.IsNaN(tick) || double.IsInfinity(tick) || tick<=0)
                 throw new ArgumentException("Immediate protection requires finite prices and a positive symbol tick size.");
             decimal step=(decimal)tick,q=(decimal)price/step;
             return (double)((longPosition ? decimal.Floor(q) : decimal.Ceiling(q))*step);
+        }
+
+        public static double LimitPrice(double price,double tick,bool longPosition)
+        {
+            return -StopPrice(-price,tick,longPosition);
         }
 
         // Normalize the distance explicitly before using native special orders.
@@ -66,33 +80,19 @@ namespace AlphaQuest.Twin
             return (double)(decimal.Ceiling((decimal)distance/step)*step);
         }
 
-        public static TwinProtectionPlan Build(TwinCore c, IList<TwinOrder> orders, double position, string pendingSetup)
+        public static TwinProtectionPlan ForPendingEntries(TwinCore c, IList<TwinOrder> orders)
         {
             var plan=new TwinProtectionPlan();
-            if(position==0)
+            foreach(var order in orders)
             {
-                foreach(var order in orders)
-                    if(order.Entry==null)
-                    {
-                        string setup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
-                        if(plan.Setup!=null && plan.Setup!=setup) throw new InvalidOperationException("Mixed parent setups cannot share immediate protection.");
-                        plan.Setup=setup;
-                        if(setup=="BO")
-                            plan.SwingStops.Add(new TwinOrder(order.Name=="BO-L" ? "BO-LS" : "BO-SS",order.Name,
-                                order.Name=="BO-L" ? "Sell" : "BuyToCover","stop",order.Name=="BO-L" ? c.StpL : c.StpS,order.Quantity));
-                    }
+                if(order.Entry!=null) continue;
+                string setup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
+                if(plan.Setup!=null && plan.Setup!=setup) throw new InvalidOperationException("Mixed parent setups cannot share immediate protection.");
+                plan.Setup=setup;
+                if(setup=="BO")
+                    plan.SwingStops.Add(new TwinOrder(order.Name=="BO-L" ? "BO-LS" : "BO-SS",order.Name,
+                        order.Name=="BO-L" ? "Sell" : "BuyToCover","stop",order.Name=="BO-L" ? c.StpL : c.StpS,order.Quantity));
             }
-            else
-            {
-                if(pendingSetup!="MO" && pendingSetup!="BO")
-                    throw new InvalidOperationException("Filled position has no known parent setup for immediate protection.");
-                plan.Setup=pendingSetup;
-            }
-            // An explicit closing action replaces next-bar brackets in AQ.
-            // Do not also issue a fresh native SL/TP for that closing action.
-            if(position!=0)
-                foreach(var order in orders)
-                    if(order.Kind=="close" || order.Kind=="market") return plan;
             if(plan.Setup=="MO") plan.StopDistance=c.MO_StopPoints;
             else if(plan.Setup=="BO")
             {
@@ -155,14 +155,14 @@ namespace AlphaQuest.Twin
             s.AppendFormat(CultureInfo.InvariantCulture,
                 "15m H/L/C={0}/{1}/{2}; armClosedTrades={3}; armTradeCountOK={4}; flat={5}; MO has priority over BO\n",
                 c.B15H,c.B15L,c.B15C,c.ArmTrades,trades<=c.ArmTrades,position==0);
-            s.Append(c.ImmediateProtection ? "Protection: ON FILL; native ProfitTarget/StopLoss plus conditional BO swing stops\n" :
+            s.Append(c.ImmediateProtection ? "Protection: ON FILL; native entry-bar exits, named held-bar exits\n" :
                 "Protection: FOLLOWING BAR (legacy)\n");
             if(c.BO_TargetMult>0)
                 s.AppendFormat(CultureInfo.InvariantCulture,
                     "BO TP: frozen15mATR={0:G17} x multiplier={1:G17} = distancePts={2:G17}; long=actualFill+distance; short=actualFill-distance\n",
                     c.AtrU,c.BO_TargetMult,c.AtrU*c.BO_TargetMult);
             else s.Append("BO TP: disabled (BO_TargetMult=0)\n");
-            s.Append(c.ImmediateProtection ? "CALCULATED ORDER CANDIDATES (MO stops / BO targets use native exits; named exits bind their entry):" :
+            s.Append(c.ImmediateProtection ? "CALCULATED ORDER CANDIDATES (named held-bar exits bind their entry):" :
                 "SUBMIT (exits bind only their named entry):");
             foreach (var o in orders)
                 if (o.Entry==null || position!=0)
@@ -936,21 +936,19 @@ namespace PowerLanguage.Strategy
             return line;
         }
 
-        private void PrepareImmediateProtection(IList<AlphaQuest.Twin.TwinOrder> orders, double position)
+        private void PrepareImmediateProtection(IList<AlphaQuest.Twin.TwinOrder> entries, double tick)
         {
-            var plan=AlphaQuest.Twin.TwinProtectionPlan.Build(core,orders,position,protectionSetup);
-            protectionSetup=plan.Setup;
+            var plan=AlphaQuest.Twin.TwinProtectionPlan.ForPendingEntries(core,entries);
             CurSpecOrdersMode=ESpecOrdersMode.PerContract;
             double pointValue=Bars.Info.BigPointValue;
             if(double.IsNaN(pointValue) || double.IsInfinity(pointValue) || pointValue<=0)
                 throw new InvalidOperationException("Immediate protection requires a positive symbol BigPointValue.");
-            // Reissue each completed bar while the parent is pending or held.
-            // No IOG/core replay is needed for these native fill-activated exits.
-            if(plan.TargetDistance.HasValue) GenerateProfitTarget(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.TargetDistance.Value,Bars.Info.MinMove*Bars.Info.PriceScale)*pointValue);
-            if(plan.StopDistance.HasValue) GenerateStopLoss(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.StopDistance.Value,Bars.Info.MinMove*Bars.Info.PriceScale)*pointValue);
+            // The native specials cover the entry bar. Once the fill is observable,
+            // the named price orders cover subsequent bars.
+            if(plan.TargetDistance.HasValue) GenerateProfitTarget(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.TargetDistance.Value,tick)*pointValue);
+            if(plan.StopDistance.HasValue) GenerateStopLoss(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.StopDistance.Value,tick)*pointValue);
             foreach(var stop in plan.SwingStops)
-                prices[stop.Name].Send(AlphaQuest.Twin.TwinProtectionPlan.StopPrice(stop.Price,
-                    Bars.Info.MinMove*Bars.Info.PriceScale,stop.Action=="Sell"),Qty);
+                prices[stop.Name].Send(AlphaQuest.Twin.TwinProtectionPlan.StopPrice(stop.Price,tick,stop.Action=="Sell"),Qty);
         }
 
         private static void FinishSwingLine(ITrendLineObject line, DateTime stamp)
@@ -1027,21 +1025,21 @@ namespace PowerLanguage.Strategy
                     if(order.Entry==null) protectionSetup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
             }
             orders=AlphaQuest.Twin.TwinOrderRouting.Active(orders,position,protectionSetup);
-            if(ImmediateProtection) PrepareImmediateProtection(orders,position);
+            double tick=ImmediateProtection ? AlphaQuest.Twin.TwinProtectionPlan.TickSize(Bars.Info.MinMove,Bars.Info.PriceScale) : 0;
+            if(ImmediateProtection && position==0 && protectionSetup!=null) PrepareImmediateProtection(orders,tick);
             if (multiAccount.Active) RouteFollowerOrders(orders);
             foreach (var order in orders)
             {
-                // The native fill-relative target owns BO TP in immediate mode;
-                // avoid submitting a second target on subsequent held bars.
-                if(ImmediateProtection && (order.Name=="BO-LT" || order.Name=="BO-ST" || order.Name=="MO-LS" || order.Name=="MO-SS")) continue;
                 int quantity = order.Entry == null ? Qty : (int)Math.Abs(StrategyInfo.MarketPosition);
                 if (quantity < 1) continue;
                 if (order.Kind == "market" || order.Kind == "close") markets[order.Name].Send(quantity);
                 else
                 {
                     double price=order.Price;
-                    if(ImmediateProtection && (order.Name=="BO-LS" || order.Name=="BO-SS"))
-                        price=AlphaQuest.Twin.TwinProtectionPlan.StopPrice(price,Bars.Info.MinMove*Bars.Info.PriceScale,order.Action=="Sell");
+                    if(ImmediateProtection && order.Entry!=null)
+                        price=order.Kind=="limit"
+                            ? AlphaQuest.Twin.TwinProtectionPlan.LimitPrice(price,tick,order.Action=="Sell")
+                            : AlphaQuest.Twin.TwinProtectionPlan.StopPrice(price,tick,order.Action=="Sell");
                     prices[order.Name].Send(price, quantity);
                 }
             }

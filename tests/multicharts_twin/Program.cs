@@ -29,8 +29,7 @@ class Program
             foreach(var order in orders) if(order.Entry==null) setup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
         }
         var routed=TwinOrderRouting.Active(orders,position,setup);
-        var plan=TwinProtectionPlan.Build(core,routed,position,setup);
-        setup=plan.Setup;
+        var plan=position==0 ? TwinProtectionPlan.ForPendingEntries(core,routed) : new TwinProtectionPlan();
         JsonElement step;
         double tick=row.TryGetProperty("tick_size",out step) ? step.GetDouble() : 0.25;
         return new {
@@ -41,7 +40,7 @@ class Program
             stop_distance=plan.StopDistance.HasValue ? (double?)TwinProtectionPlan.DistancePoints(plan.StopDistance.Value,tick) : null,
             target_distance=plan.TargetDistance.HasValue ? (double?)TwinProtectionPlan.DistancePoints(plan.TargetDistance.Value,tick) : null,
             orders=routed.Select(o=>new {name=o.Name,entry=o.Entry,action=o.Action,kind=o.Kind,quantity=o.Quantity,
-                price=o.Kind=="limit" ? -TwinProtectionPlan.StopPrice(-o.Price,tick,o.Action=="Sell") :
+                price=o.Kind=="limit" ? TwinProtectionPlan.LimitPrice(o.Price,tick,o.Action=="Sell") :
                     core.ImmediateProtection && o.Entry!=null && o.Kind=="stop" ? TwinProtectionPlan.StopPrice(o.Price,tick,o.Action=="Sell") : o.Price}).ToArray(),
             swing_stops=plan.SwingStops.Select(o=>new {entry=o.Entry,price=TwinProtectionPlan.StopPrice(o.Price,tick,o.Action=="Sell")}).ToArray()
         };

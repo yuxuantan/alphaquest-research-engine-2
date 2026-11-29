@@ -50,7 +50,13 @@ entry bar. BO keeps its frozen opposite swing stop, optional frozen-ATR stop cap
 and frozen-ATR target. MO uses its fill-relative stop distance. Absolute stops
 round outward adversely; distance stops/targets round outward to a whole tick.
 C# explicitly rounds native special-order distances upward before conversion to
-per-contract currency. Its shared order router selects the active BO/MO owner and
+per-contract currency. Twin reads the tick increment as `MinMove / PriceScale`
+from the MultiCharts .NET chart (25 / 100 = 0.25 for NQ). The native exits are
+submitted with pending entries.
+Once a position is visible at bar close, the signal submits named stop and
+limit orders using the observed fill price for protection on the following bar.
+The entry-bar native path still requires verification in the installed
+MultiCharts host. The order router selects the active BO/MO owner and
 prioritizes an explicit same-close exit, then next-Open exit, over fresh brackets;
 inactive setup exits are not submitted. No fresh special SL/TP is generated when
 an explicit closing action replaces the next-bar bracket. Exit orders bind to their named BO/MO parent. SL/TP do not

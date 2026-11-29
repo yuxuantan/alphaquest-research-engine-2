@@ -322,7 +322,9 @@ not a claim that the original PowerLanguage already protected its entry bar.
   favourably, matching the documented native special-order rules.
 - **MO:** a native per-contract StopLoss is prepared from `MO_StopPoints` before
   its next-Open market entry. MO has no profit target and does not inherit BO's
-  target. Native exits are renewed while pending/held. Setup ownership is tracked
+  target. The .NET signal submits native exits while the entry is pending.
+  On each held-bar close, named price orders cover the following bar using the
+  actual fill and the same stop/target levels. Setup ownership is tracked
   from the pending parent; an unidentified held setup rejects.
 - **Python:** each entry carries an immutable, precommitted `EntryProtection`.
   The shared engine resolves its bracket from the actual fill without invoking
