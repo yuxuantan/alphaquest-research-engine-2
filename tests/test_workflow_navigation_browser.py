@@ -38,17 +38,31 @@ def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     page.get_by_role('link', name='Twin Continuation twin_continuation', exact=True).click()
     detail = page.locator('#workflow-campaign-detail')
     playwright.expect(detail).to_contain_text('Confirmed swing breakouts and morning momentum')
+    overview = detail.locator('.campaign-overview')
+    playwright.expect(overview.get_by_role('heading', name='How it trades')).to_be_visible()
+    playwright.expect(overview).to_contain_text('Swing Breakout')
+    playwright.expect(overview).to_contain_text('Morning Momentum')
+    playwright.expect(overview).to_contain_text('the target is 20,076')
     playwright.expect(detail.locator('.workflow-dataset')).to_have_count(0)
     playwright.expect(detail).to_contain_text('No validation studies or saved backtests for this strategy')
     notes=detail.locator('.campaign-strategy-notes')
+    assert overview.bounding_box()['y'] < notes.bounding_box()['y'] < detail.locator('.workflow-datasets').bounding_box()['y']
     assert not notes.evaluate('details => details.open')
     notes.locator(':scope > summary').click()
+    playwright.expect(notes).to_contain_text('60 completed buckets')
+    playwright.expect(notes).to_contain_text('Expert Commentary')
     detail.get_by_text('Source code', exact=True).click()
     playwright.expect(detail.locator('.workflow-source code')).to_have_text([
         'alphaquest/strategies/twin_continuation.py',
         'multicharts/signals/twin_continuation/OFB_TwinContinuation_Signal.cs',
     ])
     page.screenshot(path=str(tmp_path/'campaigns.png'), full_page=True)
+    desktop_viewport = page.viewport_size
+    page.set_viewport_size({'width': 390, 'height': 844})
+    playwright.expect(overview).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.screenshot(path=str(tmp_path/'twin-campaign-mobile.png'), full_page=True)
+    page.set_viewport_size(desktop_viewport)
     page.reload()
     playwright.expect(detail.locator('h2')).to_have_text('Twin Continuation')
     page.go_back()

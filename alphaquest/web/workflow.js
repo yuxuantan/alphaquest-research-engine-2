@@ -33,9 +33,29 @@
     {
       id: "twin_continuation", multiChartsSignal: "OFB_TwinContinuation_Signal",
       hypothesis: "Confirmed swing breakouts and morning momentum offer complementary continuation setups.",
-      logic: ["Entry: six-hour confirmed swing breakout or ten-minute morning momentum.", "Stop: setup-owned protection; momentum uses a fixed point distance.", "Take profit: breakout target multiple; momentum uses its scheduled exit."],
-      broad: ["Breakout setup · enabled / disabled", "Momentum setup · enabled / disabled", "Immediate protection · enabled / disabled"],
-      narrow: ["Breakout target multiple and ATR period", "Momentum trigger and stop distance", "Momentum entry window"],
+      overview: {
+        steps: [
+          "Swing Breakout. Build six-hour candles from the Globex session open. A swing high or low becomes eligible after three completed candles on either side and is applied at a 15-minute calculation. While flat, the strategy can place a buy stop at an unbroken swing high or a sell stop at an unbroken swing low, with the opposite confirmed swing as protection. The default entry cutoff is 15:30 CT.",
+          "Morning Momentum. On completed 10-minute buckets from 08:40 through 09:30 CT, look for a fresh cross above +100 to buy or below −100 to sell short. A qualifying cross submits a market order for the next one-minute open. The setups share one position, and Momentum takes priority when it qualifies while flat on the same decision bar.",
+          "Protect each trade from its fill by default. Breakout uses the frozen opposite swing as its stop and targets 2× the frozen 15-minute ATR from the actual fill. An optional ATR cap can tighten the stop. Momentum uses a 75-point stop from its fill and has no profit target.",
+          "Exit any remaining Breakout position at the 15:45 CT close. For Momentum, the 14:50 CT decision sends a market exit for the next open. The scheduled Globex close is a backup for either setup, including on early-close days.",
+        ],
+        example: "A Breakout buy stop at 20,050 fills at 20,052. With a confirmed swing low at 20,020 and a frozen ATR of 12 points, the default stop remains at 20,020 and the target is 20,076. That leaves 32 points to the stop and 24 to the target before costs.",
+      },
+      entryNotes: [
+        "Breakout freezes the levels and ATR at arming. The default ATR uses 14 completed 15-minute buckets. Once the range history is available, the volatility filter blocks arming if the previous session’s range exceeds twice the average of the 50 sessions before it. When both Breakout orders are working, the first one to fill cancels the other.",
+        "Momentum measures the close’s distance from a 21-period EMA in units of three times the 14-period Wilder ATR, scales the result by 100 and smooths it with a 3-period EMA. The defaults require at least 60 completed buckets and all ten minutes in the decision bucket. The signal also checks for a flat position, an unused daily opportunity, an enabled direction and the strategy’s half-day exclusions.",
+      ],
+      dataNotes: [
+        "Use a single close-labelled one-minute NQ or MNQ Globex series, with the 17:00–16:00 CT session template. The strategy builds its own 10-minute, 15-minute and swing candles from that series.",
+        "Load the same leading history in AlphaQuest and MultiCharts. The supplied strategy recommends at least six months before the comparison period so both versions can build the swing and session-range history.",
+      ],
+      interpretationNotes: [
+        "On minute OHLC, AlphaQuest models the order in which prices are visited. Same-minute stops and targets can fill only along the modeled path after the entry. Turning Immediate Protection off uses the original following-bar timing.",
+        "In MultiCharts .NET, use one one-minute series on the Chicago clock with IOG and Bar Magnifier off. Enable ShowTradeValidation and inspect the decision bar in Expert Commentary for the Momentum entry checks or frozen Breakout levels. Compare fills with the native trade markers and export.",
+      ],
+      broad: ["Examples of searchable inputs include the setup switches, Breakout pivot timeframe and volatility cap, Momentum trigger and stop distance, and protection timing."],
+      narrow: ["Narrow locks the selected Broad values by default. Eligible numeric axes can be explicitly refined on a finer grid."],
     },
     {
       id: "overnight_bias_orb", name: "Overnight Bias ORB", multiChartsSignal: "OFB_OvernightBiasORB_Signal",
