@@ -97,7 +97,7 @@ def upload_inconclusive_case(client):
         execution_settings=dict(initial_capital='10000',slippage_ticks=1,commission_per_contract_per_side='1'))
 
 
-def campaign_source(oco=False, diagnostic_gap=False):
+def campaign_source(oco=False, diagnostic_gap=False, replay_gap=False):
     """Seven session-aligned 6h swing candles, then one labeled breakout.
 
     The short last candle of session one is 300 minutes. No maintenance rows
@@ -113,6 +113,10 @@ def campaign_source(oco=False, diagnostic_gap=False):
         for i in range(count):
             rows.append(prices(len(rows)+1,start+timedelta(minutes=i),100,*ranges[offset+i//360],100))
     end = rows[-1].timestamp_utc
+    if replay_gap:
+        rows += [prices(len(rows)+1,end+timedelta(minutes=1),109,112,99,111),
+                 prices(len(rows)+2,datetime(2024,1,17,17,1,tzinfo=CT),120,160,119,126)]
+        return reserved_source(csv_bytes(rows))
     rows += [prices(len(rows)+1,end+timedelta(minutes=1),109,160,85 if oco else 99,111),
              prices(len(rows)+2,end+timedelta(minutes=2),120,160,119,126)]
     if diagnostic_gap:

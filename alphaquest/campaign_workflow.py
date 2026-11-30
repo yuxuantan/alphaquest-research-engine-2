@@ -359,6 +359,7 @@ class CreateWorkflow(BaseModel):
     execution_settings: ExecutionSettings
     sample_split: SplitDeclaration
     market_benchmark: BenchmarkSettings = Field(default_factory=BenchmarkSettings)
+    replay_data_gaps: StrictBool = False
 
 
 class ReviewRevision(BaseModel):
@@ -403,6 +404,10 @@ async def create(body: CreateWorkflow, request: Request):
         description = definition.description()
         strategy_id = description['id']
         parameters = {p['name']: p['default'] for p in description['parameters']}
+        if body.replay_data_gaps:
+            if 'replay_data_gaps' not in parameters:
+                raise ValueError('Observed-price gap replay is available for Twin Continuation.')
+            parameters['replay_data_gaps'] = True
         definition.validate_source(definition.parameters(parameters), dataset)
         config = body.execution_settings.execution_config(dataset)
         plan = request.app.state.research.resolve(request.app.state.store, dataset, strategy_id, body.sample_split)

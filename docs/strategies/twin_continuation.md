@@ -677,6 +677,73 @@ normal source/code hashes. Existing reports and dated evidence remain readable;
 incompatible frozen-package/detail replays reject rather than ignore changed
 calculation code. See the [measured comparison and reproduction steps](../prop_simulation_review.md#twin-mc-session-close-parity--2026-11-09).
 
+## Replay across data gaps in AlphaQuest
+
+**Replay across data gaps** is checked by default when creating a Twin
+validation study in the portal. Clear it to use strict mode.
+Standalone runs can set `replay_data_gaps=true`. The study fixes this policy for
+mechanics, each IS Broad trial and its +1-tick rerun, and carries the selected
+parameters through Narrow and OOS. Existing studies retain their saved settings.
+
+Entry orders follow the supplied MultiCharts next-chart-bar semantics.
+BO_LastFill controls whether the current observed close submits BO stops.
+An order already submitted is evaluated on the next observed chart bar,
+including after a scheduled pause, missing minutes or a session boundary.
+The resumed bar's clock does not retrospectively cancel that order. The MO
+signal window controls submission of its next-bar market order in the same way.
+At the next observed close, the strategy recalculates its signal, setup and exit
+rules in source order.
+
+A missing minute alone keeps the BO setup armed. Its usual 15-minute
+recalculation, swing-touch checks and one-position rules still apply. This
+preserves the source strategy's observed-bar decisions and allows comparison
+against MultiCharts. Real exchange order lifetime through a halt or broker
+disconnection requires separate order-status evidence.
+
+For held positions, the existing bracket can execute when prices resume. If the BO flatten, MO
+time exit or scheduled session close is overdue, only the opening price is
+eligible. A working stop or target eligible at that price has priority and the
+report records the conflict. Otherwise the overdue market exit fills at the
+open with normal costs. A scheduled close that has its own observed bar keeps
+its usual closing-bar behavior. Close-labelled OHLC reports use the containing
+bar's timestamp for opening fills. Ordered trade input uses its first record.
+
+The report lists the affected trades, missing intervals, overdue deadlines,
+modeled exit prices and net P&L. Scheduled closures and the reviewed historical
+CME pause are excluded from missing-minute counts. Other missing intervals are
+classified as unknown coverage. The OHLC source alone cannot establish an
+unscheduled halt, intervening protection fills, or suppressed opportunities.
+Observed bars still feed the indicators, so incomplete buckets can affect later
+signals. A source ending with an open position yields an unresolved run error.
+Replay requires the NQ/MNQ calendar and ClockShift=0 and applies to ordinary
+backtests. Compare against complete history to assess sensitivity.
+
+### Missing-data cases and modeled trades
+
+| Source situation | Backtested trade handling | Rationale and interpretation |
+| --- | --- | --- |
+| Weekend, scheduled holiday closure, daily maintenance or reviewed historical CME pause | Preserve the calendar. Evaluate the submitted order on the next observed chart bar, including across a session boundary. These scheduled intervals add no missing-minute count. | The schedule determines expected observations. Source next-bar orders follow chart bars. |
+| Missing minute with no trades, supported by independent evidence | Retain eligible entries and use the next observed market price. Build indicators from observed bars. | No transaction occurred to trigger a price-based fill during that minute. AQ currently labels an absent scheduled trading minute as unknown coverage because the OHLC source cannot prove this cause. |
+| Confirmed unscheduled halt | Model order execution on the next observed price under the source next-bar order policy. Carry held exposure; resolve an overdue exit at reopening. | Suspended matching supplies no executable price. Reopening can jump beyond stops. AQ has no unscheduled-halt status importer; the interval remains labeled unknown coverage unless it is already in the reviewed schedule. Order persistence and reopening fills are explicit model assumptions. |
+| Recording or vendor outage, or unknown cause | Retain eligible pending orders; flag an entry that fills immediately after the gap and trades held through it. Resume stop/target evaluation from the first observed price. Never reconstruct intervening trades. | An order may have filled and exited inside the missing interval. Recorded results represent the observed-price replay assumption, and can overstate or understate P&L and risk. |
+| Gap spans the BO submission cutoff, MO signal window or a session boundary | Evaluate already-submitted orders on the next observed bar. Then run the strategy's normal signal and exit calculations at that bar's close. | BO_LastFill and the MO signal window gate submissions in the supplied code. They do not impose an additional wall-clock expiry on an existing next-bar order. |
+| Gap spans an open position's timed exit | At the first resumed open, eligible resting protection has priority; otherwise fill the overdue market flatten with normal costs. Record the overdue deadline and any opening conflict. | The model has no executable price at the missed deadline. Its first available opportunity is the observed open. Unknown recording gaps can hide earlier fills. |
+| Missing minutes inside indicator buckets | Complete 10-minute, 15-minute and swing buckets using observed bars and flag affected bucket ranges. MO full-bucket gating still requires ten observed minutes by default. | ATR, pivots and later signals can depend on incomplete history. No synthetic minute or invented range supplies the missing information. |
+| Dataset ends with exposure | Fail with an unresolved-position error in replay mode. A pending unfilled entry at EOF has no fill. | A final realized result requires an observed executable exit opportunity. |
+
+The default OHLC path determines crossings inside each observed bar. Stops
+opening beyond their level use the observed open plus configured adverse
+slippage; limits retain the configured price-improvement and penetration rules.
+No path connects the preceding close to the resumed open. Recorded trade
+timestamps identify the containing minute's close. A price jump can therefore
+change entry price, frozen-ATR target, stop distance and later opportunities.
+
+The v3 replay policy follows source next-chart-bar entry semantics. Historical
+v1 replay canceled entries whenever scheduled trading minutes were missing.
+The intermediate v2 policy added fill-time clock and session expiration checks.
+Those extra checks were absent from the supplied MC entry logic and are removed
+in v3. Saved reports retain their original evidence and policy version.
+
 ## Logic retained
 
 - BO builds session-aligned 15-minute ATR bars and `bo_pivot_tf=360` swing

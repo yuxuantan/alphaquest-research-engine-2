@@ -21,6 +21,7 @@ from .ohlc_path import prices as ohlc_prices, first_hit as path_hit, rank as pat
 
 TIMESTAMP_CONVENTION = "bar_close"
 ZERO = Decimal(0)
+ONE_MINUTE = timedelta(minutes=1)
 
 
 class ExecutionError(ValueError):
@@ -490,9 +491,10 @@ def _observe_path(account, bar, path, *, full=False):
         account.risk.full_bars += account.position.entry_bar_number != bar.bar_number or account.risk.entry_phase == 'open'
 
 
-def _ohlc_exit(account, bracket, bar, *, stop_reason='stop_loss'):
+def _ohlc_exit(account, bracket, bar, *, stop_reason='stop_loss', opening_only=False):
     """One path for ordinary brackets, fill-attached exits and provider floors."""
-    path = getattr(account, '_held_ohlc', None) or ohlc_prices(bar, getattr(account, '_ohlc_policy', 'multicharts'))
+    path = ((bar.open,) if opening_only else
+            getattr(account, '_held_ohlc', None) or ohlc_prices(bar, getattr(account, '_ohlc_policy', 'multicharts')))
     long = account.position.side == 'long'
     target = bracket.target_price
     if target is not None:
@@ -513,6 +515,17 @@ def _ohlc_exit(account, bracket, bar, *, stop_reason='stop_loss'):
     phase = 'open' if hit.segment == 0 and path[0] == bar.open else 'stop' if is_stop else 'target'
     return account.apply(CloseIntent(reason), bar, reference=reference, limit=not is_stop,
         phase=phase, stop_exit=is_stop, entry_fill_exit=True), reason
+
+
+def _gap_exit(account, bar, next_order):
+    """A due flatten competes only with protection executable at the opening price."""
+    opening = bar.tick_window.point(bar, 0) if bar.tick_window is not None else bar
+    if type(next_order) is BracketIntent:
+        trade, _ = _ohlc_exit(account, next_order, opening, opening_only=True)
+        if trade is not None:
+            return trade, True
+    intent = next_order if type(next_order) is CloseIntent else CloseIntent('gap_overdue_flatten')
+    return account.apply(intent, opening, reference=opening.open, phase='open'), False
 
 
 def _fill_entry_stops(account, orders, bar, strategy, control=None):
@@ -765,6 +778,9 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
     if continuation is not None:
         account.cash=continuation.trading_cash
     control=_ControlledExecution(account_control,account) if account_control is not None else None
+    gap_replay = getattr(strategy, "replay_source_gap", None)
+    if gap_replay is not None and control is not None:
+        raise ExecutionError("Observed-price gap replay requires ordinary execution.")
     previous = None
     pending = None
     next_order = None
@@ -786,6 +802,19 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
         account._held_ohlc = None  # Build a modeled path only when exposure/orders need it.
         closed_on_bar = False
         risk_checked=False
+        if gap_replay is not None and previous is not None and bar.timestamp_utc - previous.timestamp_utc > ONE_MINUTE:
+            expire_entry, deadline = gap_replay(previous.timestamp_utc, bar.timestamp_utc, account.position)
+            if expire_entry and type(next_order) in (EntryIntent, StopEntriesIntent):
+                account.cancel_decision(bar, 'entry_expired_across_gap')
+                next_order = None
+            if deadline is not None:
+                trade, opening_priority = _gap_exit(account, bar, next_order)
+                strategy.record_gap_exit(deadline, opening_priority)
+                next_order = None
+                closed_on_bar = True
+                yield trade
+                if capture_risk:
+                    yield account.closed_risk
         if type(next_order) is ReverseIntent:
             fill_bar = bar.tick_window.point(bar, 0) if bar.tick_window is not None else bar
             yield account.apply(next_order.close, fill_bar, reference=bar.open, phase="open")

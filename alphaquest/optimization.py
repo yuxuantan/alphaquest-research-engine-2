@@ -45,8 +45,10 @@ def grid(definition, ranges):
     """Enumerate start + n * step through end, using exact arithmetic."""
     fields = definition.description()["parameters"]
     names = {field["name"] for field in fields}
-    # Older ORB VWAP grids retain the reviewed calendar default.
-    if set(ranges) not in (names, names - {"use_external_calendar"}):
+    optional = {field["name"] for field in fields if field.get("allow_omitted")}
+    # Older VWAP grids retain the reviewed calendar default.
+    optional.add("use_external_calendar")
+    if not names - optional <= set(ranges) <= names:
         raise ValueError("Supply start, end and step for every strategy parameter, with no extra parameters.")
     axes = {}
     total = 1
@@ -57,6 +59,8 @@ def grid(definition, ranges):
             continue
         spec = ranges[name]
         start, end, step = spec.start, spec.end, spec.step
+        if field.get("fixed_in_grid") and start != end:
+            raise ValueError(f"{name}: choose one setting for the entire grid.")
         if kind == "bool":
             if type(start) is not bool or type(end) is not bool:
                 raise ValueError(f"{name}: boolean endpoints must be true or false.")

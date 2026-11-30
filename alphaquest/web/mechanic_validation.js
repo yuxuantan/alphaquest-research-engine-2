@@ -131,7 +131,10 @@
     }
     if (!workflow.review) {
       const intro = node('section',undefined,'panel mechanic-launch');
-      intro.append(node('p', 'Run one backtest on the declared IS range using the strategy’s default parameters and your saved costs. Then compare every metric and sampled trade with MultiCharts.'));
+      intro.append(node('p', 'Run one backtest on the declared IS range using the saved strategy settings and costs. Then compare every metric and sampled trade with MultiCharts.'));
+      if (workflow.declaration.default_parameters.replay_data_gaps) {
+        intro.append(node('p', 'Observed-price gap replay is enabled for this study. Review gap-exposed trades in the backtest report when comparing fills.'));
+      }
       const run = node('button',workflow.status === 'running' ? 'Running default-parameter backtest…' : 'Run validation · default parameters →','button primary');
       run.id = 'mechanic-run'; run.disabled = workflow.status === 'running'; run.onclick = () => runValidation(workflow);
       intro.append(run); host.append(intro);

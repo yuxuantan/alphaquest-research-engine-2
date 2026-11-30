@@ -70,8 +70,15 @@
         "Use a single close-labelled one-minute NQ or MNQ Globex series, with the 17:00–16:00 CT session template. The strategy builds its own 10-minute, 15-minute and swing candles from that series.",
         "Load the same leading history in AlphaQuest and MultiCharts. The supplied strategy recommends at least six months before the comparison period so both versions can build the swing and session-range history.",
       ],
+      gapNotes: [
+        "Missing minute, no-trade interval or recording outage. Gap replay evaluates already-submitted entries on the next observed chart bar, including across time and session gaps. A missing minute alone keeps the Breakout setup armed. At the first observed price, orders use normal gap-fill rules. OHLC cannot establish the cause, so missing trading minutes are flagged as unknown coverage.",
+        "Scheduled breaks and verified halts. The calendar excludes reviewed closures and historical pauses from missing-minute counts. Unscheduled halts currently have no imported status record and remain labeled unknown coverage. Reopening execution assumes that the order remained active within its lifetime. This keeps the modeled price and order-persistence assumptions visible.",
+        "Source order timing and overdue exits. BO_LastFill gates entry submission at the observed close. It does not cancel a next-bar order already submitted. This matches the supplied MultiCharts code, including entries on the first bar after the historical 15:15–15:30 pause. MO market entries also use the next observed open. Held trades keep protection; overdue market exits resolve at the first observed open with opening protection first.",
+        "Unobserved prices and incomplete history. Recording gaps can hide entries, exits and drawdowns. AQ models only recorded prices and flags affected trades and indicator buckets, because those hidden outcomes cannot be reconstructed. Momentum still requires ten observed minutes when Full bars only is enabled. Replay ending with an open position fails as unresolved.",
+      ],
       interpretationNotes: [
         "On minute OHLC, AlphaQuest models the order in which prices are visited. Same-minute stops and targets can fill only along the modeled path after the entry. Turning Immediate Protection off uses the original following-bar timing.",
+        "Replay across data gaps is a study setting. Open positions carry through the gap and overdue exits use the first observed open. The report records affected trades and flags incomplete indicator history. With the setting off, a held position that crosses an unavailable scheduled close fails the run.",
         "In MultiCharts .NET, use one one-minute series on the Chicago clock with IOG and Bar Magnifier off. Enable ShowTradeValidation and search for the decision bar in Find Bar. Expert Commentary also supports bar inspection on builds where clicking a candle works. Compare fills with the native trade markers and export.",
       ],
       broad: ["Examples of searchable inputs include the setup switches, Breakout pivot timeframe and volatility cap, Momentum trigger and stop distance, and protection timing."],
@@ -217,6 +224,7 @@
       if (campaign.breakoutTargetNotes?.length) section(notes,'Breakout profit target and frozen 15-minute ATR',campaign.breakoutTargetNotes);
       if (campaign.entryNotes?.length) section(notes,'Entry requirements and common blockers',campaign.entryNotes);
       if (campaign.dataNotes?.length) section(notes,'Data and warm-up',campaign.dataNotes);
+      if (campaign.gapNotes?.length) section(notes,'Missing data and order handling',campaign.gapNotes);
       if (campaign.interpretationNotes?.length) section(notes,'Live and backtest interpretation',campaign.interpretationNotes);
       const params = node('div',undefined,'workflow-parameter-layout');
       section(params,'Broad parameters',campaign.broad?.length ? campaign.broad : ['Not classified yet']);

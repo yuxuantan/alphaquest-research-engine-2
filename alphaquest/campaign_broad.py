@@ -75,6 +75,8 @@ def prepare(request, workflow_id, body):
     if definition.description()['source_sha256'] != declared['strategy_source_sha256']:
         raise ValueError('Strategy source changed since mechanic validation; validate a new workflow.')
     axes,total = grid(definition,body.parameter_ranges)
+    if 'replay_data_gaps' in axes and axes['replay_data_gaps'] != [declared['default_parameters'].get('replay_data_gaps', False)]:
+        raise ValueError('Use the data-gap policy saved with mechanic validation for the entire IS Broad grid.')
     for values in combinations(axes):
         definition.validate_source(definition.parameters(values),dataset)
     plan = declared['plan']
@@ -246,6 +248,9 @@ async def invoke(function,*args,**kwargs):
 async def detail(workflow_id:UUID,request:Request,job_id:UUID|None=None):
     saved,state,job=await invoke(state_and_job,request,workflow_id.hex,job_id.hex if job_id else None)
     definition=get_strategy(saved['declaration']['strategy_id']).description()
+    for parameter in definition['parameters']:
+        if parameter.get('fixed_in_grid'):
+            parameter['default'] = saved['declaration']['default_parameters'].get(parameter['name'], parameter['default'])
     return dict(state=state,job=job,strategy=definition,max_workers=MAX_WORKERS,default_workers=DEFAULT_WORKERS,criterion=CRITERION,
                 criteria=stage_criteria(),legacy=bool(job and not state.get('screening_policy')),
                 reassessed=bool(job and state.get('screening_policy') in (policy(PREVIOUS_VERSION),policy(DRAWDOWN_VERSION))

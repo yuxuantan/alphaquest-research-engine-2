@@ -5,7 +5,7 @@ finalization and the source's deliberately simple half-day date heuristic.
 """
 
 from dataclasses import dataclass, field, fields
-from datetime import timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal, localcontext, ROUND_CEILING, ROUND_FLOOR
 import hashlib
 import json
@@ -14,12 +14,15 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from ..backtest_data import DatasetReadError
+from ..prop.native_market_hours import scheduled_pause_bar_labels
 from ..session_calendar import (CalendarError, NQ_CALENDAR, MNQ_SYMBOL_PATTERN, calendar_path,
                                 load_calendar, resolve_calendar, session_date)
 from ..strategy import BracketIntent, CloseIntent, EntryIntent, EntryProtection, StopEntriesIntent
 
 D = Decimal
 CT = ZoneInfo("America/Chicago")
+MINUTE = timedelta(minutes=1)
+DAY = timedelta(days=1)
 LOG = logging.getLogger(__name__)
 STRATEGY_ID = "twin_continuation"
 DESCRIPTION = (
@@ -39,7 +42,8 @@ SIZING_SUPPORT = SizingSupport(
     fixed_path_check=lambda p: None,
     native_check=lambda p: ('Native Twin sizing requires immediate protection, the session calendar, Chicago clock_shift=0 and the 17:00–16:00 session.'
                             if not p.immediate_protection or not p.use_session_calendar or p.clock_shift != 0
-                            or p.bo_session_open != 1700 or p.bo_session_close != 1600 else None),
+                            or p.bo_session_open != 1700 or p.bo_session_close != 1600 else
+                            'Observed-price gap replay requires ordinary backtests.' if p.replay_data_gaps else None),
     session_settings=lambda p: (1600, 0),
     holding_start=lambda p: (1701, True))
 SESSION_CALENDAR = dict(NQ_CALENDAR, instrument="NQ / MNQ futures",
@@ -90,6 +94,11 @@ class Parameters:
     use_session_calendar: bool = field(default=True, metadata={"description":
         "Match MC End of Day Exit at the local calendar's scheduled Close, including holidays. "
         "Requires NQ/MNQ and 17:00–16:00 session Inputs. Off retains the earlier fixed-clock model."})
+    replay_data_gaps: bool = field(default=False, metadata={"description":
+        "Use observed-price replay. Retain submitted entries for the next observed chart bar, matching MC; "
+        "carry exposure until the next observed price. "
+        "Flag missing coverage and any timed exit due during the gap. Fix this setting for the entire grid.",
+        "fixed_in_grid": True, "allow_omitted": True})
 
     def __post_init__(self):
         times = {"bo_session_open", "bo_session_close", "bo_last_fill", "bo_exit_time",
@@ -115,6 +124,8 @@ class Parameters:
         if self.use_session_calendar and (self.bo_session_open != 1700 or self.bo_session_close != 1600):
             raise ValueError("Calendar session exits require BO session open 1700 and close 1600; "
                              "custom session clocks require use_session_calendar=false.")
+        if self.replay_data_gaps and (not self.use_session_calendar or self.clock_shift != 0):
+            raise ValueError("Observed-price gap replay requires the NQ/MNQ schedule and Chicago ClockShift=0.")
 
 
 def minutes(hhmm):
@@ -130,7 +141,8 @@ def source_fingerprint():
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
     for path in (Path(__file__), root / "strategy.py", root / "execution.py", root / "intratrade.py",
-                 root / "session_calendar.py", root / "entry_protection.py", root / "ohlc_path.py"):
+                 root / "session_calendar.py", root / "prop/native_market_hours.py",
+                 root / "entry_protection.py", root / "ohlc_path.py"):
         digest.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
     path = calendar_path()
     try:
@@ -156,6 +168,7 @@ def validate_instrument(parameters, symbol):
 
 def backtest_assumptions(parameters, *, calendar=None, instrument_symbol="NQ"):
     enabled = parameters.use_session_calendar
+    replay = parameters.replay_data_gaps
     return dict(enabled=enabled, mode="twin_csv_session_close_v2", lookahead=False,
                 protection_activation="on_entry_fill" if parameters.immediate_protection else "following_bar_legacy",
                 entry_protection_ambiguity_policy=ENTRY_PROTECTION_POLICY if parameters.immediate_protection else 'not_applicable',
@@ -167,8 +180,10 @@ def backtest_assumptions(parameters, *, calendar=None, instrument_symbol="NQ"):
                 calendar_id=resolve_calendar(instrument_symbol)['id'] if enabled else None,
                 timezone="America/Chicago", minutes_before_close=0, order_timing="same_close",
                 fill="scheduled session-close bar Close; pending price exits on that bar retain priority",
-                missing_close_bar="reject held exposure before later-session orders; never infer a close from missing bars",
-                truncated_session="does not change the scheduled close; explicit end_of_data liquidation remains labelled",
+                missing_close_bar=("resolve overdue exit at the first observed opening price, with opening protection first"
+                                   if replay else "reject held exposure before later-session orders; never infer a close from missing bars"),
+                truncated_session=("open positions at EOF are unresolved" if replay else
+                                   "does not change the scheduled close; explicit end_of_data liquidation remains labelled"),
                 reference_status="Original MC export qualifies delayed protection only; immediate mode needs a fresh MC export. No runtime export dependency.")
 
 
@@ -191,6 +206,19 @@ class TwinContinuation:
         self.session_flattening = dict(backtest_assumptions(self.p, calendar=self.calendar, instrument_symbol=instrument_symbol),
             sessions=0, closed_sessions=0, early_close_sessions=0, examples=[], early_close_examples=[],
             plans_sha256=self.session_digest.hexdigest())
+        if self.p.replay_data_gaps:
+            self.replay_source_gap = self._replay_source_gap
+            self.on_trade_closed = self._record_gap_trade
+            self.gap_trade_ranges = []
+            self.pending_entry_gaps = []
+            self.gap_replay_report = dict(
+                version="twin-observed-price-replay-v3", coverage_gaps=0, missing_minutes=0, held_gaps=0,
+                entry_policy="MC next-chart-bar orders survive time gaps; submission gates run at observed closes.",
+                overdue_exits=0, opening_exit_conflicts=0, largest_gaps=[], trades=[],
+                price_scope="No fills or excursions are reconstructed inside missing intervals.",
+                signal_scope="Recorded bucket ranges identify missing input minutes. "
+                             "Incomplete session ranges and recursive indicators can affect later signals.")
+            self.session_flattening["gap_replay"] = self.gap_replay_report
         self.prev_sm = self.prev_bkt = self.prev_hidx = -1
         self.session_hi = self.session_lo = D(0)
         self.ranges = []
@@ -339,6 +367,9 @@ class TwinContinuation:
         # when the normal completed-bar callback observes the account flat.
         self.setup = self.pending_setup = "MO" if entry.reason.startswith("MO-") else "BO"
         self.was_holding = True
+        if self.p.replay_data_gaps:
+            self.gap_trade_ranges.extend(self.pending_entry_gaps)
+            self.pending_entry_gaps = []
 
     def _protection(self, *, stop=None, momentum=False):
         if not self.p.immediate_protection:
@@ -354,6 +385,10 @@ class TwinContinuation:
 
     def _on_bar(self, bar, position):
         p = self.p
+        if p.replay_data_gaps:
+            if position is not None:
+                self.gap_trade_ranges.extend(self.pending_entry_gaps)
+            self.pending_entry_gaps = []
         self.observed_bars += 1
         if bar.timestamp_utc.second or bar.timestamp_utc.microsecond:
             raise DatasetReadError("Twin Continuation requires minute-aligned one-minute bars.")
@@ -503,7 +538,7 @@ class TwinContinuation:
         # No future-row inference of an early close. If a held position misses
         # its configured session close, stop instead of filling an evening gap.
         plan = self._set_session(bar)
-        if position is None or self.previous_stamp is None:
+        if position is None or self.previous_stamp is None or self.p.replay_data_gaps:
             return
         previous = self.previous_stamp.astimezone(CT).replace(tzinfo=None) + timedelta(minutes=self.p.clock_shift)
         current = bar.timestamp_utc.astimezone(CT).replace(tzinfo=None) + timedelta(minutes=self.p.clock_shift)
@@ -529,5 +564,113 @@ class TwinContinuation:
                 "No session-close fill was invented."
             )
 
+    def _missing_minute_ranges(self, previous, current):
+        day = session_date(previous)
+        final_day = session_date(current)
+        while day <= final_day:
+            plan = self.calendar.plan(day)
+            if plan.close is not None:
+                session_start = datetime.combine(day - DAY, time(17, 1), CT).astimezone(timezone.utc)
+                first = max(previous + MINUTE, session_start)
+                last = min(current - MINUTE, plan.close.astimezone(timezone.utc))
+                if first <= last:
+                    pause = scheduled_pause_bar_labels(day)
+                    if pause and first <= max(pause) and last >= min(pause):
+                        if first < min(pause):
+                            yield first, min(pause) - MINUTE
+                        if last > max(pause):
+                            yield max(pause) + MINUTE, last
+                    else:
+                        yield first, last
+            day += DAY
+
+    def _exit_deadline(self, position):
+        entry = position.entry_time_utc.astimezone(CT)
+        day = session_date(entry)
+        close = self.calendar.plan(day).close
+        if close is None:
+            raise CalendarError("Held position belongs to a closed NQ/MNQ session.")
+        if self.setup == "BO":
+            clock = self.p.bo_exit_time
+            exit_day = day - DAY if clock >= self.p.bo_session_open else day
+        elif self.setup == "MO":
+            # An MO position continuing into the next civil date also exits
+            # on the midnight boundary. Earlier calendar closes take priority.
+            clock = 0 if entry.date() < day else self.p.mo_exit_time
+            exit_day = day
+        else:
+            return close.astimezone(timezone.utc)
+        timed = datetime.combine(exit_day, time(clock // 100, clock % 100), CT)
+        if self.setup == "BO" and timed < entry:
+            return close.astimezone(timezone.utc)
+        return min(close, max(entry, timed)).astimezone(timezone.utc)
+
+    def _affected_buckets(self, day, first, last):
+        anchor = datetime.combine(day - DAY, time(17), CT).astimezone(timezone.utc)
+        nominal_close = datetime.combine(day, time(16), CT).astimezone(timezone.utc)
+        result = {}
+        for name, size in (("momentum_10m", 10), ("breakout_atr_15m", 15), ("breakout_swing", self.p.bo_pivot_tf)):
+            width = MINUTE * size
+            boundaries = (anchor + width * ((stamp - anchor + width - MINUTE) // width) for stamp in (first, last))
+            result[name] = [min(end, nominal_close).isoformat() for end in boundaries]
+        return result
+
+    def _replay_source_gap(self, previous, current, position):
+        ranges = list(self._missing_minute_ranges(previous, current))
+        self.pending_entry_gaps = []
+        report = self.gap_replay_report
+        for first, last in ranges:
+            minutes = (last - first) // MINUTE + 1
+            day = session_date(first)
+            gap = dict(kind="unknown_coverage", first_missing_utc=first.isoformat(),
+                       last_missing_utc=last.isoformat(), resumed_bar_utc=current.isoformat(),
+                       missing_minutes=minutes, session_date=day.isoformat(),
+                       affected_bucket_close_ranges_utc=self._affected_buckets(day, first, last))
+            report["coverage_gaps"] += 1
+            report["missing_minutes"] += minutes
+            report.setdefault("first_missing_bar_utc", first.isoformat())
+            samples = report["largest_gaps"]
+            samples.append(gap)
+            samples.sort(key=lambda item: item["missing_minutes"], reverse=True)
+            del samples[8:]
+            if position is not None:
+                self.gap_trade_ranges.append(gap)
+                report["held_gaps"] += 1
+            else:
+                self.pending_entry_gaps.append(gap)
+        deadline = self._exit_deadline(position) if position is not None else None
+        # A resumption bar labelled at the deadline still has its ordinary
+        # close. If it is labelled later, resolve the overdue exit at its Open.
+        if deadline is not None and deadline < current:
+            if not ranges:
+                self.gap_trade_ranges.append(dict(kind="scheduled_market_pause", resumed_bar_utc=current.isoformat()))
+        else:
+            deadline = None
+        # MC submission gates apply at the preceding observed calculation.
+        # A next-bar order executes on the next chart bar across time gaps.
+        return False, deadline
+
+    def _record_gap_trade(self, trade):
+        # The engine attaches the priority result just after the account closes.
+        if not self.gap_trade_ranges:
+            return
+        record = dict(trade_number=trade.trade_number, gaps=self.gap_trade_ranges,
+                      exit_reason=trade.exit_reason, exit_utc=trade.exit_time_utc.isoformat(),
+                      exit_reference_price=str(trade.exit_reference_price), net_pnl=str(trade.net_pnl))
+        self.gap_replay_report["trades"].append(record)
+        self.gap_trade_ranges = []
+
+    def record_gap_exit(self, deadline, opening_exit_conflict):
+        report = self.gap_replay_report
+        report["overdue_exits"] += 1
+        report["opening_exit_conflicts"] += opening_exit_conflict
+        report["trades"][-1].update(deadline_utc=deadline.isoformat(), opening_exit_conflict=opening_exit_conflict)
+
     def on_finish(self, last_bar, position):
+        if position is not None and self.p.replay_data_gaps:
+            raise DatasetReadError(
+                f"Unresolved Twin {self.setup or 'position'} {position.side} at the end of observed data "
+                f"({last_bar.timestamp_utc.astimezone(CT):%Y-%m-%d %H:%M} Chicago). "
+                "The source ended with exposure and no observed liquidation price."
+            )
         return CloseIntent("end_of_data") if position is not None else None

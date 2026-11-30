@@ -101,4 +101,15 @@ def test_missing_session_close_returns_actionable_422_and_failed_progress(tmp_pa
         progress=client.get('/api/progress/'+operation).json()
         assert progress['stage']=='failed' and progress['error']==detail
         assert client.get('/api/backtests').json()['total']==0
+        replay=client.post('/api/backtests',json=dict(
+            dataset_id=dataset['id'],strategy_id='twin_continuation',
+            strategy_parameters=values(momentum_parameters(replay_data_gaps=True)),sample_split=split,
+            execution_settings=dict(initial_capital='10000',slippage_ticks=1,commission_per_contract_per_side='1')))
+        assert replay.status_code==201,replay.text
+        record=replay.json()
+        assert record['summary']['total_net_pnl']=='148.00'
+        gap=record['run_metadata']['strategy']['session_flattening']['gap_replay']
+        assert gap['overdue_exits']==1 and gap['trades'][0]['deadline_utc']=='2024-01-16T20:50:00+00:00'
+        assert gap['trades'][0]['exit_reason']=='gap_overdue_flatten'
+        assert client.get('/api/backtests/'+record['id']).json()['run_metadata']==record['run_metadata']
         assert client.get('/api/datasets/'+dataset['id']+'/csv').content==raw

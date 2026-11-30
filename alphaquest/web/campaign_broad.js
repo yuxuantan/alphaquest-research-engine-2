@@ -47,6 +47,10 @@
           input.required=true;input.setAttribute('aria-label',`${label(parameter.name)} ${part}`);
           window.strategyParameterHelp.describeInput(input,helpId);
           input.value=String(initial?.[parameter.name]?.[part] ?? (part==='step'?0:parameter.default));
+          if (parameter.fixed_in_grid) {
+            if (!state.archived && !state.confirmed_at_utc) input.value = String(part === 'step' ? 0 : parameter.default);
+            input.disabled = true;
+          }
           inputs[part]=input;cell.append(input);row.append(cell);
           input.oninput=()=>{
             if(part!=='step') {

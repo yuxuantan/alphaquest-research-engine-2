@@ -32,7 +32,10 @@ class StrategyDefinition:
         return self.module.SIZING_SUPPORT
 
     def parameters(self, values: dict):
-        names = {field.name for field in fields(self.module.Parameters)}
+        parameter_fields = fields(self.module.Parameters)
+        names = {field.name for field in parameter_fields}
+        optional = {item.name: item.default for item in parameter_fields if item.metadata.get("allow_omitted")}
+        values = {**optional, **values}
         if self.module is vwap_pullback_adx:
             defaults=self.module.Parameters()
             added={'use_order_flow','minimum_delta_pct','maximum_unknown_volume_pct','minimum_trade_records',

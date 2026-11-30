@@ -134,7 +134,7 @@
       showError({ message: "This strategy uses a parameter type this screen does not support." });
     }
     get("#backtest-fill-assumption").textContent = strategy?.id === "twin_continuation"
-      ? "Use full-session one-minute close-labelled bars. Signals calculate at Close; Momentum enters next Open and Breakout uses next-bar OCO stops. Minute execution follows MultiCharts: visit the extreme nearer Open first, Low first on ties. The first entry cancels its sibling. Immediate protection defaults on and follows only the remaining path after fill. Reports include complete High-first and Low-first diagnostic replays; only the fixed primary screens candidates. These are OHLC assumptions, not observed ticks. Turning Immediate protection off restores delayed brackets. Calendar session exits include early closes; missing held closing bars reject. Native phase-controlled replay and entry-decision capture remain unsupported for Twin."
+      ? "Use full-session one-minute close-labelled bars. Signals calculate at Close; Momentum enters next Open and Breakout uses next-bar OCO stops. Minute execution follows MultiCharts: visit the extreme nearer Open first, Low first on ties. Immediate protection defaults on and follows only the remaining path after fill. Reports include High-first and Low-first diagnostic replays. Enable Replay across data gaps to carry positions through missing prices and resolve overdue exits at the first observed Open."
       : strategy?.id === "overnight_bias_orb"
       ? "Use close-labelled one-minute Globex OHLC. Decisions run on 15-minute closes in Eastern time. Market orders fill at the next open, with signal-close stop and target active on the entry bar. Within each minute, the engine uses the nearest-extreme-first path, Low first on ties."
       : strategy?.id === "noise"
@@ -147,8 +147,31 @@
     let defaults = get('#mechanic-default-parameters');
     if (!defaults) { defaults = element('details'); defaults.id = 'mechanic-default-parameters'; get('#strategy-description').after(defaults); }
     defaults.hidden = !mechanicSetup();
+    const replayChecked = get('#mechanic-replay-data-gaps')?.checked;
+    get('#mechanic-gap-option')?.remove();
+    get('#mechanic-gap-help')?.remove();
     defaults.replaceChildren(element('summary', '', 'Default strategy parameters for mechanic validation'));
-    defaults.append(element('pre', '', JSON.stringify(Object.fromEntries(strategy?.parameters.map(p => [p.name,p.default]) || []),null,2)));
+    const values = Object.fromEntries(strategy?.parameters.map(p => [p.name,p.default]) || []);
+    const displayed = element('pre');
+    const settings = () => { displayed.textContent = JSON.stringify(values, null, 2); };
+    if ('replay_data_gaps' in values && mechanicSetup()) {
+      const label = element('label', '', ' Replay across data gaps');
+      const input = element('input');
+      input.type = 'checkbox';
+      input.id = 'mechanic-replay-data-gaps';
+      input.defaultChecked = true;
+      input.checked = values.replay_data_gaps = replayChecked ?? input.defaultChecked;
+      input.onchange = () => { values.replay_data_gaps = input.checked; settings(); };
+      label.prepend(input);
+      defaults.before(label);
+      label.id = 'mechanic-gap-option';
+      const help = element('div', 'field-help', 'On by default. Uses the first observed price when a timed exit is overdue. The study saves this choice for all its screening runs.');
+      label.after(help);
+      help.id = 'mechanic-gap-help';
+      input.setAttribute('aria-describedby', help.id);
+    }
+    settings();
+    defaults.append(displayed);
     window.optimizations.configure(state.strategy);
     renderDataset(resetInstrumentValues === true);
   }
@@ -406,8 +429,12 @@
           `Flatten on the Close of the first held bar at or after ${time(flatten.flat_time)} CT, or at or before ${time(flatten.rth_start)} CT. Active brackets retain priority. ES closes are part of the saved dataset hash. ${flatten.skip_holidays ? "The supplied 2010–2027 NYSE dates were skipped." : "The holiday filter was off."}`));
       } else if (flatten.mode === "twin_csv_session_close_v2") {
         const calendar = flatten.calendar || {};
+        const gap = flatten.gap_replay;
+        const coverage = gap
+          ? `Observed-price gap replay · ${gap.coverage_gaps} unknown coverage intervals · ${gap.missing_minutes} missing minutes · ${gap.trades.length} gap-exposed trades · ${gap.overdue_exits} overdue exits.`
+          : "Missing held closing bars reject. End-of-data liquidation is labelled end_of_data.";
         pair.append(element("dt", "", "Scheduled session-close exits · no bar lookahead"), element("dd", "",
-          `Auto calendar ${flatten.calendar_id} for ${flatten.instrument_symbol} · ${calendar.file}. Held positions fill at the scheduled closing bar Close, including holiday early closes; no next-Open buffer. Existing bracket fills on that bar retain priority. ${flatten.sessions ?? 0} observed sessions; ${flatten.early_close_sessions ?? 0} shortened. Reviewed coverage ${calendar.coverage_start} through ${calendar.coverage_end}. CSV SHA-256: ${calendar.sha256}. Missing held closing bars reject; EOF liquidation remains labelled end_of_data.`));
+          `Auto calendar ${flatten.calendar_id} for ${flatten.instrument_symbol} · ${calendar.file}. Held positions fill at the scheduled closing bar Close, including holiday early closes. Existing bracket fills on that bar retain priority. ${flatten.sessions ?? 0} observed sessions; ${flatten.early_close_sessions ?? 0} shortened. Reviewed coverage ${calendar.coverage_start} through ${calendar.coverage_end}. CSV SHA-256: ${calendar.sha256}. ${coverage}`));
       } else if (flatten.mode === "fixed_weekday_session_v1") {
         pair.append(element("dt", "", "Fixed weekday session exits"), element("dd", "",
           `16:00 Chicago close minus ${flatten.minutes_before_close} minutes, with the order cutoff at or before ${cutoff.slice(0, 2)}:${cutoff.slice(2)} CT. Submit at or after the cutoff and fill at the next observed bar Open by 16:00. Holiday exceptions are off.`));
@@ -422,6 +449,15 @@
       grid.append(pair);
     }
     content.append(grid);
+    if (flatten?.gap_replay) {
+      const gap = flatten.gap_replay;
+      const details = element("details", "mechanic-settings");
+      details.id = "report-gap-replay";
+      details.append(element("summary", "", "Data-gap replay evidence"),
+        element("p", "", gap.price_scope), element("p", "", gap.signal_scope),
+        element("pre", "", JSON.stringify(gap, null, 2)));
+      content.append(details);
+    }
     for (const [title, settings, labels] of [
       ["Strategy parameters used", metadata.strategy.parameters, null],
       ["Execution settings used", record.execution_settings, executionLabels],
@@ -491,8 +527,11 @@
       controls();
       try {
         const {strategy_parameters, ...declaration} = payload;
+        const gapReplay = get('#mechanic-replay-data-gaps');
+        if (gapReplay) declaration.replay_data_gaps = gapReplay.checked;
         const response = await window.portalLoading.fetch('/api/campaign-workflows', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(declaration)});
         const workflow = await readResponse(response);
+        if (gapReplay) gapReplay.checked = gapReplay.defaultChecked;
         location.hash = `#campaigns/workflows/${workflow.id}/mechanic_validation`;
       } catch (error) { showError(error, 'Could not create validation study'); }
       finally { state.busy = false; controls(); }

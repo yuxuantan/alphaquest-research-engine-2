@@ -15,7 +15,7 @@ def test_broad_parameter_meanings_and_accessible_hover_help(page, portal, tmp_pa
         workflow, job, _ = start_twin_broad(client, oco=True)
     page.goto(portal['url']+f'/#campaigns/workflows/{workflow["id"]}/is_broad')
     rows = page.locator('#broad-config tr[data-parameter]')
-    playwright.expect(rows).to_have_count(30)
+    playwright.expect(rows).to_have_count(31)
     playwright.expect(page.locator('.parameter-help-summary')).to_have_count(0)
     descriptions = rows.evaluate_all('''rows => rows.map(row => {
       const help = row.querySelector('.parameter-help');
@@ -48,8 +48,10 @@ def test_broad_parameter_meanings_and_accessible_hover_help(page, portal, tmp_pa
         .filter(parameter => !window.strategyParameterHelp.text(strategy.id, parameter))
         .map(parameter => `${strategy.id}.${parameter.name}`));
     }''') == []
-    page.get_by_label('Bo target mult start', exact=True).focus()
-    playwright.expect(page.get_by_label('Bo target mult start', exact=True)).to_have_value('2.0')
+    page.locator('#broad-config > summary').click()
+    start = page.locator('#broad-config').get_by_label('Bo target mult start', exact=True)
+    start.focus()
+    playwright.expect(start).to_have_value('2.0')
     page.locator('#broad-preview').click()
     playwright.expect(page.locator('#broad-count')).to_have_text('2 iterations · IS only')
     page.screenshot(path=str(tmp_path/'broad-parameter-help.png'), full_page=True)
@@ -104,6 +106,79 @@ def test_twin_multicharts_path_sensitivity_report(page, portal, tmp_path):
     page.goto(portal['url']+'/#backtests/new')
     page.locator('#backtest-strategy').select_option('twin_continuation')
     playwright.expect(page.locator('#backtest-fill-assumption')).to_contain_text('visit the extreme nearer Open first')
+
+
+def test_twin_gap_replay_from_study_to_broad_stress_report(page, portal):
+    from research_fixtures import declare_in_form
+    from test_campaign_mechanics import checks
+    from test_entry_protection_sensitivity import campaign_source
+
+    url = portal['url']
+    with httpx.Client(base_url=url, timeout=30) as client:
+        raw, split = campaign_source(replay_gap=True)
+        source = client.post('/api/datasets', params=dict(filename='SYNTHETIC-twin-gap.csv',
+            name='SYNTHETIC Twin gap', symbol='NQ', source_timezone='UTC', tick_size='.25', point_value='20'), content=raw)
+        assert source.status_code == 201, source.text
+        page.goto(url+'/#campaigns/twin_continuation')
+        page.get_by_role('link', name='New validation study →').click()
+        page.locator('#backtest-dataset').select_option(source.json()['id'])
+        setup_url = page.url
+        replay_option = page.get_by_role('checkbox', name='Replay across data gaps')
+        playwright.expect(replay_option).to_be_checked()
+        page.locator('#backtest-slippage-ticks').fill('1')
+        page.locator('#backtest-commission').fill('1')
+        declare_in_form(page, split)
+        page.locator('#start-backtest').click()
+        page.locator('#mechanic-run').click()
+        playwright.expect(page.locator('#mechanic-trades tbody tr')).to_have_count(1)
+        workflow_id = page.url.split('/')[-2]
+        prefix = '/api/campaign-workflows/'+workflow_id
+        workflow = client.get(prefix).json()
+        assert workflow['declaration']['default_parameters']['replay_data_gaps'] is True
+        assert workflow['trade_samples'][0]['trade']['exit_reason'] == 'gap_overdue_flatten'
+        review = client.patch(prefix+'/review', json=checks(workflow))
+        assert review.status_code == 200, review.text
+        passed = client.post(prefix+'/confirm', json=dict(revision=review.json()['review']['revision']))
+        assert passed.status_code == 200, passed.text
+        ranges = {name: dict(start=value, end=value, step='0' if isinstance(value, str) else 0)
+                  for name, value in workflow['declaration']['default_parameters'].items()}
+        ranges['replay_data_gaps'] = dict(start=False, end=False, step=0)
+        rejected = client.post(prefix+'/broad/preview', json=dict(workers=1, parameter_ranges=ranges))
+        assert rejected.status_code == 409 and 'data-gap policy saved' in rejected.text
+        page.goto(url+f'/#campaigns/workflows/{workflow_id}/is_broad')
+        locked = page.locator('#broad-config').get_by_label('Replay data gaps start', exact=True)
+        playwright.expect(locked).to_have_value('true')
+        playwright.expect(locked).to_be_disabled()
+        page.locator('#broad-preview').click()
+        playwright.expect(page.locator('#broad-count')).to_have_text('1 iterations · IS only')
+        page.locator('#broad-run').click()
+        playwright.expect(page.locator('#broad-progress')).to_contain_text('COMPLETE · 1 / 1 trials',timeout=20000)
+        row = client.get(prefix+'/broad/results').json()['items'][0]
+        assert Decimal(row['metrics']['total_net_pnl']) == 188
+        report = client.get('/api/backtests/'+row['run_id']).json()
+        stress = client.get('/api/backtests/'+report['is_screening']['cost_stress']['run_id']).json()
+        assert Decimal(stress['summary']['total_net_pnl']) == 178
+        for run in (report, stress):
+            assert run['run_metadata']['strategy']['session_flattening']['gap_replay']['overdue_exits'] == 1
+            assert run['run_metadata']['strategy']['parameters']['replay_data_gaps'] is True
+        page.goto(url+'/#backtests/report/'+report['id'])
+        page.get_by_text('Dataset, strategy & settings used', exact=True).click()
+        details = page.locator('#report-gap-replay')
+        details.locator('summary').click()
+        playwright.expect(details.locator('pre')).to_be_visible()
+        playwright.expect(details).to_contain_text('gap_overdue_flatten')
+
+        page.goto(setup_url)
+        playwright.expect(replay_option).to_be_checked()
+        replay_option.uncheck()
+        declare_in_form(page, split)
+        page.locator('#start-backtest').click()
+        playwright.expect(page.locator('#mechanic-run')).to_be_visible()
+        strict = client.get('/api/campaign-workflows/'+page.url.split('/')[-2]).json()
+        assert strict['declaration']['default_parameters']['replay_data_gaps'] is False
+        assert client.get(prefix).json()['declaration']['default_parameters']['replay_data_gaps'] is True
+        page.goto(setup_url)
+        playwright.expect(replay_option).to_be_checked()
 
 
 def test_twin_multicharts_oco_and_inconclusive_diagnostics(page, portal, tmp_path):
