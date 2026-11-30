@@ -165,7 +165,7 @@ def test_binding_rejections_code_drift_corruption_and_interrupted_recovery(clien
 def test_changed_instrument_missing_source_and_unsupported_defaults_fail_closed(client):
     dataset,body,workflow=create_workflow(client)
     prefix='/api/campaign-workflows/'+workflow['id']
-    for strategy in ['twin_continuation','vwap_pullback_risk_sizing','unknown']:
+    for strategy in ['twin_continuation','vwap_pullback_adx','unknown']:
         assert client.post('/api/campaign-workflows',json=dict(body,strategy_id=strategy)).status_code==422
     assert client.patch('/api/datasets/'+dataset['id']+'/instrument-settings',json={'tick_size':'.5','point_value':'10'}).status_code==200
     assert client.post(prefix+'/run').status_code==409

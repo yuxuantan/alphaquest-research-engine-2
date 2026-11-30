@@ -14,7 +14,7 @@ from ..execution import ExecutionError, protection_bracket
 from ..session_calendar import CalendarError, resolve_calendar
 from ..strategy import CloseIntent, EntryIntent, EntryProtection, ReverseIntent
 from ..strategy_sizing import SizingSupport
-from .vwap_pullback_risk_sizing import decimal, integer
+from .vwap_pullback_adx import decimal, integer
 
 CT = ZoneInfo("America/Chicago")
 MINUTE = timedelta(minutes=1)

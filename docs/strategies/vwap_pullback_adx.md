@@ -1,10 +1,11 @@
 # VWAP Pullback ADX — AlphaQuest and MultiCharts .NET
 
 Select **VWAP Pullback ADX** in Backtests. Its strategy ID is
-`vwap_pullback_risk_sizing` and the AlphaQuest implementation is
-[`vwap_pullback_risk_sizing.py`](../../alphaquest/strategies/vwap_pullback_risk_sizing.py). The supplied source is
-preserved verbatim in [`vwap_pullback_risk_sizing.pl`](vwap_pullback_risk_sizing.pl),
-SHA-256 `12047fb6956d99d58ba1662517b398b86028923575d0447fac735b2bb7066b66`.
+`vwap_pullback_adx` and the AlphaQuest implementation is
+[`vwap_pullback_adx.py`](../../alphaquest/strategies/vwap_pullback_adx.py).
+[`vwap_pullback_adx.pl`](vwap_pullback_adx.pl) retains the supplied PowerLanguage
+code with an updated title comment. The supplied version's SHA-256 was
+`12047fb6956d99d58ba1662517b398b86028923575d0447fac735b2bb7066b66`.
 
 All source Inputs are available in snake_case with their actual defaults:
 `PositionSize` becomes `position_size`, `Max_Contracts` becomes `max_contracts`,
@@ -17,11 +18,11 @@ Risk sizing and shorts default off; both ADX gates and EOD flatten default on.
 EOD orders fill at the next observed bar Open, matching the supplied strategy's
 `MarketNextBar` instruction. The default shared CSV supplies holiday and early
 closes. With the external calendar off, the order cutoff uses fixed weekday
-hours. The retained `.pl` is the original source.
+hours.
 `plot_trade_levels` emits signal details through the module's INFO logger;
 enable INFO logging in your Python host to display them.
 
-[`OFB_VwapPullbackADX_Signal.cs`](../../multicharts/signals/vwap_pullback_risk_sizing/OFB_VwapPullbackADX_Signal.cs)
+[`OFB_VwapPullbackADX_Signal.cs`](../../multicharts/signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs)
 exposes the same switch as `UseExternalCalendar`. The MultiCharts guide includes
 installation, the four discrepancy dates and the remaining platform qualification
 boundaries. [MultiCharts guide](../../multicharts/README.md#vwap-pullback-adx-in-aq-and-multicharts-net)
@@ -223,7 +224,7 @@ monetary point value in Datasets; this example assumes 0.25 and 20):
 ```bash
 .venv/bin/python -m alphaquest.run_backtest \
   --dataset-id YOUR_DATASET_ID --output artifacts/vwap-pullback-run \
-  --strategy-id vwap_pullback_risk_sizing \
+  --strategy-id vwap_pullback_adx \
   --initial-capital 500000 \
   --slippage-ticks 1 --commission-per-contract-per-side 2.50
 ```
@@ -232,7 +233,7 @@ Costs above are illustrative. `--strategy-parameters` accepts a JSON object
 with every parameter: decimals as strings, booleans as JSON booleans, integers
 as JSON integers. The API requires every parameter explicitly; the portal
 provides all controls. Python callers construct
-`VwapPullbackRiskSizing(Parameters(), execution_config=config)` and consume
+`VwapPullbackADX(Parameters(), execution_config=config)` and consume
 `execute(bars, strategy, config)` inside `read_bars(...)`. Use `execute()` for complete replay: its holding-bar guard validates scheduled
 liquidation availability before applying pending orders. Direct `on_bar()` calls
 need no future context, but do not themselves execute or validate fills.

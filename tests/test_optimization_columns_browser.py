@@ -152,7 +152,7 @@ def test_preferences_are_separate_for_each_strategy(page, portal):
     page.get_by_role("button", name="Unfreeze all", exact=True).click()
     playwright.expect(page.locator("#optimization-freeze .optimization-freeze-count")).to_have_text("0 frozen")
     page.get_by_label("Show Contracts", exact=True).uncheck()
-    definition = next(item for item in page.request.get(portal["url"] + "/api/strategies").json() if item["id"] == "vwap_pullback_risk_sizing")
+    definition = next(item for item in page.request.get(portal["url"] + "/api/strategies").json() if item["id"] == "vwap_pullback_adx")
     request = optimization_body(portal["saved"]["arithmetic_5m"]["id"])
     request["strategy_id"] = definition["id"]
     request["parameter_ranges"] = {parameter["name"]: dict(start=parameter["default"], end=parameter["default"], step="0" if parameter["type"] == "Decimal" else 0) for parameter in definition["parameters"]}

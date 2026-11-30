@@ -60,7 +60,7 @@ def test_two_strategies_full_membership_phase_abstention_outer_and_fresh_current
         response=client.post(PREFIX+'/preview',json=body);assert response.status_code==200,response.text
         plan=response.json();ids={c['id'] for c in plan['candidates']}
         assert len(ids)==4 and len(plan['folds'])==2
-        assert {c['strategy_id'] for c in plan['candidates']}=={'consecutive_green_hold','vwap_pullback_risk_sizing'}
+        assert {c['strategy_id'] for c in plan['candidates']}=={'consecutive_green_hold','vwap_pullback_adx'}
         campaign=save(client,body)['campaign_id'];completed=run(client,campaign)
         children=[];outer_ids=[]
         for fold in completed['result']['folds']:
@@ -84,7 +84,7 @@ def test_two_strategies_full_membership_phase_abstention_outer_and_fresh_current
                     assert not phase['frozen_packages'] and report['calculations']['unresolved_candidates']
                 else:
                     assert len(phase['frozen_packages'])==8
-                    assert {p['strategy']['id'] for p in phase['frozen_packages']}=={'consecutive_green_hold','vwap_pullback_risk_sizing'}
+                    assert {p['strategy']['id'] for p in phase['frozen_packages']}=={'consecutive_green_hold','vwap_pullback_adx'}
                     assert {c['metrics']['expected_funded_cash_payouts_within_horizon'] for c in report['calculations']['candidates']}=={0}
             replay=fold['chronological_replay'];assert replay['status']=='complete' and len(replay['items'])==8
             for item in replay['items']:

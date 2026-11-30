@@ -32,7 +32,7 @@ def review(output, url, bars, repeats):
     with httpx.Client(base_url=url, timeout=120) as client:
         saved = client.post("/api/datasets", params={"filename": "synthetic.csv", "name": "SYNTHETIC reusable acceleration benchmark", "source_timezone": "UTC", "tick_size": "0.25", "point_value": "10"}, content=source)
         saved.raise_for_status()
-        definition = get_strategy("vwap_pullback_risk_sizing")
+        definition = get_strategy("vwap_pullback_adx")
         request = {"dataset_id": saved.json()["id"], "strategy_id": definition.module.STRATEGY_ID, "method": "exhaustive",
                    "parameter_ranges": {field["name"]: {"start": field["default"], "end": field["default"], "step": "0" if field["type"] == "Decimal" else 0} for field in definition.description()["parameters"]},
                    "execution_settings": {"initial_capital": "10000", "slippage_ticks": 1, "commission_per_contract_per_side": "1"}}

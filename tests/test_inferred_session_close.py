@@ -13,7 +13,7 @@ import pytest
 from alphaquest.app import create_app
 from alphaquest.execution import Trade, execute
 from alphaquest.reporting import json_value
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
 from test_vwap_pullback import CONFIG, CT, bar, parameters, replay, scenario
 
 
@@ -117,9 +117,9 @@ def test_next_open_flatten_does_not_hold_exit_bar_extremes_or_keep_old_brackets(
     from alphaquest.intratrade import IntratradeRisk
     p = parameters(use_eod_flat=True)
     rows = session_rows()
-    baseline = list(execute(rows, VwapPullbackRiskSizing(p, execution_config=CONFIG), CONFIG, capture_risk=True))
+    baseline = list(execute(rows, VwapPullbackADX(p, execution_config=CONFIG), CONFIG, capture_risk=True))
     rows[-1] = replace(rows[-1], high=D(10000), low=D(1))
-    extreme = list(execute(rows, VwapPullbackRiskSizing(p, execution_config=CONFIG), CONFIG, capture_risk=True))
+    extreme = list(execute(rows, VwapPullbackADX(p, execution_config=CONFIG), CONFIG, capture_risk=True))
     assert next(e for e in extreme if isinstance(e, IntratradeRisk)) == next(
         e for e in baseline if isinstance(e, IntratradeRisk))
     assert next(e for e in extreme if isinstance(e, IntratradeRisk)).exit_phase == "open"
@@ -159,7 +159,7 @@ def test_missing_liquidation_price_rejects_instead_of_filling_in_the_evening():
 def test_explicit_eod_off_and_direct_on_bar_are_causal():
     _, trades, _ = replay(session_rows(), parameters(use_eod_flat=False))
     assert trades[0].exit_reason == "take_profit" and trades[0].net_pnl == 293
-    strategy = VwapPullbackRiskSizing(parameters(use_eod_flat=True), execution_config=CONFIG)
+    strategy = VwapPullbackADX(parameters(use_eod_flat=True), execution_config=CONFIG)
     assert strategy.on_bar(bar(1, 8, 0), None) is None
     assert strategy.session_flattening["lookahead"] is False
 
@@ -195,7 +195,7 @@ def buffer_rows():
 
 
 def request_body(dataset_id, **overrides):
-    return {"dataset_id": dataset_id, "strategy_id": "vwap_pullback_risk_sizing",
+    return {"dataset_id": dataset_id, "strategy_id": "vwap_pullback_adx",
         "strategy_parameters": json.loads(json.dumps(asdict(parameters(use_eod_flat=True, **overrides)), default=json_value)),
         "execution_settings": {"initial_capital": "10000", "slippage_ticks": 1, "commission_per_contract_per_side": "1"}}
 

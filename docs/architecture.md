@@ -527,7 +527,7 @@ A passing focused command is not a full-suite or provider-parity statement.
 ### Add a strategy or causal feature
 
 1. Add a code-owned module under `alphaquest/strategies/`, following
-   `consecutive_green_hold.py` or `vwap_pullback_risk_sizing.py`. Define its stable
+   `consecutive_green_hold.py` or `vwap_pullback_adx.py`. Define its stable
    `STRATEGY_ID`, description, frozen `Parameters`, execution assumption and
    parameter validation. Implement the existing `Strategy` protocol from
    `alphaquest/strategy.py`: return `EntryIntent`, `CloseIntent` or

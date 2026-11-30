@@ -306,7 +306,7 @@ def test_campaign_and_external_source_kind_isolation(client):
     dataset=uploaded.json()
     config=dict(dataset_id=dataset['id'],strategy_id='consecutive_green_hold',sample_split=dict(mode='dates',is_start='2026-01-05',is_end='2026-01-05',oos_start='2026-01-06',oos_end='2026-01-06'),execution_settings=dict(initial_capital='10000',slippage_ticks=1,commission_per_contract_per_side='1'))
     w=client.post('/api/campaign-workflows',json=config).json();result=run_validation(client,w)
-    other=client.post('/api/campaign-workflows',json=dict(config,strategy_id='vwap_pullback_risk_sizing'))
+    other=client.post('/api/campaign-workflows',json=dict(config,strategy_id='vwap_pullback_adx'))
     assert other.status_code==201,other.text
     document=envelope();document['manifest']['strategy']['id']=config['strategy_id']
     document['manifest']['dataset']['sha256']=dataset['sha256'];document['manifest']['time']['source_timezone']='UTC'

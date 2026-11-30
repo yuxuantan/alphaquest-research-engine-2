@@ -127,7 +127,7 @@
       if(kind==='optimization_id'&&value&&typeof value==='object')return `${key}=${value.start}…${value.end}`;
       return `${key}=${value}`;
     }).join(', ');}
-    function sourceLabel(item,kind){return `${(item.strategy_id||'Strategy').replaceAll('_',' ')} · ${brief(item.dataset_name,45)} · ${brief(parametersLabel(item,kind))} · ${item.created_at?.slice(0,10)||''} · ${item.status}${kind==='optimization_id'?` · ${item.total_trials} trials`:''} · ${item.id.slice(0,8)}`;}
+    function sourceLabel(item,kind){return `${strategyDisplayName((item.strategy_id||'Strategy'), (item.strategy_id||'Strategy').replaceAll('_',' '))} · ${brief(item.dataset_name,45)} · ${brief(parametersLabel(item,kind))} · ${item.created_at?.slice(0,10)||''} · ${item.status}${kind==='optimization_id'?` · ${item.total_trials} trials`:''} · ${item.id.slice(0,8)}`;}
     function addSource(id=''){
       const row=node('fieldset');row.className='prop-fields';sources.append(row);
       const kind=select(row,'Saved source type','',[['backtest_id','Backtest'],['optimization_id','Optimization job']]);kind.className='campaign-kind';

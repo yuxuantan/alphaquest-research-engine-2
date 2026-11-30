@@ -311,7 +311,7 @@ def test_two_strategies_two_saved_jobs_have_complete_membership(tmp_path, phase)
         dataset=result.json()['id']
         vwap_params=json.loads(json.dumps(asdict(parameters(day_reset_time=700)),default=json_value))
         execution=dict(initial_capital='10000',tick_size='.25',point_value='20',slippage_ticks=0,commission_per_contract_per_side='0')
-        cases=[('vwap_pullback_risk_sizing',vwap_params),
+        cases=[('vwap_pullback_adx',vwap_params),
                ('consecutive_green_hold',dict(green_bar_count=1,hold_minutes=1,contracts=1))]
         trials=[];jobs=[]
         for strategy,params in cases:

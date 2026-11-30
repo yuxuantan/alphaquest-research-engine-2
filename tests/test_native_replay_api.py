@@ -25,7 +25,7 @@ def source(client, *, dataset_changes=None, parameter_changes=None, execution_ch
     saved = client.post('/api/datasets', params=metadata, content=source_bytes(**fixture) if raw is None else raw)
     assert saved.status_code == 201, saved.text
     result = client.post('/api/optimizations', json=dict(dataset_id=saved.json()['id'], method='exhaustive',
-        workers=1, automatic_prop=False, strategy_id='vwap_pullback_risk_sizing',
+        workers=1, automatic_prop=False, strategy_id='vwap_pullback_adx',
         parameter_ranges={k:dict(start=v,end=v,step='0' if isinstance(v,str) else 0) for k,v in values.items()},
         execution_settings={**dict(initial_capital='10000', slippage_ticks=0, commission_per_contract_per_side='0'), **(execution_changes or {})}))
     assert result.status_code == 202, result.text

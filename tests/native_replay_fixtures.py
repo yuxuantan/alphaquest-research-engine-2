@@ -5,7 +5,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 import json
 
-from alphaquest.strategies.vwap_pullback_risk_sizing import Parameters
+from alphaquest.strategies.vwap_pullback_adx import Parameters
 from alphaquest.reporting import json_value
 from alphaquest.strategy import Bar
 

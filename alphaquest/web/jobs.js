@@ -78,7 +78,7 @@
         const host=get('#jobs-detail-content');host.replaceChildren();
         get('#jobs-detail-status').textContent='';
         const panel=node('section',undefined,'panel jobs-detail-panel');
-        panel.append(node('h2',kinds[job.kind]),status(job),node('p',`${words(job.strategy_id) || 'Saved strategy sources'} · ${job.dataset_name}`));
+        panel.append(node('h2',kinds[job.kind]),status(job),node('p',`${strategyDisplayName(job.strategy_id, words(job.strategy_id)) || 'Saved strategy sources'} · ${job.dataset_name}`));
         const p=job.progress;
         const confidence=node('div');window.renderPropProgress(confidence,p?.details,job.status);
         if(confidence.childElementCount)panel.append(confidence);
@@ -115,7 +115,7 @@
         for(const job of data.items) {
           const row=node('tr');row.dataset.jobId=job.id;row.dataset.jobKind=job.kind;
           const recorded=node('td',stamp(job.recorded_at_utc));
-          const source=node('td');source.append(node('strong',kinds[job.kind]),node('div',words(job.strategy_id) || 'Saved strategy sources'),node('small',job.dataset_name));
+          const source=node('td');source.append(node('strong',kinds[job.kind]),node('div',strategyDisplayName(job.strategy_id, words(job.strategy_id)) || 'Saved strategy sources'),node('small',job.dataset_name));
           const state=node('td');state.append(status(job));
           const detail=node('td',progress(job));if(job.error)detail.append(node('small',job.error,'mechanic-error'));
           link(source,job.status==='complete'?'View results':'View progress / details',job.href);

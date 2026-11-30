@@ -48,7 +48,7 @@ def test_admission_revision_compatibility_is_exact_directed_and_preserves_hashes
     assert not implementations_compatible(current,previous)
     assert saved == snapshot
     assert current['files']['phase_search.py'] == sha256(Path('alphaquest/prop/phase_search.py').read_bytes()).hexdigest()
-    for key in ('native_engine.py','evaluation_profiles.py','../strategies/vwap_pullback_risk_sizing.py','phase_search.py'):
+    for key in ('native_engine.py','evaluation_profiles.py','../strategies/vwap_pullback_adx.py','phase_search.py'):
         changed = deepcopy(current); changed['files'][key] = 'unknown revision'
         assert not implementations_compatible(saved,changed)
     changed = deepcopy(current); changed['numpy'] = 'different'

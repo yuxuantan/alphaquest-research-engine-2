@@ -58,7 +58,7 @@
     high_liquidity: 'High prior volume (liquidity proxy)', low_liquidity: 'Low prior volume (liquidity proxy)',
     asia_session: 'Asia clock window', europe_session: 'Europe clock window', us_session: 'US clock window'}[name] || words(name));
   const parameters = item => Object.entries(item.parameters || {}).map(([key, value]) => `${key}=${typeof value === 'object' ? `${value.start}…${value.end}` : value}`).join(', ');
-  const candidateLabel = item => item.label || `${(item.strategy_id || 'Strategy').replaceAll('_', ' ')} · ${parameters(item)}`;
+  const candidateLabel = item => item.label || `${strategyDisplayName(item.strategy_id, (item.strategy_id || 'Strategy').replaceAll('_', ' '))} · ${parameters(item)}`;
   const period = item => item ? `${item.first_session} → ${item.last_session} (${Array.isArray(item.sessions) ? item.sessions.length : item.sessions} sessions)` : 'Unavailable';
   const valueText = value => value === null || value === undefined ? 'Unavailable'
     : typeof value === 'boolean' ? value ? 'Yes' : 'No'
@@ -920,7 +920,7 @@
     loading.remove();
     const form = node('form'); form.id = 'robust-form'; disclosure.append(form);
     form.addEventListener('submit', event => event.preventDefault());
-    const name = field(form, 'Research name', 'robust-name', `${source.run_metadata.strategy.id.replaceAll('_', ' ')} · nested qualification`, 'text'); name.maxLength = 120;
+    const name = field(form, 'Research name', 'robust-name', `${strategyDisplayName(source.run_metadata.strategy.id, source.run_metadata.strategy.id.replaceAll('_', ' '))} · nested qualification`, 'text'); name.maxLength = 120;
     form.append(node('h3', '1. Choose saved strategy configurations'));
     form.append(node('p', 'Saved IS reports define candidate parameters and execution settings. Each configuration is rerun on the declared inner periods. Saved full-period performance is not used to qualify it.'));
     const picker = node('div', undefined, 'prop-fields'); form.append(picker);

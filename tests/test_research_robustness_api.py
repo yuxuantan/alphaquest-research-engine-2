@@ -136,7 +136,7 @@ def native_sources(client, dataset, source, strategy_id, variants):
 def test_preview_rejects_duplicate_effective_configurations_before_research(tmp_path, variants):
     with TestClient(create_app(tmp_path/'datasets.sqlite3')) as client:
         dataset, job, initial = save_grid(client)
-        sources = native_sources(client, dataset, initial[0], 'vwap_pullback_risk_sizing',
+        sources = native_sources(client, dataset, initial[0], 'vwap_pullback_adx',
                                  [dict(use_eod_flat=False, **v) for v in variants])
         body = declaration(job, sources)
         body['sources'] = [dict(backtest_id=s['id'], sizes=[1]) for s in sources]
@@ -152,7 +152,7 @@ def test_preview_rejects_duplicate_effective_configurations_before_research(tmp_
 def test_preview_normalizes_source_sizing_spelling_but_rejects_quantity_search(tmp_path):
     with TestClient(create_app(tmp_path/'datasets.sqlite3')) as client:
         dataset, job, initial = save_grid(client)
-        sources = native_sources(client, dataset, initial[0], 'vwap_pullback_risk_sizing', [
+        sources = native_sources(client, dataset, initial[0], 'vwap_pullback_adx', [
             dict(use_eod_flat=False, min_rr='1', mm_risk_pct='2.0'),
             dict(use_eod_flat=False, min_rr='2', mm_risk_pct='2.00')])
         body = declaration(job, sources)

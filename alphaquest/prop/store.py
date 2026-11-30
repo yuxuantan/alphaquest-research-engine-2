@@ -675,12 +675,11 @@ class AnalysisStore:
         if research.get('phase')!='oos':
             # A pre-policy full-history report must not become a way to tune
             # prop assumptions on a subsequently declared holdout indefinitely.
+            from ..research import saved_plan
             with runs.connect() as db:
                 exists=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_plans'").fetchone()
-                row=db.execute('SELECT payload FROM research_plans WHERE strategy_id=? AND source_sha256=?',
-                    (record['run_metadata']['strategy']['id'],record['run_metadata']['dataset']['sha256'])).fetchone() if exists else None
-            if not row:return None
-            plan=json.loads(row[0])
+                plan=saved_plan(db,record['run_metadata']['strategy']['id'],record['run_metadata']['dataset']['sha256']) if exists else None
+            if not plan:return None
             from zoneinfo import ZoneInfo
             zone=ZoneInfo(plan['source_timezone'])
             start=datetime.fromisoformat(record['period_start_utc'].replace('Z','+00:00')).astimezone(zone).date().isoformat()

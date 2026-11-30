@@ -67,7 +67,7 @@ def test_bounded_outcomes_ignore_mae_and_expose_every_clipped_loss(monkeypatch):
     from alphaquest.prop.saved_trade_simulation import adapt_saved_trades
     from native_replay_fixtures import parameter_values
     from copy import deepcopy
-    snap=dict(backtest=dict(run_metadata=dict(strategy=dict(id='vwap_pullback_risk_sizing',parameters=parameter_values()))),
+    snap=dict(backtest=dict(run_metadata=dict(strategy=dict(id='vwap_pullback_adx',parameters=parameter_values()))),
         commission_simulation=dict(per_side='.5',source_instrument='MNQ'))
     plan=metadata()
     monkeypatch.setattr('alphaquest.prop.saved_trade_simulation.causal_plans',lambda *args:({'1':plan},dict(method='SYNTHETIC unit fixture')))

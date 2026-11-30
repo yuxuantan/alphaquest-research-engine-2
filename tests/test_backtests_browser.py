@@ -348,7 +348,7 @@ def test_mobile_navigation_and_layout(page, portal):
 
 def test_vwap_controls_preserve_boolean_decimal_types_and_execution_settings(page, portal):
     prepare(page, portal)
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     playwright.expect(page.locator("#optimization-ranges tr")).to_have_count(33)
     # This generic controls fixture has no saved instrument/calendar mapping.
     set_parameter(page, "use_eod_flat", False)
@@ -359,7 +359,7 @@ def test_vwap_controls_preserve_boolean_decimal_types_and_execution_settings(pag
     set_parameter(page, "mm_risk_pct", "1.25")
     set_parameter(page, "position_size", "2")
     page.locator("#backtest-strategy").select_option("consecutive_green_hold")
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     playwright.expect(page.locator("#optimization-ranges [data-parameter=trade_shorts] [data-range=start]")).to_have_value("true")
     playwright.expect(page.locator("#optimization-ranges [data-parameter=mm_risk_pct] [data-range=start]")).to_have_value("1.25")
     requests = post_requests(page)
@@ -388,7 +388,7 @@ def test_calendar_early_close_is_usable_from_normal_backtest_screen(page, portal
         dataset_id = saved.json()["id"]
     page.reload()
     page.locator("#backtest-dataset").select_option(dataset_id)
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     declare_in_form(page,declaration(dataset_id))
     set_parameter(page, "stop_swing_len", "1")
     set_parameter(page, "target_swing_len", "1")
@@ -419,7 +419,7 @@ def test_calendar_early_close_is_usable_from_normal_backtest_screen(page, portal
 
 def test_calendar_preflight_blocks_an_unidentified_instrument_and_can_be_disabled(page, portal):
     prepare(page, portal)
-    page.locator('#backtest-strategy').select_option('vwap_pullback_risk_sizing')
+    page.locator('#backtest-strategy').select_option('vwap_pullback_adx')
     playwright.expect(page.locator('#backtest-session-calendar')).to_contain_text('No reviewed session calendar')
     playwright.expect(page.locator('#start-backtest')).to_be_disabled()
     set_parameter(page, 'use_eod_flat', False)

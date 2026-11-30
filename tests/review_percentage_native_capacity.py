@@ -17,7 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from test_native_draws import catalog,CONFIG
 from test_native_forecast_profiles import targets
 from native_replay_fixtures import parameters
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
 from alphaquest.prop.native_draws import NativePathPreparation
 from alphaquest.prop.native_replay import NativeForecastRequest
 from alphaquest.prop.phase_profiles import EvaluationProfile,FundedProfile,SizingConfiguration,rule_version
@@ -32,7 +32,7 @@ def main():
     parser.add_argument('--paths',type=int,choices=range(2,33),default=4)
     args=parser.parse_args()
     started=perf_counter();c=catalog()
-    factory=lambda:VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+    factory=lambda:VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
     prep_started=perf_counter();prepared=NativePathPreparation(c,factory,CONFIG)
     prep_seconds=perf_counter()-prep_started
     f=NativeForecastRequest(model='observed_contiguous_blocks_with_prior_prefix_v1',

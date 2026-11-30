@@ -7,7 +7,7 @@
 # Backtest contract — v1 proposal for review
 
 The v1 same-close descriptions below continue to define the sample strategy.
-The [VWAP PowerLanguage port](strategies/vwap_pullback_risk_sizing.md) adds
+The [VWAP PowerLanguage port](strategies/vwap_pullback_adx.md) adds
 explicit next-bar market intents, optional short direction, and next-bar OCO
 brackets. Its guide defines fill prices, ambiguous-bar policy, chart history,
 fill-bar timestamp labels, and terminal handling. Reports record which

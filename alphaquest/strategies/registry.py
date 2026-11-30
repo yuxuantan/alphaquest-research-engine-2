@@ -6,7 +6,8 @@ from pathlib import Path
 from types import ModuleType
 from decimal import Decimal, InvalidOperation
 
-from . import consecutive_green_hold, noise, overnight_bias_orb, relative_strength, vwap_pullback_risk_sizing, vwap_features, twin_continuation
+from ..strategy_ids import canonical_strategy_id
+from . import consecutive_green_hold, noise, overnight_bias_orb, relative_strength, vwap_pullback_adx, vwap_features, twin_continuation
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,7 +33,7 @@ class StrategyDefinition:
 
     def parameters(self, values: dict):
         names = {field.name for field in fields(self.module.Parameters)}
-        if self.module is vwap_pullback_risk_sizing:
+        if self.module is vwap_pullback_adx:
             defaults=self.module.Parameters()
             added={'use_order_flow','minimum_delta_pct','maximum_unknown_volume_pct','minimum_trade_records',
                    'use_external_calendar'}
@@ -98,7 +99,7 @@ class StrategyDefinition:
 
 STRATEGIES = {
     consecutive_green_hold.STRATEGY_ID: StrategyDefinition(consecutive_green_hold, consecutive_green_hold.ConsecutiveGreenHold),
-    vwap_pullback_risk_sizing.STRATEGY_ID: StrategyDefinition(vwap_pullback_risk_sizing, vwap_pullback_risk_sizing.VwapPullbackRiskSizing,
+    vwap_pullback_adx.STRATEGY_ID: StrategyDefinition(vwap_pullback_adx, vwap_pullback_adx.VwapPullbackADX,
                                                           acceleration=vwap_features, accepts_execution_config=True, accepts_instrument=True),
     twin_continuation.STRATEGY_ID: StrategyDefinition(twin_continuation, twin_continuation.TwinContinuation, accepts_instrument=True),
     overnight_bias_orb.STRATEGY_ID: StrategyDefinition(overnight_bias_orb, overnight_bias_orb.OvernightBiasORB,
@@ -110,7 +111,7 @@ STRATEGIES = {
 
 def get_strategy(strategy_id: str) -> StrategyDefinition:
     try:
-        return STRATEGIES[strategy_id]
+        return STRATEGIES[canonical_strategy_id(strategy_id)]
     except KeyError:
         raise ValueError(f"Unknown strategy {strategy_id!r}. Available strategies: {', '.join(STRATEGIES)}.") from None
 

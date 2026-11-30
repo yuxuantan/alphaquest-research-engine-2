@@ -147,7 +147,7 @@
       const sourceGrid=node('div',undefined,'prop-sim-source-grid');form.append(sourceGrid);
       const sourceBox=node('section');sourceBox.append(node('h2','1. Qualified configuration'));
       const label=node('label','Campaign configuration'),picker=node('select');picker.id='prop-sim-source';picker.disabled=true;picker.add(new Option('Loading qualified configurations…',''));
-      sources.items.forEach((item,i)=>picker.add(new Option(`${item.strategy_id.replaceAll('_',' ')} · ${item.dataset.name} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial}`,String(i))));label.append(picker);sourceBox.append(label);
+      sources.items.forEach((item,i)=>picker.add(new Option(`${strategyDisplayName(item.strategy_id, item.strategy_id.replaceAll('_',' '))} · ${item.dataset.name} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial}`,String(i))));label.append(picker);sourceBox.append(label);
       sourceBox.append(node('p','Only confirmed mechanics, IS Broad, IS Narrow, OOS and current Monte Carlo passes are selectable. One configuration per simulation.','field-help'));
       const sourceLoading=node('p','Checking available configurations in the background…','field-help');sourceLoading.id='prop-sim-source-loading';sourceLoading.setAttribute('role','status');const retrySources=node('button','Retry loading configurations','button secondary');retrySources.type='button';retrySources.hidden=true;retrySources.id='prop-sim-source-retry';sourceBox.append(sourceLoading,retrySources);window.portalLoading.begin(sourceLoading);
       if(sources.unavailable.length)detail(sourceBox,'Unavailable sources and reasons',sources.unavailable);
@@ -238,7 +238,7 @@
           const plan=await read('/api/prop-sim/'+id+'/deletion');
           if(!alive())return;
           if(!plan.deleted&&!plan.deletable){resultStatus.textContent=plan.dependent_forward_monitors?.length?'This simulation is retained by forward observation monitors.':'Stop or wait for the running jobs before deleting.';return;}
-          if(!plan.deleted&&!window.confirm(`Delete saved simulation?\n${profiles[plan.profile_id]?.name||plan.profile_id} · ${plan.strategy_id.replaceAll('_',' ')}\nSaved ${new Date(plan.created_at_utc).toLocaleString()}\n\nRemove ${plan.analysis_ids_to_delete.length} unshared phase reports. Keep ${plan.retained_analyses.length} shared/protected reports.\nDatasets, source backtests, campaign phases, OOS and Monte Carlo results are kept.`))return;
+          if(!plan.deleted&&!window.confirm(`Delete saved simulation?\n${profiles[plan.profile_id]?.name||plan.profile_id} · ${strategyDisplayName(plan.strategy_id, plan.strategy_id.replaceAll('_',' '))}\nSaved ${new Date(plan.created_at_utc).toLocaleString()}\n\nRemove ${plan.analysis_ids_to_delete.length} unshared phase reports. Keep ${plan.retained_analyses.length} shared/protected reports.\nDatasets, source backtests, campaign phases, OOS and Monte Carlo results are kept.`))return;
           await read('/api/prop-sim/'+id,'DELETE',{confirmation_sha256:plan.confirmation_sha256});
           if(alive()){if(location.hash==='#prop-sim?deleted='+id)await render();else location.hash='#prop-sim?deleted='+id;}
         }catch(error){if(alive())resultStatus.textContent='Could not delete simulation: '+error.message;}
@@ -595,7 +595,7 @@
           const title=node('section',undefined,'panel prop-sim-run-heading');
           const profile=profiles[saved.configuration.profile_id||'apex-50k-eod'],q=saved.qualification;
           const identity=node('div');
-          identity.append(node('h2',q?.strategy_id?.replaceAll('_',' ')||'Saved simulation'),
+          identity.append(node('h2',q?.strategy_id ? strategyDisplayName(q.strategy_id, q.strategy_id.replaceAll('_',' ')) : 'Saved simulation'),
             node('p',`${profile.name} · ${q?.dataset?.name||'Saved source'} · ${saved.configuration.simulations.toLocaleString()} IS paths per size`,'field-help'));
           const actions=node('div',undefined,'mechanic-downloads');
           link(actions,'New simulation','#prop-sim');
@@ -632,7 +632,7 @@
         if(error){sourceLoading.textContent='Could not load qualified configurations: '+error.message;picker.replaceChildren(new Option('Configurations unavailable',''));picker.disabled=true;retrySources.hidden=false;return;}
         retrySources.hidden=true;
         sources.items=value.items;sources.unavailable=value.unavailable;
-        picker.replaceChildren(new Option('Choose a configuration',''));sources.items.forEach((item,i)=>picker.add(new Option(`${item.strategy_id.replaceAll('_',' ')} · ${item.dataset.name} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial}`,String(i))));picker.disabled=false;
+        picker.replaceChildren(new Option('Choose a configuration',''));sources.items.forEach((item,i)=>picker.add(new Option(`${strategyDisplayName(item.strategy_id, item.strategy_id.replaceAll('_',' '))} · ${item.dataset.name} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial}`,String(i))));picker.disabled=false;
         sourceLoading.textContent=sources.items.length?'':'No qualified, compatible configurations are available. Complete the campaign phases and Monte Carlo first.';
         if(sources.unavailable.length)detail(sourceBox,'Unavailable sources and reasons',sources.unavailable);
         const index=saved?sources.items.findIndex(s=>JSON.stringify(s.selection)===JSON.stringify(saved.configuration.selections[0])):sourceId?sources.items.findIndex(s=>[s.source_backtest_id,s.oos_report_id].includes(sourceId)):-1;

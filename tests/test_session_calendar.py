@@ -8,7 +8,7 @@ import pytest
 
 from alphaquest.session_calendar import CT, calendar_path, load_calendar, resolve_calendar, session_date
 from alphaquest.execution import Trade, execute
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing, source_fingerprint
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX, source_fingerprint
 from test_vwap_pullback import CONFIG, bar, parameters, scenario
 from test_inferred_session_close import retime
 
@@ -125,7 +125,7 @@ def test_api_rejects_unsupported_calendar_before_publishing_or_queuing(tmp_path,
         with pytest.raises(ValueError, match='No reviewed session calendar'):
             run_saved_dataset(client.app.state.store, saved.json()['id'], output,
                 parameters(use_eod_flat=True), RunSettings(CONFIG.initial_capital, CONFIG.slippage_ticks,
-                    CONFIG.commission_per_contract_per_side), strategy_id='vwap_pullback_risk_sizing',
+                    CONFIG.commission_per_contract_per_side), strategy_id='vwap_pullback_adx',
                 sample_split=declaration(saved.json()['id']))
         assert not output.exists()
         values['use_eod_flat'] = False
@@ -136,12 +136,12 @@ def test_api_rejects_unsupported_calendar_before_publishing_or_queuing(tmp_path,
 def test_fixed_weekday_backtest_and_grid_run_without_the_csv(tmp_path, monkeypatch):
     from alphaquest import session_calendar
     from alphaquest.app import create_app
-    from alphaquest.strategies import twin_continuation, vwap_pullback_risk_sizing
+    from alphaquest.strategies import twin_continuation, vwap_pullback_adx
     from research_fixtures import ResearchClient
     from test_inferred_session_close import csv_bytes, request_body, session_rows
     from test_optimization import start, wait_job
 
-    for module in (session_calendar, twin_continuation, vwap_pullback_risk_sizing):
+    for module in (session_calendar, twin_continuation, vwap_pullback_adx):
         monkeypatch.setattr(module, 'calendar_path', lambda: tmp_path / 'missing.csv')
     # A weekday beyond reviewed coverage with no mapped instrument.
     rows = [retime(row, date(2027, 1, 4)) for row in session_rows(close=(16, 0))]
@@ -173,7 +173,7 @@ def test_fixed_weekday_backtest_and_grid_run_without_the_csv(tmp_path, monkeypat
         assert result['metrics']['total_net_pnl'] == '88.00'
 
     with pytest.raises(ValueError, match='Invalid NQ session calendar'):
-        VwapPullbackRiskSizing(parameters(use_eod_flat=True), execution_config=CONFIG, instrument_symbol='NQ')
+        VwapPullbackADX(parameters(use_eod_flat=True), execution_config=CONFIG, instrument_symbol='NQ')
 
 
 def test_fixed_weekday_mode_ignores_holiday_exception_and_keeps_the_configured_cutoff():
@@ -187,7 +187,7 @@ def test_fixed_weekday_mode_ignores_holiday_exception_and_keeps_the_configured_c
     for use_calendar, cutoff, exit_label, net in [(True, '11:55', '12:00', 88),
                                                  (False, '15:45', '15:46', 168)]:
         p = parameters(use_eod_flat=True, use_external_calendar=use_calendar, eod_flat_time=1545)
-        strategy = VwapPullbackRiskSizing(p, execution_config=CONFIG)
+        strategy = VwapPullbackADX(p, execution_config=CONFIG)
         trade, = (event for event in execute(rows, strategy, CONFIG) if isinstance(event, Trade))
         assert trade.exit_deadline_utc.astimezone(CT).strftime('%H:%M') == cutoff
         assert trade.exit_time_utc.astimezone(CT).strftime('%H:%M') == exit_label
@@ -227,7 +227,7 @@ def test_unknown_coverage_rejects(day):
 
 def test_calendar_blocks_a_morning_signal_on_a_full_closure():
  rows=[retime(row,date(2024,3,29)) for row in scenario()]
- events=list(execute(rows,VwapPullbackRiskSizing(parameters(use_eod_flat=True),execution_config=CONFIG),CONFIG))
+ events=list(execute(rows,VwapPullbackADX(parameters(use_eod_flat=True),execution_config=CONFIG),CONFIG))
  assert not [event for event in events if isinstance(event,Trade)]
 
 
@@ -235,7 +235,7 @@ def test_no_future_bar_is_pulled_before_current_decision_and_suffix_does_not_mov
  p=parameters(use_eod_flat=True)
  rows=scenario()
  decisions=[]
- strategy=VwapPullbackRiskSizing(p,execution_config=CONFIG)
+ strategy=VwapPullbackADX(p,execution_config=CONFIG)
  original=strategy.on_bar
  def observed(current,position):
   result=original(current,position);decisions.append((current.bar_number,result));return result
@@ -246,7 +246,7 @@ def test_no_future_bar_is_pulled_before_current_decision_and_suffix_does_not_mov
    yield row
  list(execute(guarded(),strategy,CONFIG))
  first_cutoff=strategy.session_flattening['examples'][0]['order_cutoff']
- shortened=VwapPullbackRiskSizing(p,execution_config=CONFIG)
+ shortened=VwapPullbackADX(p,execution_config=CONFIG)
  list(execute(rows[:123],shortened,CONFIG))
  assert shortened.session_flattening['examples'][0]['order_cutoff']==first_cutoff
  assert shortened.session_flattening['lookahead'] is False
@@ -256,7 +256,7 @@ def test_pending_entry_does_not_jump_into_a_later_session():
  from test_inferred_session_close import session_rows
  rows=session_rows()[:122]
  rows.append(retime(bar(123,17,1),date(2024,1,15)))
- events=list(execute(rows,VwapPullbackRiskSizing(parameters(use_eod_flat=True),execution_config=CONFIG),CONFIG))
+ events=list(execute(rows,VwapPullbackADX(parameters(use_eod_flat=True),execution_config=CONFIG),CONFIG))
  assert not [event for event in events if isinstance(event,Trade)]
 
 
@@ -275,7 +275,7 @@ def test_invalid_file_rejected_instead_of_silent_regular_hours(tmp_path,change):
 
 def test_csv_snapshot_is_immutable_and_calendar_edits_change_strategy_identity(tmp_path,monkeypatch):
  import alphaquest.session_calendar as module
- import alphaquest.strategies.vwap_pullback_risk_sizing as strategy_module
+ import alphaquest.strategies.vwap_pullback_adx as strategy_module
  raw=calendar_path().read_bytes()
  p=tmp_path/'calendar.csv';p.write_bytes(raw)
  snapshot=load_calendar(p)
@@ -290,7 +290,7 @@ def test_csv_snapshot_is_immutable_and_calendar_edits_change_strategy_identity(t
 
 
 def test_report_metadata_stays_bound_to_the_snapshot_used_for_trading(tmp_path, monkeypatch):
-    import alphaquest.strategies.vwap_pullback_risk_sizing as module
+    import alphaquest.strategies.vwap_pullback_adx as module
     raw = calendar_path().read_bytes()
     path = tmp_path / 'calendar.csv'
     path.write_bytes(raw)
@@ -303,7 +303,7 @@ def test_report_metadata_stays_bound_to_the_snapshot_used_for_trading(tmp_path, 
         return snapshot
 
     monkeypatch.setattr(module, 'load_calendar', read_then_replace_file)
-    strategy = VwapPullbackRiskSizing(parameters(use_eod_flat=True), execution_config=CONFIG)
+    strategy = VwapPullbackADX(parameters(use_eod_flat=True), execution_config=CONFIG)
     saved = strategy.session_flattening['calendar']
     assert saved == strategy._calendar.metadata()
     assert saved['sha256'] != load_calendar(path).sha256

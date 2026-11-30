@@ -49,7 +49,7 @@ def review(output, url):
             dataset = next(d for d in client.get("/api/datasets").json() if d["name"] == f"SYNTHETIC VWAP {name} session close")
             page.goto(url + "/#backtests/new")
             page.locator("#backtest-dataset").select_option(dataset["id"])
-            page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+            page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
             declare_in_form(page, split)
             set_parameter(page, "stop_swing_len", "1")
             set_parameter(page, "target_swing_len", "1")

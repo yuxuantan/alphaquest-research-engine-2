@@ -14,7 +14,7 @@ def authority(tmp_path,monkeypatch):
     parent_id,source_id,campaign_id='a'*32,'b'*32,'c'*32
     plan=dict(is_start='2026-01-04',is_end='2026-01-09',oos_start='2026-01-25',oos_end='2026-02-06',source_timezone='UTC')
     metadata=dict(dataset=dict(id='d'*32,sha256='e'*64,source_timezone='UTC'),instrument=dict(symbol='MNQ'),
-        strategy=dict(id='vwap_pullback_risk_sizing',parameters=dict(position_size=1)),research=dict(phase='is',plan=plan))
+        strategy=dict(id='vwap_pullback_adx',parameters=dict(position_size=1)),research=dict(phase='is',plan=plan))
     parent=dict(id=parent_id,status='complete',run_metadata=metadata,execution_settings=dict(commission_per_contract_per_side='0'),
         period_start_utc='2026-01-04T23:01:00Z',period_end_utc='2026-01-09T22:00:00Z')
     source=deepcopy(parent);source.update(id=source_id,period_start_utc='2026-01-25T23:01:00Z',period_end_utc='2026-02-06T22:00:00Z')

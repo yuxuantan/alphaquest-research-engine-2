@@ -10,7 +10,7 @@ source and its guide. [Shared routing function](AQMultiAccountRouting.cs)
 | Overnight Bias ORB | [`overnight_bias_orb.py`](../alphaquest/strategies/overnight_bias_orb.py) | [`OFB_OvernightBiasORB_Signal.cs`](signals/overnight_bias_orb/OFB_OvernightBiasORB_Signal.cs) | [Overnight Bias ORB](../docs/strategies/overnight_bias_orb.md) |
 | Relative Strength | [`relative_strength.py`](../alphaquest/strategies/relative_strength.py) | [`OFB_RelStrength_Signal.cs`](signals/relative_strength/OFB_RelStrength_Signal.cs) | [Relative Strength](../docs/strategies/relative_strength.md) |
 | Twin Continuation | [`twin_continuation.py`](../alphaquest/strategies/twin_continuation.py) | [`OFB_TwinContinuation_Signal.cs`](signals/twin_continuation/OFB_TwinContinuation_Signal.cs) | [Twin Continuation](../docs/strategies/twin_continuation.md) |
-| VWAP Pullback ADX | [`vwap_pullback_risk_sizing.py`](../alphaquest/strategies/vwap_pullback_risk_sizing.py) | [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_risk_sizing/OFB_VwapPullbackADX_Signal.cs) | [VWAP Pullback ADX](../docs/strategies/vwap_pullback_risk_sizing.md) |
+| VWAP Pullback ADX | [`vwap_pullback_adx.py`](../alphaquest/strategies/vwap_pullback_adx.py) | [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs) | [VWAP Pullback ADX](../docs/strategies/vwap_pullback_adx.md) |
 
 For charts that use `Twin_Continuation` or `ORB_VWAP_CONT__NQ_1M_PIVOT_V01`,
 create and compile the corresponding newly named Signal in PowerLanguage .NET
@@ -190,8 +190,8 @@ The repository contains the two maintained implementations of this strategy:
 
 | Platform | Active source |
 | --- | --- |
-| AlphaQuest | [`alphaquest/strategies/vwap_pullback_risk_sizing.py`](../alphaquest/strategies/vwap_pullback_risk_sizing.py) |
-| MultiCharts .NET | [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_risk_sizing/OFB_VwapPullbackADX_Signal.cs) |
+| AlphaQuest | [`alphaquest/strategies/vwap_pullback_adx.py`](../alphaquest/strategies/vwap_pullback_adx.py) |
+| MultiCharts .NET | [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs) |
 | Shared scheduled NQ closures | [`calendars/cme_nq_closures.csv`](../calendars/cme_nq_closures.csv) |
 
 The attached original C# is preserved byte-for-byte in
@@ -236,7 +236,7 @@ refreshes, which remain visible in the per-bar readout.
 To use and validate:
 
 1. Replace the **entire** signal source with
-   [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_risk_sizing/OFB_VwapPullbackADX_Signal.cs)
+   [`OFB_VwapPullbackADX_Signal.cs`](signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs)
    in PowerLanguage .NET Editor and compile. Follow the installation steps below
    for the calendar, Chicago chart time and full-session one-minute bars.
 2. In the chart's **Format Signals**, select the signal, open its Inputs and

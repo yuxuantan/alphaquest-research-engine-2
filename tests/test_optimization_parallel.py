@@ -133,7 +133,7 @@ def test_parallel_vwap_boolean_decimal_types_and_nonzero_trades_match_serial(cli
     writer.writerows(bar.source_fields for bar in scenario())
     response = client.post("/api/datasets", params={"filename": "synthetic_vwap.csv", "name": "SYNTHETIC VWAP parity", "source_timezone": "UTC", "tick_size": "0.25", "point_value": "20"}, content=buffer.getvalue())
     request = optimization_body(response.json()["id"])
-    request["strategy_id"] = "vwap_pullback_risk_sizing"
+    request["strategy_id"] = "vwap_pullback_adx"
     request["parameter_ranges"] = {key: {"start": str(value) if isinstance(value, Decimal) else value, "end": str(value) if isinstance(value, Decimal) else value, "step": "0" if isinstance(value, Decimal) else 0} for key, value in asdict(parameters()).items()}
     request["parameter_ranges"]["trade_longs"] = {"start": True, "end": False, "step": 1}
     request["parameter_ranges"]["mm_risk_pct"] = {"start": "1.1", "end": "1.3", "step": "0.1"}

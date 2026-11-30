@@ -242,7 +242,7 @@ def test_vwap_lookahead_preparation_keeps_actual_equity_aligned(client):
     # Keep calendar flattening enabled and declare its supported instrument.
     dataset = save(client, symbol='NQ')
     body = request_body(dataset)
-    body.update(strategy_id='vwap_pullback_risk_sizing', strategy_parameters=json.loads(json.dumps(asdict(get_strategy('vwap_pullback_risk_sizing').module.Parameters()), default=str)))
+    body.update(strategy_id='vwap_pullback_adx', strategy_parameters=json.loads(json.dumps(asdict(get_strategy('vwap_pullback_adx').module.Parameters()), default=str)))
     response = client.post('/api/backtests', json=body)
     assert response.status_code == 201, response.text
     result = client.get('/api/backtests/' + response.json()['id'] + '/market-benchmark').json()

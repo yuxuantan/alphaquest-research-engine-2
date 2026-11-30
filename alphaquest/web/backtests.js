@@ -203,7 +203,7 @@
       const preset = new URLSearchParams(location.hash.split("?")[1] || "");
       const previousDataset = datasetSelect.value;
       const desiredDataset = preset.get("dataset") || previousDataset;
-      const previousStrategy = preset.get("strategy") || strategySelect.value;
+      const previousStrategy = canonicalStrategyId(preset.get("strategy") || strategySelect.value);
       state.datasets = datasets;
       state.strategies = strategies;
       datasetSelect.replaceChildren(new Option("Choose a saved dataset", ""));

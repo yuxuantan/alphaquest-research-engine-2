@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse
 from .backtest_requests import ExecutionSettings
 from .research import SplitDeclaration,ResearchConflict,dates_for,metadata
 from .strategies.registry import get_strategy
+from .strategy_ids import canonical_strategy_id
 from .datasets import supported_bar_columns
 from .market_benchmark import VERSION as BENCHMARK_VERSION
 
@@ -43,7 +44,7 @@ def status(request:Request,dataset_id:str,strategy_id:str):
 @router.post('/api/backtests/research-plan/preview')
 def preview(body:PreviewRequest,request:Request):
     dataset=source(request,body.dataset_id,body.strategy_id)
-    try:plan=request.app.state.research.resolve(request.app.state.store,dataset,body.strategy_id,body.sample_split)
+    try:plan=request.app.state.research.resolve(request.app.state.store,dataset,canonical_strategy_id(body.strategy_id),body.sample_split)
     except ResearchConflict as exc:raise HTTPException(409,str(exc)) from None
     except ValueError as exc:raise HTTPException(422,str(exc)) from None
     return dict(**request.app.state.research.status(dataset,body.strategy_id),proposed_plan=plan)

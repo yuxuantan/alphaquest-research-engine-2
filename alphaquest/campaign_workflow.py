@@ -24,6 +24,7 @@ from .market_benchmark import file_hash
 from .optimization_cache import digest, engine_identity
 from .research import SplitDeclaration, dates_for, metadata
 from .strategies.registry import get_strategy
+from .strategy_ids import strategy_id_aliases
 
 PHASES = ("mechanic_validation", "is_broad", "is_narrow", "oos")
 PHASE_LABELS = ("Mechanic validation", "IS Broad", "IS Narrow", "OOS")
@@ -157,9 +158,11 @@ class CampaignWorkflowStore:
             return json.loads(db.execute('SELECT payload FROM campaign_workflows WHERE identity=?', (identity,)).fetchone()[0])
 
     def list(self, strategy_id):
+        aliases = strategy_id_aliases(strategy_id)
+        placeholders = ','.join('?' for _ in aliases)
         with self.runs.connect() as db:
             return [self.public(json.loads(row[0]), include_results=False) for row in db.execute(
-                'SELECT payload FROM campaign_workflows WHERE strategy_id=? ORDER BY rowid DESC', (strategy_id,))]
+                f'SELECT payload FROM campaign_workflows WHERE strategy_id IN ({placeholders}) ORDER BY rowid DESC', aliases)]
 
     def reserve(self, workflow_id):
         with self.runs.connect() as db:
@@ -398,14 +401,15 @@ async def create(body: CreateWorkflow, request: Request):
             raise ValueError('Mechanic validation requires a native OHLCV dataset.')
         definition = get_strategy(body.strategy_id)
         description = definition.description()
+        strategy_id = description['id']
         parameters = {p['name']: p['default'] for p in description['parameters']}
         definition.validate_source(definition.parameters(parameters), dataset)
         config = body.execution_settings.execution_config(dataset)
-        plan = request.app.state.research.resolve(request.app.state.store, dataset, body.strategy_id, body.sample_split)
+        plan = request.app.state.research.resolve(request.app.state.store, dataset, strategy_id, body.sample_split)
         from dataclasses import asdict
         snapshot = {key: dataset.get(key) for key in ('id', 'name', 'sha256', 'bytes', 'row_count',
                     'source_timezone', 'instrument_settings', 'symbol', 'start', 'end')}
-        declaration = dict(version=VERSION, strategy_id=body.strategy_id, dataset=snapshot,
+        declaration = dict(version=VERSION, strategy_id=strategy_id, dataset=snapshot,
                            default_parameters=parameters, strategy_source_sha256=description['source_sha256'],
                            engine_identity=engine_identity(), execution_settings=json.loads(json.dumps(asdict(config), default=str)),
                            plan=plan, market_benchmark=body.market_benchmark.model_dump())

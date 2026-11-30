@@ -18,11 +18,11 @@ def save_inadequate_vwap(client, source):
     # The same four bars at noon Chicago contain no opening-range setup.
     # The second strategy therefore has no trades, not an invented edge.
     parameters = {item['name']: item['default'] for item in get_strategy(
-        'vwap_pullback_risk_sizing').description()['parameters']}
+        'vwap_pullback_adx').description()['parameters']}
     parameters.update(use_eod_flat=False, plot_trade_levels=False)
     response = client.post('/api/backtests', json=dict(
         dataset_id=source['run_metadata']['dataset']['id'],
-        strategy_id='vwap_pullback_risk_sizing', strategy_parameters=parameters,
+        strategy_id='vwap_pullback_adx', strategy_parameters=parameters,
         execution_settings=dict(initial_capital='10000', tick_size='.25', point_value='20',
                                 slippage_ticks=0, commission_per_contract_per_side='0')))
     assert response.status_code == 201, response.text
@@ -107,8 +107,8 @@ def test_predeclared_reference_compares_two_outer_blocks_without_claiming_reliab
         by_strategy = {next(c['strategy_id'] for c in record['plan']['candidates'] if c['id'] == row['candidate_id']): row
                        for row in fold['qualification']['candidates']}
         assert by_strategy['consecutive_green_hold']['status'] == 'PASS'
-        assert by_strategy['vwap_pullback_risk_sizing']['status'] == 'INSUFFICIENT_EVIDENCE'
-        assert by_strategy['vwap_pullback_risk_sizing']['metrics']['validation_trades'] == 0
+        assert by_strategy['vwap_pullback_adx']['status'] == 'INSUFFICIENT_EVIDENCE'
+        assert by_strategy['vwap_pullback_adx']['metrics']['validation_trades'] == 0
         assert len(fold['economic_selection']['membership']['configuration_ids']) == 1
         assert float(fold['chronological_replay']['items'][0]['result']['cash_received']) == 1500
         reference = fold['baseline_results'][0]
@@ -136,7 +136,7 @@ def test_predeclared_reference_compares_two_outer_blocks_without_claiming_reliab
     save_evidence(page, portal, record, [source['id'], other['id']], tmp_path,
                   dict(selected_received_cash_per_fold=1500, reference_received_cash_per_fold=0,
                        paired_mean_improvement=1500, observed_outer_blocks=2, required_outer_blocks=5,
-                       no_trade_strategy='vwap_pullback_risk_sizing', production_qualified=False))
+                       no_trade_strategy='vwap_pullback_adx', production_qualified=False))
 
 
 def test_conservative_mean_retains_exact_family_without_scalar_weights(page, portal, tmp_path):

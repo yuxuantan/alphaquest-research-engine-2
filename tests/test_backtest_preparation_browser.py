@@ -45,7 +45,7 @@ def test_real_preparation_then_replay_uses_a_single_percentage_bar(page,portal,t
     portal['saved']['arithmetic_5m']=uploaded.json()
     register(uploaded.json(),split);seed_declarations(portal['app'])
     prepare(page,portal)
-    page.locator('#backtest-strategy').select_option('vwap_pullback_risk_sizing')
+    page.locator('#backtest-strategy').select_option('vwap_pullback_adx')
     requests=post_requests(page)
     bar=page.locator('#backtest-progress-bar');percent=page.locator('#backtest-progress-percent')
     try:

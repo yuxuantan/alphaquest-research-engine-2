@@ -105,7 +105,7 @@ def test_mae_changes_outcome_evidence_never_quantity_and_missing_evidence_reject
     from copy import deepcopy
     from native_replay_fixtures import parameter_values
     c=configured(kind='fixed_contracts',action='exit_at_limit')
-    snap=dict(backtest=dict(run_metadata=dict(strategy=dict(id='vwap_pullback_risk_sizing',parameters=parameter_values()))),
+    snap=dict(backtest=dict(run_metadata=dict(strategy=dict(id='vwap_pullback_adx',parameters=parameter_values()))),
         commission_simulation=dict(per_side='.5',source_instrument='MNQ'))
     monkeypatch.setattr('alphaquest.prop.saved_trade_simulation.causal_plans',lambda *a:({'1':metadata()},dict(method='SYNTHETIC oracle')))
     base=dict(trade_id=1,entry_utc=metadata()['entry_time_utc'],exit_utc='2026-01-05T15:05:00Z',simulation_net_per_nq='500')

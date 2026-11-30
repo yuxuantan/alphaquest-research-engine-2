@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from hashlib import sha256
 
+from ..research import oos_access_history
 from .adapter import canonical, source_record
 from .phase_profiles import verify_phase_source
 
@@ -139,9 +140,7 @@ def check_native_candidates(datasets,runs,search,*,assessment=None,training_cont
         origins=[]
         with runs.connect() as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='oos_attempts'").fetchone():
-                history=db.execute('SELECT id,parent_run_id,run_id,status,created_at FROM oos_attempts WHERE strategy_id=? AND source_sha256=? ORDER BY created_at,id',
-                    (record['run_metadata']['strategy']['id'],record['run_metadata']['dataset']['sha256'])).fetchall()
-                access['attempts']=[dict(zip(('id','parent_run_id','run_id','status','created_at'),item)) for item in history]
+                access['attempts']=oos_access_history(db,record['run_metadata']['strategy']['id'],record['run_metadata']['dataset']['sha256'])
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='optimization_trials'").fetchone():
                 origins=[dict(optimization_id=id,trial=trial) for id,trial in db.execute(
                     "SELECT optimization_id,trial FROM optimization_trials WHERE json_extract(payload,'$.run_id')=? ORDER BY optimization_id,trial",(record['id'],)).fetchall()]

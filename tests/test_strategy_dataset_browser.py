@@ -39,7 +39,7 @@ def test_strategy_then_full_dataset_period_then_matching_is_oos_metrics(client):
     heldout=oos(client,insample);assert heldout.status_code==201,heldout.text
     before={p:sha256(p.read_bytes()).hexdigest() for p in client.app.state.runs.root.glob('*/*') if p.is_file()}
     strategies=client.get('/api/strategies/library').json()['items']
-    assert {s['id'] for s in strategies}>={STRATEGY,'vwap_pullback_risk_sizing'}
+    assert {s['id'] for s in strategies}>={STRATEGY,'vwap_pullback_adx'}
     source=groups(client)[0]
     assert source['dataset']['start_date']=='2026-01-05' and source['dataset']['end_date']=='2026-01-08'
     assert insample['run_metadata']['selection']['to_date']=='2026-01-06' # full range must not be this
@@ -55,12 +55,63 @@ def test_strategy_then_full_dataset_period_then_matching_is_oos_metrics(client):
 
 def test_same_instrument_multiple_strategies_and_sources_do_not_merge(client):
     first=save_nq(client,days=4);second=save_nq(client,days=6)
-    run(client,first);run(client,second);run(client,first,strategy='vwap_pullback_risk_sizing')
+    run(client,first);run(client,second);run(client,first,strategy='vwap_pullback_adx')
     assert len(groups(client))==2
-    alternate=groups(client,'vwap_pullback_risk_sizing');assert len(alternate)==1
+    alternate=groups(client,'vwap_pullback_adx');assert len(alternate)==1
     assert alternate[0]['id'] not in {g['id'] for g in groups(client)}
-    assert table(client,alternate[0]['id'],'vwap_pullback_risk_sizing')['total']==1
+    assert table(client,alternate[0]['id'],'vwap_pullback_adx')['total']==1
     assert client.get('/api/strategies/'+STRATEGY+'/datasets/'+alternate[0]['id']+'/backtests').status_code==404
+
+
+def test_renamed_vwap_reuses_saved_dataset_group_and_study(client):
+    from alphaquest.campaign_dataset_links import identity
+
+    canonical, legacy = 'vwap_pullback_adx', 'vwap_pullback_risk_sizing'
+    dataset = save_nq(client)
+    old = run(client, dataset, strategy=canonical)
+    group = groups(client, canonical)[0]['id']
+    with client.app.state.runs.connect() as db:
+        old['run_metadata']['strategy']['id'] = legacy
+        old['run_metadata']['research']['plan']['strategy_id'] = legacy
+        db.execute('UPDATE runs SET manifest=? WHERE id=?', (json.dumps(old), old['id']))
+        db.execute("UPDATE library_datasets SET strategy_id=?,payload=json_set(payload,'$.strategy_id',?) WHERE id=?",
+                   (legacy, legacy, group))
+        db.execute("UPDATE library_runs SET payload=json_set(payload,'$.strategy_id',?) WHERE run_id=?",
+                   (legacy, old['id']))
+        db.execute("UPDATE research_plans SET strategy_id=?,payload=json_set(payload,'$.strategy_id',?) WHERE strategy_id=?",
+                   (legacy, legacy, canonical))
+        db.execute("INSERT INTO oos_attempts VALUES (?,?,?,?,?,'failed',?,NULL)",
+                   ('old-attempt', legacy, dataset['sha256'], old['id'], 'old-oos', '2026-01-08T00:00:00Z'))
+    declaration = dict(old['run_metadata']['research']['plan'], strategy_id=legacy)
+    saved = client.app.state.campaign_workflows.create(dict(
+        strategy_id=legacy, dataset=dataset, plan=declaration, default_parameters={}))
+    listed = client.get('/api/campaign-workflows', params={'strategy_id': canonical}).json()['items']
+    assert [row['id'] for row in listed] == [saved['id']]
+    preview = client.post('/api/campaign-dataset-links/preview',
+                          json=dict(strategy_id=canonical, source=identity(dataset), workflow_id=saved['id']))
+    assert preview.status_code == 200, preview.text
+
+    status = client.get('/api/backtests/research-plan', params={'strategy_id': canonical, 'dataset_id': dataset['id']}).json()
+    assert status['plan']['strategy_id'] == legacy
+    assert [row['id'] for row in status['attempts']] == ['old-attempt']
+    request = body(dataset)
+    request.update(strategy_id=legacy, strategy_parameters=old['run_metadata']['strategy']['parameters'])
+    study_fields = ('dataset_id', 'strategy_id', 'sample_split', 'execution_settings')
+    study = client.post('/api/campaign-workflows', json={key: request[key] for key in study_fields})
+    assert study.status_code == 201, study.text
+    assert study.json()['declaration']['strategy_id'] == canonical
+    response = client.post('/api/backtests', json=request)
+    assert response.status_code == 201, response.text
+    new = response.json()
+    assert new['run_metadata']['strategy']['id'] == canonical
+    assert new['run_metadata']['research']['plan']['strategy_id'] == canonical
+    assert client.app.state.runs.get(old['id'])['run_metadata']['strategy']['id'] == legacy
+    visible = client.get('/api/strategies/library').json()['items']
+    assert not any(row['id'] == legacy for row in visible)
+    item = next(row for row in visible if row['id'] == canonical)
+    assert item['name'] == 'VWAP Pullback ADX' and item['reports'] == 2
+    assert [(row['id'], row['strategy_id']) for row in groups(client, canonical)] == [(group, canonical)]
+    assert table(client, group, legacy)['total'] == 2
 
 
 def test_source_local_dates_are_saved_after_dataset_deletion_and_index_restart(client):
@@ -141,7 +192,7 @@ def test_deleting_oos_prop_report_preserves_history_and_allows_manual_recalculat
 
 def test_decimal_spelling_is_not_highlighted_as_a_different_parameter_value(client):
     dataset=save_nq(client,days=4)
-    definition=next(s for s in client.get('/api/strategies').json() if s['id']=='vwap_pullback_risk_sizing')
+    definition=next(s for s in client.get('/api/strategies').json() if s['id']=='vwap_pullback_adx')
     for value in ('2','2.0'):
         request=body(dataset);request['strategy_id']=definition['id']
         request['strategy_parameters']={p['name']:p['default'] for p in definition['parameters']}

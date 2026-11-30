@@ -89,7 +89,7 @@ per-tick decision callback. `bar.flow` is an immutable `TradeFlow` containing:
 | `price_volume`, `vwap` | Actual sum(price × volume), and trade-volume VWAP |
 | `largest_record_volume` | Largest recorded component, not an inferred parent order |
 
-The built-in **VWAP pullback risk sizing** campaign has an optional **Use order
+The built-in **VWAP Pullback ADX** campaign has an optional **Use order
 flow** filter, off by default. Its completed signal minute must have the minimum
 record count, sufficiently classified volume, and directional delta >= the
 configured threshold (positive for long, negative for short). Defaults are one

@@ -2842,7 +2842,7 @@ assessments remain expandable/downloadable.
 
 Select one to four configurations that passed mechanics, Broad, Narrow, OOS and
 current-policy campaign Monte Carlo. The native portfolio increment supports
-`vwap_pullback_risk_sizing`, EOD Flat enabled, strategy-local Vol Sizing disabled,
+`vwap_pullback_adx`, EOD Flat enabled, strategy-local Vol Sizing disabled,
 and one common saved NQ/MNQ dataset with matching execution settings. Other
 strategies, mixed datasets and overnight entry windows reject explicitly. NQ
 reference prices can proxy MNQ at $2 per point; this does not establish micro

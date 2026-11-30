@@ -12,6 +12,8 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, model_validator
 from starlette.concurrency import run_in_threadpool
 
+from .strategy_ids import strategy_id_aliases
+
 
 def fingerprint(value):
     return sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
@@ -129,6 +131,7 @@ class CampaignDatasetLinks:
         Preview(strategy_id=strategy_id,source=source,workflow_id=workflow_id,group_id=group_id,
                 include_dependents=include_dependents)
         key=deletion_scope(strategy_id,source,workflow_id,group_id,include_dependents);snapshots=[];blockers=[]
+        aliases = strategy_id_aliases(strategy_id)
         tables={}
         def rows(table):
             if table not in tables:tables[table]=list(db.execute(f'SELECT * FROM {table}'))
@@ -145,13 +148,13 @@ class CampaignDatasetLinks:
         selected=set()
         if workflow_id is not None:
             saved=workflows.get(workflow_id)
-            if not saved or saved['declaration']['strategy_id']!=strategy_id or not matches(saved['declaration']['dataset']):
+            if not saved or saved['declaration']['strategy_id'] not in aliases or not matches(saved['declaration']['dataset']):
                 raise KeyError('Selected campaign dataset workflow not found.')
             selected.add(workflow_id)
         indexed_groups={r[0]:r for r in rows('library_datasets')}
         if group_id is not None:
             group=indexed_groups.get(group_id)
-            if not group or group[1]!=strategy_id or not matches(json.loads(group[2])['dataset']):
+            if not group or group[1] not in aliases or not matches(json.loads(group[2])['dataset']):
                 raise KeyError('Selected saved-results group not found.')
         runs=objects('runs',0,2);jobs=objects('optimizations',0,2)
         run_refs={id:references(record) for id,record in runs.items()}
@@ -171,7 +174,7 @@ class CampaignDatasetLinks:
             for id,r in runs.items():
                 meta=r.get('run_metadata',{});dataset=dict(meta.get('dataset') or {})
                 if meta.get('source',{}).get('kind')=='external_trade_export':dataset['source_kind']='external_trade_export'
-                if id not in indexed and meta.get('strategy',{}).get('id')==strategy_id and matches(dataset):
+                if id not in indexed and meta.get('strategy',{}).get('id') in aliases and matches(dataset):
                     raise ValueError('New saved results appeared. Refresh the deletion preview before proceeding.')
             candidates.update(r[0] for r in rows('library_runs') if r[1]==group_id)
         trials=[(jid,ordinal,json.loads(raw)) for jid,ordinal,raw in rows('optimization_trials')]

@@ -163,9 +163,9 @@ def test_report_rejects_missing_or_mismatched_capture(tmp_path):
 @pytest.mark.parametrize('short',[False,True])
 def test_real_vwap_signal_captures_stop_before_next_open_without_changing_trade(short,tmp_path):
     from test_vwap_pullback import scenario,parameters,CONFIG as vwap_config
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     bars=scenario(short=short)
-    strategy=VwapPullbackRiskSizing(parameters(trade_longs=not short,trade_shorts=short),execution_config=vwap_config)
+    strategy=VwapPullbackADX(parameters(trade_longs=not short,trade_shorts=short),execution_config=vwap_config)
     events=list(execute(bars,strategy,vwap_config,capture_risk=True,capture_decisions=True))
     decisions=only_decisions(events)
     signal,filled,bracket,closed=decisions

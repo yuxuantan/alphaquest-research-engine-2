@@ -18,10 +18,10 @@ or download the sorted CSV. Values advance by step through the end limit; jobs a
 4 workers by default); select 1 for serial execution. See [the optimization guide](docs/optimization.md) for
 examples, API details and reproducible browser evidence.
 
-The Backtests selector also includes **Vwap pullback risk sizing**, a port of
+The Backtests selector also includes **VWAP Pullback ADX**, a port of
 the supplied MultiCharts PowerLanguage strategy, with ORB/VWAP latches, ADX
 gates, pivot/pullback stops, risk sizing, optional shorts, next-bar market
-orders, brackets, and EOD exits. See [the strategy guide](docs/strategies/vwap_pullback_risk_sizing.md)
+orders, brackets, and EOD exits. See [the strategy guide](docs/strategies/vwap_pullback_adx.md)
 for defaults, full-session one-minute data requirements, CLI use, and explicit
 OHLC execution assumptions. The same-close descriptions below apply to the
 original consecutive-green-bars sample; the VWAP strategy uses the execution

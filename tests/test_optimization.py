@@ -192,11 +192,11 @@ def test_invalid_grids_save_nothing(client, spec):
 def vwap_ranges():
     return {name: ParameterRange(start=str(value) if isinstance(value, Decimal) else value,
                                  end=str(value) if isinstance(value, Decimal) else value, step="0" if isinstance(value, Decimal) else 0)
-            for name, value in asdict(get_strategy("vwap_pullback_risk_sizing").module.Parameters()).items()}
+            for name, value in asdict(get_strategy("vwap_pullback_adx").module.Parameters()).items()}
 
 
 def test_decimal_and_boolean_grid_is_exact_and_coupled_validation_precedes_execution():
-    definition = get_strategy("vwap_pullback_risk_sizing")
+    definition = get_strategy("vwap_pullback_adx")
     ranges = vwap_ranges()
     ranges["mm_risk_pct"] = ParameterRange(start="0.10000000000000000000000000001", end="0.30000000000000000000000000003", step="0.10000000000000000000000000001")
     ranges["trade_shorts"] = ParameterRange(start=False, end=True, step=1)
@@ -369,7 +369,7 @@ def test_queued_jobs_run_sequentially(client, monkeypatch):
     (False, False, 1, [False]),
 ])
 def test_boolean_grids_are_categorical_in_both_orders(start_value, end_value, count, expected):
-    definition = get_strategy("vwap_pullback_risk_sizing")
+    definition = get_strategy("vwap_pullback_adx")
     ranges = vwap_ranges()
     ranges["use_adx_elev"] = ParameterRange(start=start_value, end=end_value, step=0 if start_value == end_value else 1)
     axes, total = grid(definition, ranges)
@@ -385,7 +385,7 @@ def test_invalid_boolean_steps_have_boolean_specific_errors(start_value, end_val
     ranges = vwap_ranges()
     ranges["use_adx_elev"] = ParameterRange(start=start_value, end=end_value, step=step)
     with pytest.raises(ValueError, match="use_adx_elev: boolean step"):
-        grid(get_strategy("vwap_pullback_risk_sizing"), ranges)
+        grid(get_strategy("vwap_pullback_adx"), ranges)
 
 
 @pytest.mark.parametrize("start_value,end_value,step,expected", [

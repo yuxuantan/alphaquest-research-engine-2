@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictStr, StrictInt, StrictF
 from typing import Literal
 
 from .backtest_data import DateRange, DatasetReadError
+from .strategy_ids import strategy_id_aliases
 
 class SplitDeclaration(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -46,6 +47,25 @@ def metadata(plan, phase="is", **extra):
     return dict(phase=phase, plan=plan, **extra)
 
 
+def saved_plan(db, strategy_id, source_sha256):
+    aliases = strategy_id_aliases(strategy_id)
+    placeholders = ','.join('?' for _ in aliases)
+    row = db.execute(f'''SELECT payload FROM research_plans WHERE strategy_id IN ({placeholders})
+        AND source_sha256=? ORDER BY (strategy_id=?) DESC LIMIT 1''',
+        (*aliases, source_sha256, aliases[0])).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def oos_access_history(db, strategy_id, source_sha256):
+    aliases = strategy_id_aliases(strategy_id)
+    placeholders = ','.join('?' for _ in aliases)
+    rows = db.execute(f'''SELECT id,parent_run_id,run_id,status,created_at FROM oos_attempts
+        WHERE strategy_id IN ({placeholders}) AND source_sha256=? ORDER BY created_at,id''',
+        (*aliases, source_sha256))
+    names = ('id', 'parent_run_id', 'run_id', 'status', 'created_at')
+    return [dict(zip(names, row)) for row in rows]
+
+
 class ResearchStore:
     def __init__(self, runs, *, recover_interrupted=True):
         self.runs = runs
@@ -69,17 +89,21 @@ class ResearchStore:
                     WHERE status='running'""")
 
     def status(self, dataset, strategy_id):
+        aliases = strategy_id_aliases(strategy_id)
+        placeholders = ','.join('?' for _ in aliases)
+        key = (*aliases, dataset['sha256'])
         with self.runs.connect() as db:
-            row = db.execute('SELECT payload FROM research_plans WHERE strategy_id=? AND source_sha256=?',
-                             (strategy_id, dataset['sha256'])).fetchone()
-            attempts = db.execute('SELECT id,parent_run_id,run_id,status,created_at,error,EXISTS(SELECT 1 FROM runs WHERE runs.id=oos_attempts.run_id) FROM oos_attempts WHERE strategy_id=? AND source_sha256=? ORDER BY created_at,id',
-                                  (strategy_id, dataset['sha256'])).fetchall()
-            legacy=db.execute("""SELECT COUNT(*) FROM runs WHERE json_extract(manifest,'$.run_metadata.dataset.sha256')=?
-                AND json_extract(manifest,'$.run_metadata.strategy.id')=? AND json_extract(manifest,'$.run_metadata.research') IS NULL""",
-                (dataset['sha256'],strategy_id)).fetchone()[0]
+            plan = saved_plan(db, strategy_id, dataset['sha256'])
+            attempts = db.execute(f'''SELECT id,parent_run_id,run_id,status,created_at,error,
+                EXISTS(SELECT 1 FROM runs WHERE runs.id=oos_attempts.run_id) FROM oos_attempts
+                WHERE strategy_id IN ({placeholders}) AND source_sha256=? ORDER BY created_at,id''', key).fetchall()
+            legacy=db.execute(f"""SELECT COUNT(*) FROM runs WHERE json_extract(manifest,'$.run_metadata.dataset.sha256')=?
+                AND json_extract(manifest,'$.run_metadata.strategy.id') IN ({placeholders})
+                AND json_extract(manifest,'$.run_metadata.research') IS NULL""",
+                (dataset['sha256'], *aliases)).fetchone()[0]
         names = ('id','parent_run_id','run_id','status','created_at','error','report_available')
         # Null limits retain compatibility for API readers without enforcing a cap.
-        return dict(plan=json.loads(row[0]) if row else None, budget=None, used=len(attempts),
+        return dict(plan=plan, budget=None, used=len(attempts),
                     remaining=None, exhausted=False,
                     attempts=[dict(zip(names,a)) for a in attempts],legacy_reports=legacy)
 
@@ -153,7 +177,10 @@ class ResearchStore:
             saved=json.loads(stored[0]).get('run_metadata',{}).get('research',{}) if stored else {}
             if saved.get('phase')!='is' or saved.get('plan')!=plan:
                 raise ResearchConflict('Select a completed IS report with its saved declaration before running OOS.')
-            used=db.execute('SELECT COUNT(*) FROM oos_attempts WHERE strategy_id=? AND source_sha256=?',pair).fetchone()[0]
+            aliases = strategy_id_aliases(pair[0])
+            placeholders = ','.join('?' for _ in aliases)
+            used=db.execute(f'SELECT COUNT(*) FROM oos_attempts WHERE strategy_id IN ({placeholders}) AND source_sha256=?',
+                            (*aliases, pair[1])).fetchone()[0]
             run_id=uuid4().hex
             db.execute("INSERT INTO oos_attempts VALUES (?,?,?,?,?,'running',?,NULL)",
                        (attempt_id,*pair,parent_run_id,run_id,datetime.now(timezone.utc).isoformat()))

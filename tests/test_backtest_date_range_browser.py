@@ -24,7 +24,7 @@ def test_select_run_and_reopen_one_day_in_source_timezone(page, portal):
     page.locator("#backtest-dataset").select_option(saved["id"])
     expect(page.locator("#backtest-date-range-help")).to_contain_text("inclusive in Asia/Singapore")
     # The dates remain while switching strategies and portal screens.
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     page.locator("#backtest-strategy").select_option("consecutive_green_hold")
     declare_in_form(page,dict(mode="dates",is_start="2026-01-05",is_end="2026-01-05",oos_start="2026-01-06",oos_end="2026-01-06"))
     expect(page.locator("#start-backtest")).to_be_enabled()

@@ -16,7 +16,7 @@ from alphaquest.prop.phase_profiles import (FundedProfile, EvaluationProfile, Si
 from alphaquest.prop.evaluation_optimization import SequentialRetry
 from alphaquest.prop.phase_search import PhaseCalendar
 from alphaquest.session_calendar import CT, load_calendar, session_date
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
 from alphaquest.strategy import ExecutionConfig
 
 D = Decimal
@@ -84,7 +84,7 @@ def chosen(catalogue, target, indices, *, phase='funded'):
 
 def run(catalogue, plan, control, target, *, capture=True, config=CONFIG):
     return run_path(catalogue, plan, control,
-        lambda: VwapPullbackRiskSizing(parameters(), execution_config=config, instrument_symbol='MNQ'),
+        lambda: VwapPullbackADX(parameters(), execution_config=config, instrument_symbol='MNQ'),
         config, target, capture=capture)
 
 

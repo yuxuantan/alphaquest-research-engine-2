@@ -12,7 +12,7 @@ from ..execution import ExecutionError
 from ..session_calendar import CalendarError, resolve_calendar
 from ..strategy import BracketIntent, CloseIntent, EntryIntent
 from ..strategy_sizing import SizingSupport
-from .vwap_pullback_risk_sizing import boolean, integer
+from .vwap_pullback_adx import boolean, integer
 
 
 STRATEGY_ID = "relative_strength"

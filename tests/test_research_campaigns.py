@@ -291,7 +291,7 @@ def make_jobs(client):
     dataset=result.json()['id']
     vwap_params=json.loads(json.dumps(asdict(parameters(day_reset_time=700)),default=json_value))
     execution=dict(initial_capital='10000',tick_size='.25',point_value='20',slippage_ticks=0,commission_per_contract_per_side='0')
-    cases=[('vwap_pullback_risk_sizing',vwap_params),
+    cases=[('vwap_pullback_adx',vwap_params),
            ('consecutive_green_hold',dict(green_bar_count=1,hold_minutes=1,contracts=1))]
     trials=[];jobs=[]
     for strategy,params in cases:
@@ -321,7 +321,7 @@ def test_campaign_multiple_strategies_jobs_complete_grid_and_determinism(tmp_pat
         assert len(saved['manifest']['optimization_grids']) == 2
         run(client,id)
         results = client.get(f'/api/research-campaigns/{id}/exports/results.json').json()
-        assert {r['manifest']['strategy']['id'] for r in results['candidates']} == {'consecutive_green_hold','vwap_pullback_risk_sizing'}
+        assert {r['manifest']['strategy']['id'] for r in results['candidates']} == {'consecutive_green_hold','vwap_pullback_adx'}
         assert {o['optimization_id'] for r in results['candidates'] for o in r['origin_trials']} == set(jobs)
         assert {r['manifest']['configuration']['micros'] for r in results['candidates']} == {1,3}
         # Stable expansion and calculation reuse when the submitted job order changes.

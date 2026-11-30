@@ -17,7 +17,7 @@ from decimal import Decimal
 from ..decimal_math import subtract
 from .native_draws import NativePathPreparation,verify_catalogue,_parameters
 from ..strategy import EntryIntent,CloseIntent,BracketIntent,Bar
-from ..strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from ..strategies.vwap_pullback_adx import VwapPullbackADX
 from .native_control import executable_floor_reference
 
 VERSION='native-causal-event-index-v2'
@@ -87,7 +87,7 @@ class NativeEventPreparation:
             self.legacy=NativePathPreparation(catalogue,strategy_factory,config,checkpoint=checkpoint)
             report('causal_features',total)
             return
-        if type(strategy) is not VwapPullbackRiskSizing or strategy.config!=config or _parameters(strategy.parameters)!=catalogue.parameters_json:
+        if type(strategy) is not VwapPullbackADX or strategy.config!=config or _parameters(strategy.parameters)!=catalogue.parameters_json:
             raise ValueError('Prepared native strategy or source identity differs.')
         capability(strategy.parameters);self.offers={};self.cutoffs={};self.session_endpoints={};self.calendar_sha256=strategy._calendar.sha256;self.symbol=strategy.instrument_symbol
         self.sessions={s.first_bar:s for s in catalogue.sessions}
@@ -651,7 +651,7 @@ def prepared_forecast_outputs(catalogue,contexts,strategy_factory,config,profile
 from functools import lru_cache
 @lru_cache(maxsize=16)
 def _guard_template(parameters,config,symbol,calendar_sha256):
-    instance=VwapPullbackRiskSizing(parameters,execution_config=config,instrument_symbol=symbol)
+    instance=VwapPullbackADX(parameters,execution_config=config,instrument_symbol=symbol)
     if instance._calendar.sha256!=calendar_sha256:raise ValueError('Prepared native source calendar changed.')
     return instance
 

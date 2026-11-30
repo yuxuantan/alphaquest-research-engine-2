@@ -67,12 +67,22 @@ def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     playwright.expect(detail.locator('h2')).to_have_text('Twin Continuation')
     page.go_back()
     playwright.expect(detail.locator('h2')).to_have_text('VWAP Pullback ADX')
+    playwright.expect(overview.get_by_role('heading', name='How it trades')).to_be_visible()
+    playwright.expect(overview).to_contain_text('Wait for the VWAP reclaim')
+    playwright.expect(overview).to_contain_text('the stop is 20 points away and the target is 25 points away')
+    assert overview.bounding_box()['y'] < notes.bounding_box()['y'] < detail.locator('.workflow-datasets').bounding_box()['y']
     detail.locator('.campaign-strategy-notes > summary').click()
     detail.get_by_text('Source code', exact=True).click()
     playwright.expect(detail.locator('.workflow-source code')).to_have_text([
-        'alphaquest/strategies/vwap_pullback_risk_sizing.py',
-        'multicharts/signals/vwap_pullback_risk_sizing/OFB_VwapPullbackADX_Signal.cs',
+        'alphaquest/strategies/vwap_pullback_adx.py',
+        'multicharts/signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs',
     ])
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.goto(portal['url']+'/#campaigns/vwap_pullback_risk_sizing')
+    playwright.expect(detail.locator('h2')).to_have_text('VWAP Pullback ADX')
+    playwright.expect(overview.get_by_role('heading', name='How it trades')).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.set_viewport_size(desktop_viewport)
     page.goto(portal['url']+'/#campaigns/missing')
     playwright.expect(detail).to_contain_text('Strategy not found')
     page.goto(portal['url']+'/#research')

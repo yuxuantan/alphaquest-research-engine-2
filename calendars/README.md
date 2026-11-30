@@ -9,7 +9,7 @@ not strategy order cutoffs, cash-equity hours, settlement times or broker
 margin deadlines. The strategy's configurable close buffer (default five
 minutes) is deliberately not stored.
 
-The [AQ Python strategy](../docs/strategies/vwap_pullback_risk_sizing.md) now
+The [AQ Python strategy](../docs/strategies/vwap_pullback_adx.md) now
 loads this file once per run when EOD flattening is enabled. Its scheduled
 cutoffs replace the earlier last-observed-bar inference. Existing saved reports
 retain their original calculations and execution-model labels. The matching

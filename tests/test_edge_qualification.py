@@ -250,12 +250,12 @@ def test_sizing_variants_do_not_create_signal_parameter_neighbors():
 
 
 def vwap_candidate(id, **changes):
-    definition = get_strategy('vwap_pullback_risk_sizing')
+    definition = get_strategy('vwap_pullback_adx')
     parameters = {p['name']: p['default'] for p in definition.description()['parameters']}
     parameters.update(changes)
     definition.parameters(parameters)  # These are valid native configurations.
-    complexity = describe_complexity('vwap_pullback_risk_sizing', parameters)
-    return dict(id=str(id), strategy_id='vwap_pullback_risk_sizing', parameters=parameters,
+    complexity = describe_complexity('vwap_pullback_adx', parameters)
+    return dict(id=str(id), strategy_id='vwap_pullback_adx', parameters=parameters,
         numeric_parameters=[p['name'] for p in definition.description()['parameters'] if p['type'] in ('int', 'Decimal')],
         non_signal_parameters=complexity['sizing_parameters'] + complexity['diagnostic_parameters'], complexity=complexity)
 

@@ -121,7 +121,7 @@ def native_vwap_product_inputs():
             stamp=bar.timestamp_utc+timedelta(days=offset)
             writer.writerow([stamp.strftime('%m/%d/%Y'),stamp.strftime('%H:%M'),
                 *[str(getattr(bar,key)) for key in ('open','high','low','close','volume','up_vol','down_vol')]])
-    body=dict(strategy_id='vwap_pullback_risk_sizing',
+    body=dict(strategy_id='vwap_pullback_adx',
         strategy_parameters=json.loads(json.dumps(asdict(parameters(day_reset_time=700)),default=json_value)),
         execution_settings=dict(initial_capital='10000',tick_size='0.25',point_value='20',slippage_ticks=1,commission_per_contract_per_side='1'),
         sample_split=dict(mode='dates',is_start='2026-01-05',is_end='2026-01-07',oos_start='2026-01-08',oos_end='2026-01-08'),

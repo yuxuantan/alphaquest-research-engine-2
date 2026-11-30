@@ -230,12 +230,12 @@ def test_short_daily_floor_has_actual_adverse_fill():
 ])
 def test_complete_actual_mnq_vwap_session_reruns_with_independent_decision_arithmetic(gap,percentage,quantities,nets):
     from native_replay_fixtures import bars as actual_bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     bars=actual_bars(gap=gap)
     policy=(dict(kind='percentage_risk',risk_percent='.2',reference='current_account_balance') if percentage else
             dict(kind='fixed_dollar_risk',risk_dollars='100'))
     control=owner(bars,policy)
-    strategy=VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+    strategy=VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
     events=controlled(bars,strategy,control);trades=[v for v in events if type(v) is Trade]
     result=control.finish_replay()
     assert [t.contracts for t in trades]==quantities
@@ -249,12 +249,12 @@ def test_complete_actual_mnq_vwap_session_reruns_with_independent_decision_arith
 
 def test_actual_vwap_skipped_first_signal_preserves_later_accepted_opportunity():
     from native_replay_fixtures import bars as actual_bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     bars=actual_bars(days=1,skip_retry=True)
-    original=VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+    original=VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
     old=[v for v in execute(bars,original,CONFIG) if type(v) is Trade]
     assert len(old)==1 and old[0].entry_time_utc.minute==2 and old[0].net_pnl==-10
-    strategy=VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+    strategy=VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
     control=owner(bars,dict(kind='fixed_dollar_risk',risk_dollars='1'))
     trade,=[v for v in controlled(bars,strategy,control) if type(v) is Trade]
     result=control.finish_replay()
@@ -267,8 +267,8 @@ def test_actual_vwap_skipped_first_signal_preserves_later_accepted_opportunity()
 
 def test_default_control_none_preserves_exact_original_trade_equity_risk_decisions():
     from native_replay_fixtures import bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
-    def strategy():return VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
+    def strategy():return VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
     ordinary=list(execute(bars(days=1),strategy(),CONFIG,capture_risk=True,capture_decisions=True))
     explicit=list(execute(bars(days=1),strategy(),CONFIG,capture_risk=True,capture_decisions=True,account_control=None))
     assert [asdict(event) for event in ordinary]==[asdict(event) for event in explicit]

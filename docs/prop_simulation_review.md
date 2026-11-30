@@ -1785,7 +1785,7 @@ log are `portal-server.pid`, `restart.json` and `portal-server.log` in the evide
 directory. The temporary port-8001 verification server has stopped.
 
 To reproduce in the active portal, open `http://127.0.0.1:8000/#strategies`, select
-VWAP Pullback Risk Sizing, and select NQ with full dates **2017-05-21 through
+VWAP Pullback ADX, and select NQ with full dates **2017-05-21 through
 2026-07-07**. In the parameter table, open run
 `404e70186bde41df90f2c4a4912a8013`; its paired IS/OOS net P&L must be **211.42 CU**
 and **62,316.18 CU**. Back to Strategies returns to this dataset table. For a
@@ -5341,7 +5341,7 @@ and **13 ZIP member checks**, importing no production calculator or sampler.
 The second library, `test_two_strategies_two_saved_0/`, creates ordinary saved
 optimization jobs **`70d9e21576814d2ab2d263699808768c`** and
 **`babb57ba8bcc4182963def7a5d2d6f8f`** for
-`vwap_pullback_risk_sizing` and `consecutive_green_hold` on one synthetic dataset.
+VWAP Pullback ADX (under its former ID) and `consecutive_green_hold` on one synthetic dataset.
 Their saved trials are `46f27729a4db45f78e70e2bf710be881` and
 `abe7307b9d634f16af8f3a24486284bb`.
 Analysis **`4963765a6f8242db92410f10becc04a4`** retains all four requested
@@ -8730,7 +8730,7 @@ gates do not replace the pending complete repository suite.
 ## Two-strategy complete research and market-series properties — 2026-11-08
 
 The complete normal-product scenario uses two genuine registered strategies,
-`consecutive_green_hold` and `vwap_pullback_risk_sizing`, with two signal settings
+`consecutive_green_hold` and VWAP Pullback ADX (under its former ID), with two signal settings
 each. The clearly labeled synthetic source has 20 weekdays × 16 sparse observed
 bars, zero costs, one source MNQ, tick 0.25 and point value $2. It is not complete
 minute or tick evidence. Ordinary grids save 14 IS trades per configuration.

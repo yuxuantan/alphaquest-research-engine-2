@@ -29,7 +29,7 @@ def save_complete_native_split(client):
     assert response.status_code==201,response.text
     values=parameter_values();dataset=response.json()
     response=client.post('/api/optimizations',json=dict(dataset_id=dataset['id'],method='exhaustive',workers=1,
-        automatic_prop=False,strategy_id='vwap_pullback_risk_sizing',
+        automatic_prop=False,strategy_id='vwap_pullback_adx',
         parameter_ranges={k:dict(start=v,end=v,step='0' if isinstance(v,str) else 0) for k,v in values.items()},
         execution_settings=dict(initial_capital='10000',slippage_ticks=0,commission_per_contract_per_side='0'),
         sample_split=dict(mode='dates',is_start='2026-01-04',is_end='2026-01-09',oos_start='2026-01-25',oos_end='2026-02-06')))

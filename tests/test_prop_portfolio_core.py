@@ -29,7 +29,7 @@ def context(*,days=3,payout=False,strategies=1,profile='apex-50k-eod',kind='perc
     sizing=SizingConfiguration(policy,'50000',dict(tick_size='.25',point_value='2',commission_per_contract_per_side='0'))
     common=dict(profile_id=profile,rule_version=rule_version(profile),daily_loss_limit=True)
     return dict(first=str(first),last=str(last),bars=books,sessions=sessions,
-        strategies=[dict(strategy_id='vwap_pullback_risk_sizing',parameters=parameter_values(),symbol='MNQ') for _ in range(strategies)],
+        strategies=[dict(strategy_id='vwap_pullback_adx',parameters=parameter_values(),symbol='MNQ') for _ in range(strategies)],
         execution=ExecutionConfig(initial_capital=Decimal(10000),tick_size=Decimal('.25'),point_value=Decimal(2),slippage_ticks=0,commission_per_contract_per_side=Decimal(0)),monthly_cap='500',receipt_delay=2,
         evaluation_sizing=sizing,funded_sizing=sizing,evaluation_profile=EvaluationProfile(**common,evaluation_price='49',activation_fee='129' if profile=='apex-50k-eod' else '0'),
         funded_profile=FundedProfile(**common),calendar=PhaseCalendar((str(first),),str(last+timedelta(days=2)),()),

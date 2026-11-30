@@ -16,6 +16,7 @@ from .datasets import DatasetStore, InvalidDataset
 from .reporting import json_value
 from .strategies import consecutive_green_hold as sample
 from .strategies.registry import get_strategy, STRATEGIES
+from .strategy_ids import canonical_strategy_id
 
 
 def _decimal_argument(value: str) -> Decimal:
@@ -46,7 +47,7 @@ def run_saved_dataset(store: DatasetStore, dataset_id: str, output_directory: Pa
     runs=RunStore(store.path.parent)
     research=ResearchStore(runs,recover_interrupted=False)
     declaration=SplitDeclaration.model_validate(sample_split)
-    plan=research.resolve(store,dataset,strategy_id,declaration)
+    plan=research.resolve(store,dataset,canonical_strategy_id(strategy_id),declaration)
     research.claim(plan)
     date_range=dates_for(plan)
     analyses=AnalysisStore(store.path.parent,recover_interrupted=False)
@@ -85,7 +86,7 @@ def main():
     parser.add_argument("--hold-minutes", type=int, default=20)
     parser.add_argument("--contracts", type=int, default=1)
     parser.add_argument('--benchmark-contracts', type=int, default=1, help='Fixed long holding comparison quantity, frozen before replay (default 1).')
-    parser.add_argument("--strategy-id", choices=STRATEGIES, default=sample.STRATEGY_ID)
+    parser.add_argument("--strategy-id", type=canonical_strategy_id, choices=STRATEGIES, default=sample.STRATEGY_ID)
     parser.add_argument("--strategy-parameters", help="JSON object with all strategy parameters; decimals as strings")
     for name in ("initial-capital", "commission-per-contract-per-side"):
         parser.add_argument(f"--{name}", required=True, type=_decimal_argument)

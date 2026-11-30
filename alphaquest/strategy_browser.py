@@ -4,10 +4,12 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 import sqlite3
+from collections import Counter
 from threading import Lock
 from zoneinfo import ZoneInfo
 
 from .strategies.registry import list_strategies
+from .strategy_ids import VWAP_ADX, canonical_strategy_id, strategy_id_aliases
 
 METRICS=('total_net_pnl','max_drawdown_amount','trades_taken','win_rate_pct')
 
@@ -68,7 +70,11 @@ class StrategyBrowser:
                     by_content={(d['sha256'],d['source_timezone']):d for d in sources.values()}
                 indexed=[];grouped={}
                 for id,raw,batch in missing:
-                    record=json.loads(raw);meta=record['run_metadata'];saved=meta['dataset'];strategy=meta['strategy']['id']
+                    record=json.loads(raw);meta=record['run_metadata'];saved=meta['dataset']
+                    aliases = strategy_id_aliases(meta['strategy']['id'])
+                    strategy = aliases[0]
+                    # Keep existing dataset-group URLs stable across strategy renames.
+                    group_strategy = aliases[-1]
                     external=meta.get('source',{}).get('kind')=='external_trade_export'
                     live=None if external else sources.get(saved['id']) or by_content.get((saved['sha256'],saved['source_timezone']))
                     if live and (live['sha256'],live['source_timezone'])!=(saved['sha256'],saved['source_timezone']):live=None
@@ -82,8 +88,8 @@ class StrategyBrowser:
                     instrument=meta.get('instrument',{}).get('symbol')
                     if instrument is None:instrument=(saved if external else live or {}).get('symbol','')
                     instrument=(instrument or '').strip().upper()
-                    group=digest([strategy,saved['sha256'],saved['source_timezone'],instrument])
-                    if external:group=digest(['external_trade_export',strategy,saved.get('sha256') or meta['source']['raw_sha256'],saved['source_timezone'],instrument,saved.get('currency'),saved.get('tick_size'),saved.get('point_value'),saved.get('contract'),saved.get('adjustment'),record['period_start_utc'],record['period_end_utc']])
+                    group=digest([group_strategy,saved['sha256'],saved['source_timezone'],instrument])
+                    if external:group=digest(['external_trade_export',group_strategy,saved.get('sha256') or meta['source']['raw_sha256'],saved['source_timezone'],instrument,saved.get('currency'),saved.get('tick_size'),saved.get('point_value'),saved.get('contract'),saved.get('adjustment'),record['period_start_utc'],record['period_end_utc']])
                     group_data=dict(id=group,strategy_id=strategy,instrument=instrument or 'Unspecified',dataset=snapshot)
                     if external:group_data.update(source_kind='external_trade_export',currency=saved.get('currency'),native_replay=False)
                     research=meta.get('research',{});phase=research.get('phase','legacy')
@@ -122,26 +128,34 @@ class StrategyBrowser:
         self.sync()
         registered={s['id']:s for s in list_strategies()}
         with self.runs.connect() as db:
-            stats={id:(groups,count) for id,groups,count in db.execute('''SELECT d.strategy_id,COUNT(DISTINCT d.id),COUNT(*)
-                FROM library_datasets d JOIN library_runs r ON r.group_id=d.id GROUP BY d.strategy_id''')}
-            external=dict(db.execute("SELECT d.strategy_id,COUNT(*) FROM library_datasets d JOIN library_runs r ON r.group_id=d.id WHERE json_extract(r.payload,'$.source_kind')='external_trade_export' GROUP BY d.strategy_id"))
-        return dict(items=[dict(id=id,name=id.replace('_',' ').title(),registered=id in registered,
-                                datasets=stats.get(id,(0,0))[0],reports=stats.get(id,(0,0))[1],external_reports=external.get(id,0))
-                           for id in sorted(registered.keys()|stats.keys())])
+            rows=db.execute('''SELECT d.strategy_id,COUNT(DISTINCT d.id),COUNT(*),
+                COUNT(CASE WHEN json_extract(r.payload,'$.source_kind')='external_trade_export' THEN 1 END)
+                FROM library_datasets d JOIN library_runs r ON r.group_id=d.id GROUP BY d.strategy_id''').fetchall()
+        groups, reports, external = Counter(), Counter(), Counter()
+        for id, group_count, report_count, external_count in rows:
+            id = canonical_strategy_id(id)
+            groups[id] += group_count
+            reports[id] += report_count
+            external[id] += external_count
+        return dict(items=[dict(id=id,name='VWAP Pullback ADX' if id==VWAP_ADX else id.replace('_',' ').title(),registered=id in registered,
+                                datasets=groups[id],reports=reports[id],external_reports=external[id])
+                           for id in sorted(registered.keys()|groups.keys())])
 
     def dataset_groups(self,strategy,offset,limit):
-        self.sync()
+        aliases = strategy_id_aliases(strategy)
+        strategy = aliases[0]
+        placeholders = ','.join('?' for _ in aliases)
         if strategy not in {s['id'] for s in self.strategies()['items']}:return None
         with self.runs.connect() as db:
-            total=db.execute('SELECT COUNT(DISTINCT d.id) FROM library_datasets d JOIN library_runs r ON r.group_id=d.id WHERE d.strategy_id=?',(strategy,)).fetchone()[0]
-            rows=db.execute('''SELECT d.payload,COUNT(*),SUM(r.phase='is'),SUM(r.phase='oos')
-                FROM library_datasets d JOIN library_runs r ON r.group_id=d.id WHERE d.strategy_id=?
+            total=db.execute(f'SELECT COUNT(DISTINCT d.id) FROM library_datasets d JOIN library_runs r ON r.group_id=d.id WHERE d.strategy_id IN ({placeholders})',aliases).fetchone()[0]
+            rows=db.execute(f'''SELECT d.payload,COUNT(*),SUM(r.phase='is'),SUM(r.phase='oos')
+                FROM library_datasets d JOIN library_runs r ON r.group_id=d.id WHERE d.strategy_id IN ({placeholders})
                 GROUP BY d.id ORDER BY json_extract(d.payload,'$.instrument') COLLATE NOCASE,
-                json_extract(d.payload,'$.dataset.start_date'),d.id LIMIT ? OFFSET ?''',(strategy,limit,offset)).fetchall()
+                json_extract(d.payload,'$.dataset.start_date'),d.id LIMIT ? OFFSET ?''',(*aliases,limit,offset)).fetchall()
         available={(d['sha256'],d['source_timezone']):d['id'] for d in self.datasets.list()}
         items=[]
         for raw,count,insample,oos in rows:
-            item=json.loads(raw);source=item['dataset'];item.update(reports=count,is_reports=insample,oos_reports=oos,
+            item=json.loads(raw);source=item['dataset'];item.update(strategy_id=strategy,reports=count,is_reports=insample,oos_reports=oos,
                 available_dataset_id=None if item.get('source_kind')=='external_trade_export' else available.get((source['sha256'],source['source_timezone'])))
             items.append(item)
         return dict(strategy_id=strategy,items=items,total=total,offset=offset,limit=limit)
@@ -149,14 +163,17 @@ class StrategyBrowser:
     @staticmethod
     def public(row):
         payload=json.loads(row['payload']);payload['historical_net']=json.loads(row['historical_net']) if row['historical_net'] is not None else None
+        payload['strategy_id']=canonical_strategy_id(payload['strategy_id'])
         payload['prop_id']=row['prop_id'];payload['prop_status']=row['prop_status']
         return payload
 
     def reports(self,strategy,group,offset,limit,sort,direction):
         self.sync()
+        aliases = strategy_id_aliases(strategy)
+        placeholders = ','.join('?' for _ in aliases)
         with self.runs.connect() as db:
             db.row_factory=sqlite3.Row
-            found=db.execute('SELECT payload FROM library_datasets WHERE id=? AND strategy_id=?',(group,strategy)).fetchone()
+            found=db.execute(f'SELECT payload FROM library_datasets WHERE id=? AND strategy_id IN ({placeholders})',(group,*aliases)).fetchone()
             if not found:return None
             total_runs=db.execute('SELECT COUNT(*) FROM library_runs WHERE group_id=?',(group,)).fetchone()[0]
             if not total_runs:return None
@@ -199,5 +216,7 @@ class StrategyBrowser:
                                   legacy=parent if row['phase']=='legacy' else None,
                                   unclassified=parent if row['phase'] not in ('is','oos','legacy') else None,
                                   source_kind=parent.get('source_kind','native_backtest')))
-        return dict(group=json.loads(found[0]),items=items,total=total,offset=offset,limit=limit,
+        group_data=json.loads(found[0])
+        group_data['strategy_id']=aliases[0]
+        return dict(group=group_data,items=items,total=total,offset=offset,limit=limit,
                     parameter_columns=parameters,varying_parameters=varying,sort=sort,direction=direction)

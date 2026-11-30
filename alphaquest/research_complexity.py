@@ -5,16 +5,19 @@ quantity knobs must not manufacture a stable signal-parameter neighborhood.
 """
 from decimal import Decimal
 
+from .strategy_ids import canonical_strategy_id
+
 
 ROLES = {
     'consecutive_green_hold': dict(sizing=['contracts'], diagnostic=[]),
-    'vwap_pullback_risk_sizing': dict(
+    'vwap_pullback_adx': dict(
         sizing=['use_vol_sizing', 'position_size', 'mm_capital_usd', 'mm_risk_pct', 'max_contracts'],
         diagnostic=['plot_trade_levels']),
 }
 
 
 def describe_complexity(strategy_id, parameters):
+    strategy_id = canonical_strategy_id(strategy_id)
     roles = ROLES.get(strategy_id)
     if roles is None:
         return dict(status='unreviewed', signal_parameters=sorted(parameters),
@@ -22,7 +25,7 @@ def describe_complexity(strategy_id, parameters):
                     definition='No reviewed parameter-role classification for this strategy.')
     excluded = set(roles['sizing']) | set(roles['diagnostic'])
     active, inactive = [], []
-    if strategy_id == 'vwap_pullback_risk_sizing':
+    if strategy_id == 'vwap_pullback_adx':
         active = [name for name in ('use_adx_elev', 'use_adx_decay') if parameters[name]]
         active += [name for name in ('min_rr', 'max_stop_points') if Decimal(str(parameters[name])) > 0]
         if not parameters['use_adx_elev']:

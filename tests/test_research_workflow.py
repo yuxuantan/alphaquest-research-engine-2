@@ -154,7 +154,7 @@ def test_unlimited_manual_oos_history_concurrency_deletion_and_restart(client,tm
     request=body(dataset);request['strategy_parameters']['contracts']=2
     another=client.post('/api/backtests',json=request);assert another.status_code==201
     assert oos(client,another.json()).status_code==201
-    assert status(client,dataset,'vwap_pullback_risk_sizing')['used']==0
+    assert status(client,dataset,'vwap_pullback_adx')['used']==0
     assert client.delete('/api/datasets/'+dataset['id']).status_code==204
     restored=save(client);assert restored['sha256']==dataset['sha256']
     assert status(client,restored)['used']==7

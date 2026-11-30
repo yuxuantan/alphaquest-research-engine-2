@@ -5,7 +5,7 @@ from decimal import localcontext
 from types import SimpleNamespace
 
 from ..strategy_features import Feature
-from .vwap_pullback_risk_sizing import _ADX, VwapPullbackRiskSizing
+from .vwap_pullback_adx import _ADX, VwapPullbackADX
 
 
 def adx(bars, parameters):
@@ -25,7 +25,7 @@ def pivots(bars, parameters, name):
     for bar in bars:
         state._history.append(bar)
         state.current_bar = bar.bar_number - parameters.max_bars_back
-        yield VwapPullbackRiskSizing._pivots(state, getattr(parameters, name))
+        yield VwapPullbackADX._pivots(state, getattr(parameters, name))
 
 
 def stop_pivots(bars, parameters):

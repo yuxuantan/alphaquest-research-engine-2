@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass
 from datetime import date
 from hashlib import sha256
+from ..research import oos_access_history
 from .adapter import canonical, source_record
 from .phase_profiles import prepare_phase_source
 
@@ -337,9 +338,8 @@ def check_candidates(runs, search, assessment=None, *, training_context=None, da
                         (record['id'],)).fetchall()]
                 exists = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='oos_attempts'").fetchone()
                 if exists and not external:
-                    history = db.execute('SELECT id,parent_run_id,run_id,status,created_at FROM oos_attempts WHERE strategy_id=? AND source_sha256=? ORDER BY created_at,id',
-                        (metadata['strategy']['id'], metadata['dataset']['sha256'])).fetchall()
-                    access = dict(status='recorded', attempts=[dict(zip(('id','parent_run_id','run_id','status','created_at'), r)) for r in history],
+                    history = oos_access_history(db, metadata['strategy']['id'], metadata['dataset']['sha256'])
+                    access = dict(status='recorded', attempts=history,
                         interpretation='Access history only; no OOS prices, metrics or outcomes enter selection. No untouched-OOS claim.')
         rows.append(dict(candidate_id=key, manifest=manifest, status='compatible', prior_access=access, origin_trials=origins,
             **(dict(frozen_candidate_id=selected['frozen_candidate_id']) if assessment else {})))

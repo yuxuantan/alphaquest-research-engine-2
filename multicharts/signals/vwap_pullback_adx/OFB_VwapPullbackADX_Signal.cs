@@ -1,5 +1,5 @@
-// AlphaQuest counterpart: ../../../alphaquest/strategies/vwap_pullback_risk_sizing.py
-// Strategy guide: ../../../docs/strategies/vwap_pullback_risk_sizing.md
+// AlphaQuest counterpart: ../../../alphaquest/strategies/vwap_pullback_adx.py
+// Strategy guide: ../../../docs/strategies/vwap_pullback_adx.md
 using System;
 using System.Collections.Generic;
 using System.Globalization;

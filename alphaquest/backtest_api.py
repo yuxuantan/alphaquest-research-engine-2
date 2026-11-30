@@ -25,6 +25,7 @@ from .session_calendar import CalendarError
 from .reporting import ReportError, generate_report, json_value
 from .report_chart import equity_preview
 from .strategies.registry import get_strategy, list_strategies
+from .strategy_ids import canonical_strategy_id
 from .strategy_features import create_strategy
 from .prop.automatic import descriptor, compute_default, publish_backtest
 from .performance import Performance, save_performance
@@ -356,7 +357,7 @@ async def start_backtest(body: BacktestRequest | OptimizationRequest, request: R
     try:
         definition.validate_source(parameters, dataset)
         config = body.execution_settings.execution_config(dataset)
-        plan = await run_in_threadpool(request.app.state.research.resolve, request.app.state.store, dataset, body.strategy_id, body.sample_split)
+        plan = await run_in_threadpool(request.app.state.research.resolve, request.app.state.store, dataset, canonical_strategy_id(body.strategy_id), body.sample_split)
         await run_in_threadpool(request.app.state.research.claim, plan)
         date_range = dates_for(plan)
     except ResearchConflict as exc:

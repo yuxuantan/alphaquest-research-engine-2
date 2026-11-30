@@ -13,7 +13,7 @@ from ..backtest_data import DatasetReadError
 from ..session_calendar import load_calendar, resolve_calendar, session_date
 from ..strategy import BracketIntent, CloseIntent, EntryIntent, EntryProtection
 from ..strategy_sizing import SizingSupport
-from . import vwap_pullback_risk_sizing as vwap
+from . import vwap_pullback_adx as vwap
 
 D = Decimal
 ET = ZoneInfo("America/New_York")

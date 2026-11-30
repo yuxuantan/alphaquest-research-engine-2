@@ -92,7 +92,7 @@ file deletion, not forensic erasure of backups or disk blocks.
 
 ```json
 {
-  "strategy_id": "vwap_pullback_risk_sizing",
+  "strategy_id": "vwap_pullback_adx",
   "source": {
     "sha256": "<64 lowercase hex characters>",
     "source_timezone": "America/New_York",

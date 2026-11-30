@@ -4,13 +4,13 @@ from test_native_draws import catalog,contexts,open_days,owner,schedule,CONFIG
 from native_replay_fixtures import parameters,bars
 from alphaquest.prop.native_draws import run_path
 from alphaquest.prop.native_preparation import NativeEventPreparation,run_prepared_path
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
 
 @pytest.mark.parametrize('phase',['funded','evaluation'])
 @pytest.mark.parametrize('gap,skip_retry',[(False,False),(True,False),(False,True)])
 def test_all_actual_quantities_fills_cash_dates_and_controller_events_match_full_engine(phase,gap,skip_retry):
  c=catalog(bars(gap=gap,skip_retry=skip_retry));t=contexts(open_days(date(2026,1,12),3),modeled=True)
- factory=lambda:VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+ factory=lambda:VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
  prepared=NativeEventPreparation(c,factory,CONFIG)
  for seed in (1,9):
   s=schedule(c,t,phase=phase,seed=seed)
@@ -33,7 +33,7 @@ def test_gap_through_provider_floor_uses_actual_engine_fill_and_caps(phase):
    fields=list(bar.source_fields);fields[2:6]=['180','181','179','180']
    values[i]=replace(bar,open=Decimal('180'),high=Decimal('181'),low=Decimal('179'),close=Decimal('180'),source_fields=tuple(fields))
  c=catalog(values);t=contexts(open_days(date(2026,1,12),1),modeled=True)
- factory=lambda:VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+ factory=lambda:VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
  prepared=NativeEventPreparation(c,factory,CONFIG);s=chosen(c,t,[0],phase=phase)
  expected=run_path(c,s,owner(t,phase=phase,percentage='5'),factory,CONFIG,t)['result']
  actual=run_prepared_path(c,s,owner(t,phase=phase,percentage='5'),factory,CONFIG,t,preparation=prepared)['result']

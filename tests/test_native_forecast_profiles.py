@@ -16,7 +16,7 @@ from alphaquest.prop.evaluation_profiles import forecast_native_evaluation, Nati
 from alphaquest.prop.funded_profiles import forecast_native_funded, NativeFundedController
 from alphaquest.prop.evaluation_optimization import SequentialRetry
 from alphaquest.session_calendar import CT, load_calendar
-from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
 from alphaquest.strategy import ExecutionConfig
 
 D=Decimal
@@ -61,7 +61,7 @@ def targets(forecast):
     return result
 
 
-def factory():return VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+def factory():return VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
 
 
 def run(catalogue,phase='funded',forecast=None,**extra):

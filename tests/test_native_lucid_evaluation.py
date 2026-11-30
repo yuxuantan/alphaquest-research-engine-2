@@ -38,7 +38,7 @@ def lucid_source(client, *, commission='0.5'):
     assert upload.status_code == 201, upload.text
     values = parameter_values()
     response = client.post('/api/optimizations', json=dict(dataset_id=upload.json()['id'],
-        method='exhaustive', workers=1, automatic_prop=False, strategy_id='vwap_pullback_risk_sizing',
+        method='exhaustive', workers=1, automatic_prop=False, strategy_id='vwap_pullback_adx',
         parameter_ranges={key: dict(start=value, end=value, step='0' if isinstance(value, str) else 0)
                           for key, value in values.items()},
         execution_settings=dict(initial_capital='10000', slippage_ticks=0,

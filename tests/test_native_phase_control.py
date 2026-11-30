@@ -164,10 +164,10 @@ def test_missing_declared_session_cannot_publish_a_partial_native_report():
 @pytest.mark.parametrize('gap,expected_net,expected_balance',[(False,[-100,180,100],50180),(True,[-140,180,100],50140)])
 def test_real_mnq_vwap_rerun_uses_known_decision_risk_and_actual_gap_fills(phase,gap,expected_net,expected_balance):
     from native_replay_fixtures import bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     observed=bars(gap=gap);config=ExecutionConfig(D(50000),D('.25'),D(2),0,D(0))
     control=controller(observed,phase,size=sizing('percentage_risk'))
-    strategy=VwapPullbackRiskSizing(parameters(),execution_config=config,instrument_symbol='MNQ')
+    strategy=VwapPullbackADX(parameters(),execution_config=config,instrument_symbol='MNQ')
     events=list(execute(observed,strategy,config,account_control=control,completion='require_flat',capture_risk=True,capture_decisions=True))
     trades=[event for event in events if type(event) is Trade];result=control.finish_replay()
     assert [trade.contracts for trade in trades]==[10,9,5]
@@ -179,10 +179,10 @@ def test_real_mnq_vwap_rerun_uses_known_decision_risk_and_actual_gap_fills(phase
 
 def test_real_vwap_zero_quantity_preserves_same_session_opportunity_allowance():
     from native_replay_fixtures import bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     observed=bars(days=1,skip_retry=True);config=ExecutionConfig(D(50000),D('.25'),D(2),0,D(0))
     control=controller(observed,size=sizing(risk_dollars='1'))
-    strategy=VwapPullbackRiskSizing(parameters(),execution_config=config,instrument_symbol='MNQ')
+    strategy=VwapPullbackADX(parameters(),execution_config=config,instrument_symbol='MNQ')
     events=list(execute(observed,strategy,config,account_control=control,completion='require_flat',capture_risk=True,capture_decisions=True))
     trades=[event for event in events if type(event) is Trade];result=control.finish_replay()
     assert len(trades)==1 and trades[0].contracts==2 and trades[0].net_pnl==D(12)
@@ -205,10 +205,10 @@ def test_fractional_actual_exit_cost_can_breach_account_after_daily_trigger():
 
 def test_real_vwap_payout_keeps_generic_source_capital_separate_from_provider_base():
     from native_replay_fixtures import bars,parameters
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
     observed=bars(days=7,payout=True);config=ExecutionConfig(D(10000),D('.25'),D(2),0,D(0))
     control=controller(observed,size=sizing('fixed_contracts',contracts=3),receipt_delay=2)
-    strategy=VwapPullbackRiskSizing(parameters(),execution_config=config,instrument_symbol='MNQ')
+    strategy=VwapPullbackADX(parameters(),execution_config=config,instrument_symbol='MNQ')
     events=list(execute(observed,strategy,config,account_control=control,completion='require_flat',capture_risk=True,capture_decisions=True))
     trades=[event for event in events if type(event) is Trade];result=control.finish_replay()
     assert len(trades)==7 and all(trade.net_pnl==D(900) for trade in trades)

@@ -205,7 +205,7 @@
     sourceRecord=data.source;
     let legacyLoaded=false;
     const loadLegacy=async()=>{if(!legacyLoaded){await loadSources();legacyLoaded=true;updateObservedWindow();}};
-    $('#prop-back').href=`#backtests/report/${id}`;$('#prop-source').textContent=`${externalSource?'Imported external trades · ':''}${data.source.run_metadata.strategy.id} · ${data.source.run_metadata.dataset.name} · ${data.source.summary.trades_taken} saved trades · ${id}`;
+    $('#prop-back').href=`#backtests/report/${id}`;$('#prop-source').textContent=`${externalSource?'Imported external trades · ':''}${strategyDisplayName(data.source.run_metadata.strategy.id)} · ${data.source.run_metadata.dataset.name} · ${data.source.summary.trades_taken} saved trades · ${id}`;
     $('#prop-form').reset();$('#prop-form').querySelectorAll('.prop-advanced').forEach(d=>d.open=false);$('#prop-overrides').value='{}';showMethodFields();
     $('#prop-method option[value="budgeted_lifecycle"]').disabled=externalSource;
     phaseSources=[];sourceOffset=0;if(previous)await loadLegacy();if(t!==token)return;updateObservedWindow();
@@ -410,7 +410,7 @@
     const external=source.backtest.run_metadata.source?.kind==='external_trade_export';
     root.className='prop-insight-report';
     const context=el('div',undefined,'prop-report-context');
-    const sourceLink=el('a',`Strategy: ${source.backtest.run_metadata.strategy.id.replaceAll('_',' ')}`);sourceLink.href=`#backtests/report/${source.backtest.id}`;context.append(sourceLink);
+    const sourceLink=el('a',`Strategy: ${strategyDisplayName(source.backtest.run_metadata.strategy.id, source.backtest.run_metadata.strategy.id.replaceAll('_',' '))}`);sourceLink.href=`#backtests/report/${source.backtest.id}`;context.append(sourceLink);
     context.append(el('span',`${number(source.reconciliation.source_count)} source trades`),el('span',`Holdout: ${dateRange(c.samples.validation)}`),el('span',`${number(e.simulations)} evaluation paths`));root.append(context);
     if(source.backtest.run_metadata.source?.kind==='external_trade_export'||source.excursion_input.native_ohlc_count){root.append(el('p',source.excursion_provenance,'prop-assumption-note'));}else if(source.excursion_input.measured_mae_count<source.reconciliation.source_count){root.append(el('p',`Excursion coverage: ${number(source.excursion_input.measured_mae_count)} of ${number(source.reconciliation.source_count)} trades have measured MAE. Remaining trades use a close-only fallback, which may understate intratrade risk.`,'prop-assumption-note'));}
     if(!['alphaquest-apex50k-eod-v6-acquisition-bounds','alphaquest-lucidflex50k-eod-v4-acquisition-bounds'].includes(r.model_version))root.append(el('p',`Saved earlier model: ${r.model_version}. Its results are preserved. Use Configure new analysis to copy its account settings and calculate with the current model.`, 'prop-assumption-note'));

@@ -350,7 +350,7 @@ def test_adversarial_outer_prices_cannot_change_inner_admission(tmp_path):
 def test_real_vwap_decimal_parameters_round_trip_into_nested_preview(tmp_path):
     with TestClient(create_app(tmp_path / 'datasets.sqlite3')) as client:
         dataset, _, _ = save_grid(client)
-        definition = get_strategy('vwap_pullback_risk_sizing')
+        definition = get_strategy('vwap_pullback_adx')
         values = {field['name']: field['default'] for field in definition.description()['parameters']}
         # The synthetic four-bar sessions are intentionally inadequate for this
         # strategy. They test native provenance/parameter handling, not an edge.

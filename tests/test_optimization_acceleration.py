@@ -236,7 +236,7 @@ def test_cached_features_match_all_events_and_strategy_state_not_only_metrics(tm
     source = DatasetStore(tmp_path / "datasets.sqlite3")
     dataset = source.save(raw, validate_csv(raw, "synthetic.csv", "UTC"), "SYNTHETIC feature parity", "TEST")
     prepared = prepare_data(source, dataset["id"], None, tmp_path / "bars.bin")
-    definition = registry.get_strategy("vwap_pullback_risk_sizing")
+    definition = registry.get_strategy("vwap_pullback_adx")
     p = parameters(trade_longs=not short, trade_shorts=short)
     values = {key: str(value) if isinstance(value, Decimal) else value for key, value in asdict(p).items()}
     paths = prepare_features(definition, prepared, [values, values], tmp_path)

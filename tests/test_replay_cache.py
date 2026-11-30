@@ -68,7 +68,7 @@ def test_declared_features_survive_new_workspace_without_running_builders(client
     from types import SimpleNamespace
     dataset=save_fixture(client);cache=client.app.state.runs.replay_cache
     prepared=prepare_data(client.app.state.store,dataset['id'],None,tmp_path/'bars.bin',cache=cache)
-    definition=get_strategy('vwap_pullback_risk_sizing')
+    definition=get_strategy('vwap_pullback_adx')
     values={k:str(v) if isinstance(v,Decimal) else v for k,v in asdict(definition.module.Parameters()).items()}
     cold=tmp_path/'cold';warm=tmp_path/'warm';cold.mkdir();warm.mkdir()
     first=prepare_features(definition,prepared,[values],cold,workers=0,cache=cache)

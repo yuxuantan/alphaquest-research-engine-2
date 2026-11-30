@@ -1,6 +1,6 @@
 """PowerLanguage signal port with reviewed or fixed-clock session cutoffs.
 
-See docs/strategies/vwap_pullback_risk_sizing.md for execution and parity limits.
+See docs/strategies/vwap_pullback_adx.md for execution and parity limits.
 """
 
 from collections import deque
@@ -14,10 +14,11 @@ import hashlib
 import json
 
 from ..strategy import Bar, BracketIntent, CloseIntent, EntryIntent, ExecutionConfig, Position
+from ..strategy_ids import VWAP_ADX
 from ..session_calendar import CalendarError, MINUTES_BEFORE_CLOSE, MNQ_SYMBOL_PATTERN, NQ_CALENDAR, SessionPlan, calendar_path, load_calendar, resolve_calendar, session_date
 
 
-STRATEGY_ID = "vwap_pullback_risk_sizing"
+STRATEGY_ID = VWAP_ADX
 DESCRIPTION = (
     "PowerLanguage VWAP pullback: close-latched opening-range break, VWAP retest/reclaim, "
     "confirmed pivot target, pivot or pullback stop, ADX elevation/decay gates, fixed or risk sizing. "
@@ -164,7 +165,7 @@ class _ADX:
         return self.value
 
 
-class VwapPullbackRiskSizing:
+class VwapPullbackADX:
     def __init__(self, parameters: Parameters | None = None, *, execution_config: ExecutionConfig, instrument_symbol="NQ"):
         if parameters is not None and type(parameters) is not Parameters:
             raise TypeError("parameters must be Parameters.")

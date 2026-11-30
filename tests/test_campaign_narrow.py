@@ -245,7 +245,7 @@ def test_confirmed_older_narrow_selection_keeps_its_original_admission(client, v
 def test_refinement_eligibility_uses_numeric_spacing_without_campaign_declarations():
     from alphaquest.campaign_narrow import refinement_options,validate_refinement
     from alphaquest.strategies.registry import get_strategy
-    fields=get_strategy('vwap_pullback_risk_sizing').description()['parameters']
+    fields=get_strategy('vwap_pullback_adx').description()['parameters']
     axes={field['name']:[field['default']] for field in fields}
     axes.update(stop_swing_len=[5,20],target_swing_len=[5,20],retest_mode=[1,2])
     choices=refinement_options(fields,axes)

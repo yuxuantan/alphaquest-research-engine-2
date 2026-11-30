@@ -497,7 +497,7 @@ Boolean regression evidence is retained at
 `artifacts/optimization-boolean-fix-20261027/test_adx_boolean_endpoints_aut0/`:
 `adx-boolean-verification.json` contains the saved job and both typed parameter
 sets, alongside configuration/results screenshots and the normal saved reports.
-To reproduce, use the synthetic dataset above, choose **Vwap pullback risk sizing**,
+To reproduce, use the synthetic dataset above, choose **VWAP Pullback ADX**,
 and set **Use adx elev** start to **True** and end to **False**. Leave other
 parameters fixed. Expect the read-only step count to become **2**, two combinations,
 and a completed report with one trial for each boolean value. Matching endpoints

@@ -18,16 +18,16 @@ def sparse_source(missing, *, adverse_open=False):
   values=tuple(replace(b,open=Decimal(110),high=Decimal(111),low=Decimal(109),close=Decimal(110)) if b.timestamp_utc.astimezone(CT).strftime('%H:%M')=='09:04' else b for b in values)
  day=date(2026,1,5);context=replace(contexts([day])[day],observed_bar_count=len(values))
  return build_catalogue(values,{day:context},parameters(),block_sessions=1,
-  source_identity=dict(complete_holding_intervals=True,strategy=dict(id='vwap_pullback_risk_sizing')))
+  source_identity=dict(complete_holding_intervals=True,strategy=dict(id='vwap_pullback_adx')))
 
 
 def execute_sparse(source,phase,accelerated,percentage='.2'):
  from test_native_draws import contexts,owner,schedule,CONFIG
  from alphaquest.prop.native_draws import run_path
  from alphaquest.prop.native_preparation import NativeEventPreparation,run_prepared_path
- from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+ from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
  target=contexts([date(2026,1,12)],modeled=True)
- factory=lambda:VwapPullbackRiskSizing(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
+ factory=lambda:VwapPullbackADX(parameters(),execution_config=CONFIG,instrument_symbol='MNQ')
  plan=schedule(source,target,phase=phase);control=owner(target,phase=phase,percentage=percentage)
  if accelerated:
   prepared=NativeEventPreparation(source,factory,CONFIG)

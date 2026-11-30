@@ -20,7 +20,7 @@ from alphaquest.datasets import DatasetStore, validate_csv
 from alphaquest.execution import EquityPoint, Trade, execute
 from alphaquest.reporting import generate_report, json_value
 from alphaquest.strategies.registry import get_strategy
-from alphaquest.strategies.vwap_pullback_risk_sizing import Parameters, VwapPullbackRiskSizing, _ADX
+from alphaquest.strategies.vwap_pullback_adx import Parameters, VwapPullbackADX, _ADX
 from alphaquest.strategy import Bar, BracketIntent, CloseIntent, EntryIntent, ExecutionConfig
 
 
@@ -75,7 +75,7 @@ def scenario(*, short=False, month=1, ending="target"):
 
 
 def replay(bars, p=None, config=CONFIG):
-    strategy = VwapPullbackRiskSizing(p or parameters(), execution_config=config)
+    strategy = VwapPullbackADX(p or parameters(), execution_config=config)
     events = list(execute(bars, strategy, config))
     return strategy, [e for e in events if type(e) is Trade], events
 
@@ -101,9 +101,9 @@ def test_orb_vwap_pivots_next_open_bracket_and_dst(short, month, utc_hour, tmp_p
     assert strategy.trades_today == 1
     assert (strategy.active_stop, strategy.active_target) == ((D(110), D(70)) if short else (D(90), D(130)))
     manifest = generate_report(events, tmp_path / "report", CONFIG,
-                               execution_assumption=get_strategy("vwap_pullback_risk_sizing").execution_assumption)
+                               execution_assumption=get_strategy("vwap_pullback_adx").execution_assumption)
     assert manifest["summary"]["final_equity"] == 10293
-    assert manifest["execution_assumption"] == get_strategy("vwap_pullback_risk_sizing").execution_assumption
+    assert manifest["execution_assumption"] == get_strategy("vwap_pullback_adx").execution_assumption
 
 
 def test_ambiguous_bar_nearer_high_target_first_and_actual_costs():
@@ -156,7 +156,7 @@ def test_touch_can_signal_on_break_bar_but_close_through_needs_prior_close():
 
 def test_adx_gate_delays_reclaim_without_erasing_latches(monkeypatch):
     # Isolate gate sequencing; independent arithmetic is checked below.
-    strategy = VwapPullbackRiskSizing(replace(parameters(), use_adx_elev=True, use_adx_decay=True), execution_config=CONFIG)
+    strategy = VwapPullbackADX(replace(parameters(), use_adx_elev=True, use_adx_decay=True), execution_config=CONFIG)
     values = iter([D(10)] * 79 + [D(30), D(25), D(24)])
     monkeypatch.setattr(strategy._adx, "update", lambda history: next(values))
     bars = scenario()
@@ -182,7 +182,7 @@ def test_adx_initialization_cumulative_mean_wilder_and_tied_dm():
 
 
 def test_strict_pivots_no_future_confirmation_and_equal_high_rejection():
-    strategy = VwapPullbackRiskSizing(parameters(), execution_config=CONFIG)
+    strategy = VwapPullbackADX(parameters(), execution_config=CONFIG)
     rows = scenario()
     for row in rows[:61]:  #08:00 candidate has not yet seen its right bar.
         strategy.on_bar(row, None)
@@ -195,7 +195,7 @@ def test_strict_pivots_no_future_confirmation_and_equal_high_rejection():
 
 
 def test_exact_session_edges_weighted_vwap_zero_volume_and_no_midnight_reset():
-    strategy = VwapPullbackRiskSizing(parameters(), execution_config=CONFIG)
+    strategy = VwapPullbackADX(parameters(), execution_config=CONFIG)
     for row in scenario()[:91]:  #Through08:30, outside OR/VWAP.
         strategy.on_bar(row, None)
     assert strategy._cum_vol == 0 and not strategy.orb_ready
@@ -237,7 +237,7 @@ def test_parameter_validation(name, value):
 
 def test_prefix_is_causal_and_indicator_context_is_independent():
     def intents(rows):
-        strategy = VwapPullbackRiskSizing(parameters(), execution_config=CONFIG)
+        strategy = VwapPullbackADX(parameters(), execution_config=CONFIG)
         return [strategy.on_bar(row, None) for row in rows]
     rows = scenario()
     assert intents(rows[:122]) == intents(rows)[:122]
@@ -248,7 +248,7 @@ def test_prefix_is_causal_and_indicator_context_is_independent():
 
 
 def test_registry_api_saved_report_and_invalid_decimal(tmp_path):
-    definition = get_strategy("vwap_pullback_risk_sizing")
+    definition = get_strategy("vwap_pullback_adx")
     values = json.loads(json.dumps(asdict(parameters()), default=json_value))
     with TestClient(create_app(tmp_path / "datasets.sqlite3")) as client:
         listing = next(s for s in client.get("/api/strategies").json() if s["id"] == definition.module.STRATEGY_ID)
@@ -277,7 +277,7 @@ def test_registry_api_saved_report_and_invalid_decimal(tmp_path):
 
 
 def test_every_default_matches_retained_powerlanguage_inputs():
-    source = (Path(__file__).parents[1] / "docs/strategies/vwap_pullback_risk_sizing.pl").read_text()
+    source = (Path(__file__).parents[1] / "docs/strategies/vwap_pullback_adx.pl").read_text()
     source = source.split("Inputs:", 1)[1].split("Vars:", 1)[0]
     inputs = re.findall(r"^\s*(\w+)\(([^)]+)\)", source, re.MULTILINE)
     definitions = {item.name: item for item in fields(Parameters)}
@@ -313,14 +313,17 @@ def test_cli_writes_real_report_with_selected_strategy_parameters(tmp_path):
         "--dataset-id", saved["id"], "--output", str(output),
         '--report-detail','full',
         *cli_split(split),
-        "--strategy-id", "vwap_pullback_risk_sizing",
+        "--strategy-id", "vwap_pullback_adx",
         "--strategy-parameters", json.dumps(asdict(parameters()), default=json_value),
         "--initial-capital", "10000",
         "--slippage-ticks", "1", "--commission-per-contract-per-side", "1",
     ], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     report = json.loads((output / "report.json").read_text())
-    assert report["run_metadata"]["strategy"]["id"] == "vwap_pullback_risk_sizing"
+    assert report["run_metadata"]["strategy"]["id"] == "vwap_pullback_adx"
     assert D(report["summary"]["total_net_pnl"]) == 293
     assert report["trades"][0]["exit_reason"] == "take_profit"
-    assert {p.name for p in output.iterdir()} == {"report.json", "trades.csv", "equity.csv", "intratrade_risk.csv", 'performance.json', 'market_benchmark.json', 'strategy_equity_day.csv', 'execution_decisions.jsonl'}
+    assert {p.name for p in output.iterdir()} == {
+        "report.json", "trades.csv", "equity.csv", "intratrade_risk.csv", "risk_metrics.json",
+        "performance.json", "market_benchmark.json", "strategy_equity_day.csv", "execution_decisions.jsonl",
+    }

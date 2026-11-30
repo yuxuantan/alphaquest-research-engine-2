@@ -50,7 +50,7 @@ def review(output, url, bars, trials, workers):
         for worker_count in (1, workers):
             page.goto(url + "/#optimizations")
             page.locator("#backtest-dataset").select_option(dataset["id"])
-            page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+            page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
             expect(page.locator("#optimization-ranges tr")).to_have_count(33)
             page.get_by_label("Use eod flat start", exact=True).select_option("false")
             page.get_by_label("Use eod flat end", exact=True).select_option("false")

@@ -18,6 +18,7 @@ from .backtest_data import DateRange
 from .datasets import supported_bar_columns
 from .optimization import grid, can_resume, DEFAULT_WORKERS, MAX_WORKERS
 from .strategies.registry import get_strategy
+from .strategy_ids import canonical_strategy_id
 from .research import ResearchConflict,dates_for,metadata as research_metadata
 
 
@@ -33,6 +34,7 @@ def settings():
 
 @router.post("/api/optimizations", status_code=202)
 async def start(body: OptimizationRequest, request: Request):
+    body = body.model_copy(update={'strategy_id': canonical_strategy_id(body.strategy_id)})
     try:
         definition = get_strategy(body.strategy_id)
         axes, total = await run_in_threadpool(grid, definition, body.parameter_ranges)

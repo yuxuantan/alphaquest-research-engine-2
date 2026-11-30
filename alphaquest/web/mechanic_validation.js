@@ -74,7 +74,7 @@
     const saved = workflow.declaration, passed = workflow.status === 'passed';
     get('#mechanic-title').textContent = strategyDisplayName(saved.strategy_id, labels[saved.strategy_id] || saved.strategy_id);
     get('#mechanic-source').textContent = `${saved.dataset.name} · ${saved.dataset.symbol || 'Unspecified instrument'} · IS ${saved.plan.is_start} → ${saved.plan.is_end} · OOS ${saved.plan.oos_start} → ${saved.plan.oos_end} · ${saved.dataset.source_timezone}`;
-    get('#mechanic-back').href = `#campaigns/${saved.strategy_id}`;
+    get('#mechanic-back').href = `#campaigns/${canonicalStrategyId(saved.strategy_id)}`;
     const navigation = get('#mechanic-phases'); navigation.replaceChildren();
     for (const [index,item] of workflow.phases.entries()) {
       const button = node('button',undefined,'mechanic-phase'); button.type = 'button'; button.dataset.phase = item.id;

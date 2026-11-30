@@ -28,7 +28,7 @@ def test_every_registered_strategy_declares_independent_modes_and_no_stop_is_inv
 
 
 def test_capabilities_depend_on_parameters_not_just_strategy_name():
-    vwap=STRATEGIES['vwap_pullback_risk_sizing'];p=vwap.module.Parameters()
+    vwap=STRATEGIES['vwap_pullback_adx'];p=vwap.module.Parameters()
     assert vwap.sizing.describe(p)['percentage_risk']['supported']
     assert not vwap.sizing.describe(replace(p,use_vol_sizing=True))['fixed_contracts']['supported']
     assert not vwap.sizing.describe(replace(p,use_eod_flat=False))['percentage_risk']['supported']
@@ -57,11 +57,11 @@ def test_saved_source_version_blocks_native_modes_but_preserves_fixed_path_suppo
     assert 'new qualified source' in support['percentage_risk']['reason']
 
 
-@pytest.mark.parametrize('strategy_id,quantity_field',[('consecutive_green_hold','contracts'),('vwap_pullback_risk_sizing','position_size')])
+@pytest.mark.parametrize('strategy_id,quantity_field',[('consecutive_green_hold','contracts'),('vwap_pullback_adx','position_size')])
 def test_other_registered_fixed_paths_preserve_decisions_when_quantity_changes(strategy_id,quantity_field):
     from native_replay_fixtures import bars,parameters
     definition=STRATEGIES[strategy_id]
-    p=parameters() if strategy_id=='vwap_pullback_risk_sizing' else definition.module.Parameters()
+    p=parameters() if strategy_id=='vwap_pullback_adx' else definition.module.Parameters()
     cfg=replace(config(),point_value=D(2))
     rows=bars()
     outcomes=[]

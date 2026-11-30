@@ -223,7 +223,7 @@ def save_vwap_source(client, days=35):
         stamp+=timedelta(days=1)
     response=client.post('/api/datasets',params=dict(filename='SYNTHETIC-phase-vwap.csv',name='SYNTHETIC dated VWAP phase',source_timezone='UTC',tick_size='.25',point_value='20',symbol='NQ'),content=('\n'.join(lines)+'\n').encode())
     assert response.status_code==201,response.text
-    response=client.post('/api/backtests',json=dict(dataset_id=response.json()['id'],strategy_id='vwap_pullback_risk_sizing',
+    response=client.post('/api/backtests',json=dict(dataset_id=response.json()['id'],strategy_id='vwap_pullback_adx',
         strategy_parameters=json.loads(json.dumps(asdict(parameters(day_reset_time=700)),default=json_value)),execution_settings=dict(initial_capital='10000',tick_size='.25',point_value='20',slippage_ticks=0,commission_per_contract_per_side='0')))
     assert response.status_code==201,response.text
     return response.json()

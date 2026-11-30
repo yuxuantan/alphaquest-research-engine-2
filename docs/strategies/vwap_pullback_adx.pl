@@ -1,5 +1,5 @@
 // =====================================================================
-// VWAP PULLBACK - RISK SIZING (lean input set)
+// VWAP PULLBACK ADX (lean input set)
 // Profile: "C.S." defaults baked in (long-only, fixed 4 contracts,
 //   ADX Elev + Decay gates ON, EOD flat 15:55 CT).
 // Instrument: NQ / MNQ futures, 1-minute bars.

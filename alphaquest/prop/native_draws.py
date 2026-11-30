@@ -16,7 +16,7 @@ import numpy as np
 
 from ..execution import EquityPoint, ExecutionContinuation, execute, _validate_bar
 from ..session_calendar import CT, session_date
-from ..strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
+from ..strategies.vwap_pullback_adx import VwapPullbackADX
 from .adapter import canonical
 from .native_control import SessionContext, json_native
 
@@ -571,7 +571,7 @@ class NativePathPreparation:
     def clone(strategy):
         import copy
         from collections import deque
-        if type(strategy) is not VwapPullbackRiskSizing:
+        if type(strategy) is not VwapPullbackADX:
             # Hash accumulators cannot be pickled. Immutable venue calendars
             # are shared; all mutable signal/counter state is independently copied.
             memo={}

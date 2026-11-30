@@ -133,7 +133,7 @@ def native_source(client,*,days=3,payout=False,dataset_id=None):
     uploaded=client.get('/api/datasets/'+dataset_id) if dataset_id else client.post('/api/datasets/ticks',params=dict(filename='SYNTHETIC-native.scid',name='SYNTHETIC native tick price paths',symbol='MNQ',tick_size='.25',point_value='2'),content=native_scid(values))
     assert uploaded.status_code==(200 if dataset_id else 201),uploaded.text
     values={**parameter_values(),'use_order_flow':True}
-    result=client.post('/api/optimizations',json=dict(dataset_id=uploaded.json()['id'],method='exhaustive',sample_split=split,workers=1,automatic_prop=False,strategy_id='vwap_pullback_risk_sizing',parameter_ranges={k:dict(start=v,end=v,step='0' if isinstance(v,str) else 0) for k,v in values.items()},execution_settings=dict(initial_capital='10000',slippage_ticks=0,commission_per_contract_per_side='0')))
+    result=client.post('/api/optimizations',json=dict(dataset_id=uploaded.json()['id'],method='exhaustive',sample_split=split,workers=1,automatic_prop=False,strategy_id='vwap_pullback_adx',parameter_ranges={k:dict(start=v,end=v,step='0' if isinstance(v,str) else 0) for k,v in values.items()},execution_settings=dict(initial_capital='10000',slippage_ticks=0,commission_per_contract_per_side='0')))
     assert result.status_code==202,result.text
     job=wait_job(client,result.json()['id']);assert job['status']=='complete',job
     row,=client.get('/api/optimizations/'+job['id']+'/results').json()['items']
@@ -176,8 +176,8 @@ def test_prepared_tick_paths_and_worker_spool_match_full_native(tmp_path,phase):
     from alphaquest.session_calendar import session_date
     days=sorted({session_date(b.timestamp_utc) for b in values})
     c=build_catalogue(values,contexts(days),p,block_sessions=1,source_identity={'dataset_sha256':ds['sha256']})
-    from alphaquest.strategies.vwap_pullback_risk_sizing import VwapPullbackRiskSizing
-    factory=lambda:VwapPullbackRiskSizing(p,execution_config=native_config,instrument_symbol='MNQ')
+    from alphaquest.strategies.vwap_pullback_adx import VwapPullbackADX
+    factory=lambda:VwapPullbackADX(p,execution_config=native_config,instrument_symbol='MNQ')
     programme=NativeEventPreparation(c,factory,native_config)
     target=contexts(open_days(date(2026,1,12),3),modeled=True)
     from alphaquest.prop.native_draws import build_schedule

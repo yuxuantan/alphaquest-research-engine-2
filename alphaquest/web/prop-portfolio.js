@@ -4,7 +4,7 @@
   const money=v=>Number(v??0).toLocaleString('en-US',{style:'currency',currency:'USD'});
   const phases=['evaluation','funded'];
   const sizeLabel=p=>p.kind==='percentage_risk'?p.risk_percent+'%':p.kind==='fixed_dollar_risk'?money(p.risk_dollars):p.contracts+' MNQ';
-  const sourceName=s=>s.strategy_id.replaceAll('_',' ');
+  const sourceName=s=>strategyDisplayName(s.strategy_id, s.strategy_id.replaceAll('_',' '));
   const sourceDetails=s=>`${s.dataset.name} · ${s.source_backtest_id.slice(0,8)} · Broad ${s.broad_trial} / Narrow ${s.narrow_trial}`;
   function tableOf(headers,rows){
     const table=node('table',undefined,'library-table'),head=node('thead'),top=node('tr'),body=node('tbody');

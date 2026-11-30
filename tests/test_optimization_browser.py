@@ -152,7 +152,7 @@ def test_running_job_remains_visible_after_reload_and_duplicate_submit_is_blocke
 
 def test_vwap_range_controls_include_boolean_and_decimal_endpoints(page, portal):
     prepare(page, portal)
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     playwright.expect(page.locator("#optimization-ranges tr")).to_have_count(33)
     set_parameter(page, "use_eod_flat", False)
     page.get_by_label("Trade shorts start", exact=True).select_option("false")
@@ -176,7 +176,7 @@ def test_adx_boolean_endpoints_auto_count_run_and_reopen(page, portal, tmp_path)
     import json
 
     prepare(page, portal)
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     set_parameter(page, "use_eod_flat", False)
     start = page.get_by_label("Use adx elev start", exact=True)
     end = page.get_by_label("Use adx elev end", exact=True)
@@ -194,7 +194,7 @@ def test_adx_boolean_endpoints_auto_count_run_and_reopen(page, portal, tmp_path)
     playwright.expect(count).to_have_value("2")
     # Switching strategies retains the categorical range and recomputes count.
     page.locator("#backtest-strategy").select_option("consecutive_green_hold")
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     playwright.expect(start).to_have_value("true")
     playwright.expect(end).to_have_value("false")
     playwright.expect(count).to_have_value("2")
@@ -251,7 +251,7 @@ def test_editable_step_readonly_counts_defaults_and_product_24(page, portal):
 
 def test_decimal_count_uses_exact_arithmetic_in_portal(page, portal):
     prepare(page, portal)
-    page.locator("#backtest-strategy").select_option("vwap_pullback_risk_sizing")
+    page.locator("#backtest-strategy").select_option("vwap_pullback_adx")
     page.get_by_label("Mm risk pct start", exact=True).fill("0.10000000000000000000000000001")
     page.get_by_label("Mm risk pct end", exact=True).fill("0.30000000000000000000000000003")
     page.get_by_label("Mm risk pct step", exact=True).fill("0.10000000000000000000000000001")

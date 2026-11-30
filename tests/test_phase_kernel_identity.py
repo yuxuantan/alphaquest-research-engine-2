@@ -27,7 +27,7 @@ REQUIRED_FILES = {
     'native_replay.py', 'native_search.py', 'phase_profiles.py', 'phase_search.py',
     'sizing.py', 'sizing_runtime.py', 'cash_ledger.py', 'rule_provenance.py',
     '../execution.py', '../decimal_math.py', '../session_calendar.py',
-    '../strategies/vwap_pullback_risk_sizing.py',
+    '../strategies/vwap_pullback_adx.py',
 }
 
 

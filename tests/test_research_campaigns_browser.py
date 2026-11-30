@@ -184,7 +184,7 @@ def test_campaign_optimization_job_dropdown(page,portal,tmp_path):
     id=page.url.rsplit('/',1)[-1]
     report=page.request.get(portal['url']+f'/api/research-campaigns/{id}/exports/results.json').json()
     assert len(report['candidates'])==4
-    assert {r['manifest']['strategy']['id'] for r in report['candidates']}=={'vwap_pullback_risk_sizing','consecutive_green_hold'}
+    assert {r['manifest']['strategy']['id'] for r in report['candidates']}=={'vwap_pullback_adx','consecutive_green_hold'}
     assert {o['optimization_id'] for r in report['candidates'] for o in r['origin_trials']}==set(jobs)
     assert [r['metrics']['expected_payouts'] for r in report['candidates']]==[0]*4
     for name in ('campaign.json','results.json','results.csv','analysis.zip'):

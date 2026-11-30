@@ -451,7 +451,7 @@
           const row = node("tr"), cell = node("td"), link = node("a", job.created_at_utc);
           link.href = campaignRoute(job) || `#backtests/batches/${job.id}`;
           cell.append(link);
-          row.append(cell, node("td", label(job.strategy.id)), node("td", job.status), node("td", `${job.completed_trials} / ${job.total_trials}`));
+          row.append(cell, node("td", strategyDisplayName(job.strategy.id, label(job.strategy.id))), node("td", job.status), node("td", `${job.completed_trials} / ${job.total_trials}`));
           const actions = node("td"), button = node("button", "Delete activity and reports", "button danger");
           button.type = "button";
           button.dataset.deleteActivity = job.id;
@@ -497,7 +497,7 @@
       get("#optimization-title").textContent = "Backtest batch results";
       const profile = job.default_prop_profile?.settings;
       const research=job.research;
-      get("#optimization-context").textContent = `${research?`IS only · ${research.plan.is_start} → ${research.plan.is_end} · OOS held out: ${research.plan.oos_start} → ${research.plan.oos_end}. Open an individual IS report to select its parameters for a manual OOS test. `:'Legacy job · no declared holdout. '}${job.dataset.name} · ${label(job.strategy.id)} · ${job.id}${profile ? ` · Historical net: Apex 50K EOD, ${profile.SLOTS} slots, $${profile.EVAL_PRICE} evaluation + $${profile.ACTIVATION_FEE} activation, selected period only. Native close-only excursion fallback.` : ""}`;
+      get("#optimization-context").textContent = `${research?`IS only · ${research.plan.is_start} → ${research.plan.is_end} · OOS held out: ${research.plan.oos_start} → ${research.plan.oos_end}. Open an individual IS report to select its parameters for a manual OOS test. `:'Legacy job · no declared holdout. '}${job.dataset.name} · ${strategyDisplayName(job.strategy.id, label(job.strategy.id))} · ${job.id}${profile ? ` · Historical net: Apex 50K EOD, ${profile.SLOTS} slots, $${profile.EVAL_PRICE} evaluation + $${profile.ACTIVATION_FEE} activation, selected period only. Native close-only excursion fallback.` : ""}`;
       const execution = `${job.worker_count || 1} ${job.worker_count > 1 ? "worker processes" : "worker · serial"}${job.elapsed_seconds == null ? "" : ` · ${job.elapsed_seconds.toFixed(1)}s elapsed`}${job.engine_identity ? ` · ${job.reused_trials || 0} reused · ${job.completed_trials - (job.reused_trials || 0)} computed` : ""}`;
       const activeTrials = job.active_trials?.length ? ` · active trials ${job.active_trials.map((trial) => `${trial.trial} (${trial.stage?.startsWith("prop_simulation:") ? trial.stage.slice("prop_simulation: ".length) : `${trial.bars_processed}/${trial.total_bars} bars`})`).join(", ")}` : "";
       get("#optimization-status").textContent = `${job.status.toUpperCase()}${job.cancellation_reason ? " · " + job.cancellation_reason : ""}${job.prop_error_trials ? ` · ${job.prop_error_trials} prop calculation errors` : ""} · ${job.completed_trials} / ${job.total_trials} trials saved · ${execution} · ${job.stage.replaceAll("_", " ")}${job.status === "running" ? activeTrials : ""}${job.error ? ` · ${job.error}` : ""}. Click any column heading to sort ascending or descending. ${profile ? "Historical net uses USD per slot after acquisition fees; backtest monetary metrics use CU;" : "Monetary metrics use CU;"} drawdown duration uses weekday trading days. CSV retains raw account totals and duration seconds. N/A sorts last. Completed trials remain available if a job fails or is interrupted.`;
