@@ -10,6 +10,8 @@ using System.Globalization;
 using System.Text;
 #if !AQ_TWIN_CORE_ONLY
 using System.Drawing;
+using System.Threading;
+using System.Windows.Forms;
 using PowerLanguage;
 using PowerLanguage.Function;
 #endif
@@ -208,6 +210,7 @@ namespace AlphaQuest.Twin
     public sealed class ValidationReplay
     {
         private const int Interval=1024;
+        private static readonly string[] TimestampFormats = { "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss" };
         private struct Frame
         {
             public DateTime Time;
@@ -220,36 +223,90 @@ namespace AlphaQuest.Twin
         }
         private readonly List<Frame> frames=new List<Frame>();
         private readonly List<Checkpoint> checkpoints=new List<Checkpoint>();
+        private readonly List<int> timestampRuns = new List<int> { 0 };
+        private readonly object gate = new object();
         private int firstBar;
 
         public void Record(int bar, TwinCore before, DateTime stamp, double high, double low, double close,
                            double position, double average, double trades, string momentum, string previousSignature)
         {
-            if(frames.Count==0) firstBar=bar;
-            if(bar!=firstBar+frames.Count) throw new InvalidOperationException("Validation journal requires each completed chart bar once.");
-            if(frames.Count%Interval==0)
-                checkpoints.Add(new Checkpoint {Core=before.CopyForInspection(),Momentum=momentum,Signature=previousSignature});
-            frames.Add(new Frame {Time=stamp,High=high,Low=low,Close=close,Position=position,Average=average,Trades=trades});
+            lock (gate)
+            {
+                if(frames.Count==0) firstBar=bar;
+                if(bar!=firstBar+frames.Count) throw new InvalidOperationException("Validation journal requires each completed chart bar once.");
+                if(frames.Count%Interval==0)
+                    checkpoints.Add(new Checkpoint {Core=before.CopyForInspection(),Momentum=momentum,Signature=previousSignature});
+                // Chicago wall time can run backwards during a clock change.
+                if (frames.Count > 0 && stamp < frames[frames.Count - 1].Time)
+                    timestampRuns.Add(frames.Count);
+                frames.Add(new Frame {Time=stamp,High=high,Low=low,Close=close,Position=position,Average=average,Trades=trades});
+            }
+        }
+
+        public List<int> FindBars(string query)
+        {
+            string input = query.Trim();
+            int bar;
+            DateTime timestamp;
+            var matches = new List<int>();
+            if (int.TryParse(input, NumberStyles.None, CultureInfo.InvariantCulture, out bar))
+            {
+                lock (gate)
+                    if (bar >= firstBar && bar - firstBar < frames.Count) matches.Add(bar);
+                return matches;
+            }
+
+            if (!DateTime.TryParseExact(input, TimestampFormats, CultureInfo.InvariantCulture,
+                                        DateTimeStyles.None, out timestamp))
+                throw new FormatException("Enter a chart bar number or a Chicago timestamp such as 2026-11-27 08:50.");
+
+            lock (gate)
+            {
+                for (int run = 0; run < timestampRuns.Count; run++)
+                {
+                    int low = timestampRuns[run];
+                    int end = run + 1 < timestampRuns.Count ? timestampRuns[run + 1] : frames.Count;
+                    int high = end;
+                    while (low < high)
+                    {
+                        int mid = low + (high - low) / 2;
+                        if (frames[mid].Time < timestamp) low = mid + 1;
+                        else high = mid;
+                    }
+                    for (int index = low; index < end && frames[index].Time == timestamp; index++)
+                        matches.Add(firstBar + index);
+                }
+            }
+            return matches;
         }
 
         public bool TryRead(int bar, out string commentary)
         {
             commentary=null;
-            int index=bar-firstBar;
-            if(index<0 || index>=frames.Count) return false;
-            int begin=index/Interval*Interval;
-            var checkpoint=checkpoints[index/Interval];
+            Checkpoint checkpoint;
+            Frame[] selected;
+            double previousPosition, previousTrades;
+            lock (gate)
+            {
+                int index=bar-firstBar;
+                if(index<0 || index>=frames.Count) return false;
+                int begin=index/Interval*Interval;
+                checkpoint=checkpoints[index/Interval];
+                previousPosition=begin==0 ? 0 : Math.Sign(frames[begin-1].Position);
+                previousTrades=begin==0 ? 0 : frames[begin-1].Trades;
+                selected=new Frame[index-begin+1];
+                frames.CopyTo(begin,selected,0,selected.Length);
+            }
+            // The window reads a bounded copy without holding up live bar calculation.
             var copy=checkpoint.Core.CopyForInspection();
             string momentum=checkpoint.Momentum,signature=checkpoint.Signature;
-            double previousPosition=begin==0 ? 0 : Math.Sign(frames[begin-1].Position);
-            double previousTrades=begin==0 ? 0 : frames[begin-1].Trades;
             var crossings=new List<string>();
             copy.MomentumValidation=delegate(string text,bool crossing) {momentum=text;if(crossing) crossings.Add(text);};
-            for(int i=begin;i<=index;i++)
+            for(int i=0;i<selected.Length;i++)
             {
-                var f=frames[i];crossings.Clear();
+                var f=selected[i];crossings.Clear();
                 var orders=copy.Step(f.Time,f.High,f.Low,f.Close,Math.Sign(f.Position),f.Average,f.Trades);
-                if(i==index)
+                if(i==selected.Length-1)
                     commentary=ValidationText.Commentary(copy,f.Time,f.High,f.Low,f.Close,f.Position,f.Average,f.Trades,
                         orders,momentum,crossings,signature,previousPosition,previousTrades);
                 else
@@ -738,6 +795,143 @@ namespace AlphaQuest.Twin
 }
 
 #if !AQ_TWIN_CORE_ONLY
+namespace AlphaQuest.Twin
+{
+    internal sealed class ValidationSearchWindow : IDisposable
+    {
+        private readonly ValidationReplay journal;
+        private readonly string title;
+        private readonly object gate = new object();
+        private Form window;
+        private volatile bool disposed;
+
+        public ValidationSearchWindow(ValidationReplay journal, string symbol)
+        {
+            this.journal = journal;
+            title = "Twin Continuation Find Bar — " + symbol;
+            var thread = new Thread(Run) { IsBackground = true, Name = title };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
+
+        private void Run()
+        {
+            try
+            {
+                using (Form form = CreateForm())
+                {
+                    lock (gate)
+                    {
+                        if (disposed) return;
+                        // Create the handle on its UI thread before Dispose can post a close.
+                        var handle = form.Handle;
+                        window = form;
+                    }
+                    Application.Run(form);
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!disposed) MessageBox.Show(ex.Message, title);
+            }
+            finally
+            {
+                lock (gate) window = null;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                disposed = true;
+                if (window == null) return;
+                try { window.BeginInvoke((MethodInvoker)window.Close); }
+                catch (InvalidOperationException) { } // The window already closed.
+            }
+        }
+
+        private Form CreateForm()
+        {
+            var form = new Form {
+                Text = title, ClientSize = new Size(720, 480), MinimumSize = new Size(460, 320),
+                AutoScaleMode = AutoScaleMode.Dpi, StartPosition = FormStartPosition.CenterScreen
+            };
+            // Keep the window available from the taskbar while this calculation is active.
+            form.FormClosing += delegate(object sender, FormClosingEventArgs args) {
+                if (disposed || args.CloseReason != CloseReason.UserClosing) return;
+                args.Cancel = true;
+                form.WindowState = FormWindowState.Minimized;
+            };
+
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 5 };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int row = 0; row < 4; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var label = new Label { AutoSize = true, Text = "Chicago timestamp (YYYY-MM-DD HH:mm) or chart bar number" };
+            var input = new TextBox { Dock = DockStyle.Fill, AccessibleName = "Chicago timestamp or chart bar number" };
+            var find = new Button { Text = "Find bar", AutoSize = true };
+            var status = new Label { AutoSize = true };
+            var matches = new ComboBox {
+                Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Visible = false,
+                AccessibleName = "Matching chart bar numbers"
+            };
+            var details = new TextBox {
+                Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
+                WordWrap = false, ScrollBars = ScrollBars.Both, AccessibleName = "Bar validation details"
+            };
+            layout.Controls.Add(label, 0, 0);
+            layout.SetColumnSpan(label, 2);
+            layout.Controls.Add(input, 0, 1);
+            layout.Controls.Add(find, 1, 1);
+            layout.Controls.Add(status, 0, 2);
+            layout.SetColumnSpan(status, 2);
+            layout.Controls.Add(matches, 0, 3);
+            layout.SetColumnSpan(matches, 2);
+            layout.Controls.Add(details, 0, 4);
+            layout.SetColumnSpan(details, 2);
+            form.Controls.Add(layout);
+            form.AcceptButton = find;
+            form.ActiveControl = input;
+
+            Action<int> showBar = bar => {
+                string result;
+                if (!journal.TryRead(bar, out result))
+                {
+                    status.Text = "Bar is outside the current validation journal.";
+                    return;
+                }
+                status.Text = "Chart bar " + bar.ToString(CultureInfo.InvariantCulture);
+                details.Text = result.Replace("\n", Environment.NewLine);
+                details.Select(0, 0);
+                details.ScrollToCaret();
+            };
+            matches.SelectedIndexChanged += delegate {
+                if (matches.SelectedIndex >= 0) showBar((int)matches.SelectedItem);
+            };
+            find.Click += delegate {
+                details.Clear();
+                matches.Items.Clear();
+                matches.Hide();
+                List<int> bars;
+                try { bars = journal.FindBars(input.Text); }
+                catch (FormatException ex) { status.Text = ex.Message; return; }
+                if (bars.Count == 1) showBar(bars[0]);
+                else if (bars.Count == 0)
+                    status.Text = "No matching completed bar in the current journal.";
+                else
+                {
+                    foreach (int bar in bars) matches.Items.Add(bar);
+                    status.Text = "Multiple bars have that timestamp. Choose a chart bar number.";
+                    matches.Show();
+                }
+            };
+            return form;
+        }
+    }
+}
+
 namespace PowerLanguage.Strategy
 {
     // Add as a SIGNAL named OFB_TwinContinuation_Signal; Data1 1 minute, Chicago time.
@@ -751,6 +945,7 @@ namespace PowerLanguage.Strategy
         private AQMultiAccountRouting multiAccount;
         private AlphaQuest.Twin.TwinCore core;
         private AlphaQuest.Twin.ValidationReplay validationReplay;
+        private AlphaQuest.Twin.ValidationSearchWindow validationSearch;
         private int lastProcessedBar;
         private string protectionSetup;
         private AlphaQuest.Twin.OpenSwingLines<ITrendLineObject> swingLines;
@@ -858,6 +1053,7 @@ namespace PowerLanguage.Strategy
 
         protected override void StartCalc()
         {
+            CloseValidationSearch();
             multiAccount.StartPicker(this);
             lastProcessedBar=-1;
             protectionSetup=null;
@@ -922,7 +1118,31 @@ namespace PowerLanguage.Strategy
                     lastMomentum = text;
                     if (crossing) momentumCrossings.Add(text);
                 };
+                if (Environment.ApplicationCode == EApplicationCode.Charting && !Environment.Optimizing)
+                {
+                    try { validationSearch = new AlphaQuest.Twin.ValidationSearchWindow(validationReplay, Bars.Info.Name); }
+                    catch (Exception ex) { Output.WriteLine("Twin Find Bar could not open: {0}", ex.Message); }
+                }
             }
+        }
+
+        private void CloseValidationSearch()
+        {
+            if (validationSearch == null) return;
+            validationSearch.Dispose();
+            validationSearch = null;
+        }
+
+        protected override void StopCalc()
+        {
+            CloseValidationSearch();
+            base.StopCalc();
+        }
+
+        protected override void Destroy()
+        {
+            CloseValidationSearch();
+            base.Destroy();
         }
 
         private ITrendLineObject CreateSwingLine(DateTime stamp, double price, bool high)

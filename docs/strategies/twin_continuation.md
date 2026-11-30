@@ -452,13 +452,31 @@ The price chart keeps only:
 - **MultiCharts' native trade markers:** the signal adds no duplicate historical
   text labels for fills, renewed orders, crossings or closed trades.
 
-For full inspection, in the **MultiCharts .NET main window** choose
-**View → Expert Commentary**, then click a chart bar. The signal writes its full
-validation snapshot into that native inspection window, using
-`ExpertCommentary.AtCommentaryBar`. Select the bar preceding an entry marker
-for its submitted order, and the completed entry bar for its observed position.
-No detailed snapshot is painted over the price bars. This works independently
-of `ValidationHistoryLimit`, so a zero history limit does not remove inspection.
+With validation enabled, the chart opens a **Twin Continuation Find Bar**
+window when calculation starts. Keep **View → Expert Commentary** closed if
+bar selection there causes a reload. Enter the candle's Chicago timestamp
+(for example, `2026-11-27 08:50`) or its chart bar number, then press **Enter**
+or **Find bar**. If a timestamp has multiple matches, choose the exact bar
+number from the list. Minimize the window and bring it back from the Windows
+taskbar whenever you need it. The close button also minimizes it while the signal
+is active.
+
+Find Bar reads the current calculation's completed-bar journal. Opening
+the window or changing the query uses the existing frames and does not request
+a chart recalculation. If the initial calculation is still running, search
+again once it has reached the requested bar. The search uses the chart's actual
+timestamp before the strategy's optional `ClockShift`. A reload replaces the
+journal. For entries, inspect the preceding decision bar for its order
+candidates and the completed entry bar for its observed position.
+The original **View → Expert Commentary** readout is also available on builds
+where candle clicks work. Both views use the same diagnostics and work with
+`ValidationHistoryLimit=0`.
+
+To verify Find Bar in MultiCharts, search for bar A, then B, then A again.
+Both searches for A should display the same timestamp and state. The swing
+lines should stay visible and the Output Window should show no new
+`Twin validation v3 StartCalc: full calculation reset.` line during the searches.
+
 The detailed snapshot includes:
 
 - **BO:** confirmed levels/open flags, frozen direction eligibility, frozen

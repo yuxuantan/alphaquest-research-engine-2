@@ -49,6 +49,11 @@ def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     assert overview.bounding_box()['y'] < notes.bounding_box()['y'] < detail.locator('.workflow-datasets').bounding_box()['y']
     assert not notes.evaluate('details => details.open')
     notes.locator(':scope > summary').click()
+    target = notes.locator('section').filter(has=page.get_by_role('heading', name='Breakout profit target and frozen 15-minute ATR'))
+    playwright.expect(target).to_be_visible()
+    playwright.expect(target).to_contain_text('(13 × previous ATR + new true range) ÷ 14')
+    playwright.expect(target).to_contain_text('the trade keeps its frozen ATR')
+    playwright.expect(target).to_contain_text('6,743.00, or 18.75 points above the fill')
     playwright.expect(notes).to_contain_text('60 completed buckets')
     playwright.expect(notes).to_contain_text('Expert Commentary')
     detail.get_by_text('Source code', exact=True).click()
@@ -60,6 +65,7 @@ def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     desktop_viewport = page.viewport_size
     page.set_viewport_size({'width': 390, 'height': 844})
     playwright.expect(overview).to_be_visible()
+    playwright.expect(target).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.screenshot(path=str(tmp_path/'twin-campaign-mobile.png'), full_page=True)
     page.set_viewport_size(desktop_viewport)

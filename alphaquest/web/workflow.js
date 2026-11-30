@@ -49,13 +49,21 @@
         steps: [
           "Swing Breakout. Build six-hour candles from the Globex session open. A swing high or low becomes eligible after three completed candles on either side and is applied at a 15-minute calculation. While flat, the strategy can place a buy stop at an unbroken swing high or a sell stop at an unbroken swing low, with the opposite confirmed swing as protection. The default entry cutoff is 15:30 CT.",
           "Morning Momentum. On completed 10-minute buckets from 08:40 through 09:30 CT, look for a fresh cross above +100 to buy or below −100 to sell short. A qualifying cross submits a market order for the next one-minute open. The setups share one position, and Momentum takes priority when it qualifies while flat on the same decision bar.",
-          "Protect each trade from its fill by default. Breakout uses the frozen opposite swing as its stop and targets 2× the frozen 15-minute ATR from the actual fill. An optional ATR cap can tighten the stop. Momentum uses a 75-point stop from its fill and has no profit target.",
+          "Protect each trade from its fill by default. Breakout uses the opposite swing as its stop and targets 2× the 15-minute ATR captured when the entry order was armed, measured from the actual fill. An optional ATR cap can tighten the stop. Momentum uses a 75-point stop from its fill and has no profit target.",
           "Exit any remaining Breakout position at the 15:45 CT close. For Momentum, the 14:50 CT decision sends a market exit for the next open. The scheduled Globex close is a backup for either setup, including on early-close days.",
         ],
         example: "A Breakout buy stop at 20,050 fills at 20,052. With a confirmed swing low at 20,020 and a frozen ATR of 12 points, the default stop remains at 20,020 and the target is 20,076. That leaves 32 points to the stop and 24 to the target before costs.",
       },
+      breakoutTargetNotes: [
+        "Build 15-minute bars from the one-minute data, aligned to the Globex session open, 17:00 CT by default. Each bucket uses its highest high, lowest low and last close. True range is max(bucket high, previous bucket close) − min(bucket low, previous bucket close), so gaps from the previous close count. The first bucket uses its high minus its low.",
+        "The default BO_ATRPeriod is 14. The first ATR is the average of the first 14 completed buckets’ true ranges. For each later bucket, Wilder’s update is (13 × previous ATR + new true range) ÷ 14. If the closing minute is missing, the strategy can finish the bucket from its observed bars when it detects the next bucket.",
+        "At a 15-minute calculation while flat, the strategy copies the warmed-up ATR into the Breakout setup together with the confirmed swing levels. Entry orders from that setup carry that value. A later 15-minute calculation can refresh the ATR and levels or disarm the setup while still flat. After the entry fills, the current ATR keeps updating and the trade keeps its frozen ATR.",
+        "Multiply the frozen ATR by BO_TargetMult, which defaults to 2. Add the raw distance to a long’s actual fill or subtract it from a short’s actual fill. Round the price outward to an instrument tick, up for longs and down for shorts. Setting BO_TargetMult to 0 disables the Breakout target.",
+        "In the saved AlphaQuest example on 2019-01-24, the 21:30 CT calculation froze ATR at 9.26074046 points. With a multiplier of 2, the raw distance was 18.52148092 points. The long filled at 6,724.25 on the bar labelled 21:41 CT. Rounding the target outward to the 0.25-point NQ grid gave 6,743.00, or 18.75 points above the fill.",
+        "Twin Continuation’s Find Bar window shows the frozen ATR and current ATR separately. Its BO TP line shows the raw distance before tick rounding. Use the fill price and the instrument tick size to get the target price.",
+      ],
       entryNotes: [
-        "Breakout freezes the levels and ATR at arming. The default ATR uses 14 completed 15-minute buckets. Once the range history is available, the volatility filter blocks arming if the previous session’s range exceeds twice the average of the 50 sessions before it. When both Breakout orders are working, the first one to fill cancels the other.",
+        "Once the range history is available, the volatility filter blocks Breakout arming if the previous session’s range exceeds twice the average of the 50 sessions before it. When both Breakout orders are working, the first one to fill cancels the other.",
         "Momentum measures the close’s distance from a 21-period EMA in units of three times the 14-period Wilder ATR, scales the result by 100 and smooths it with a 3-period EMA. The defaults require at least 60 completed buckets and all ten minutes in the decision bucket. The signal also checks for a flat position, an unused daily opportunity, an enabled direction and the strategy’s half-day exclusions.",
       ],
       dataNotes: [
@@ -64,7 +72,7 @@
       ],
       interpretationNotes: [
         "On minute OHLC, AlphaQuest models the order in which prices are visited. Same-minute stops and targets can fill only along the modeled path after the entry. Turning Immediate Protection off uses the original following-bar timing.",
-        "In MultiCharts .NET, use one one-minute series on the Chicago clock with IOG and Bar Magnifier off. Enable ShowTradeValidation and inspect the decision bar in Expert Commentary for the Momentum entry checks or frozen Breakout levels. Compare fills with the native trade markers and export.",
+        "In MultiCharts .NET, use one one-minute series on the Chicago clock with IOG and Bar Magnifier off. Enable ShowTradeValidation and search for the decision bar in Find Bar. Expert Commentary also supports bar inspection on builds where clicking a candle works. Compare fills with the native trade markers and export.",
       ],
       broad: ["Examples of searchable inputs include the setup switches, Breakout pivot timeframe and volatility cap, Momentum trigger and stop distance, and protection timing."],
       narrow: ["Narrow locks the selected Broad values by default. Eligible numeric axes can be explicitly refined on a finer grid."],
@@ -206,6 +214,7 @@
         notes.append(node('p','No research linked yet.','field-help'));
         section(notes,'Shared logic',campaign.logic.length ? campaign.logic : [definition?.description || 'Open a saved report to inspect its recorded logic.']);
       }
+      if (campaign.breakoutTargetNotes?.length) section(notes,'Breakout profit target and frozen 15-minute ATR',campaign.breakoutTargetNotes);
       if (campaign.entryNotes?.length) section(notes,'Entry requirements and common blockers',campaign.entryNotes);
       if (campaign.dataNotes?.length) section(notes,'Data and warm-up',campaign.dataNotes);
       if (campaign.interpretationNotes?.length) section(notes,'Live and backtest interpretation',campaign.interpretationNotes);

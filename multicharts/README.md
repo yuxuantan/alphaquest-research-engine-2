@@ -175,8 +175,10 @@ checks, saved product examples and the remaining MultiCharts qualification.
 To inspect entries directly on the price chart, set the signal's single
 `ShowTradeValidation=true` Input. It draws confirmed open swing levels and
 one compact three-line summary.
-For full BO/MO eligibility, frozen risk values and order/fill context, open
-**View → Expert Commentary** in MultiCharts .NET and click a chart bar.
+For full BO/MO eligibility, frozen risk values and order context, use the
+**Twin Continuation Find Bar** window that opens with validation. Search by
+Chicago timestamp or chart bar number. The window reads the validation journal
+without requesting a chart recalculation.
 The signal adds no historical text labels; native MC trade markers remain.
 Set `ValidationHistoryLimit=0` for current swing lines only, a positive count
 for bounded history, or `-1` for every segment across loaded history. See the
