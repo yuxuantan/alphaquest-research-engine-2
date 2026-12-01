@@ -12,7 +12,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, separators=(",", ":")).encode()).hexdigest()
 
 
-def engine_identity():
+def engine_provenance():
     # Any production Python change invalidates reuse, including fills, metrics,
     # feature builders and dependency declarations. Legacy reports have no key.
     root = Path(__file__).parent
@@ -29,7 +29,11 @@ def engine_identity():
     dependencies = sorted({(item.metadata["Name"], item.version) for item in distributions()})
     from .prop.native_backend import identity
     from .prop.lucid_backend import identity as lucid_identity
-    return digest([sys.version, dependencies, files, identity(),lucid_identity()])
+    return [sys.version, dependencies, files, identity(),lucid_identity()]
+
+
+def engine_identity():
+    return digest(engine_provenance())
 
 
 def trial_key(job, values):

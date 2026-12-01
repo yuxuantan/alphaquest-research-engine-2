@@ -115,26 +115,31 @@
       const selected=node('p');selected.id='broad-selected';outputs.append(selected);
       const confirm=node('button','Confirm selection for IS Narrow →','button primary');confirm.id='broad-confirm';confirm.type='button';outputs.append(confirm);
       const selectionNotice=node('p');selectionNotice.id='broad-selection-status';selectionNotice.setAttribute('role','status');outputs.append(selectionNotice);
+      const compatibilityNotice=node('p');compatibilityNotice.id='broad-engine-compatibility';compatibilityNotice.hidden=true;outputs.append(compatibilityNotice);
       const frozen=node('div');frozen.id='broad-frozen';outputs.append(frozen);
       let fetching=0,saving=false;
       function selectionState(){
         selected.textContent=`${state.selected_trials.length} / 2 configurations selected${state.selected_trials.length?' · configurations '+state.selected_trials.join(', '):''}`;
         confirm.disabled=!!state.archived||!!state.confirmed_at_utc||!state.selected_trials.length||job?.status!=='complete'||saving;
         confirm.textContent=state.confirmed_at_utc?'Configurations confirmed': 'Confirm selection for IS Narrow →';
+        compatibilityNotice.hidden=!state.engine_compatibility;
+        compatibilityNotice.textContent=state.engine_compatibility?`Saved grid verified for the validation-only correction · ${state.engine_compatibility.verified_trials} configurations · no backtests rerun. Original reports and engine identity are preserved.`:'';
         for(const input of table.querySelectorAll('input[data-select-trial]'))input.disabled=!!state.archived||saving||!!state.confirmed_at_utc||job?.status!=='complete'||input.dataset.eligible!=='true'||(!input.checked&&state.selected_trials.length>=2);
       }
       async function select(trial,checked){
         if(saving)return;const chosen=checked?[...state.selected_trials,trial]:state.selected_trials.filter(id=>id!==trial);
         if(chosen.length>2)return;++fetching;saving=true;selectionState();
+        const finish=window.portalLoading.begin(selectionNotice,{label:'Verifying saved selection…'});
         try{state=await read(base+'/selection','PATCH',{job_id:job.id,revision:state.revision,trials:chosen});if(!alive())return;selectionNotice.textContent='Selection saved.';}
         catch(error){if(alive())selectionNotice.textContent=error.message;}
-        finally{saving=false;if(alive()){await refresh();selectionState();}}
+        finally{finish();saving=false;if(alive()){await refresh();selectionState();}}
       }
       confirm.onclick=async()=>{
         if(saving)return;saving=true;selectionState();
+        const finish=window.portalLoading.begin(selectionNotice,{label:'Verifying frozen selection…'});
         try{state=await read(base+'/confirm','POST',{job_id:job.id,revision:state.revision});if(alive())location.hash=`#campaigns/workflows/${workflow.id}/is_narrow`;}
         catch(error){if(alive())selectionNotice.textContent=error.message;}
-        finally{saving=false;if(alive())selectionState();}
+        finally{finish();saving=false;if(alive())selectionState();}
       };
       async function refresh(){
         clearTimeout(timer);if(!alive())return;
@@ -148,7 +153,7 @@
           const phaseButton=document.querySelector('#mechanic-phases [data-phase="is_broad"]');
           if(phaseButton&&!state.archived){phaseButton.dataset.status=state.status;phaseButton.querySelector('.mechanic-phase-state').textContent=state.status.replaceAll('_',' ');}
           progress.textContent=job?`${job.status.toUpperCase()} · ${job.completed_trials} / ${job.total_trials} trials · ${job.stage} · ${job.worker_count||1} workers${job.elapsed_seconds==null?'':` · ${job.elapsed_seconds.toFixed(1)}s elapsed`} · ${job.reused_trials||0} reused${job.error?' · '+job.error:''}${job.cancellation_reason?' · '+job.cancellation_reason:''}${job.active_trials?.length?' · Active: '+job.active_trials.map(t=>`${t.trial} (${t.stage}, ${t.bars_processed}/${t.total_bars} bars)`).join(', '):''}`:'No IS Broad job yet.';
-          settings.hidden=!job;settingsText.textContent=job?JSON.stringify({run_id:job.id,created_at_utc:job.created_at_utc,started_at_utc:job.started_at_utc,finished_at_utc:job.finished_at_utc,request:job.request,axes:job.axes,execution_settings:job.execution_settings,worker_count:job.worker_count,engine_identity:job.engine_identity,screening_policy:job.research?.screening_policy,previous_attempts:job.previous_attempts||[]},null,2):'';
+          settings.hidden=!job;settingsText.textContent=job?JSON.stringify({run_id:job.id,created_at_utc:job.created_at_utc,started_at_utc:job.started_at_utc,finished_at_utc:job.finished_at_utc,request:job.request,axes:job.axes,execution_settings:job.execution_settings,worker_count:job.worker_count,engine_identity:job.engine_identity,engine_compatibility:state.engine_compatibility,screening_policy:job.research?.screening_policy,previous_attempts:job.previous_attempts||[]},null,2):'';
           resume.hidden=!!state.archived||!!state.confirmed_at_utc||(!['failed','interrupted'].includes(job?.status)&&!(job?.status==='cancelled'&&job.stop_requested_at_utc));resume.disabled=busy;
           resume.textContent=job?.completed_trials<job?.total_trials?`Resume remaining ${job.total_trials-job.completed_trials} trials`:'Finalize saved results';
           cancel.hidden=!!state.archived||!['queued','running'].includes(job?.status);

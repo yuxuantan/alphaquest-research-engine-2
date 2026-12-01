@@ -17,7 +17,8 @@ namespace PowerLanguage.Strategy
 {
     // Chart must use America/Chicago exchange time.
     // The original supplied C# is retained under multicharts/reference/.
-    // Calendar-enabled defaults require NQ, Central-time 1-minute bars, full session.
+    // Default EOD exits use the chart session plus EODFlatTime; no CSV is read.
+    // CSV mode remains available with UseChartSessionExit=false.
     // VWAP uses Bars.Ticks, matching the original Ticks expression.
     // Stops/targets are submitted only once a position is observed, as in source.
     [MouseEvents]
@@ -54,6 +55,7 @@ namespace PowerLanguage.Strategy
         private int _lastCalculatedBar;
         private readonly Queue<ValidationFrame> _validationFrames = new Queue<ValidationFrame>();
         private readonly Dictionary<int, ValidationFrame> _validationByBar = new Dictionary<int, ValidationFrame>();
+        private readonly List<ITrendLineObject> _validationVwapLines = new List<ITrendLineObject>();
         private ITextObject _validationPanel;
         private DateTime? _validationVwapTime;
         private double _validationVwap;
@@ -103,11 +105,12 @@ namespace PowerLanguage.Strategy
             EntryEndTime = 1700;
             DayResetTime = 2300;
             UseEODFlat = true;
-            UseExternalCalendar = true;
+            UseChartSessionExit = true;
+            UseExternalCalendar = false;
             EODFlatTime = 1555;
             PlotTradeLevels = true;
             ShowTradeValidation = false;
-            ValidationHistoryBars = 1; // Lightweight live view; increase only for historical inspection.
+            ValidationHistoryBars = 1; // Other overlays/readouts; VWAP retains all calculated history.
             SessionCalendarDirectory = @"C:\AlphaQuest\calendars";
             CloseBufferMinutes = 5;
         }
@@ -141,6 +144,7 @@ namespace PowerLanguage.Strategy
         [Input] public int EntryEndTime { get; set; }
         [Input] public int DayResetTime { get; set; }
         [Input] public bool UseEODFlat { get; set; }
+        [Input] public bool UseChartSessionExit { get; set; }
         [Input] public bool UseExternalCalendar { get; set; }
         [Input] public int EODFlatTime { get; set; }
         [Input] public bool PlotTradeLevels { get; set; }
@@ -193,14 +197,18 @@ namespace PowerLanguage.Strategy
 
             if (EODFlatTime < 0 || EODFlatTime > 2359 || EODFlatTime % 100 >= 60)
                 throw new ArgumentException("EODFlatTime must be a valid Chicago HHMM time.");
-            NqSessionCalendar.ValidateCloseBuffer(CloseBufferMinutes);
-            string calendarFile = UseEODFlat && UseExternalCalendar
+            if (UseEODFlat && !UseChartSessionExit)
+                NqSessionCalendar.ValidateCloseBuffer(CloseBufferMinutes);
+            string calendarFile = UseEODFlat && !UseChartSessionExit && UseExternalCalendar
                 ? NqSessionCalendar.ResolveCalendarFile(Bars.Info.Name, SessionCalendarDirectory) : null;
             _calendar = calendarFile != null ? NqSessionCalendar.Load(calendarFile) : null;
             _sessionPlan = null;
             _pendingEntrySession = _holdingSession = null;
             _previousPosition = 0;
-            if (_calendar != null)
+            if (UseEODFlat && UseChartSessionExit)
+                Output.WriteLine("Chart-session EOD exits via GenerateExitOnClose; EODFlatTime={0:0000} Chicago remains a next-bar cutoff. No CSV is read; UseExternalCalendar, SessionCalendarDirectory and CloseBufferMinutes are ignored. Holiday closes must be configured in the chart session. Live close-time orders may arrive after the market closes.",
+                    EODFlatTime);
+            else if (_calendar != null)
                 Output.WriteLine("Auto NQ CSV calendar for {0}: {1}; buffer={2} minutes; {3} through {4}; SHA256={5}; no price-bar lookahead.",
                     Bars.Info.Name, calendarFile, CloseBufferMinutes,
                     _calendar.CoverageStart.ToString("yyyy-MM-dd"),
@@ -270,7 +278,7 @@ namespace PowerLanguage.Strategy
 
             DateTime stamp = DateTime.SpecifyKind(Bars.Time[0], DateTimeKind.Unspecified);
             double position = StrategyInfo.MarketPosition;
-            if (UseEODFlat)
+            if (UseEODFlat && !UseChartSessionExit)
             {
                 _sessionPlan = PlanForDay(NqSessionCalendar.SessionDate(stamp));
                 // MC has already processed this bar's orders before CalcBar.
@@ -429,7 +437,12 @@ namespace PowerLanguage.Strategy
                 && (MaxStopPoints == 0 || shortDistance <= MaxStopPoints)
                 && (MinRR == 0 || (close - shortTarget) / shortDistance >= MinRR);
 
-            bool entryAllowed = !UseEODFlat || _sessionPlan.AllowsEntrySignal(stamp);
+            bool chartSessionExit = UseEODFlat && UseChartSessionExit;
+            DateTime chartCutoff = NqSessionCalendar.SessionDate(stamp)
+                .AddHours(EODFlatTime / 100).AddMinutes(EODFlatTime % 100);
+            bool entryAllowed = !UseEODFlat || (chartSessionExit
+                ? !Bars.LastBarInSession && stamp.AddMinutes(1) < chartCutoff
+                : _sessionPlan.AllowsEntrySignal(stamp));
             // Capture BEFORE an entry consumes the daily allowance and clears latches.
             string validation = ShowTradeValidation ? BuildValidation(stamp, position, close,
                 inORB, inEntry, vwapValid, canEnter, entryAllowed, elevOK, decayOK, adxValue,
@@ -445,7 +458,7 @@ namespace PowerLanguage.Strategy
                     {
                         _activeStop = longStop;
                         _activeTarget = longTarget;
-                        _pendingEntrySession = UseEODFlat ? (DateTime?)_sessionPlan.Day : null;
+                        _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
                         _longEntry.Send(quantity);
                         if (multiAccount.Active)
                             multiAccount.Enter(1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
@@ -462,7 +475,7 @@ namespace PowerLanguage.Strategy
                     {
                         _activeStop = shortStop;
                         _activeTarget = shortTarget;
-                        _pendingEntrySession = UseEODFlat ? (DateTime?)_sessionPlan.Day : null;
+                        _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
                         _shortEntry.Send(quantity);
                         if (multiAccount.Active)
                             multiAccount.Enter(-1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
@@ -474,9 +487,15 @@ namespace PowerLanguage.Strategy
                 }
             }
 
-            // Same scheduled cutoff as AQ; no SessionLastBar or future-bar scan.
-            bool flatten = UseEODFlat && (!_sessionPlan.Cutoff.HasValue || stamp >= _sessionPlan.Cutoff.Value);
-            if (flatten) multiAccount.Flatten();
+            // The chart owns session liquidation in chart mode. Keep the fixed
+            // HHMM next-bar exit too, without guessing a holiday close or buffer.
+            bool chartClosingBar = chartSessionExit && Bars.LastBarInSession;
+            bool flatten = UseEODFlat && !chartClosingBar && (chartSessionExit ? stamp >= chartCutoff
+                : !_sessionPlan.Cutoff.HasValue || stamp >= _sessionPlan.Cutoff.Value);
+            if (chartSessionExit) GenerateExitOnClose();
+            if (flatten || chartClosingBar) multiAccount.Flatten();
+            if (ShowTradeValidation && chartClosingBar)
+                submissions += "Chart-session exit requested via GenerateExitOnClose; ";
             int openQuantity = (int)Math.Abs(position);
             if (position > 0)
             {
@@ -538,7 +557,7 @@ namespace PowerLanguage.Strategy
             text.AppendFormat(CultureInfo.InvariantCulture,
                 "{0:yyyy-MM-dd HH:mm} CT close={1:F2} observed position={2}\n" +
                 "ORB building={3} ready={4} high={5:F2} low={6:F2}; VWAP valid={7} value={8:F2}\n" +
-                "Entry window={9} setup window={10} calendar allows next-bar entry={11}; daily used BEFORE={12}/{13}\n" +
+                "Entry window={9} setup window={10} session allows next-bar entry={11}; daily used BEFORE={12}/{13}\n" +
                 "ADX={14:F2} prior[{15}]={16}; elevation enabled={17} >= {18:F2}: {19}; decay enabled={20}: {21}\n",
                 stamp, close, position, inORB, _orbReady, _orbHigh, _orbLow, vwapValid, _nyVwap,
                 inEntry, canEnter, entryAllowed, _tradesToday, MaxTradesPerDay,
@@ -558,6 +577,10 @@ namespace PowerLanguage.Strategy
                     ? _sessionPlan.Cutoff.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "none",
                 _sessionPlan != null && _sessionPlan.ScheduledClose.HasValue
                     ? _sessionPlan.ScheduledClose.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : "none");
+            if (UseEODFlat && UseChartSessionExit)
+                text.AppendFormat(CultureInfo.InvariantCulture,
+                    "EOD mode=chart session / GenerateExitOnClose; fixed cutoff={0:0000} CT; chart closing bar={1}; CSV and close buffer unused. Session exit requests are not confirmed fills.\n",
+                    EODFlatTime, Bars.LastBarInSession);
             return text.ToString();
         }
 
@@ -584,6 +607,7 @@ namespace PowerLanguage.Strategy
                 ? "Position observed " + _previousPosition + " -> " + position + "; " : "";
             // Brackets are refreshed every held bar; keep chart labels for discrete events.
             string events = observed + (submissions.Contains("submit qty=") || submissions.Contains("flatten submit")
+                || submissions.Contains("Chart-session exit requested")
                 ? submissions : "");
             frame.Text = validation + "Observed transition: " + (observed == "" ? "none" : observed) +
                 "\nSubmissions: " + (submissions == "" ? "none" : submissions) +
@@ -606,7 +630,8 @@ namespace PowerLanguage.Strategy
                 var line = DrwTrendLine.Create(new ChartPoint(start, start == stamp ? _nyVwap : _validationVwap),
                     new ChartPoint(start == stamp ? stamp.AddSeconds(1) : stamp, _nyVwap));
                 line.Color = Color.Goldenrod; line.Size = 2; line.ExtLeft = line.ExtRight = false;
-                frame.Lines.Add(line);
+                // VWAP history survives pruning of the other validation overlays.
+                _validationVwapLines.Add(line);
                 _validationVwapTime = stamp; _validationVwap = _nyVwap;
             }
             else _validationVwapTime = null;
@@ -652,6 +677,8 @@ namespace PowerLanguage.Strategy
         private void ClearValidation()
         {
             while (_validationFrames.Count > 0) _validationFrames.Dequeue().Delete();
+            foreach (ITrendLineObject line in _validationVwapLines) line.Delete();
+            _validationVwapLines.Clear();
             _validationByBar.Clear(); _validationVwapTime = null;
             if (_validationPanel != null) { _validationPanel.Delete(); _validationPanel = null; }
         }

@@ -17,7 +17,7 @@ browser = ["playwright==1.64.1"]
 include = ["alphaquest*"]
 
 [tool.setuptools.package-data]
-alphaquest = ["web/*"]
+alphaquest = ["web/*", "campaign_engine_compatibility.json"]
 
 [tool.pytest.ini_options]
 # Temporary default while epic/revamp-workflow is being rebuilt one increment at

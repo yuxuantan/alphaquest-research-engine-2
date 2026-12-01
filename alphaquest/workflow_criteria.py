@@ -99,6 +99,22 @@ def evaluate(metrics, closed_trades, total_net, snapshot):
                 qualifies=all(c['passed'] for c in checks), checks=checks)
 
 
+def cost_stress_strategy_identity(strategy):
+    """Compare replay inputs while retaining source coverage and model identity.
+
+    Twin stores measured gap exposure alongside its strategy provenance. Extra
+    slippage can change positions/exits and therefore those outputs. Each run's
+    original diagnostics remain protected by its sealed report/artifact hashes.
+    """
+    flattening = strategy.get('session_flattening', {})
+    gaps = flattening.get('gap_replay', {})
+    if strategy.get('id') != 'twin_continuation' or gaps.get('version') != 'twin-observed-price-replay-v3':
+        return strategy
+    outcomes = {'held_gaps', 'overdue_exits', 'opening_exit_conflicts', 'trades'}
+    return dict(strategy, session_flattening=dict(flattening,
+        gap_replay={key: value for key, value in gaps.items() if key not in outcomes}))
+
+
 def verified_screening(runs, report):
     """Read immutable native evidence and verify the paired cost-stress run."""
     captured = report.get('is_screening')
@@ -125,7 +141,8 @@ def verified_screening(runs, report):
     left, right = report['run_metadata'], stress['run_metadata']
     paired_candidate = left.get('detailed_from_run_id') or left.get('risk_from_run_id') or report['id']
     if (stress['execution_settings'] != expected or right['dataset'] != left['dataset'] or
-            right['strategy'] != left['strategy'] or right['selection'] != left['selection'] or
+            cost_stress_strategy_identity(right['strategy']) != cost_stress_strategy_identity(left['strategy']) or
+            right['selection'] != left['selection'] or
             right['research'].get('source_candidate_run_id') != paired_candidate or
             right['research'].get('workflow_phase') != left['research'].get('workflow_phase') + '_cost_stress' or
             right['research'].get('workflow_id') != left['research']['workflow_id'] or

@@ -1,0 +1,42 @@
+{
+  "version": "broad-validation-compatibility-v1",
+  "id": "twin-gap-cost-stress-validation-2026-12-01",
+  "reason": "Correct paired-run validation of measured Twin gap-exposure outputs; strategy, fills, sampling, costs and screening thresholds are unchanged.",
+  "workflow_id": "d70ccc542fb14ddb8a09693f30a0b82c",
+  "job_id": "59714dbbcdd648378b3a2fd4183e7e3e",
+  "original_engine_identity": "742f1408b1521461371cc241350990cb129fa95547c2eb07015491a7f51f9d10",
+  "screening_policy": {
+    "version": "is-broad-v4",
+    "minimum_history_months": 24,
+    "minimum_closed_trades": 100,
+    "profitable_months_pct_gt": "50",
+    "extra_slippage_ticks_per_fill": 1,
+    "equity_basis": "every observed bar close, cash plus open-position P&L; not tick/intrabar equity",
+    "calendar_basis": "source timezone; inclusive IS dates; complete calendar months only; zero/no-trade months count as nonprofitable",
+    "annualization_days": "365.2425"
+  },
+  "total_trials": 96,
+  "trial_evidence_sha256": "3e9dcc61aecc79a108680d8ad5cc75f32fa36922a02b2ad943d4bb3d1ad0c075",
+  "replacements": {
+    "campaign_broad.py": {
+      "original_sha256": "251b08b123f147c2923f072d8051e02d207ef8ec929e072e68013f332e0a9521",
+      "approved_sha256": "6c498b95e206136d2f3dce7e6655532cd39c2b9a47b77f970304a5e97525dbb3"
+    },
+    "oos_criteria.py": {
+      "original_sha256": "1f77d6ad27d8f851a87ff9271fd7b45c918ddbaa207de83faf69413ea9926ef3",
+      "approved_sha256": "6b2e738d4cff0ae036cfd93cbe8259f0b28b41475346b9e494af92a97d776288"
+    },
+    "optimization_cache.py": {
+      "original_sha256": "aa0dee943a99276322dfa0f7d2301ed9c9178aa42fc6046a5f55422399dcd86d",
+      "approved_sha256": "c4b4ef86e3139ed345da04c8542d07f69fe884a0e15a1297e57689a27bb9553f"
+    },
+    "workflow_criteria.py": {
+      "original_sha256": "49828ca0864928befc3c4e4edd488086f935fe045df8a836afa4d5e439f6858e",
+      "approved_sha256": "d7aaab6d7712cd61ffb49d388c6d079c11c8d38cbdad02714c7e42a455799ec7"
+    }
+  },
+  "additions": {
+    "campaign_engine_compatibility.py": "5aea51c59c34bf3cd0e7165fba2e511e1332707d80e749a9324e8d580abf5b7d"
+  },
+  "strategy_id": "twin_continuation"
+}

@@ -9,6 +9,36 @@ from test_backtests_browser import browser,page,portal,playwright
 from test_campaign_broad import passed_mechanics,start_grid,broad_grid
 
 
+def test_saved_broad_validation_compatibility_selects_and_opens_narrow(page, portal, monkeypatch):
+    from types import SimpleNamespace
+    from test_campaign_engine_compatibility import synthetic_approval
+    import pytest
+
+    with httpx.Client(base_url=portal['url'], timeout=30) as client:
+        _, _, workflow = passed_mechanics(client)
+        prefix = '/api/campaign-workflows/' + workflow['id']
+        job, _ = start_grid(client, prefix, broad_grid(3, 20, 3))
+        approval, _ = synthetic_approval(SimpleNamespace(app=portal['app']), workflow, job, monkeypatch)
+        def no_calculations(*args, **kwargs):
+            pytest.fail('Saved selection must not submit another backtest')
+        monkeypatch.setattr(portal['app'].state.optimizations.executor, 'submit', no_calculations)
+        page.goto(portal['url']+f'/#campaigns/workflows/{workflow["id"]}/is_broad?job={job["id"]}')
+        page.get_by_role('checkbox', name='Select configuration 1', exact=True).check()
+        playwright.expect(page.locator('#broad-selection-status')).to_have_text('Selection saved.')
+        playwright.expect(page.locator('#broad-engine-compatibility')).to_contain_text('3 configurations · no backtests rerun')
+        playwright.expect(page.locator('#broad-confirm')).to_be_enabled()
+        page.reload()
+        playwright.expect(page.get_by_role('checkbox', name='Select configuration 1', exact=True)).to_be_checked()
+        playwright.expect(page.locator('#broad-engine-compatibility')).to_be_visible()
+        package = client.get(prefix+'/broad/download').json()
+        assert package['job']['engine_identity'] == approval['original_engine_identity']
+        assert package['state']['engine_compatibility']['verified_trials'] == 3
+        page.locator('#broad-confirm').click()
+        playwright.expect(page).to_have_url(re.compile(r'/is_narrow$'))
+        playwright.expect(page.locator('#narrow-config')).to_be_visible()
+        assert client.get('/api/backtests/batches').json()['total'] == 1
+
+
 def test_broad_parameter_meanings_and_accessible_hover_help(page, portal, tmp_path):
     from test_entry_protection_sensitivity import start_twin_broad
     with httpx.Client(base_url=portal['url'], timeout=40) as client:
@@ -158,6 +188,11 @@ def test_twin_gap_replay_from_study_to_broad_stress_report(page, portal):
         report = client.get('/api/backtests/'+row['run_id']).json()
         stress = client.get('/api/backtests/'+report['is_screening']['cost_stress']['run_id']).json()
         assert Decimal(stress['summary']['total_net_pnl']) == 178
+        # Gap-trade P&L changes with +1 tick: this is measured output, not an
+        # input mismatch. The normal download must verify the paired reports.
+        assert report['run_metadata']['strategy'] != stress['run_metadata']['strategy']
+        screening = client.get('/api/backtests/'+report['id']+'/exports/is_screening')
+        assert screening.status_code == 200, screening.text
         for run in (report, stress):
             assert run['run_metadata']['strategy']['session_flattening']['gap_replay']['overdue_exits'] == 1
             assert run['run_metadata']['strategy']['parameters']['replay_data_gaps'] is True

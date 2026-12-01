@@ -200,8 +200,9 @@ The attached original C# is preserved byte-for-byte in
 [`reference/ORB_VWAP_CONT__NQ_1M_PIVOT_V01.supplied.cs.txt`](reference/ORB_VWAP_CONT__NQ_1M_PIVOT_V01.supplied.cs.txt),
 SHA-256 `13c2d1d20699fe89d8cc9be8d7207dc4abd4417b862d8777970fa7da34a01562`.
 The original PowerLanguage source remains in `docs/strategies/` as well.
-The active C# retains its original signal, ADX, sizing, order names and brackets,
-with calendar-based entry eligibility and flatten timing added.
+The active C# retains its original signal, ADX, sizing, order names and brackets.
+EOD exits now default to chart-session handling without a CSV; the earlier
+calendar and fixed-weekday modes remain explicit alternatives.
 
 ## ORB / VWAP chart validation
 
@@ -213,17 +214,21 @@ window logging only. It does not control these drawings.
 For minimum live overhead, leave `ShowTradeValidation=false`: no drawing API
 calls, per-bar validation text, snapshots or event strings are generated.
 `PlotTradeLevels=false` separately disables the existing trade-level Output
-logging. If visuals are enabled, the default `ValidationHistoryBars=1` keeps
-only the latest completed bar: at most five line segments, one event label and
-one summary. Updates happen once per completed bar, never per tick, and repeat
-callbacks do not redraw. Increase history only for historical review; the
-extra drawings/readouts are bounded by that positive bar count and consume
-more resources. No live-host performance guarantee is implied by local checks.
+logging. With `ShowTradeValidation=true`, **all calculated VWAP history** is
+retained as gold line segments across the loaded chart. `ValidationHistoryBars`
+controls only the other overlays and commentary: the default 1 keeps up to four
+ORB/SL/TP segments, one event label and one summary. You do not need to increase
+that Input to see older VWAP lines. VWAP segments accumulate with the calculated
+chart history; load fewer chart days to reduce the drawing count. Updates happen
+once per completed bar, never per tick, and repeat callbacks do not redraw.
+Recalculation clears the old drawings before rebuilding them; turning validation
+off and recalculating removes them. No live-host performance guarantee is implied
+by local checks.
 
 | Visual | Meaning |
 | --- | --- |
 | Blue lines | Developing opening-range high/low during ORB, then the completed range until the strategy resets it. |
-| Gold line | The signal's HLC3, `Bars.Ticks` weighted VWAP, only within its configured VWAP window. Consecutive closes connect; gaps do not. |
+| Gold line | All calculated history of the signal's HLC3, `Bars.Ticks` weighted VWAP, only within its configured VWAP window. Consecutive closes connect; gaps and separate windows do not. Retained independently of `ValidationHistoryBars`. |
 | Red / green lines | Frozen intended SL / TP at entry submission, and the exact bracket prices submitted on observed-position bars. They do not follow subsequent pivots. |
 | Text above a bar | LONG/SHORT entry submission, EOD flatten submission, or an observed position change. Submissions are not fills. |
 | Summary below latest bar | Color key, observed position and instructions for inspecting individual bars. |
@@ -242,11 +247,12 @@ To use and validate:
    in PowerLanguage .NET Editor and compile. Follow the installation steps below
    for the calendar, Chicago chart time and full-session one-minute bars.
 2. In the chart's **Format Signals**, select the signal, open its Inputs and
-   set `ShowTradeValidation=true`, `ValidationHistoryBars=1000`. Recalculate.
-   This retains the most recent 1000 **calculated bars**, including drawings and
-   commentary. Increase the positive limit and recalculate to inspect older
-   entries. Older drawings are deleted as the limit advances; inspecting an
-   expired bar explicitly reports that its snapshot is unavailable.
+   set `ShowTradeValidation=true`. Leave `ValidationHistoryBars=1` to show the
+   full calculated VWAP history with only the latest other overlays/readout.
+   Recalculate. To inspect older entry diagnostics too, set
+   `ValidationHistoryBars=1000` (or another positive limit) and recalculate.
+   Other overlays/commentary outside that limit are deleted; VWAP remains.
+   Inspecting an expired bar explicitly reports that its snapshot is unavailable.
 3. Enable **View → Expert Commentary**, then click an entry's **decision bar**,
    usually one bar before the native entry marker. The readout shows ORB
    readiness/break, retest latch/reclaim, time/calendar eligibility, enabled
@@ -290,7 +296,27 @@ checks do not establish native SDK compatibility, rendering or fill parity.
 
 ## Shared session policy
 
-With `UseEODFlat=true` and `UseExternalCalendar=true` (both default on), load
+The MultiCharts default is now `UseEODFlat=true`, `UseChartSessionExit=true`,
+`UseExternalCalendar=false`. It calls `GenerateExitOnClose()` using the chart
+session and retains `EODFlatTime=1555` as a fixed Chicago next-bar exit cutoff.
+It reads **no CSV**. Chart mode ignores `UseExternalCalendar`,
+`SessionCalendarDirectory` and `CloseBufferMinutes`. Configure the chart session's
+holiday closes explicitly. New entries are blocked on `Bars.LastBarInSession`;
+followers receive a flatten request through the existing router on that bar.
+No additional next-bar EOD order is submitted on the chart closing bar.
+
+A noon chart close uses the host session exit, rather than the CSV mode's 11:55
+next-bar submission. AlphaQuest still defaults to the buffered CSV law, so this
+choice does not preserve holiday trade-for-trade parity. See the
+[chart-session timing and verification steps](../docs/strategies/vwap_pullback_adx.md#multicharts-chart-session-exits-2026-11-30).
+The [official .NET guide](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+warns that a live session-close order may reach an already closed market and
+recommends configuring an earlier session end. Chart settings, bar arrival and
+broker acceptance determine live behavior; the CSV-free mode is not a guaranteed
+holiday liquidation service.
+
+The remaining policy below applies to AlphaQuest and to MultiCharts with
+`UseChartSessionExit=false`. With `UseEODFlat=true` and `UseExternalCalendar=true`, load
 the CSV when calculation starts. To run without a CSV, set
 `UseExternalCalendar=false` and keep `UseEODFlat=true`. In AlphaQuest the
 equivalent is `use_external_calendar=false` with `use_eod_flat=true`. Both
@@ -339,7 +365,9 @@ review date, not announcement time. Read the [calendar maintenance guide](../cal
 
 ## Install and reproduce in MultiCharts .NET
 
-1. Copy the CSV into Windows, for example
+1. For the default CSV-free mode, no calendar copy is needed. Only for optional
+   CSV reproduction (`UseChartSessionExit=false`, `UseExternalCalendar=true`),
+   copy the CSV into Windows, for example
    `C:\AlphaQuest\calendars\cme_nq_closures.csv`. Preserve its bytes and compare
    `Get-FileHash -Algorithm SHA256` with `shasum -a 256` on the repository file.
    Current delivered SHA-256:
@@ -360,9 +388,16 @@ review date, not announcement time. Read the [calendar maintenance guide](../cal
    initial capital and all signal Inputs. Keep trade volume consistent with
    the supplied C# `Bars.Ticks` series and AQ `Volume`. Do not change stop/target
    activation or fill priority while measuring the calendar change.
-5. For the reviewed schedule, set `UseExternalCalendar=true` and
+5. For CSV-free chart-session exits, explicitly set `UseEODFlat=true`,
+   `UseChartSessionExit=true`. Keep `EODFlatTime=1555` or your intended earlier
+   cutoff. Configure regular and shortened holiday session ends on the chart.
+   Output must report **Chart-session EOD exits** and **No CSV is read**.
+   The calendar directory and close-buffer Inputs are ignored in this mode.
+   To reproduce the earlier reviewed CSV schedule, set
+   `UseChartSessionExit=false`, `UseExternalCalendar=true` and
    `SessionCalendarDirectory` to `C:\AlphaQuest\calendars`. For fixed hours,
-   set `UseExternalCalendar=false`. Keep `UseEODFlat=true` in both modes
+   set both `UseChartSessionExit=false` and `UseExternalCalendar=false`.
+   Keep `UseEODFlat=true` in both legacy modes
    and match AQ's `CloseBufferMinutes` and `EODFlatTime`.
    The NQ chart symbol automatically selects `cme_nq_closures.csv` inside that
    directory. This directory Input replaces the earlier `SessionCalendarFile`;
@@ -370,10 +405,11 @@ review date, not announcement time. Read the [calendar maintenance guide](../cal
    flat start. The Output log prints symbol, selected file, buffer,
    coverage and SHA-256 even if trade-level logging is off. A missing, malformed
    or uncovered CSV stops the calculation. Preserve that log with your export.
-6. Re-run the existing **2021–2024 IS** with the actual comparison Inputs
+6. For the earlier CSV comparison, select CSV mode explicitly and re-run the
+   existing **2021–2024 IS** with the actual comparison Inputs
    (including stop pivot 10, target pivot 5, ADX elevation threshold 0,
-   ADX decay enabled and EOD 15:45). The constructor defaults still preserve the
-   supplied C# defaults; entering these comparison values is required. Inspect
+   ADX decay enabled and EOD 15:45). The other trading Inputs retain the supplied
+   C# defaults; entering these comparison values is required. Inspect
    the four rows below, then export trades and reconcile the entire report.
 
 | Session-ending date | Independently reviewed schedule | Expected MC change |
@@ -394,6 +430,12 @@ resolve an IS calendar discrepancy.
 
 ## Data gaps and live automation boundary
 
+The strict scheduled-cutoff guards below describe CSV and fixed-weekday mode
+(`UseChartSessionExit=false`). Default chart-session mode delegates the close
+to MultiCharts and cannot apply those independent CSV deadlines or coverage
+checks. It retains the fixed `EODFlatTime` entry cutoff, but has no independent
+scheduled-holiday or missing-liquidation guarantee.
+
 AQ checks pending entries **before** filling them and cancels entries crossing
 the cutoff or session boundary. In bar-close MC calculation, a next-bar order
 can fill before `CalcBar` observes the next completed bar. The C# signal detects
@@ -413,7 +455,7 @@ of broker orders. A separate live execution design would be needed to cover
 those cases. This change preserves bar-close timing for backtest comparison;
 it has not been qualified for unattended live trading.
 
-The delivered coverage ends **2026-11-02**. Extend and verify the calendar
+For CSV mode, the delivered coverage ends **2026-11-02**. Extend and verify the calendar
 before any later session, copy the same version to Windows, and deliberately
 reload/recalculate. A running calculation keeps its initial snapshot.
 

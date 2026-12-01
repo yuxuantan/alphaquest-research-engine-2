@@ -81,7 +81,9 @@ def verified_oos(runs, report):
     if not stress:
         raise ValueError('The saved OOS cost-stress report is missing.')
     left, right = report['run_metadata'], stress['run_metadata']
-    if (stress['execution_settings'] != expected or right['dataset'] != left['dataset'] or right['strategy'] != left['strategy']
+    from .workflow_criteria import cost_stress_strategy_identity
+    if (stress['execution_settings'] != expected or right['dataset'] != left['dataset']
+            or cost_stress_strategy_identity(right['strategy']) != cost_stress_strategy_identity(left['strategy'])
             or right['selection'] != left['selection'] or right['research']['plan'] != research['plan']
             or right['research'].get('source_candidate_run_id') != report['id']
             or right['research'].get('workflow_phase') != 'oos_cost_stress'

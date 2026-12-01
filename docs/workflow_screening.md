@@ -88,8 +88,65 @@ scenario is a minimum fixed stress, not a calibrated live-fill estimate.
 - Cost stress **reruns the native strategy/execution engine**. It does not
   subtract a guessed per-trade fee from the original result or assume unchanged
   trade counts. Automatic legacy prop optimization remains off for these grids.
+- Twin observed-price gap replay keeps the same gap policy, calendar and source
+  coverage in the paired runs. Measured held-gap counts, overdue exits, opening
+  exit conflicts and affected-trade records can differ with extra slippage;
+  they are outputs, not pairing inputs. Each report's original diagnostics and
+  artifacts remain hash-verified. This applies to Broad, Narrow and frozen OOS.
 
 ### Durability and earlier results
+
+#### Audited validation-only compatibility (2026-12-01)
+
+The saved Twin Broad grid `59714dbbcdd648378b3a2fd4183e7e3e` in study
+`d70ccc542fb14ddb8a09693f30a0b82c` can proceed without repeating its 96 native
+baseline/stress pairs after the gap-output pairing correction. The approved
+record is `alphaquest/campaign_engine_compatibility.json`, version
+`broad-validation-compatibility-v1`. This is an explicit exception for that exact
+grid and original complete engine identity, not a general engine-change bypass.
+
+`campaign_engine_compatibility.py` reconstructs the original full engine hash
+using pinned before/after hashes for the two pairing validators, the Broad
+selection integration and the identity-payload extraction, plus the pinned added
+compatibility verifier. All other Python source, path inventory, dependencies,
+interpreter, calendar and native backend identities must match the original
+engine. Numerical cache identity and historical job/report identities stay
+unchanged. Further edits, missing approvals and unknown engines fail closed;
+this exception does not admit other studies, grids, strategies or policy changes.
+
+On every selection save and confirmation under this exception, the existing
+selection transaction verifies all original grid members and their original
+screening evidence identities, including each stress report and artifact hashes.
+No backtest is submitted and no report, trial or screening verdict is rewritten.
+The Broad selection state records the approval hash/reason, original and accepted
+engine identities, full-family evidence digest, verified count and verification
+time. The normal **Saved IS Broad package** download includes this record.
+
+To reproduce: restart the portal with the corrected code, reopen that saved
+Broad run, select one or two qualified configurations and wait for **Selection
+saved**. The page reports **96 configurations · no backtests rerun**. Download
+the saved package to inspect `state.engine_compatibility`, then use **Confirm
+selection for IS Narrow**. Narrow opens with the selected original configuration
+IDs and parameters. The original grid remains complete with 96 trials; its
+engine hash, reports and evidence remain unchanged. Full saved-evidence checking
+does file hashing, not simulation. Confirmation remains the user's action.
+
+Focused regression coverage: `tests/test_campaign_engine_compatibility.py` and
+`test_saved_broad_validation_compatibility_selects_and_opens_narrow` in
+`tests/test_campaign_broad_browser.py`. These include numerical/environment
+drift, wrong approval scope/family, unselected-member tampering, immutable reports,
+zero new trials and normal browser selection/confirmation. Synthetic test-only
+approvals are injected explicitly in fixtures and never installed as production
+approval records.
+
+Actual saved-grid verification on 2026-12-01: the normal live selection route
+saved the existing empty selection unchanged and verified all 96 members in
+about six seconds, with no new backtests. Before/after hashes of the original
+job, all trial records and all 193 workflow report manifests matched. The
+selection remains empty and unconfirmed. Local inspection evidence is retained
+in `artifacts/campaign-broad-validation-compatibility-20261201/`: the read-only
+`verification.json`, `live_before.json`, `live-verification.json`, normal
+`saved-broad-package.json` download and `live-broad-compatibility.png` capture.
 
 The policy is snapshotted into the optimizer job, per-run research metadata,
 screening measurements and selection state before execution. Native baseline

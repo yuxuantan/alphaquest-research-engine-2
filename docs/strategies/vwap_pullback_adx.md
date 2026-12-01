@@ -23,9 +23,21 @@ hours.
 enable INFO logging in your Python host to display them.
 
 [`OFB_VwapPullbackADX_Signal.cs`](../../multicharts/signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs)
-exposes the same switch as `UseExternalCalendar`. The MultiCharts guide includes
+now defaults to `UseChartSessionExit=true`, `UseExternalCalendar=false`: MultiCharts
+uses `GenerateExitOnClose()` and the chart session, without reading a CSV. The
+fixed `EODFlatTime=1555` next-bar exit remains active as an earlier daily cutoff.
+For the earlier CSV behavior, set `UseChartSessionExit=false` and
+`UseExternalCalendar=true`. The MultiCharts guide includes
 installation, the four discrepancy dates and the remaining platform qualification
 boundaries. [MultiCharts guide](../../multicharts/README.md#vwap-pullback-adx-in-aq-and-multicharts-net)
+
+For the full VWAP line history on a MultiCharts chart, compile the updated
+signal, set `ShowTradeValidation=true` in **Format Signals → Inputs**, and
+recalculate. Gold VWAP segments remain for every calculated bar in the configured
+VWAP window. `ValidationHistoryBars` limits only other overlays and commentary;
+it can stay at 1. VWAP does not connect across missing minutes or separate
+windows. Turning validation off and recalculating removes the drawings. The
+VWAP drawing count grows with loaded chart history, so load fewer days if needed.
 
 Use full-session **one-minute bars labelled by closing time**, with trade volume
 in CSV `Volume`. Save the dataset with its actual source timezone. The strategy
@@ -76,6 +88,10 @@ trade-volume provenance.
   rules; remaining exposure closes under the explicit EOF policy.
 
 ## External calendar setting
+
+This section describes AlphaQuest and the optional legacy MultiCharts modes.
+The current MultiCharts default is described below; it has different holiday
+exit timing from AlphaQuest's buffered CSV mode.
 
 In Backtests, set both endpoints of **Use external calendar** to **False**
 for a fixed weekday run and leave **Use EOD Flat** on. The strategy assumes
@@ -164,6 +180,57 @@ as one dependency bundle. Calendar changes invalidate saved-result reuse,
 queued optimization identity and new detail/risk replays. Existing reports and
 their calendar/lookahead notices remain immutable. Old cutoff-Close and
 next-Open inferred-session reports are labelled as earlier execution models.
+
+## MultiCharts chart-session exits (2026-11-30)
+
+Replace the complete MultiCharts signal source and compile it, then explicitly
+set `UseEODFlat=true`, `UseChartSessionExit=true`. No calendar file is needed in
+Windows. Chart-session mode ignores `UseExternalCalendar`,
+`SessionCalendarDirectory` and `CloseBufferMinutes`, including values retained
+by an existing chart. The Output window prints the selected mode.
+
+Use full-session, one-minute NQ/MNQ bars with the chart timezone set to Chicago.
+Configure the chart's actual session ends, including holiday exceptions.
+`GenerateExitOnClose()` delegates primary-account session liquidation to
+MultiCharts. On the chart's closing bar, the signal blocks new entries and
+requests follower liquidation through the existing account router. It does not
+send another next-bar EOD market order on that closing bar. Protective brackets
+continue through the closing bar; native trade reports establish actual fills
+and exit priority. `UseEODFlat=false` disables both session and timed EOD exits.
+
+`EODFlatTime` remains the fixed next-bar submission cutoff in Chicago time,
+default 15:55. The next one-minute entry label must be strictly before this
+cutoff; evening bars from 17:00 use the following session-ending date. The chart
+can close earlier, without a five-minute holiday buffer:
+
+| Chart session close, CT | Default chart-session mode | AQ / legacy CSV mode, buffer 5 |
+| --- | --- | --- |
+| 16:00 | Timed next-bar exit submitted at 15:55; chart-close fallback | Next-bar exit submitted at 15:55 |
+| 12:00 | Host session exit at the configured chart close | Next-bar exit submitted at 11:55 |
+| 12:15 | Host session exit at the configured chart close | Next-bar exit submitted at 12:10 |
+
+This choice removes the CSV dependency; it does not preserve trade-for-trade
+parity with buffered AlphaQuest results. AlphaQuest's calculation and saved
+reports are unchanged. CSV coverage and missing-liquidation guards apply only
+to legacy schedule mode. Chart mode depends on the configured chart schedule;
+missing data does not create an independently verified holiday schedule.
+
+The [MultiCharts .NET programming guide](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+warns that an automated session-close market order may arrive after the exchange
+has stopped accepting orders. It recommends configuring session ends earlier
+than the exchange close. Configure each shortened session explicitly; do not
+assume the chart supplies advance holiday updates or guaranteed live liquidation.
+An earlier chart close changes the historical comparison too.
+
+Local C# 5 host-double checks cover missing CSV access, dates beyond CSV coverage,
+long/short entries and timed exits, a noon chart close, closing-bar entry rejection,
+disabled EOD handling, commentary inspection and follower cancellation/flattening.
+They do not establish installed MultiCharts SDK compilation or live fills. In
+MultiCharts, start flat, recalculate a regular day and a known noon-close holiday,
+and inspect native trades, Output and each follower's order tracker. Expect the
+mode log without a calendar checksum, the regular 15:55 submission, and a chart
+session exit on the configured holiday close. Compare both ports only after
+aligning their session-exit policy.
 
 ## History and ADX
 

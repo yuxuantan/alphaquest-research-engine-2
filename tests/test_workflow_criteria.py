@@ -2,8 +2,46 @@
 from datetime import datetime, timezone
 from decimal import Decimal as D
 from types import SimpleNamespace
+from copy import deepcopy
 
 from alphaquest.workflow_criteria import PREVIOUS_VERSION, DRAWDOWN_VERSION, ScreeningCapture, evaluate, policy
+
+
+def test_cost_stress_allows_measured_gap_outcomes_but_keeps_inputs_and_coverage():
+    from alphaquest.workflow_criteria import cost_stress_strategy_identity
+    base = dict(id='twin_continuation', source_sha256='source', parameters=dict(replay_data_gaps=True),
+        session_flattening=dict(plans_sha256='calendar', gap_replay=dict(
+            version='twin-observed-price-replay-v3', coverage_gaps=2, missing_minutes=3,
+            entry_policy='next observed bar', largest_gaps=[dict(missing_minutes=2)],
+            held_gaps=1, overdue_exits=1, opening_exit_conflicts=0,
+            trades=[dict(trade_number=1, net_pnl='188')])))
+    original = deepcopy(base)
+    stress = deepcopy(base)
+    stress['session_flattening']['gap_replay'].update(
+        held_gaps=2, overdue_exits=2, opening_exit_conflicts=1,
+        trades=[dict(trade_number=2, net_pnl='178')])
+    assert cost_stress_strategy_identity(base) == cost_stress_strategy_identity(stress)
+    assert base == original  # Never rewrite saved diagnostics to make them match.
+    for path, value in [
+        (('source_sha256',), 'changed'),
+        (('parameters', 'replay_data_gaps'), False),
+        (('session_flattening', 'plans_sha256'), 'changed'),
+        (('session_flattening', 'gap_replay', 'version'), 'unknown'),
+        (('session_flattening', 'gap_replay', 'coverage_gaps'), 3),
+        (('session_flattening', 'gap_replay', 'missing_minutes'), 4),
+        (('session_flattening', 'gap_replay', 'entry_policy'), 'changed'),
+        (('session_flattening', 'gap_replay', 'largest_gaps'), []),
+        (('session_flattening', 'gap_replay', 'unknown_field'), 'changed'),
+    ]:
+        changed = deepcopy(stress)
+        target = changed
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+        assert cost_stress_strategy_identity(base) != cost_stress_strategy_identity(changed), path
+    for report in (dict(base, id='another_strategy'),
+                   dict(base, session_flattening=dict(gap_replay=dict(version='unknown', trades=[])))):
+        assert cost_stress_strategy_identity(report) == report
 
 
 def capture(start='2024-01-01',end='2025-12-31',zone='UTC'):

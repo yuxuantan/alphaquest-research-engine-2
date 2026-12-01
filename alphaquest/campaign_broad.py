@@ -212,8 +212,12 @@ def save_selection(request, workflow_id, body, confirm=False):
             raise ValueError('This pending grid lacks measured IS Broad screening evidence. Run a new grid.')
         if (job.get('research') or {}).get('screening_policy') != state['screening_policy']:
             raise ValueError('Saved IS Broad policy differs from its optimizer job.')
-        if state['screening_policy']==policy() and job['engine_identity']!=engine_identity():
-            raise ValueError('Calculation code changed since this grid; run a new grid before confirming choices.')
+        compatibility = None
+        if state['screening_policy']==policy():
+            current_engine = engine_identity()
+            if job['engine_identity'] != current_engine:
+                from .campaign_engine_compatibility import verify_saved_broad
+                compatibility = verify_saved_broad(store, workflow_id, job, db, current_engine)
         trials=state['selected_trials'] if confirm else body.trials
         if len(trials)!=len(set(trials)) or len(trials)>2 or (confirm and not trials):
             raise ValueError('Select one or two distinct configurations passing all four IS Broad criteria.')
@@ -221,6 +225,8 @@ def save_selection(request, workflow_id, body, confirm=False):
         if len({digest(c['parameters']) for c in chosen})!=len(chosen):
             raise ValueError('Selected parameter configurations must be distinct.')
         state.update(selected_trials=trials,revision=state['revision']+1,selection_policy=policy())
+        if compatibility:
+            state['engine_compatibility'] = dict(compatibility, verified_at_utc=now())
         if confirm:
             state.update(confirmed_at_utc=now(),selection=chosen,engine_identity=job['engine_identity'])
         db.execute('UPDATE campaign_broad_state SET payload=? WHERE workflow_id=?',(json.dumps(state),workflow_id))

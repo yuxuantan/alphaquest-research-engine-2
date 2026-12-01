@@ -15,9 +15,10 @@ static class Program
     static object Get(Signal s, string name)
     { return typeof(Signal).GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).GetValue(s); }
     static Signal Setup(bool visual, bool shortSide, int retest, string calendar,
-        bool? externalCalendar = null, string symbol = "NQ")
+        bool? externalCalendar = null, string symbol = "NQ", bool chartSessionExit = false)
     {
-        var s = new Signal(null) { ShowTradeValidation=visual, UseEODFlat=calendar!=null || externalCalendar.HasValue,
+        var s = new Signal(null) { ShowTradeValidation=visual, UseEODFlat=calendar!=null || externalCalendar.HasValue || chartSessionExit,
+            UseChartSessionExit=chartSessionExit,
             UseExternalCalendar=externalCalendar ?? true,
             SessionCalendarDirectory=calendar, PlotTradeLevels=false, RetestMode=retest,
             TradeLongs=!shortSide, TradeShorts=shortSide, ValidationHistoryBars=1000 };
@@ -107,7 +108,7 @@ static class Program
             string expected=gate=="adx"?">= 30.00: False":gate=="quantity"?"quantity=0":
                 gate=="pivot"?"target known=False":gate=="daily"?"daily used BEFORE=0/0":
                 gate=="window"?"Entry window=False":gate=="retest"?"reclaim signal=False":
-                gate=="calendar"?"calendar allows next-bar entry=False":"risk valid=False";
+                gate=="calendar"?"session allows next-bar entry=False":"risk valid=False";
             Check(text.Contains(expected),"visible rejection "+gate);
         }
     }
@@ -115,7 +116,8 @@ static class Program
     {
         var s=Setup(true,false,1,null); s.ValidationHistoryBars=2;
         Step(s,Start,false,0); Step(s,Start.AddMinutes(1),false,1); Step(s,Start.AddMinutes(2),false,1);
-        Check(s.DrwTrendLine.Created.Take(5).All(l=>l.Deleted),"oldest frame lines pruned");
+        Check(s.DrwTrendLine.Created.Take(5).Where(l=>l.Color!=Color.Goldenrod).All(l=>l.Deleted),"oldest frame overlays pruned");
+        Check(s.DrwTrendLine.Created.Where(l=>l.Color==Color.Goldenrod).All(l=>!l.Deleted),"VWAP survives frame pruning");
         Check(s.DrwText.Created.First().Deleted,"oldest frame entry label pruned");
         Check(Inspect(s,1).Contains("Outside retained validation history"),"expired history explicit");
         Check(Inspect(s,2).Contains("09:02"),"retained bar snapshot");
@@ -133,7 +135,7 @@ static class Program
 
     static void OptionalCalendar(string calendar)
     {
-        Check(new Signal(null).UseExternalCalendar, "reviewed schedule stays the default");
+        Check(!new Signal(null).UseExternalCalendar, "default chart mode does not request an external calendar");
         DateTime holiday = new DateTime(2018, 5, 28, 9, 1, 0);
         var reviewed = Setup(false, false, 1, calendar, symbol: "NQ TIP");
         var fixedHours = Setup(false, false, 1, null, false, "NQ TIP");
@@ -164,6 +166,59 @@ static class Program
         Check(beyondCoverage.OrderCreator.Sent.Last()=="EOD.L market 1", "fixed 16:00 close uses the default five-minute buffer");
     }
 
+    static void FullVwapHistory()
+    {
+        var on = Setup(true,false,1,null);
+        var off = Setup(false,false,1,null);
+        on.ValidationHistoryBars = 1;
+        on.MaxTradesPerDay = off.MaxTradesPerDay = 0;
+        Action<DateTime,double,double> add = (stamp,price,volume) =>
+        {
+            foreach (var s in new[] {on,off})
+            {
+                s.Bars.Add(stamp,price,price,price);
+                s.Bars.Ticks.Values[s.Bars.Ticks.Values.Count-1] = volume;
+                s.Calculate();
+            }
+        };
+        add(Start,100,1);
+        add(Start.AddMinutes(1),104,3);
+        var gold = on.DrwTrendLine.Created.Where(l=>l.Color==Color.Goldenrod).ToArray();
+        Check(gold.Length == 2 && gold[1].Begin.Price == 100 && gold[1].End.Price == 103,
+            "full VWAP history joins the known volume-weighted values: (100 + 3*104)/4 = 103");
+        Check(gold.All(l=>!l.Deleted),"one-bar validation retention keeps both VWAP segments");
+        add(Start.AddMinutes(3),108,2);
+        var gap = on.DrwTrendLine.Created.Last(l=>l.Color==Color.Goldenrod);
+        Check(gap.Begin.Time == Start.AddMinutes(3) && gap.End.Time == Start.AddMinutes(3).AddSeconds(1)
+            && Math.Abs(gap.End.Price - 628.0/6) < 1e-10,
+            "missing minute starts a new segment at the actual cumulative VWAP without bridging the gap");
+        add(Start.Date.AddHours(17).AddMinutes(1),100000,10000);
+        Check(on.DrwTrendLine.Created.Count(l=>l.Color==Color.Goldenrod) == 3,
+            "outside-window bars create no VWAP line");
+        DateTime next = Start.Date.AddDays(1).AddHours(8).AddMinutes(31);
+        add(next,120,1);
+        add(next.AddMinutes(1),124,3);
+        gold = on.DrwTrendLine.Created.Where(l=>l.Color==Color.Goldenrod).ToArray();
+        Check(gold.Length == 5 && gold.All(l=>!l.Deleted),
+            "all calculated VWAP history survives across days with ValidationHistoryBars=1");
+        Check(gold[3].Begin.Time == next && gold[3].Begin.Price == 120 && gold[3].End.Price == 120
+            && gold[4].Begin.Price == 120 && gold[4].End.Price == 123,
+            "the next VWAP window starts fresh and is not connected to the previous day");
+        Check(((System.Collections.ICollection)Get(on,"_validationByBar")).Count == 1,
+            "full VWAP history does not expand other commentary retention");
+        int count = on.DrwTrendLine.Created.Count;
+        on.Calculate();
+        Inspect(on,on.Bars.CurrentBar);
+        Check(on.DrwTrendLine.Created.Count == count,"repeated callbacks and inspection never duplicate VWAP lines");
+        Check(Get(on,"_cumPV").Equals(Get(off,"_cumPV")) && Get(on,"_cumVol").Equals(Get(off,"_cumVol")) &&
+            on.OrderCreator.Sent.SequenceEqual(off.OrderCreator.Sent) && off.DrwTrendLine.Created.Count == 0,
+            "VWAP history has no effect on trading calculations and draws nothing when validation is off");
+        on.Restart();
+        Check(on.DrwTrendLine.Created.All(l=>l.Deleted) &&
+            ((System.Collections.ICollection)Get(on,"_validationVwapLines")).Count == 0,
+            "recalculation clears all previous VWAP drawings before rebuilding history");
+    }
+
     static void ChartIntervalAndMissingExit(string calendar)
     {
         foreach (bool useCalendar in new[] { false, true })
@@ -189,6 +244,102 @@ static class Program
             }
             Check(rejected, "a fill only visible in the evening still rejects with the cutoff and timestamp");
         }
+    }
+
+    static void ChartSessionExits()
+    {
+        var defaults = new Signal(null);
+        Check(defaults.UseEODFlat && defaults.UseChartSessionExit && defaults.EODFlatTime == 1555,
+            "default exits need only chart sessions and retain the fixed 15:55 cutoff");
+        // Invalid calendar settings cannot be used accidentally in default mode.
+        defaults.SessionCalendarDirectory = "missing-calendar-directory";
+        defaults.CloseBufferMinutes = 0;
+        defaults.Bars.Info.Resolution.Size = 1;
+        defaults.Initialize();
+        Check(Get(defaults,"_calendar") == null && defaults.Output.Written.Any(t=>t.Contains("No CSV is read")),
+            "chart mode ignores CSV and buffer settings and discloses that choice");
+        DateTime day = new DateTime(2027,1,4,9,1,0); // Outside the CSV's coverage.
+        foreach (bool shortSide in new[] {false,true})
+        foreach (bool visual in new[] {false,true})
+        {
+            var s = Setup(visual,shortSide,1,"missing-calendar-directory",symbol:"MNQ",chartSessionExit:true);
+            Step(s,day,shortSide,0);
+            Check(s.OrderCreator.Sent.Single() == (shortSide ? "Short" : "Long") + " market 1",
+                "chart mode still admits the same independently known entry without CSV coverage");
+            Step(s,day.AddMinutes(1),shortSide,shortSide ? -1 : 1);
+            if (!visual) s.EODFlatTime = 1200; // A coincident timed cutoff must not enqueue a next-session exit.
+            s.Bars.LastBarInSession = true;
+            Step(s,day.Date.AddHours(12),shortSide,shortSide ? -1 : 1);
+            Check(s.SessionExitCalls == 3 && !s.OrderCreator.Sent.Any(t=>t.StartsWith("EOD.")),
+                "noon closing bar requests host session exit, without a next-session market exit");
+            Check(s.OrderCreator.Sent.Contains((shortSide ? "Short" : "Long") + " SL " + (shortSide ? "110.00" : "90.00") + " 1"),
+                "the existing protective orders are retained");
+            if (visual)
+            {
+                string text = Inspect(s,3);
+                Check(text.Contains("Chart-session exit requested") && text.Contains("chart closing bar=True") &&
+                    text.Contains("flatten submitted=False") && text.Contains("not confirmed fills"),
+                    "validation distinguishes host session requests from next-bar orders and fills");
+                Check(s.SessionExitCalls == 3,"historical commentary inspection does not reissue session exits");
+            }
+            s.Bars.LastBarInSession = false;
+            Step(s,day.Date.AddHours(17).AddMinutes(1),shortSide,0);
+            Check(s.SessionExitCalls == 4,"chart session transition does not run CSV holding guards");
+        }
+        foreach (int minute in new[] {53,54,55})
+        {
+            var s = Setup(false,false,1,null,chartSessionExit:true);
+            Step(s,day.Date.AddHours(15).AddMinutes(minute),false,0);
+            Check(s.OrderCreator.Sent.Count == (minute == 53 ? 1 : 0),
+                "the next-minute entry label remains strictly before the fixed cutoff");
+        }
+        var closed = Setup(false,false,1,null,chartSessionExit:true);
+        closed.Bars.LastBarInSession = true;
+        Step(closed,day,false,0);
+        Check(closed.OrderCreator.Sent.Count == 0 && closed.SessionExitCalls == 1,
+            "a qualifying setup on the chart closing bar never submits a next-session entry");
+        foreach (bool shortSide in new[] {false,true})
+        {
+            var timed = Setup(false,shortSide,1,null,chartSessionExit:true);
+            Step(timed,day,shortSide,0);
+            Step(timed,day.AddMinutes(1),shortSide,shortSide ? -1 : 1);
+            Step(timed,day.Date.AddHours(15).AddMinutes(55),shortSide,shortSide ? -1 : 1);
+            Check(timed.OrderCreator.Sent.Last() == (shortSide ? "EOD.S" : "EOD.L") + " market 1",
+                "15:55 remains an explicit next-bar exit for each side");
+        }
+        var disabled = Setup(false,false,1,null,chartSessionExit:true);
+        disabled.UseEODFlat = false;
+        disabled.Bars.LastBarInSession = true;
+        Step(disabled,day,false,0);
+        Check(disabled.SessionExitCalls == 0 && disabled.OrderCreator.Sent.Single() == "Long market 1",
+            "UseEODFlat=false disables chart-session exit rules");
+
+        var follower = Setup(false,false,1,null,symbol:"MNQ",chartSessionExit:true);
+        var broker = new PowerLanguage.TradeManager.TestBroker();
+        broker.AddProfile("Paper","ChartPrimary","ChartFollower");
+        follower.TradeManager = broker;
+        follower.Profile = "Paper";
+        follower.Account = "ChartPrimary";
+        follower.MultiAccountFollowers = "Paper|ChartFollower";
+        follower.Environment.IsAutoTradingMode = true;
+        follower.Environment.IsRealTimeCalc = true;
+        Step(follower,day,false,0);
+        broker.Fill(broker.Placed[0],1,109,true);
+        Step(follower,day.AddMinutes(1),false,1);
+        follower.Bars.LastBarInSession = true;
+        Step(follower,day.Date.AddHours(12),false,1);
+        Check(broker.Placed.Skip(1).All(order=>order.CancellationRequested),
+            "chart close cancels each follower's existing bracket before flattening");
+        broker.AcknowledgeCancellations();
+        follower.Environment.CalcReason = CalculationReason.Timer;
+        follower.Calculate();
+        var exit = broker.Placed.Last();
+        Check(broker.Placed.Count == 4 && exit.Snapshot.Account == "ChartFollower" &&
+            exit.Parameters.category == ATCenterProxy.interop.MTPA_OrdrCtgry.eMTPA_OC_Market &&
+            exit.Parameters.action == ATCenterProxy.interop.MTPA_OrdrActn.eMTPA_OA_Sell && exit.Parameters.contracts == 1,
+            "chart-session close routes the confirmed follower quantity through the existing router; count=" +
+            broker.Placed.Count + "; last=" + exit.Snapshot.Account + " " + exit.Parameters.category + " " +
+            exit.Parameters.action + " " + exit.Parameters.contracts);
     }
     static void PullbackSizingAndWindows()
     {
@@ -230,7 +381,8 @@ static class Program
         {
             Step(on,Start.AddMinutes(i),false,i==0?0:1);
             Step(off,Start.AddMinutes(i),false,i==0?0:1);
-            Check(on.DrwTrendLine.Created.Count(l=>!l.Deleted)<=5,"live view has at most five surviving line segments");
+            Check(on.DrwTrendLine.Created.Count(l=>!l.Deleted && l.Color!=Color.Goldenrod)<=4,
+                "live view retains at most four non-VWAP line segments");
             Check(on.DrwText.Created.Count(t=>!t.Deleted)<=2,"live view has at most two surviving text objects");
         }
         Check(((System.Collections.ICollection)Get(on,"_validationByBar")).Count==1,"live snapshot history stays at one after 1000 bars");
@@ -274,8 +426,8 @@ static class Program
     static void Main(string[] args)
     {
         EntriesAndExits(args[0]); Rejections(args[0]); OptionalCalendar(args[0]); ChartIntervalAndMissingExit(args[0]);
-        HistoryAndRestart(); PullbackSizingAndWindows(); LightweightAndOff();
-        Followers();
+        HistoryAndRestart(); FullVwapHistory(); PullbackSizingAndWindows(); LightweightAndOff();
+        Followers(); ChartSessionExits();
         Console.WriteLine("PASS: "+assertions+" assertions; actual signal compiled with C# 5 against test doubles. MC host/SDK/rendering/fills NOT verified.");
     }
 }
