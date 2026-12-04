@@ -337,6 +337,8 @@ internal static class SdkProgram
         HostCombinedReversalNativeTarget();
         HostNativeCancelledBeforeAttribution();
         HostFollowerOcoOrdering();
+        HostFollowerExpiryMismatch(false);
+        HostFollowerExpiryMismatch(true);
         Check(MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_Submitted) == MirrorState.Working &&
             MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_PartiallyFilled) == MirrorState.Working, "Only qualified accepted states are working");
         foreach (var state in new[] { ETM_OrderState.eTM_OS_PreSubmitted, ETM_OrderState.eTM_OS_PreChanged,
@@ -1803,6 +1805,72 @@ internal static class SdkProgram
             Check(healthy.Paused, "A new unallocated follower execution is isolated immediately before an automatic correction can duplicate its exposure");
         }
         finally { pending.Clear(); paused.Clear(); instances.Remove(instance); field.SetValue(null, previous); }
+    }
+
+    private static void HostFollowerExpiryMismatch(bool changedDate)
+    {
+        var clock = DateTime.UtcNow;
+        var expiry = clock.Date.AddDays(3);
+        var journal = new FixtureJournal();
+        var engine = new MirrorEngine(journal);
+        var contract = FixtureBindings()["Paper"].Identity;
+        var order = new MirrorOrder { Instance = "expiry-source", Trade = "1", Name = "dated-entry", Contract = contract.Key,
+            Kind = MirrorKind.Limit, Side = 1, Quantity = 2, LimitTicks = 108000, Tif = "GTD", Expiry = expiry, Revision = 1 };
+        var affected = engine.Register(order.Instance, "Paper|A", new CorrectionPolicy());
+        var peer = engine.Register("another-strategy", affected.Destination, new CorrectionPolicy());
+        var healthy = engine.Register(order.Instance, "Paper|B", new CorrectionPolicy());
+        engine.BindSource(order.Instance, "Paper", "Lead", contract);
+        Action<MirrorOrder> leaderAccepts = terms => engine.ObserveLeader(new MirrorObservation {
+            Terms = terms, BrokerKey = "Paper|Lead|210", PhysicalFingerprint = "fixture-dated-leader", State = MirrorState.Working,
+            Sequence = engine.NextObservationSequence(), AtUtc = clock });
+        engine.CommitFrame(order.Instance, new[] { order }, clock);
+        leaderAccepts(order);
+        engine.Tick(clock);
+        var byRoute = engine.Ready(clock, 10).ToDictionary(command => command.Route);
+        engine.Sent(byRoute[affected.Key].Id, "Paper|A|211");
+        engine.Sent(byRoute[healthy.Key].Id, "Paper|B|212");
+
+        var type = typeof(MirrorHostRegistration);
+        var field = type.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        var observe = type.GetMethod("ObserveFollowerBatch", BindingFlags.Static | BindingFlags.NonPublic);
+        Action<MirrorSdkOrder[]> capture = values => observe.Invoke(null, new object[] { values });
+        Func<string, int, ETM_OrderTIF, DateTime?, int, MirrorSdkOrder> snapshot = (account, id, tif, date, filled) => {
+            var value = SourceSnapshot("", true, id, filled == 0 ? ETM_OrderState.eTM_OS_Submitted : ETM_OrderState.eTM_OS_PartiallyFilled, clock);
+            Set(value, "Event", "changed"); Set(value, "Account", account); Set(value, "Contracts", 2); Set(value, "FilledContracts", filled);
+            Set(value, "Category", ETM_OrderCategory.eTM_OC_Limit); Set(value, "LimitPrice", (double?)27000);
+            Set(value, "TIF", tif); Set(value, "TIFDate", date); Set(value, "ExecPrice", filled == 0 ? null : (double?)27000);
+            return value;
+        };
+        var fallbackTif = changedDate ? ETM_OrderTIF.eTM_TIF_GTD : ETM_OrderTIF.eTM_TIF_GTC;
+        DateTime? fallbackExpiry = changedDate ? (DateTime?)expiry.AddDays(1) : null;
+        try
+        {
+            field.SetValue(null, engine);
+            capture(new[] { snapshot("A", 211, fallbackTif, fallbackExpiry, 0), snapshot("B", 212, ETM_OrderTIF.eTM_TIF_GTD, expiry, 0) });
+            var a = affected.Tickets[order.Key]; var b = healthy.Tickets[order.Key];
+            Check(affected.Paused && peer.Paused && !healthy.Paused && a.Pending == byRoute[affected.Key].Id && b.Pending == null &&
+                a.Desired.Expiry == expiry && a.Accepted.Expiry == fallbackExpiry && b.Accepted.Expiry == expiry,
+                "A changed follower TIF or expiry isolates just that destination without confirming its authored order");
+            var fill = snapshot("A", 211, fallbackTif, fallbackExpiry, 1);
+            capture(new[] { fill, fill });
+            Check(a.FollowerFilled == 1 && affected.Trades[order.TradeKey].FollowerNet == 1 && affected.Paused && a.Pending != null,
+                "The mismatched follower's mapped physical fill is attributed once while new copying remains paused");
+            var revision = order.Copy(); ++revision.Revision; ++revision.LimitTicks;
+            engine.CommitFrame(order.Instance, new[] { revision }, clock);
+            leaderAccepts(revision);
+            engine.Tick(clock);
+            var ready = engine.Ready(clock, 10).Single();
+            Check(ready.Route == healthy.Key && ready.Action == MirrorAction.Modify && ready.Order.SameTerms(revision),
+                "The healthy follower still receives an exact subsequent strategy amendment");
+            var recovered = new MirrorEngine(journal);
+            var retained = recovered.GetRoute(affected.Key);
+            Check(retained.Paused && retained.Trades[order.TradeKey].FollowerNet == 1 &&
+                recovered.Commands.Any(command => command.Id == a.Pending && command.Failure != null) &&
+                recovered.Ready(clock, 10).Length == 0,
+                "Restart retains the mismatched order and its known exposure without blindly retrying the submission");
+        }
+        finally { field.SetValue(null, previous); }
     }
 }
 #endif
