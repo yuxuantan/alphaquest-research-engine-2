@@ -148,15 +148,62 @@ working-order trial.
 
 ### Market reversal combined by the installed host
 
-The dedicated Paper Trader test first reconciled a two-contract limit entry on
-all three accounts. The subsequent authored reversal requested a two-contract
-close and a separate one-contract short entry. MultiCharts combined them into
-one filled three-contract market sell under the opening order's identity. The
-router left both logical legs unmapped. The paper leader finished short one
-and both followers remained long two. This result leaves M4 open. Exact
-mirroring needs to attribute the combined physical order to both authored legs
-and allocate its fills to the closing leg before the new entry.
-[Verified entry stage](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-entered-reversal-stage.json) · [Verified reversal divergence](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-combined-reversal-divergence.json)
+The dedicated Paper Trader case reconciled a two-contract limit entry on all
+three accounts. Its authored reversal requested a two-contract close and a
+one-contract short entry. MultiCharts combined both into one three-contract
+market sell under the opening order's identity. The router left both legs
+unmapped. The leader became short one and both followers stayed long two. Auto
+Trading was stopped on the dedicated source and the independent capture
+confirmed those balances, zero working orders and zero router commands.
+[Confirmed entry](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-entered-reversal-stage.json) · [Combined reversal evidence](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-combined-reversal-divergence.json) · [Stopped account capture](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/stopped-after-combined-reversal.json)
+
+Three individually scoped native paper closes then brought all three accounts
+flat with no working orders. Independent captures verified each account's
+new physical fill and unchanged peer order inventories. Journal comparisons
+recorded zero router commands across the cleanup. Each stopped follower route
+then allocated its own physical close to episode 1 through the installed
+recovery dialog. Both follower ledgers returned to zero and stayed isolated.
+The leader target remained two in the retained episode because the native
+manual close did not change strategy intent. Both failed episodes were detached
+on each follower, with the audit history retained and no new broker command.
+A fresh flat capture preceded closure of the dedicated workspace.
+[Verified account-by-account paper cleanup](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-reversal-manual-paper-cleanup.json) · [Verified follower ledger allocations](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-both-paper-follower-close-allocations.json) · [Verified episode detachment](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-detached-reversal-paper-episodes.json) · [Workspace closure](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/closed-paper-workspace.json)
+
+The local router journals both legs of the authenticated physical reversal
+together for each follower. It records the old episode's closing fills before
+allocating the remaining fills to the new episode. Each follower must finish
+closing its own old exposure before its opposite entry can dispatch. An
+expired opening requires a missed-entry decision. The match survives a later
+empty chart frame, a terminal partial fill and recovery of the physical key.
+The aggregate fill value stays in the journal. When one physical update fills
+both legs, the candidate withholds unproved leg prices from market correction
+and priced native-exit matching.
+
+The offline replay used the actual three-contract Paper Trader leader fill
+and both previously verified follower ledgers. It produced a close for each
+follower and released each one-contract entry only after that follower's
+synthetic close receipt. The updated build still needs an installed Paper
+Trader reversal and an independent opening price basis for native SL/TP when
+one physical update crosses both legs.
+The captured replay and SDK adapter fixtures also passed on Windows. The
+new runtime and journal inspector were staged by checksum for a later Paper
+Trader test. No active chart references were changed to this reversal build.
+[SDK compilation and reducer fixtures](../build/vps-qualification/combined-reversal-ledger-verified-20261204/results.json) · [Captured leader replay](../build/vps-qualification/combined-reversal-ledger-verified-20261204/verified-captured-combined-reversal-replay.json) · [Windows fixture results](../build/vps-qualification/combined-reversal-ledger-verified-20261204/verified-windows-combined-reversal-fixtures.json) · [Staged paper runtime](../build/vps-qualification/combined-reversal-ledger-verified-20261204/staged-paper-runtime.json)
+
+Two sequential local synthetic runs used 1,000 mappings across ten strategies
+and ten followers. The candidate measured 0.394 ms reducer p99 and 40.038 ms
+event-to-dispatch p99. It used 14.859% of one logical core against the 10% target.
+The earlier candidate used 15.779% in the same local workload. The installed
+primary-chart latency and final runtime resource qualification remain open.
+[Local sustained comparison](../build/vps-qualification/combined-reversal-ledger-verified-20261204/local-sustained-comparison.json)
+
+The reserved VWAP resting-bracket workspace reopened with its own pinned
+runtime and Auto Trading off. The chart inspection now reads the saved data
+series interval where it differs from the stale strategy caption. The verified
+one-minute VWAP chart and the 15-minute observer matched their saved geometry.
+The observer proved the installed binding and the three independent paper
+accounts remained flat. The reserved VWAP activation and fills are pending.
+[Verified stopped VWAP opening](../build/vps-qualification/paper-vwap-resting-target-20261204/handoff/paper-vwap-resting-target-20261204/verified-stopped-opening.json)
 
 ## December 3 evidence
 
