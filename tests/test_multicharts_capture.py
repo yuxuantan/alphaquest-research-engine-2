@@ -201,6 +201,47 @@ def test_no_command_window_checks_the_entire_journal_interval(tmp_path, monkeypa
         verify([(6, {}), (7, {})])
 
 
+def test_paper_package_manifest_cannot_describe_different_signal_or_runtime_bytes(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from package_multicharts_paper_review import PAPER_MANIFEST, validate_paper_manifest
+
+    names = ("Noise", "OvernightBiasORB", "RelStrength", "TwinContinuation", "VwapPullbackADX")
+    originals = {f"AQQual_{name}_Signal.cs": f"multicharts/signals/{name}/OFB_{name}_Signal.cs" for name in names}
+    sources = {name: "original" for name in originals.values()}
+    sources.update({"multicharts/source.cs": "driver", "multicharts/monitor.cs": "monitor", "multicharts/router.cs": "router"})
+    compiled = {f"routing-qualification/{name}": "generated" for name in originals}
+    runtime = "AQMirrorQualificationRuntime_" + "a" * 12 + ".dll"
+    compiled.update({"routing-qualification/AQMirrorQualificationRouting.cs": "function",
+                     "routing-qualification/AQMirrorQualificationRuntime.cs": "a" * 64,
+                     "routing-qualification/" + runtime: "runtime"})
+    build = {"source_sha256": sources, "artifact_sha256": compiled}
+    manifest = {"format": 1, "kind": "qualification-router", "bundle_sha256": "function",
+                "qualification_constraints": {"profile": "AQ Mirror Qualification", "plugin": "Paper Trader"},
+                "shared_runtime": {"source": "AQMirrorQualificationRuntime.cs", "source_sha256": "a" * 64, "dll": runtime},
+                "signal_copies": {copy: {"source": name, "source_sha256": "original", "copy_sha256": "generated"}
+                                  for copy, name in originals.items()},
+                "sources": {"multicharts/router.cs": "router"},
+                "qualification_source": {"source": "multicharts/source.cs", "sha256": "driver"},
+                "qualification_monitor": {"source": "multicharts/monitor.cs", "sha256": "monitor"}}
+
+    def payload():
+        return json.dumps(manifest).encode()
+
+    validate_paper_manifest(payload(), build)
+    manifest["shared_runtime"]["dll"] = "wrong.dll"
+    with pytest.raises(ValueError, match="different runtime or Function"):
+        validate_paper_manifest(payload(), build)
+    manifest["shared_runtime"]["dll"] = runtime
+    manifest["signal_copies"]["AQQual_Noise_Signal.cs"]["copy_sha256"] = "wrong-source"
+    with pytest.raises(ValueError, match="reviewed paper signal"):
+        validate_paper_manifest(payload(), build)
+    manifest["signal_copies"]["AQQual_Noise_Signal.cs"]["copy_sha256"] = "generated"
+    compiled[PAPER_MANIFEST] = hashlib.sha256(payload()).hexdigest()
+    validate_paper_manifest(payload(), build)
+    with pytest.raises(ValueError, match="differs from the frozen build"):
+        validate_paper_manifest(payload() + b"\n", build)
+
+
 def test_observer_transfer_requires_retained_orders_and_only_the_scoped_cancellation(monkeypatch):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     import verify_multicharts_observer_transfer as transfer

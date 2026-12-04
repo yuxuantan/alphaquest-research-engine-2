@@ -30,6 +30,7 @@ from verify_multicharts_order_receipts import measure_amendment_window
 from verify_multicharts_settlement_soak import verify as verify_soak
 
 ROOT = Path(__file__).resolve().parents[1]
+PAPER_MANIFEST = "routing-qualification/AQMirrorQualificationRouting.manifest.json"
 
 
 def digest(data):
@@ -38,6 +39,41 @@ def digest(data):
 
 def encoded(value):
     return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def validate_paper_manifest(data, build):
+    manifest = json.loads(data)
+    source_hashes, artifacts = build["source_sha256"], build["artifact_sha256"]
+    scope = manifest["qualification_constraints"]
+    if (manifest["format"], manifest["kind"], scope["profile"], scope["plugin"]) != (
+            1, "qualification-router", "AQ Mirror Qualification", "Paper Trader"):
+        raise ValueError("Expected the dedicated Paper Trader deployment manifest")
+    if PAPER_MANIFEST in artifacts and artifacts[PAPER_MANIFEST] != digest(data):
+        raise ValueError("Deployment manifest differs from the frozen build")
+
+    generated = "routing-qualification/"
+    runtime = manifest["shared_runtime"]
+    runtime_source = "AQMirrorQualificationRuntime.cs"
+    if (runtime["source"] != runtime_source or runtime["source_sha256"] != artifacts[generated + runtime_source] or
+            runtime["dll"] != f"AQMirrorQualificationRuntime_{runtime['source_sha256'][:12]}.dll" or
+            generated + runtime["dll"] not in artifacts or
+            manifest["bundle_sha256"] != artifacts[generated + "AQMirrorQualificationRouting.cs"]):
+        raise ValueError("Deployment manifest references a different runtime or Function")
+
+    signals = {"AQQual_" + Path(name).name.removeprefix("OFB_"): name for name in source_hashes
+               if name.startswith("multicharts/signals/")}
+    if len(signals) != 5 or set(manifest["signal_copies"]) != signals.keys():
+        raise ValueError("Deployment manifest must describe the five reviewed paper signals")
+    for copy, original in signals.items():
+        if manifest["signal_copies"][copy] != {"source": original, "source_sha256": source_hashes[original],
+                                                   "copy_sha256": artifacts[generated + copy]}:
+            raise ValueError(f"Deployment manifest differs from the reviewed paper signal {copy}")
+
+    runtime_inputs = dict(manifest["sources"])
+    for item in (manifest["qualification_source"], manifest["qualification_monitor"]):
+        runtime_inputs[item["source"]] = item["sha256"]
+    if any(source_hashes.get(name) != checksum for name, checksum in runtime_inputs.items()):
+        raise ValueError("Deployment manifest references different reviewed source inputs")
 
 
 def package(build, cases, destination, dotnet, installed_build=None, windows_crashes=None, resources=None, soaks=(), callback_pairs=(),
@@ -145,8 +181,11 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             add(fixture_dir + "/" + name, build / name, artifacts[name])
         for name in ("results.json", "MirroringCheck/Check.runtimeconfig.json"):
             add(fixture_dir + "/" + name, build / name)
+    paper_manifest = (deployment / PAPER_MANIFEST).read_bytes()
+    validate_paper_manifest(paper_manifest, deployed)
+    entries["paper-build/" + PAPER_MANIFEST] = paper_manifest
     for name, checksum in deployed["artifact_sha256"].items():
-        if (name.startswith("routing-qualification/") and not name.endswith(".rsp") or
+        if (name.startswith("routing-qualification/") and not name.endswith(".rsp") and name != PAPER_MANIFEST or
                 name in {"InspectRouter.exe", "CoreLoad.exe", "SdkChecks.exe", "QualificationGuards.exe", "MirroringCheck/Check.dll"}):
             add("paper-build/" + name, deployment / name, checksum)
     for name in ("results.json", "MirroringCheck/Check.runtimeconfig.json"):
@@ -690,7 +729,8 @@ Run the following commands from the extracted directory with .NET 9 to reproduce
 ```
 
 The expected output is in `evidence/replay-results.json`. The stage and Study Editor instructions are in
-`multicharts/README.md`. Select the dedicated Paper Trader profile and verify the pinned primary and followers
+`multicharts/README.md`. Run `./scripts/stage_multicharts_paper_runtime.ps1 -Package ./paper-build` from
+the extracted directory in Windows PowerShell. Select the dedicated Paper Trader profile and verify the pinned primary and followers
 for each chart. Verify the compiled and running module against the staged library before paper activation.
 
 For recovery, preserve the stopped workspace, matching runtime, orders journal and history directory together.
