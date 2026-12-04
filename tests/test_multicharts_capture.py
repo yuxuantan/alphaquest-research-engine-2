@@ -19,6 +19,38 @@ def row(event, **kwargs):
     return {"Schema": 1, "Profile": "Paper", "Account": "Qualification", "Event": event,
             "OrderId": "physical-1", "ObservedUtc": "2026-12-01T00:00:00Z", **kwargs}
 
+
+def test_existing_paper_copy_activation_must_match_the_one_recorded_paste(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_copy_recovery import COPY_ACTIVATION_ERROR, PAPER_WINDOW, verified_native_copy
+
+    path = tmp_path / "native-copy-ui.json"
+    common = dict(ForegroundId=3468, ForegroundTitle=PAPER_WINDOW)
+    binding = dict(original=100, original_identity="1" * 32, baseline_journal="2" * 64)
+    pasted = dict(binding, before=[100, 101], after=[100, 101, 102], copy_shortcut_sent=True, paste_shortcut_sent=True)
+    failed = dict(common, Error=COPY_ACTIVATION_ERROR, Nonce="paste", Form=pasted,
+                  CompletedSteps=0, Steps=[], CapturedUtc="2026-12-04T01:57:16.1514643Z")
+    path.write_text(json.dumps(failed))
+    active = dict(binding, original_copy_receipt=hashlib.sha256(path.read_bytes()).hexdigest(),
+                  before=pasted["after"], after=[102, 100, 101], copy=102, active=True)
+    activation_path = tmp_path / "native-copy-activated-ui.json"
+    activation = dict(common, Error=None, Nonce="activate", CompletedSteps=1, Form=active,
+                      Steps=[dict(Action="activate-existing-native-copy", StartedUtc="2026-12-04T02:00:30Z")])
+    activation_path.write_text(json.dumps(activation))
+    assert verified_native_copy(tmp_path) == dict(pasted, copy=102)
+
+    activation_path.write_text(json.dumps(dict(activation, Form=dict(active, after=[100, 101, 103]))))
+    with pytest.raises(ValueError, match="unchanged native chart inventory"):
+        verified_native_copy(tmp_path)
+    activation_path.write_text(json.dumps(dict(activation, Form=dict(active, copy=101))))
+    with pytest.raises(ValueError, match="exactly one new native chart"):
+        verified_native_copy(tmp_path)
+    activation_path.write_text(json.dumps(activation))
+    path.write_text(json.dumps(dict(failed, CapturedUtc="2026-12-04T01:57:17Z")))
+    with pytest.raises(ValueError, match="original paste receipt"):
+        verified_native_copy(tmp_path)
+
+
 def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, monkeypatch):
     from datetime import datetime, timedelta, timezone
 

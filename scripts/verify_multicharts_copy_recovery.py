@@ -1,6 +1,7 @@
 """Verify the stopped, unpinned paper chart and its installed identity recovery."""
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -15,6 +16,8 @@ from verify_multicharts_mirror_scenario import (
 CONFLICT = "Another chart owns this strategy identity. Turn off Auto Trading on the copy to assign it a new identity."
 ASSIGNED = "Assigned a new strategy identity to this copy. Save the workspace to retain it."
 PAPER_ACCOUNTS = ("SdkSource", "SdkA", "SdkB")
+PAPER_WINDOW = "MultiCharts x .NET - AQMirrorQualification"
+COPY_ACTIVATION_ERROR = "The paste did not produce one new active dated chart with every prior chart retained"
 
 
 def verify_workspace(directory, workspace, expected_charts):
@@ -59,12 +62,95 @@ def verified_ui(directory, file, action, window="Order mirroring settings"):
     return receipt["Form"]
 
 
+def verified_native_copy(directory):
+    path = directory / "native-copy-ui.json"
+    receipt = read(path)
+    if not receipt["Error"]:
+        return verified_ui(directory, path.name, "copy-chart-window", PAPER_WINDOW)
+    require(receipt["Error"] == COPY_ACTIVATION_ERROR and receipt["ForegroundId"] == 3468 and
+            receipt["ForegroundTitle"] == PAPER_WINDOW and receipt["CompletedSteps"] == 0 and not receipt["Steps"],
+            "The recorded paste failed outside the native chart activation check")
+    pasted = receipt["Form"]
+    activation_file = "native-copy-activated-ui.json"
+    activated = verified_ui(directory, activation_file, "activate-existing-native-copy", PAPER_WINDOW)
+    activation = read(directory / activation_file)
+    before, after = set(pasted["before"]), set(pasted["after"])
+    require(pasted["copy_shortcut_sent"] is True and pasted["paste_shortcut_sent"] is True and
+            len(before) == len(pasted["before"]) and len(after) == len(pasted["after"]) and
+            pasted["original"] in before and before < after and after - before == {activated["copy"]} and
+            all(isinstance(handle, int) and handle > 0 for handle in after),
+            "The original paste did not record exactly one new native chart")
+    require(activated["active"] is True and activated["original_copy_receipt"] == hashlib.sha256(path.read_bytes()).hexdigest() and
+            all(activated[field] == pasted[field] for field in ("original", "original_identity", "baseline_journal")) and
+            all(len(activated[field]) == len(after) and set(activated[field]) == after for field in ("before", "after")) and
+            receipt["Nonce"] != activation["Nonce"] and
+            datetime.fromisoformat(receipt["CapturedUtc"]) < datetime.fromisoformat(activation["Steps"][0]["StartedUtc"]),
+            "The later activation is not tied to the unchanged native chart inventory and original paste receipt")
+    return dict(pasted, copy=activated["copy"])
+
+
+def command_intervals(directory, dotnet, captures, snapshots, intervals):
+    template = directory.parent / "paper-stopped-cancellation-review-20261204" / "inspector"
+    inspector = template / "CancellationInspector.dll"
+    expected_hashes = read(template / "verified-controls.json")["sources_and_artifacts"]
+    for file in (inspector, inspector.with_suffix(".runtimeconfig.json")):
+        digest, = [value for key, value in expected_hashes.items() if Path(key).name == file.name]
+        require(hashlib.sha256(file.read_bytes()).hexdigest() == digest, "The journal command inspector changed")
+    journals = [Path(stage["router"]) / "capture.snapshot.journal" for stage in captures]
+    commands = {}
+    for index, interval in enumerate(intervals):
+        result = json.loads(subprocess.check_output(
+            [dotnet, inspector, journals[index + 1], "--commands-since", journals[index]], timeout=60))
+        require((result["StartSha256"], result["EndSha256"]) == (snapshots[index][1], snapshots[index + 1][1]) and
+                not result["CommandSequences"], f"The {interval} interval included a broker command or different journals")
+        commands[interval] = result
+    return commands
+
+
+def verify_distinct_copy(directory, dotnet):
+    plan = read(directory / "manifest.json")
+    original = verify_workspace(directory, directory / "AQMirrorQualification.wsp", 1)
+    saved = verify_workspace(directory, directory / "recovered-saved.wsp", 2)
+    copy_window = verified_native_copy(directory)
+    owner = verified_ui(directory, "owner-settings-ui.json", "copy-owner-identity")
+    copy = verified_ui(directory, "new-identity-on-native-copy-ui.json", "copy-reassigned-identity")
+    destination = plan["profile"] + "|" + plan["followers"][0]
+    require(owner["identity"] != copy["identity"] and
+            all(re.fullmatch(r"[0-9a-f]{32}", form["identity"]) and int(form["identity"], 16) and
+                form["observation_only"] and form["followers"] == [destination] for form in (owner, copy)) and
+            owner["identity"] == copy_window["original_identity"] and owner["chart_handle"] == copy_window["original"] and
+            copy["chart_handle"] == copy_window["copy"] and not copy["assign_visible"] and not copy["assigned"] and
+            not (directory / "copy-assignment-attempt.json").exists(), "Expected distinct native-copy identities with no reassignment")
+    captures = [read(directory / (name + ".json")) for name in ("owner-active", "independent-native-copy", "stopped")]
+    snapshots = [router_state(capture) for capture in captures]
+    require(copy_window["baseline_journal"] == snapshots[0][1], "The native copy is not bound to the original journal")
+    require(all(not state["Commands"] and not capture["commands"] and set(capture["sdk"]) == set(PAPER_ACCOUNTS)
+                for capture, (state, _) in zip(captures, snapshots)), "Incomplete or unsettled paper account captures")
+    routes = [{row["Key"]: row for row in state["Routes"] if not row["Disabled"]} for state, _ in snapshots]
+    owner_key, copy_key = [form["identity"] + "@" + destination for form in (owner, copy)]
+    require(all(owner_key in stage for stage in routes) and copy_key not in routes[0] and
+            all(copy_key in stage and stage[owner_key] == routes[0][owner_key] and
+                not any(stage[copy_key][field] for field in ("Trades", "Tickets", "LastEpisode")) for stage in routes[1:]),
+            "The original route changed or the distinct copy inherited its ledger")
+    for account in PAPER_ACCOUNTS:
+        baseline = physical_rows(captures[0], account)
+        require(all(physical(stage, account)[0] == 0 and not stage["physical"][account]["nonterminal"] and
+                    physical_rows(stage, account) == baseline for stage in captures), "Paper exposure or order history changed during native copy")
+    closure = read(directory / "closed-paper-workspace.json")
+    require(closure["ForegroundTitle"].startswith("MultiCharts x .NET - Untitled-"),
+            "The dedicated paper workspace closure is missing")
+    return {"original": owner["identity"], "copy": copy["identity"], "follower": destination,
+            "original_workspace": original, "saved_stopped_workspace": saved, "closure": closure,
+            "duplicate_recovery_exercised": False, "verified_flat_accounts": list(PAPER_ACCOUNTS),
+            "journal_commands": command_intervals(directory, dotnet, captures, snapshots, ("copy", "closure"))}
+
+
 def verify_recovery(directory, dotnet):
     plan = read(directory / "manifest.json")
     original = verify_workspace(directory, directory / "AQMirrorQualification.wsp", 1)
     saved = verify_workspace(directory, directory / "recovered-saved.wsp", 2)
     old = verified_ui(directory, "owner-settings-ui.json", "copy-owner-identity")
-    copied = verified_ui(directory, "native-copy-ui.json", "copy-chart-window", "MultiCharts x .NET - AQMirrorQualification")
+    copied = verified_native_copy(directory)
     conflict = verified_ui(directory, "copy-conflict-ui.json", "copy-inspect-conflict")
     assignment = verified_ui(directory, "copy-assign-ui.json", "copy-assign-identity")
     reopened_owner = verified_ui(directory, "reopened-owner-ui.json", "copy-owner-identity")
@@ -111,20 +197,7 @@ def verify_recovery(directory, dotnet):
                     for key, row in orders.items()}
         require(inventory(after) == inventory(reopened), "Physical order history changed across workspace reopen")
 
-    template = directory.parent / "paper-stopped-cancellation-review-20261204" / "inspector"
-    inspector = template / "CancellationInspector.dll"
-    expected_hashes = read(template / "verified-controls.json")["sources_and_artifacts"]
-    for file in (inspector, inspector.with_suffix(".runtimeconfig.json")):
-        digest, = [value for key, value in expected_hashes.items() if Path(key).name == file.name]
-        require(hashlib.sha256(file.read_bytes()).hexdigest() == digest, "The journal command inspector changed")
-    journals = [Path(stage["router"]) / "capture.snapshot.journal" for stage in (before, after, reopened)]
-    commands = {}
-    for index, interval in enumerate(("assignment", "reopen")):
-        result = json.loads(subprocess.check_output(
-            [dotnet, inspector, journals[index + 1], "--commands-since", journals[index]], timeout=60))
-        require((result["StartSha256"], result["EndSha256"]) == (snapshots[index][1], snapshots[index + 1][1]) and
-                not result["CommandSequences"], f"The {interval} interval included a broker command or different journals")
-        commands[interval] = result
+    commands = command_intervals(directory, dotnet, (before, after, reopened), snapshots, ("assignment", "reopen"))
     return {"original": prior_id, "copy": new_id, "follower": destination, "original_workspace": original,
             "saved_reopened_workspace": saved, "journal_commands": commands, "verified_flat_accounts": list(PAPER_ACCOUNTS)}
 
@@ -132,11 +205,15 @@ def verify_recovery(directory, dotnet):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--workspace-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--workspace-only", action="store_true")
+    mode.add_argument("--distinct-native-copy", action="store_true")
     parser.add_argument("--dotnet", default="dotnet")
     args = parser.parse_args()
     if args.workspace_only:
         result = verify_workspace(args.directory, args.directory / "AQMirrorQualification.wsp", 1)
+    elif args.distinct_native_copy:
+        result = verify_distinct_copy(args.directory, args.dotnet)
     else:
         result = verify_recovery(args.directory, args.dotnet)
     print(json.dumps(result, indent=2))
