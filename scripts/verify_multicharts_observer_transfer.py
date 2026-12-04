@@ -14,6 +14,7 @@ from uuid import UUID
 from verify_multicharts_mirror_scenario import (
     physical_fingerprint, physical_rows, read, require, router_state, saved_chart_sections, saved_primary, verify_shared_order_coverage,
 )
+from verify_multicharts_order_receipts import verify_no_commands
 
 
 ACCOUNTS = ("SdkSource", "SdkA", "SdkB")
@@ -206,7 +207,7 @@ def verify_route(state, instance, destination, order_key, leader, follower, fing
             "Retained mappings, physical states or paused flat ledgers differ")
 
 
-def verify_command_window(build, inspector, dotnet, start, end, start_sha, end_sha):
+def verify_command_window(build, inspector, dotnet, start, end, start_sha, end_sha, *, require_complete=False):
     first, last = [Path(stage["router"]) / "capture.snapshot.journal" for stage in (start, end)]
     runtime_config = build / "MirroringCheck" / "Check.runtimeconfig.json"
     activity = json.loads(subprocess.check_output([dotnet, "exec", "--runtimeconfig", runtime_config, inspector,
@@ -215,10 +216,15 @@ def verify_command_window(build, inspector, dotnet, start, end, start_sha, end_s
     require((activity["StartSha256"], activity["EndSha256"], activity["StartSequence"], activity["EndSequence"]) ==
             (start_sha, end_sha, start["tail"], end["tail"]) and not activity["CommandSequences"],
             "A command was recorded or the inspected journal boundaries changed")
+    if require_complete:
+        complete = verify_no_commands(start, end, build / "MirroringCheck" / "Check.dll", dotnet)
+        require((complete["start_sha256"], complete["end_sha256"]) == (start_sha, end_sha),
+                "The complete audit and command inspector used different journal captures")
+        activity["VerifiedRecords"] = complete["verified_records"]
     return activity
 
 
-def verify(directory, dotnet, before_cancel=False, *, compiled_binding=None):
+def verify(directory, dotnet, before_cancel=False, *, compiled_binding=None, require_complete=False):
     case = read(directory / "manifest.json")
     require((case["profile"], case["plugin"], case["contract"]) == ("AQ Mirror Qualification", "Paper Trader", "MNQZ6") and
             checksum(directory / "AQMirrorQualification.wsp") == case["workspace_sha256"], "Different observer test workspace")
@@ -250,7 +256,8 @@ def verify(directory, dotnet, before_cancel=False, *, compiled_binding=None):
         require((row["BrokerSymbol"], row["Category"], row["Action"], row["Quantity"]) ==
                 (case["contract"], "eTM_OC_Limit", "eTM_OA_Buy", 1), "The retained order differs from the declared buy limit")
     verify_route(original, instance, destination, order_key, leader, follower, fingerprints, 0)
-    handoff_commands = verify_command_window(build, inspector, dotnet, working, stopped, report["journal_sha256"], left)
+    handoff_commands = verify_command_window(build, inspector, dotnet, working, stopped, report["journal_sha256"], left,
+                                             require_complete=require_complete)
     if before_cancel:
         return {"source": instance, "primary_order": leader, "follower_order": follower, "fingerprints": fingerprints,
                 "stopped_workspace_sha256": stopped_workspace_hash, "stopped_journal_sha256": left,
@@ -269,7 +276,8 @@ def verify(directory, dotnet, before_cancel=False, *, compiled_binding=None):
     require(stopped["tail"] < cancelled["tail"] and not final["Commands"],
             "The monitor did not durably reconcile the cancellation or retained a broker command")
     verify_route(final, instance, destination, order_key, leader, follower, fingerprints, 2)
-    activity = verify_command_window(build, inspector, dotnet, stopped, cancelled, left, right)
+    activity = verify_command_window(build, inspector, dotnet, stopped, cancelled, left, right,
+                                     require_complete=require_complete)
     return {"source": source["instance"], "primary_order": leader, "follower_order": follower, "fingerprints": fingerprints,
             "follower_transitions": transitions, "stopped_workspace_sha256": stopped_workspace_hash,
             "callback_prefix_sha256": callback_hash, "handoff_command_window": handoff_commands, "command_window": activity}
@@ -279,6 +287,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--installed-bindings", type=Path, help="Use the compiled module receipt recorded for this workspace")
     parser.add_argument("--before-cancel", action="store_true", help="Verify the stopped source still has both original working orders")
+    parser.add_argument("--complete-command-history", action="store_true",
+                        help="Also require every durable ordinal in each observed command window")
     args = parser.parse_args()
-    print(json.dumps(verify(args.directory, args.dotnet, before_cancel=args.before_cancel), indent=2))
+    print(json.dumps(verify(args.directory, args.dotnet, before_cancel=args.before_cancel, compiled_binding=args.installed_bindings,
+                            require_complete=args.complete_command_history), indent=2))

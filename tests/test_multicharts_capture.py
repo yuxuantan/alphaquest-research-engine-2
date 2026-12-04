@@ -169,6 +169,38 @@ def test_amendment_timing_requires_revised_working_terms_on_the_original_order(m
         measure(dict(amended, Manual=True))
 
 
+def test_no_command_window_checks_the_entire_journal_interval(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    def endpoint(name, tail, raw, commands=None):
+        folder = tmp_path / name
+        folder.mkdir(exist_ok=True)
+        (folder / "capture.snapshot.journal").write_bytes(raw)
+        (folder / "audit.json").write_text(json.dumps({"Audit": {"SourceSha256": hashlib.sha256(raw).hexdigest(),
+            "State": {"TailSequence": tail, "Commands": commands or []}}}))
+        return {"router": str(folder), "tail": tail}
+
+    before = endpoint("before", 5, b"first\n")
+    after = endpoint("after", 7, b"first\nnext\nlast\n")
+
+    def verify(rows):
+        monkeypatch.setattr(receipts.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, "".join(f"{sequence}\t{json.dumps(row)}\n" for sequence, row in rows), ""))
+        return receipts.verify_no_commands(before, after, "reducer.dll", "dotnet")
+
+    assert verify([(6, {}), (7, {})])["verified_records"] == 2
+    with pytest.raises(ValueError, match="lacks consecutive durable records"):
+        verify([(7, {})])
+    for command, completed in [({"Command": {"Id": "amend"}}, {"CompletedCommand": "amend"}),
+                               ({"SentAmendment": "amend"}, {})]:
+        with pytest.raises(ValueError, match="contains a follower command or receipt"):
+            verify([(6, command), (7, completed)])
+    endpoint("after", 7, b"other\nnext\nlast\n")
+    with pytest.raises(ValueError, match="exact prefix"):
+        verify([(6, {}), (7, {})])
+
+
 def test_observer_transfer_requires_retained_orders_and_only_the_scoped_cancellation(monkeypatch):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     import verify_multicharts_observer_transfer as transfer

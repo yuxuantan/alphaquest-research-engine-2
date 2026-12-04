@@ -172,16 +172,36 @@ def amendment_observation(rows, broker_key, fingerprint, old, new, *, leader=Fal
     return old_at, observed
 
 
-def measure_amendment_window(stage, reducer, dotnet):
-    state, fingerprint = router_state(stage)
-    require(not state["Commands"], "Amendment journal window has unsettled commands")
-    journal = Path(stage["router"]) / "capture.snapshot.journal"
-    after, through = stage["after"], stage["tail"]
+def captured_transitions(journal, after, through, reducer, dotnet):
+    require(0 <= after < through, "Expected an advancing durable journal window")
     decoded = subprocess.run([dotnet, str(reducer), "--captured-transitions", str(journal), str(after), str(through)],
                              capture_output=True, text=True, check=True)
     records = [(int(ordinal), json.loads(raw)) for ordinal, raw in (line.split("\t", 1) for line in decoded.stdout.splitlines())]
     require(not decoded.stderr.strip() and [i for i, _ in records] == list(range(after + 1, through + 1)),
-            "Amendment journal interval lacks consecutive durable records")
+            "Journal interval lacks consecutive durable records")
+    return records
+
+
+def verify_no_commands(before, after, reducer, dotnet):
+    first, start_hash = router_state(before)
+    last, end_hash = router_state(after)
+    require(not first["Commands"] and not last["Commands"], "Journal boundary contains an unsettled command")
+    start, end = (Path(stage["router"]) / "capture.snapshot.journal" for stage in (before, after))
+    require(end.read_bytes().startswith(start.read_bytes()), "Before journal must be an exact prefix of the after journal")
+    records = captured_transitions(end, before["tail"], after["tail"], reducer, dotnet)
+    require((router_state(before)[1], router_state(after)[1]) == (start_hash, end_hash),
+            "Journal boundaries changed during review")
+    require(not any(record.get(field) for _, record in records for field in ("Command", "CompletedCommand", "SentAmendment")),
+            "Journal window contains a follower command or receipt")
+    return {"start_sha256": start_hash, "end_sha256": end_hash, "start_sequence": before["tail"],
+            "end_sequence": after["tail"], "verified_records": len(records), "follower_command_records": 0}
+
+
+def measure_amendment_window(stage, reducer, dotnet):
+    state, fingerprint = router_state(stage)
+    require(not state["Commands"], "Amendment journal window has unsettled commands")
+    journal = Path(stage["router"]) / "capture.snapshot.journal"
+    records = captured_transitions(journal, stage["after"], stage["tail"], reducer, dotnet)
     accounts = {"SdkSource": "AQ QUAL LEADER", "SdkA": "AQ QUAL FOLLOWER A", "SdkB": "AQ QUAL FOLLOWER B"}
     require(set(stage["order_ids"]) == set(stage["sdk"]) == set(accounts), "Expected the three dedicated paper order captures")
     scope = "AQ Mirror Qualification|"
@@ -239,6 +259,8 @@ def main():
     modes.add_argument("--replay", type=Path, nargs=3, metavar=("REPLAY", "INITIAL_CAPTURE", "FINAL_CAPTURE"))
     modes.add_argument("--sdk-capture", type=Path, help="Check a direct SDK driver's follower A account journal")
     modes.add_argument("--amendment-window", type=Path, help="Check an archived same-ID Paper Trader amendment window")
+    modes.add_argument("--no-command-window", type=Path, nargs=2, metavar=("BEFORE", "AFTER"),
+                       help="Prove the complete journal interval contains no follower command or receipt")
     parser.add_argument("--dotnet", default="dotnet")
     parser.add_argument("--reducer", type=Path, help="Path to the .NET journal decoder fixture")
     args = parser.parse_args()
@@ -249,6 +271,10 @@ def main():
         if args.reducer is None:
             parser.error("--amendment-window requires --reducer")
         report = measure_amendment_window(read(args.amendment_window), args.reducer, args.dotnet)
+    elif args.no_command_window:
+        if args.reducer is None:
+            parser.error("--no-command-window requires --reducer")
+        report = verify_no_commands(*(read(path) for path in args.no_command_window), args.reducer, args.dotnet)
     else:
         report = measure_sdk_calls(args.sdk_capture)
     print(json.dumps(report, indent=2))
