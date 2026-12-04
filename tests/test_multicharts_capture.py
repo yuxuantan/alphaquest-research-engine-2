@@ -80,6 +80,25 @@ def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, mon
 
     capture(60.25)
     assert verify(tmp_path, tmp_path, 2)["samples"] == 3
+    run_path = tmp_path / "run.json"
+    opening_receipt = json.loads(run_path.read_text())
+    run_path.write_text(json.dumps(dict(opening_receipt, started_utc=(start + timedelta(seconds=10)).isoformat())))
+    with pytest.raises(ValueError, match="outside the Windows process receipt"):
+        verify(tmp_path, tmp_path, 2)
+    run_path.write_text(json.dumps(opening_receipt))
+    result_path = tmp_path / "result.json"
+    terminal_receipt = json.loads(result_path.read_text())
+    result_path.write_text(json.dumps(dict(terminal_receipt, ended_utc=(start + timedelta(seconds=6)).isoformat())))
+    with pytest.raises(ValueError, match="outside the Windows process receipt"):
+        verify(tmp_path, tmp_path, 2)
+    capture(60.25)
+    samples = tmp_path / "samples.jsonl"
+    rows = [json.loads(line) for line in samples.read_bytes().splitlines()]
+    rows[1]["one_core_cpu_pct"] = float("nan")
+    samples.write_text("\n".join(map(json.dumps, rows)) + "\n")
+    result_path.write_text(json.dumps(dict(terminal_receipt, samples_sha256=hashlib.sha256(samples.read_bytes()).hexdigest())))
+    with pytest.raises(ValueError, match="Invalid soak CPU sample"):
+        verify(tmp_path, tmp_path, 2)
     capture(59.25)
     with pytest.raises(ValueError, match="Missing scheduled soak sample at minute 1"):
         verify(tmp_path, tmp_path, 2)

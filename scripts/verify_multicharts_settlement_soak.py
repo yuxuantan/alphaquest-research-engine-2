@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from datetime import datetime
+from math import isfinite
 from pathlib import Path
 from statistics import median
 
@@ -11,6 +12,12 @@ from statistics import median
 def verify(package, directory, minutes=480):
     def read(path):
         return json.loads(path.read_bytes())
+
+    def timestamp(value):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            raise ValueError("A Windows soak timestamp is missing its time zone")
+        return parsed
 
     run = read(directory / "run.json")
     result = read(directory / "result.json")
@@ -27,12 +34,16 @@ def verify(package, directory, minutes=480):
     period = run["interval_ms"] / 1000
     if period <= 0 or len(rows) != minutes + 1 or rows[-1]["settled_ledgers"] != 10 * round(60 * minutes / period):
         raise ValueError("Missing scheduled sample or settled trade allocation")
-    times = [datetime.fromisoformat(row["utc"].replace("Z", "+00:00")) for row in rows]
+    times = [timestamp(row["utc"]) for row in rows]
+    if not timestamp(run["started_utc"]) <= times[0] <= times[-1] <= timestamp(result["ended_utc"]):
+        raise ValueError("Soak samples fall outside the Windows process receipt")
     for i, row in enumerate(rows):
         if i < minutes and not 60 * i <= row["elapsed_seconds"] < 60 * (i + 1):
             raise ValueError(f"Missing scheduled soak sample at minute {i}")
         if row["hot_tickets"] != 990 or row["settled_ledgers"] % 10 or row["private_bytes"] <= 0 or row["managed_bytes"] <= 0:
             raise ValueError("Invalid working set or settled ledger count")
+        if not isfinite(row["one_core_cpu_pct"]) or row["one_core_cpu_pct"] < 0:
+            raise ValueError("Invalid soak CPU sample")
         if i and (times[i] <= times[i - 1] or row["elapsed_seconds"] <= rows[i - 1]["elapsed_seconds"]
                   or row["durable_sequence"] < rows[i - 1]["durable_sequence"]
                   or row["settled_ledgers"] < rows[i - 1]["settled_ledgers"]):
