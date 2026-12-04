@@ -339,6 +339,7 @@ internal static class SdkProgram
         HostFollowerOcoOrdering();
         HostFollowerExpiryMismatch(false);
         HostFollowerExpiryMismatch(true);
+        HostAmendmentAfterPartialFollowerFill();
         Check(MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_Submitted) == MirrorState.Working &&
             MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_PartiallyFilled) == MirrorState.Working, "Only qualified accepted states are working");
         foreach (var state in new[] { ETM_OrderState.eTM_OS_PreSubmitted, ETM_OrderState.eTM_OS_PreChanged,
@@ -1869,6 +1870,99 @@ internal static class SdkProgram
                 recovered.Commands.Any(command => command.Id == a.Pending && command.Failure != null) &&
                 recovered.Ready(clock, 10).Length == 0,
                 "Restart retains the mismatched order and its known exposure without blindly retrying the submission");
+        }
+        finally { field.SetValue(null, previous); }
+    }
+
+    private static void HostAmendmentAfterPartialFollowerFill()
+    {
+        var clock = DateTime.UtcNow;
+        var journal = new FixtureJournal();
+        var engine = new MirrorEngine(journal);
+        var contract = FixtureBindings()["Paper"].Identity;
+        var order = new MirrorOrder { Instance = "partial-amendment-source", Trade = "1", Name = "working-entry",
+            Contract = contract.Key, Kind = MirrorKind.Limit, Side = 1, Quantity = 4, LimitTicks = 108000, Tif = "GTC", Revision = 1 };
+        var first = engine.Register(order.Instance, "Paper|A", new CorrectionPolicy());
+        var second = engine.Register(order.Instance, "Paper|B", new CorrectionPolicy());
+        engine.BindSource(order.Instance, "Paper", "Lead", contract);
+        Action<MirrorOrder, int> leaderAccepts = (terms, filled) => engine.ObserveLeader(new MirrorObservation {
+            Terms = terms, BrokerKey = "Paper|Lead|220", PhysicalFingerprint = "fixture-partial-amendment-leader",
+            State = filled == terms.Quantity ? MirrorState.Filled : MirrorState.Working, Filled = filled, AverageTicks = 108000,
+            Sequence = engine.NextObservationSequence(), AtUtc = clock });
+        engine.CommitFrame(order.Instance, new[] { order }, clock);
+        leaderAccepts(order, 2);
+        engine.Tick(clock);
+        foreach (var placement in engine.Ready(clock, 10))
+            engine.Sent(placement.Id, placement.Route == first.Key ? "Paper|A|221" : "Paper|B|222");
+
+        var type = typeof(MirrorHostRegistration);
+        var field = type.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        var observe = type.GetMethod("ObserveFollowerBatch", BindingFlags.Static | BindingFlags.NonPublic);
+        Action<MirrorSdkOrder[]> capture = values => observe.Invoke(null, new object[] { values });
+        Func<string, MirrorOrder, int, ETM_OrderState, MirrorSdkOrder> snapshot = (account, terms, filled, state) => {
+            var value = SourceSnapshot("", true, account == "A" ? 221 : 222, state, clock);
+            Set(value, "Event", "changed"); Set(value, "Account", account); Set(value, "Contracts", terms.Quantity);
+            Set(value, "FilledContracts", filled); Set(value, "Category", ETM_OrderCategory.eTM_OC_Limit);
+            Set(value, "LimitPrice", (double?)(terms.LimitTicks * contract.Tick)); Set(value, "ExecPrice", (double?)27000);
+            return value;
+        };
+        try
+        {
+            field.SetValue(null, engine);
+            capture(new[] { snapshot("A", order, 1, ETM_OrderState.eTM_OS_PartiallyFilled),
+                            snapshot("B", order, 1, ETM_OrderState.eTM_OS_PartiallyFilled) });
+            var firstTicket = first.Tickets[order.Key]; var secondTicket = second.Tickets[order.Key];
+            Check(firstTicket.Pending == null && secondTicket.Pending == null && firstTicket.FollowerFilled == 1 &&
+                secondTicket.FollowerFilled == 1 && firstTicket.Accepted.Quantity == 4 && secondTicket.Accepted.Quantity == 4,
+                "SDK partial fills retain original total order size and cumulative fills separately");
+
+            var revision = order.Copy(); ++revision.Revision; ++revision.LimitTicks; --revision.Quantity;
+            engine.CommitFrame(order.Instance, new[] { revision }, clock);
+            leaderAccepts(revision, 2);
+            engine.Tick(clock);
+            var amendments = engine.Ready(clock, 10).ToDictionary(command => command.Route);
+            Check(amendments.Count == 2 && amendments.Values.All(command => command.Action == MirrorAction.Modify &&
+                command.Order.SameTerms(revision)), "Amendments use the revised lifetime total on each still-working physical order");
+            var direct = amendments[first.Key];
+            engine.Sent(direct.Id, direct.BrokerKey);
+            capture(new[] { snapshot("A", revision, 1, ETM_OrderState.eTM_OS_PreChanged) });
+            Check(firstTicket.Pending == direct.Id && firstTicket.Accepted.Quantity == 4,
+                "A PreChanged row cannot acknowledge the amendment or change accepted order quantity");
+            var accepted = snapshot("A", revision, 1, ETM_OrderState.eTM_OS_PartiallyFilled);
+            capture(new[] { accepted, accepted });
+            Check(firstTicket.FollowerKey == direct.BrokerKey && firstTicket.Pending == null &&
+                firstTicket.FollowerFilled == 1 && firstTicket.Accepted.Quantity - firstTicket.FollowerFilled == 2,
+                "A working acknowledgement retains the physical ID and exactly two remaining contracts");
+
+            engine.ReplaceUnsupportedModification(amendments[second.Key].Id, clock);
+            var cancel = engine.Ready(clock, 10).Single();
+            Check(cancel.Route == second.Key && cancel.Action == MirrorAction.Cancel && cancel.BrokerKey == "Paper|B|222",
+                "Unsupported in-place amendment cancels only that follower's mapped physical order");
+            engine.Sent(cancel.Id, cancel.BrokerKey);
+            capture(new[] { snapshot("B", order, 2, ETM_OrderState.eTM_OS_PartiallyFilled) });
+            engine.Tick(clock);
+            Check(secondTicket.Pending == cancel.Id && engine.Ready(clock, 10).Length == 0,
+                "A fill during cancellation is recorded while replacement still waits for the outcome");
+            capture(new[] { snapshot("B", order, 2, ETM_OrderState.eTM_OS_Cancelled) });
+            engine.Tick(clock);
+            var replacement = engine.Ready(clock, 10).Single();
+            Check(replacement.Route == second.Key && replacement.Action == MirrorAction.Place && replacement.Order.Quantity == 1 &&
+                replacement.Order.LimitTicks == revision.LimitTicks && secondTicket.HistoricalFilled == 2,
+                "After cancellation, replacement quantity excludes both fills on the original order");
+            var late = snapshot("B", order, 3, ETM_OrderState.eTM_OS_Cancelled);
+            capture(new[] { late, late });
+            Check(!engine.Dispatchable(replacement.Id, clock) && secondTicket.HistoricalFilled == 3 &&
+                second.Trades[order.TradeKey].FollowerNet == 3 && first.Trades[order.TradeKey].FollowerNet == 1,
+                "A late cumulative fill on the cancelled physical ID is counted once and blocks an oversized replacement");
+            engine.Defer(replacement.Id);
+            engine.Tick(clock);
+            Check(!engine.Commands.Any() && !first.Paused && !second.Paused && firstTicket.Accepted.SameTerms(revision),
+                "Final reconciliation discards the stale replacement and preserves the healthy follower amendment");
+            var replay = new MirrorEngine(journal);
+            Check(!replay.Commands.Any() && replay.GetRoute(second.Key).Tickets[order.Key].HistoricalFilled == 3 &&
+                replay.GetRoute(first.Key).Tickets[order.Key].FollowerFilled == 1,
+                "Journal replay retains each follower's confirmed fill and never restores a stale replacement");
         }
         finally { field.SetValue(null, previous); }
     }
