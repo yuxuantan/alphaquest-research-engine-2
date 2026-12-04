@@ -20,10 +20,10 @@ qualification package.
 | M1 | Versioned authored sets, reducer and replacement histories. Installed Relative Strength reopened its pinned identity and original episode. A duplicate paper chart ID was rejected with the original route intact. With a distinct ID, the repaired copy and original independently registered the same paper follower | The unpinned copy recovery control is tracked under M7 |
 | M2 | Private host-thread SDK context, complete-scope feed, atomic profile bindings, installed all-stopped reload/baseline and SDK-fixture recovery of a new native exit after the source stops | Installed late-fill and native-child handoff, pump transfer and gap recovery |
 | M3 | Coupled paper market round trip, stop/limit/stop-limit amendments/withdrawals, native pair-to-single replacement and SL/TP exits. The installed GTC limit and both follower copies have matching accepted terms. Direct SDK evidence shows a GTD stop-limit amendment and the retained expiry in its terminal history | Working strategy-authored GTD expiry on both followers, natural expiration, broker TIF replacements, partial acknowledgements and competing fill/cancel/OCO events |
-| M4 | Five installed Study Editor bindings and matched paper round trips. Twin replaced a native stop with a named stop. VWAP exited through both a stop and a target in separate trades. On the target trade, the follower exited before it placed a stop. Corrected ORB sent the follower exit pair before the leader stop filled and cancelled the unused target after the follower stop filled. Controlled manual leader closes and limit edits and cancellations were excluded. | Both ORB brackets acknowledged working before the first exit, remaining reversal and native manual-intervention cases, and a VWAP TP with both exits resting before the fill. The November 30 four-contract incident has a separate reducer regression. |
+| M4 | Five installed Study Editor bindings and matched paper round trips. Twin replaced a native stop with a named stop. VWAP exited through both a stop and a target in separate trades. On the target trade, the follower exited before it placed a stop. Corrected ORB sent the follower exit pair before the leader stop filled and cancelled the unused target after the follower stop filled. Controlled manual leader closes and limit edits and cancellations were excluded. | Both ORB brackets acknowledged working before the first exit, combined market reversal attribution and remaining native manual-intervention cases, and a VWAP TP with both exits resting before the fill. The November 30 four-contract incident has a separate reducer regression. |
 | M5 | Same-side and opposing paper sources shared a follower. Actual VWAP and Twin exits took that follower from two contracts to one to flat. The recovery inspector reproduced all three inventories. Windows fixtures distinguish an unexplained size change from a delayed peer fill. An explicit bounded Join filled on Paper Trader. | Automatic policy-driven market correction on Paper Trader and physical partial/early-fill races. |
 | M6 | Durable command barriers, 15 Windows synthetic-broker process-kill boundaries, installed cleanup-fill allocation/detachment, blocked Resume, explicit Skip, healthy-follower continuity, and two expired Join approvals. A price-bounded Join filled and the flat routes resumed after a native reconnect. A working-order reconnect changed the order fingerprints and isolated both routes. The installed cancellation review recorded both rebuilt zero-fill cancellations and kept both routes paused. A separate fresh SDK session confirmed the exact three terminal orders. | Ownership of rebuilt orders that remain working, installed late-fill and pump handoff |
-| M7 | Installed picker/settings, fill allocation, order/exposure status and route audit. Follower A independently adopted a new native bracket revision. Follower B rejected a superseded confirmation, then accepted the current revision through the installed dialog. | Installed duplicate-identity recovery through the operator controls |
+| M7 | Installed picker/settings, fill allocation, order/exposure status and route audit. Follower A independently adopted a new native bracket revision. Follower B rejected a superseded confirmation, then accepted the current revision through the installed dialog. Native Copy Window gave the stopped unpinned VWAP copy a distinct observation-only identity and retained the original's route. | Installed duplicate-identity recovery through the operator controls |
 | M8 | Frozen paper packages, independent paper replays, standalone soaks on earlier builds and paired installed chart measurements. The latest standalone build passed all three sustained targets with 1,000 mappings at the trading process's Normal priority. The recovery inspector found both settled native targets in the archived strategy ledgers. | Remaining paper cases, the final build's eight-hour retention evidence, and primary-chart timing. Below Normal sustained runs exceeded the 2 ms reducer limit. Three completed ordinary chart comparisons exceeded the 5% latency limit. |
 
 ## December 4 evidence
@@ -52,6 +52,111 @@ The build compiled all five signals against the installed SDK export and passed
 is byte-identical to the earlier candidate's workload. This change needs an
 installed chart timing result before it can count toward the 5% gate.
 [Build and local fixtures](../build/vps-qualification/one-scope-position-read-20261204/results.json) · [Windows adapter fixtures](../build/vps-qualification/one-scope-position-read-20261204/windows-sdk-checks.txt) · [Staged test runtime](../build/vps-qualification/one-scope-position-read-20261204/staged-paper-runtime.json)
+
+A read-only test in a private SDK context compared 128 alternating pairs.
+The same coverage and position snapshot agreed in every pair. The single
+check was faster in 123 pairs, with a median paired saving of 0.128 ms.
+Lookup-plus-snapshot p99 was 1.268 ms with two checks and 1.143 ms with one.
+This measures the SDK position-read path in isolation from chart callbacks.
+[Verified position-read timing](../build/vps-qualification/one-scope-position-read-20261204/verified-windows-position-scope-cost.json)
+
+The exact timer build has a separate matched 101-bar run queued for December 7
+from 09:00 to 10:40 UTC. Its Windows receipt verifies the two fresh chart
+identities, the staged runtime and the stopped workspace. Both entry windows
+are empty. The local controller waits for the prior comparison to close flat
+before loading this workspace. The 5% primary-chart gate still needs a result.
+[Timing declaration](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/scheduled-priority-measurement.json) · [Windows staging receipt](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/staged-workspace.json) · [Verified runner](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/verified-runner.json)
+
+The automatic exit-correction setup saved and verified both follower policies
+with Auto Trading off. Follower A has exit corrections enabled with an
+eight-tick deviation limit. Follower B has market corrections disabled. The
+installed Windows Forms checkbox rendered checked while its native state query
+still reported unchecked. A guarded read of the exact settings dialog verified
+the visible controls before saving. Journal sequence 3310 and independent SDK
+captures confirmed the policies, flat accounts and zero queued commands.
+An independent journal comparison found that only follower A's policy changed.
+The paper order histories remained byte-equivalent and the settings workspace
+closed flat before the separately staged execution trial opened.
+[Stopped settings receipt](../build/vps-qualification/paper-automatic-exit-correction-20261204/verified-disarmed-policy.json) · [Verified save action](../build/vps-qualification/paper-automatic-exit-correction-20261204/scoped-policy-save.json) · [Independent journal comparison](../build/vps-qualification/paper-automatic-exit-correction-20261204/verified-authorized-policy-only-transition.json) · [Flat closure](../build/vps-qualification/paper-automatic-exit-correction-20261204/closed-paper-workspace.json)
+
+On reopen, the two freshly configured routes were paused for inactive-source
+observation. The installed settings resumed each empty, connected route after
+the authenticated paper chart bound its primary and contract. The independent
+journal and SDK histories recorded one market entry in each of the three
+accounts. Leader native target 332 and follower limits 334 and 333 shared a
+limit of 27,625.25 and all filled at higher prices. The
+attribution observer linked the native target to the exact chart and strategy.
+All three accounts ended flat with zero commands. Both followers exited through
+the copied target, so the automatic market-correction case remains open. The
+execution workspace closed flat. The
+whole-trade audit uses a separate retirement interval from the exit-only audit.
+[Three verified entry fills](../build/vps-qualification/paper-automatic-exit-armed-20261204/entered-coverage.json) · [Independent native target and ledger verification](../build/vps-qualification/paper-automatic-exit-armed-20261204/verified-matched-native-target-control.json) · [Stopped paper account capture](../build/vps-qualification/paper-automatic-exit-armed-20261204/stopped.json) · [Flat closure](../build/vps-qualification/paper-automatic-exit-armed-20261204/closed-paper-workspace.json)
+
+The next exit-correction case uses a separate Paper Trader build that withholds
+one native target from follower A before a broker command is prepared. Its
+guard matches the dedicated Paper Trader source, pinned strategy, first trade,
+MNQZ6 contract, target terms and one-contract follower exposure. Follower B
+still receives the authored target. The original correction rules still
+require the attributable leader fill, reconciled exposure, fresh quote, and
+the captured delay and price limits. The verifier binds the exact withheld
+target receipt to the installed correction and physical fills.
+
+The 18 focused synthetic checks verified the guard, follower B's unchanged
+target, one eligible market close for A, and flat ledgers after the simulated
+fill. Both closed workspaces and the exact paper DLL are staged and verified
+on Windows. Generated production sources and the standalone workload match
+the ordinary build. Windows also verified the exact policy and empty-route
+resume controls for the two staged workspaces. The installed held-target
+execution is pending.
+[Focused fixture](../build/vps-qualification/paper-withheld-target-20261204/verified-held-target-controls.json) · [Build and scope comparison](../build/vps-qualification/paper-withheld-target-20261204/verified-workspace-scope.json) · [Windows workspace receipt](../build/vps-qualification/paper-withheld-target-armed-20261204/staged-workspace.json)
+[Policy save control](../build/vps-qualification/paper-withheld-target-settings-20261204/staged-reviewed-save-controls.json) · [Empty-route resume control](../build/vps-qualification/paper-withheld-target-armed-20261204/staged-empty-resume-controls.json)
+
+Native Copy Window created one new stopped VWAP chart and retained all six
+existing charts. A separate native activation confirmed the exact new chart
+handle after the first control could only verify the chart inventory. The settings
+dialog gave the copy a distinct strategy ID with follower A and observation
+only. The original kept its route. Independent account captures and journal
+replay verified identical order histories and zero broker commands across copy
+and closure. The saved workspace has both VWAP charts and all seven Auto
+Trading switches off. It closed with all three accounts flat. The
+duplicate-identity action did not appear in this native copy.
+[Native copy and activation](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/native-copy-activated-ui.json) · [Copied settings](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/new-identity-on-native-copy-ui.json) · [Verified copy and closure](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/verified-native-distinct-copy-and-closure.json)
+
+The observer-transfer fixture opened on the installed paper runtime with
+separate strategy, account-observer, and NQ monitor charts. The disarmed
+workspace closed flat. The test-input copy reopened with Auto Trading off,
+the exact compiled source and runtime bindings, and identical independently
+captured order inventories. A fresh source callback confirmed the test inputs
+and stopped trading status after the chart finished loading.
+[Stopped three-chart scope](../build/vps-qualification/paper-observer-transfer-independent-charts-20261204/verified-stopped-opening.json) · [Test-input baseline](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-stopped-armed-inputs.json) · [Stopped source readback](../build/vps-qualification/paper-observer-transfer-armed-20261204/stopped-source-ui-preflight.json)
+
+With only the test source in Auto Trading, the router bound the declared
+leader, follower A, and MNQZ6 contract. One strategy-authored GTC buy limit
+resulted in leader order 335 and follower A order 336, each for one contract
+at 27,347. Independent broker views acknowledged both working with zero fills.
+All three paper accounts remained flat and the router had no pending command.
+Format Objects then showed the monitor study enabled on the separate NQ
+chart. That chart's Auto Trading was left off. Both orders filled before
+the source could be stopped with working orders. A single strategy-authored
+market exit filled as leader order 337 and follower A order 338. Independent
+account histories and journal replay reconciled all four physical orders to
+one strategy trade and zero exposure across all three paper accounts. The
+dedicated workspace closed flat. The monitor-only cancellation still needs a
+working-order trial.
+[Active callback and binding](../build/vps-qualification/paper-observer-transfer-armed-20261204/armed-flat-PumpTransferDec04-runtime.json) · [Working limit pair](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-working-pair.json) · [Monitor study status](../build/vps-qualification/paper-observer-transfer-armed-20261204/monitor-study-toggle-ui.json)
+[Matched entry and exit fills](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-filled-pair-flat.json) · [Independent order and ledger reconciliation](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-matched-limit-and-market-round-trip.json) · [Flat closure](../build/vps-qualification/paper-observer-transfer-armed-20261204/closed-paper-workspace.json)
+
+### Market reversal combined by the installed host
+
+The dedicated Paper Trader test first reconciled a two-contract limit entry on
+all three accounts. The subsequent authored reversal requested a two-contract
+close and a separate one-contract short entry. MultiCharts combined them into
+one filled three-contract market sell under the opening order's identity. The
+router left both logical legs unmapped. The paper leader finished short one
+and both followers remained long two. This result leaves M4 open. Exact
+mirroring needs to attribute the combined physical order to both authored legs
+and allocate its fills to the closing leg before the new entry.
+[Verified entry stage](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-entered-reversal-stage.json) · [Verified reversal divergence](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-combined-reversal-divergence.json)
 
 ## December 3 evidence
 
