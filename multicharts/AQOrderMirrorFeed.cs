@@ -201,7 +201,13 @@ namespace PowerLanguage.Function
         { return filter.CurrentIsAll ? "all" : Convert.ToString(filter.CurrentValue, CultureInfo.InvariantCulture); }
         public MirrorSdkPosition[] Positions()
         {
-            if (!CompleteScope()) throw new InvalidOperationException("Private SDK collection coverage is incomplete: " + ScopeDescription());
+            var positions = ReadPositionsIfComplete();
+            if (positions == null) throw new InvalidOperationException("Private SDK collection coverage is incomplete: " + ScopeDescription());
+            return positions;
+        }
+        internal MirrorSdkPosition[] ReadPositionsIfComplete()
+        {
+            if (!CompleteScope()) return null;
             Position[] positions = Manager.TradingData.Positions.Items;
             if (positions.Length > 8192) throw new InvalidOperationException("Position collection exceeded the bounded reconciliation capacity.");
             return positions.Select(value => new MirrorSdkPosition(value)).ToArray();

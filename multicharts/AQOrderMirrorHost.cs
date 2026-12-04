@@ -884,14 +884,15 @@ namespace PowerLanguage.Function
                     sdkScopeStatus = "Private mirror SDK context: " + sdkSession.ScopeDescription();
                 }
                 var orders = feed.Pump();
-                bool completeScope = sdkSession.CompleteScope();
                 if ((DateTime.UtcNow - lastDiagnostics).TotalSeconds >= 1)
                 {
                     sdkScopeStatus = "Private mirror SDK context: " + sdkSession.ScopeDescription();
                     lastDiagnostics = DateTime.UtcNow;
                 }
+                // A null snapshot means the private filters did not cover positions.
+                var positions = sdkSession.ReadPositionsIfComplete();
+                bool completeScope = positions != null;
                 if (!completeScope) feed.RequireSnapshot();
-                MirrorSdkPosition[] positions = completeScope ? sdkSession.Positions() : null;
                 var connectedProfiles = MirrorSdkProfileSnapshot.Capture(sdkSession.Manager.TradingProfiles);
                 MirrorSdkOrder[] baseline = null;
                 long baselineToken = 0;
