@@ -26,6 +26,8 @@ namespace PowerLanguage.Strategy
     public class OFB_VwapPullbackADX_Signal : SignalObject
     {
         [Input] public string MultiAccountFollowers { get; set; }
+        [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         private PowerLanguage.Function.ADX _adx;
         private IOrderMarket _longEntry, _shortEntry, _longFlat, _shortFlat;
@@ -76,6 +78,7 @@ namespace PowerLanguage.Strategy
         public OFB_VwapPullbackADX_Signal(object ctx) : base(ctx)
         {
             MultiAccountFollowers = string.Empty;
+            MultiAccountInstanceId = string.Empty;
             UseVolSizing = false;
             PositionSize = 1;
             MM_Capital_USD = 500000;
@@ -152,30 +155,31 @@ namespace PowerLanguage.Strategy
         [Input] public int ValidationHistoryBars { get; set; }
         [Input] public string SessionCalendarDirectory { get; set; }
         [Input] public int CloseBufferMinutes { get; set; }
+        [Input] public string MultiAccountInstanceId { get; set; }
 
         protected override void Create()
         {
             multiAccount = new AQMultiAccountRouting(this);
             _adx = new PowerLanguage.Function.ADX(this);
 
-            _longEntry = OrderCreator.MarketNextBar(new SOrderParameters(
-                Contracts.UserSpecified, "Long", EOrderAction.Buy));
-            _shortEntry = OrderCreator.MarketNextBar(new SOrderParameters(
-                Contracts.UserSpecified, "Short", EOrderAction.SellShort));
+            _longEntry = multiAccount.MirrorMarketNextBar(
+                Contracts.UserSpecified, "Long", EOrderAction.Buy);
+            _shortEntry = multiAccount.MirrorMarketNextBar(
+                Contracts.UserSpecified, "Short", EOrderAction.SellShort);
 
-            _longStop = OrderCreator.Stop(new SOrderParameters(
-                Contracts.UserSpecified, "Long SL", EOrderAction.Sell, OrderExit.Total));
-            _longTarget = OrderCreator.Limit(new SOrderParameters(
-                Contracts.UserSpecified, "Long TP", EOrderAction.Sell, OrderExit.Total));
-            _shortStop = OrderCreator.Stop(new SOrderParameters(
-                Contracts.UserSpecified, "Short SL", EOrderAction.BuyToCover, OrderExit.Total));
-            _shortTarget = OrderCreator.Limit(new SOrderParameters(
-                Contracts.UserSpecified, "Short TP", EOrderAction.BuyToCover, OrderExit.Total));
+            _longStop = multiAccount.MirrorStop(
+                Contracts.UserSpecified, "Long SL", EOrderAction.Sell, OrderExit.Total);
+            _longTarget = multiAccount.MirrorLimit(
+                Contracts.UserSpecified, "Long TP", EOrderAction.Sell, OrderExit.Total);
+            _shortStop = multiAccount.MirrorStop(
+                Contracts.UserSpecified, "Short SL", EOrderAction.BuyToCover, OrderExit.Total);
+            _shortTarget = multiAccount.MirrorLimit(
+                Contracts.UserSpecified, "Short TP", EOrderAction.BuyToCover, OrderExit.Total);
 
-            _longFlat = OrderCreator.MarketNextBar(new SOrderParameters(
-                Contracts.UserSpecified, "EOD.L", EOrderAction.Sell, OrderExit.Total));
-            _shortFlat = OrderCreator.MarketNextBar(new SOrderParameters(
-                Contracts.UserSpecified, "EOD.S", EOrderAction.BuyToCover, OrderExit.Total));
+            _longFlat = multiAccount.MirrorMarketNextBar(
+                Contracts.UserSpecified, "EOD.L", EOrderAction.Sell, OrderExit.Total);
+            _shortFlat = multiAccount.MirrorMarketNextBar(
+                Contracts.UserSpecified, "EOD.S", EOrderAction.BuyToCover, OrderExit.Total);
         }
 
         protected override void StartCalc()
@@ -218,9 +222,8 @@ namespace PowerLanguage.Strategy
                     EODFlatTime, CloseBufferMinutes);
             _adx.Length = ADX_Len;
 
-            // .NET PriceScale is fractional (e.g. 0.01): MULTIPLY.
-            // Do not copy the PowerLanguage MinMove / PriceScale expression.
-            _tickSize = Bars.Info.MinMove * Bars.Info.PriceScale;
+            // Installed IInstrumentSettings reports a denominator: NQ 25 / 100.
+            _tickSize = AQMultiAccountRouting.ChartTick(Bars.Info.MinMove, Bars.Info.PriceScale);
             _pointValue = Bars.Info.BigPointValue;
             _riskDollars = MM_Capital_USD * MM_Risk_Pct / 100.0;
             if (_tickSize <= 0 || double.IsNaN(_tickSize) || double.IsInfinity(_tickSize))
@@ -256,7 +259,7 @@ namespace PowerLanguage.Strategy
 
         protected override void CalcBar()
         {
-            if (multiAccount.Service(this, MultiAccountFollowers)) return;
+            if (multiAccount.ServiceMirror(this, MultiAccountFollowers)) return;
 
             if (ShowTradeValidation)
             {
@@ -275,269 +278,277 @@ namespace PowerLanguage.Strategy
             // Evaluate once on completed bars; orders apply to the next bar.
             if (Bars.CurrentBar <= _lastCalculatedBar || Bars.Status != EBarState.Close)
                 return;
-
-            DateTime stamp = DateTime.SpecifyKind(Bars.Time[0], DateTimeKind.Unspecified);
-            double position = StrategyInfo.MarketPosition;
-            if (UseEODFlat && !UseChartSessionExit)
+            using (var mirrorDecision = multiAccount.BeginMirrorDecision())
             {
-                _sessionPlan = PlanForDay(NqSessionCalendar.SessionDate(stamp));
-                // MC has already processed this bar's orders before CalcBar.
-                // Reject late exits even if a pending bracket made us flat.
-                if (_previousPosition != 0 && _holdingSession.HasValue)
+
+                DateTime stamp = DateTime.SpecifyKind(Bars.Time[0], DateTimeKind.Unspecified);
+                double position = StrategyInfo.MarketPosition;
+                if (UseEODFlat && !UseChartSessionExit)
                 {
-                    NqSessionPlan previousPlan = PlanForDay(_holdingSession.Value);
-                    if (!previousPlan.ScheduledClose.HasValue || stamp > previousPlan.ScheduledClose.Value)
-                        throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture,
-                            "A held position crossed the strategy session close without an observed timely fill. " +
-                            "Session {0:yyyy-MM-dd}, flatten cutoff {1:HH:mm}, session close {2:HH:mm}, " +
-                            "first observed bar after close {3:yyyy-MM-dd HH:mm} (Chicago time). " +
-                            "Check that the 1-minute chart has bars through the session close.",
-                            previousPlan.Day, previousPlan.Cutoff, previousPlan.ScheduledClose, stamp));
-                }
-                if (position != 0)
-                {
-                    if (_previousPosition == 0)
+                    _sessionPlan = PlanForDay(NqSessionCalendar.SessionDate(stamp));
+                    // MC has already processed this bar's orders before CalcBar.
+                    // Reject late exits even if a pending bracket made us flat.
+                    if (_previousPosition != 0 && _holdingSession.HasValue)
                     {
-                        if (!_pendingEntrySession.HasValue)
-                            throw new InvalidOperationException("Session checks cannot establish the origin of an assigned position; start this strategy flat.");
-                        _holdingSession = _pendingEntrySession;
-                        NqSessionPlan entryPlan = PlanForDay(_holdingSession.Value);
-                        if (!entryPlan.AllowsFill(stamp))
-                            throw new InvalidOperationException("Entry filled at/after cutoff or in a later session. Incomplete bars are incompatible; this MC backtest is not qualified.");
+                        NqSessionPlan previousPlan = PlanForDay(_holdingSession.Value);
+                        if (!previousPlan.ScheduledClose.HasValue || stamp > previousPlan.ScheduledClose.Value)
+                            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture,
+                                "A held position crossed the strategy session close without an observed timely fill. " +
+                                "Session {0:yyyy-MM-dd}, flatten cutoff {1:HH:mm}, session close {2:HH:mm}, " +
+                                "first observed bar after close {3:yyyy-MM-dd HH:mm} (Chicago time). " +
+                                "Check that the 1-minute chart has bars through the session close.",
+                                previousPlan.Day, previousPlan.Cutoff, previousPlan.ScheduledClose, stamp));
                     }
-                    NqSessionPlan holdingPlan = PlanForDay(_holdingSession.Value);
-                    if (!holdingPlan.ScheduledClose.HasValue || stamp > holdingPlan.ScheduledClose.Value)
-                        throw new InvalidOperationException("No observed liquidation price by the strategy session close.");
-                }
-            }
-            int time = stamp.Hour * 100 + stamp.Minute; // this is how the signal gets the current time
-            double high = Bars.High[0];
-            double low = Bars.Low[0];
-            double close = Bars.Close[0];
-            double buffer = BufferMode == 1 ? BufferAmount * _tickSize : BufferAmount;
-            double typicalPrice = (high + low + close) / 3.0;
-            double barVolume = Bars.Ticks[0];
-            if (barVolume <= 0) barVolume = 1;
-
-            // Use the built-in ADX, including its historical values.
-            double adxValue = _adx[0];
-            bool elevOK = !UseADXElev || adxValue >= ADXElev_Thr; // adx higher than adx elevated threshold = 20
-            bool decayOK = !UseADXDecay || adxValue <= _adx[ADXDecay_LB]; // adx now less than previous bar adx for ADXDecay_LB = 1
-            bool adxOK = elevOK && decayOK;
-
-            bool inORB = time > ORStartTime && time <= OREndTime; // if in ORB time - update orb values
-            bool inVwap = time > VwapStartTime && time <= VwapEndTime; // if in vwap time - update vwap values
-            bool inEntry = time > EntryStartTime && time <= EntryEndTime; // if in entry time - allow enter
-
-            // Exact reset condition from the source, including strict >.
-            bool newNyDay = _firstBar; //for first time init first bar is true. 
-            if (!_firstBar)// if not first bar, check if its new day by comparing with prev bar
-            {
-                DateTime previousStamp = Bars.Time[1];
-                int previousTime = previousStamp.Hour * 100 + previousStamp.Minute;
-                newNyDay = time > DayResetTime && previousTime <= DayResetTime; // day reset time is 2300 CT - this correspond to 12mn EST. this shows new day
-            }
-            if (newNyDay)//if new day ie past 2300 CT, then reset- dont allow entries anymore
-            {
-                _tradesToday = 0;
-                _orbReady = false;
-                ClearLatches();
-            }
-            
-            // *** ORB time = 830-9 ***
-            if (inORB && !_prevInORB) // if just got into the orb time, update orb time
-            {
-                _orbHigh = high;
-                _orbLow = low;
-                _orbReady = false;
-            }
-            if (inORB) // if in the orb time, update the max and min
-            {
-                _orbHigh = Math.Max(_orbHigh, high);
-                _orbLow = Math.Min(_orbLow, low);
-            }
-            if (!inORB && _prevInORB) _orbReady = true; // orb is ready!
-            
-            // *** vwap time = 830-1700 ie us open, till end of day ***
-            if (inVwap && !_prevInVwap)  // if just got into vwap time (, init
-            {
-                _cumPV = typicalPrice * barVolume; // this is estimated based on bar close, no trades data used at all
-                _cumVol = barVolume;
-            }
-            else if (inVwap) // if already in vwap, add on to the cum PV and cum vol
-            {
-                _cumPV += typicalPrice * barVolume;
-                _cumVol += barVolume;
-            }
-            bool vwapValid = inVwap && _cumVol > 0; 
-            if (vwapValid) _nyVwap = _cumPV / _cumVol; // update the vwap based on the cum PV and cumv
-
-            UpdatePivots();
-
-            bool canTrackBreak = _orbReady && !inORB; //if im not in orb time, and orb is ready ie finished orb calculation, then can track break
-            if (canTrackBreak && close > _orbHigh) _longOrbBroken = true; // if orb broken then set true and stay true until close
-            if (canTrackBreak && close < _orbLow) _shortOrbBroken = true;
-
-            bool canEnter = canTrackBreak && inVwap && inEntry && vwapValid;//can enter doesnt mean orb broken. later check
-            bool longSignal = false; // reset signal to false every bar
-            bool shortSignal = false;
-            if (canEnter && _longOrbBroken)
-            {
-                if (RetestMode == 1)
-                {
-                    // if long orb broken, and current closed bar low is lower than vwap, and close is higher than vwap
-                    if (low <= _nyVwap) _longTouched = true; // long touched is stateful. 
-                    //only when clear latches is run will this be set to false. only clear when NEW day or trade just entered.
-                    longSignal = _longTouched && close > _nyVwap;// so as long as price went under vwap, and now above its a signal
-                }
-                else
-                {
-                    // if long orb broken, and current close lower than vwap, then how can it check for close > vwap?. both cannot be true. 
-                    // do the same for short side
-                    if (close < _nyVwap) _longClosedThrough = true; // long closed through is stateful
-                    longSignal = _longClosedThrough && close > _nyVwap; // so long as a bar closed under vwap, and now a bar close above vwap
-                }
-            }
-            if (canEnter && _shortOrbBroken)
-            {
-                if (RetestMode == 1)
-                {
-                    if (high >= _nyVwap) _shortTouched = true;
-                    shortSignal = _shortTouched && close < _nyVwap;
-                }
-                else
-                {
-                    if (close > _nyVwap) _shortClosedThrough = true;
-                    shortSignal = _shortClosedThrough && close < _nyVwap;
-                }
-            }
-
-            bool longLatched = _longTouched || _longClosedThrough; // touched or closed through then its latched.
-            bool shortLatched = _shortTouched || _shortClosedThrough;
-            if (longLatched && !_prevLongLatched) _pullbackLow = low; // find the most extreme after long latched
-            else if (longLatched && low < _pullbackLow) _pullbackLow = low;
-            if (shortLatched && !_prevShortLatched) _pullbackHigh = high; 
-            else if (shortLatched && high > _pullbackHigh) _pullbackHigh = high;
-
-            double longStop = (StopMode == 2 ? _pullbackLow : _lastStopLow) - buffer; // if stop mode 2, use extreme with buffer
-            double shortStop = (StopMode == 2 ? _pullbackHigh : _lastStopHigh) + buffer;
-            double longTarget = _lastTargetHigh;
-            double shortTarget = _lastTargetLow;
-            double longDistance = close - longStop;
-            double shortDistance = shortStop - close;
-
-            bool validLong = (StopMode == 2 || _hasStopLow) && _hasTargetHigh
-                && (StopMode == 1 || longLatched)
-                && longDistance > 0 && longTarget > close
-                && (MaxStopPoints == 0 || longDistance <= MaxStopPoints)
-                && (MinRR == 0 || (longTarget - close) / longDistance >= MinRR);
-            bool validShort = (StopMode == 2 || _hasStopHigh) && _hasTargetLow
-                && (StopMode == 1 || shortLatched)
-                && shortDistance > 0 && shortTarget < close
-                && (MaxStopPoints == 0 || shortDistance <= MaxStopPoints)
-                && (MinRR == 0 || (close - shortTarget) / shortDistance >= MinRR);
-
-            bool chartSessionExit = UseEODFlat && UseChartSessionExit;
-            DateTime chartCutoff = NqSessionCalendar.SessionDate(stamp)
-                .AddHours(EODFlatTime / 100).AddMinutes(EODFlatTime % 100);
-            bool entryAllowed = !UseEODFlat || (chartSessionExit
-                ? !Bars.LastBarInSession && stamp.AddMinutes(1) < chartCutoff
-                : _sessionPlan.AllowsEntrySignal(stamp));
-            // Capture BEFORE an entry consumes the daily allowance and clears latches.
-            string validation = ShowTradeValidation ? BuildValidation(stamp, position, close,
-                inORB, inEntry, vwapValid, canEnter, entryAllowed, elevOK, decayOK, adxValue,
-                longLatched, shortLatched, longSignal, shortSignal, validLong, validShort,
-                longStop, shortStop, longTarget, shortTarget, longDistance, shortDistance) : null;
-            string submissions = "";
-            if (position == 0 && entryAllowed && _tradesToday < MaxTradesPerDay)
-            {
-                if (longSignal && validLong && TradeLongs && adxOK)
-                {
-                    int quantity = GetQuantity(longDistance);
-                    if (quantity >= 1)
+                    if (position != 0)
                     {
-                        _activeStop = longStop;
-                        _activeTarget = longTarget;
-                        _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
-                        _longEntry.Send(quantity);
-                        if (multiAccount.Active)
-                            multiAccount.Enter(1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
-                        if (ShowTradeValidation) submissions += "LONG submit qty=" + quantity + "; ";
-                        LogEntry(stamp, "LONG", quantity, close, longDistance, adxValue);
-                        _tradesToday++;
-                        ClearLatches();
+                        if (_previousPosition == 0)
+                        {
+                            if (!_pendingEntrySession.HasValue)
+                                throw new InvalidOperationException("Session checks cannot establish the origin of an assigned position; start this strategy flat.");
+                            _holdingSession = _pendingEntrySession;
+                            NqSessionPlan entryPlan = PlanForDay(_holdingSession.Value);
+                            if (!entryPlan.AllowsFill(stamp))
+                                throw new InvalidOperationException("Entry filled at/after cutoff or in a later session. Incomplete bars are incompatible; this MC backtest is not qualified.");
+                        }
+                        NqSessionPlan holdingPlan = PlanForDay(_holdingSession.Value);
+                        if (!holdingPlan.ScheduledClose.HasValue || stamp > holdingPlan.ScheduledClose.Value)
+                            throw new InvalidOperationException("No observed liquidation price by the strategy session close.");
                     }
                 }
-                if (shortSignal && validShort && TradeShorts && adxOK)
+                int time = stamp.Hour * 100 + stamp.Minute; // this is how the signal gets the current time
+                double high = Bars.High[0];
+                double low = Bars.Low[0];
+                double close = Bars.Close[0];
+                double buffer = BufferMode == 1 ? BufferAmount * _tickSize : BufferAmount;
+                double typicalPrice = (high + low + close) / 3.0;
+                double barVolume = Bars.Ticks[0];
+                if (barVolume <= 0) barVolume = 1;
+
+                // Use the built-in ADX, including its historical values.
+                double adxValue = _adx[0];
+                bool elevOK = !UseADXElev || adxValue >= ADXElev_Thr; // adx higher than adx elevated threshold = 20
+                bool decayOK = !UseADXDecay || adxValue <= _adx[ADXDecay_LB]; // adx now less than previous bar adx for ADXDecay_LB = 1
+                bool adxOK = elevOK && decayOK;
+
+                bool inORB = time > ORStartTime && time <= OREndTime; // if in ORB time - update orb values
+                bool inVwap = time > VwapStartTime && time <= VwapEndTime; // if in vwap time - update vwap values
+                bool inEntry = time > EntryStartTime && time <= EntryEndTime; // if in entry time - allow enter
+
+                // Exact reset condition from the source, including strict >.
+                bool newNyDay = _firstBar; //for first time init first bar is true.
+                if (!_firstBar)// if not first bar, check if its new day by comparing with prev bar
                 {
-                    int quantity = GetQuantity(shortDistance);
-                    if (quantity >= 1)
+                    DateTime previousStamp = Bars.Time[1];
+                    int previousTime = previousStamp.Hour * 100 + previousStamp.Minute;
+                    newNyDay = time > DayResetTime && previousTime <= DayResetTime; // day reset time is 2300 CT - this correspond to 12mn EST. this shows new day
+                }
+                if (newNyDay)//if new day ie past 2300 CT, then reset- dont allow entries anymore
+                {
+                    _tradesToday = 0;
+                    _orbReady = false;
+                    ClearLatches();
+                }
+
+                // *** ORB time = 830-9 ***
+                if (inORB && !_prevInORB) // if just got into the orb time, update orb time
+                {
+                    _orbHigh = high;
+                    _orbLow = low;
+                    _orbReady = false;
+                }
+                if (inORB) // if in the orb time, update the max and min
+                {
+                    _orbHigh = Math.Max(_orbHigh, high);
+                    _orbLow = Math.Min(_orbLow, low);
+                }
+                if (!inORB && _prevInORB) _orbReady = true; // orb is ready!
+
+                // *** vwap time = 830-1700 ie us open, till end of day ***
+                if (inVwap && !_prevInVwap)  // if just got into vwap time (, init
+                {
+                    _cumPV = typicalPrice * barVolume; // this is estimated based on bar close, no trades data used at all
+                    _cumVol = barVolume;
+                }
+                else if (inVwap) // if already in vwap, add on to the cum PV and cum vol
+                {
+                    _cumPV += typicalPrice * barVolume;
+                    _cumVol += barVolume;
+                }
+                bool vwapValid = inVwap && _cumVol > 0;
+                if (vwapValid) _nyVwap = _cumPV / _cumVol; // update the vwap based on the cum PV and cumv
+
+                UpdatePivots();
+
+                bool canTrackBreak = _orbReady && !inORB; //if im not in orb time, and orb is ready ie finished orb calculation, then can track break
+                if (canTrackBreak && close > _orbHigh) _longOrbBroken = true; // if orb broken then set true and stay true until close
+                if (canTrackBreak && close < _orbLow) _shortOrbBroken = true;
+
+                bool canEnter = canTrackBreak && inVwap && inEntry && vwapValid;//can enter doesnt mean orb broken. later check
+                bool longSignal = false; // reset signal to false every bar
+                bool shortSignal = false;
+                if (canEnter && _longOrbBroken)
+                {
+                    if (RetestMode == 1)
                     {
-                        _activeStop = shortStop;
-                        _activeTarget = shortTarget;
-                        _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
-                        _shortEntry.Send(quantity);
-                        if (multiAccount.Active)
-                            multiAccount.Enter(-1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
-                        if (ShowTradeValidation) submissions += "SHORT submit qty=" + quantity + "; ";
-                        LogEntry(stamp, "SHORT", quantity, close, shortDistance, adxValue);
-                        _tradesToday++;
-                        ClearLatches();
+                        // if long orb broken, and current closed bar low is lower than vwap, and close is higher than vwap
+                        if (low <= _nyVwap) _longTouched = true; // long touched is stateful.
+                        //only when clear latches is run will this be set to false. only clear when NEW day or trade just entered.
+                        longSignal = _longTouched && close > _nyVwap;// so as long as price went under vwap, and now above its a signal
+                    }
+                    else
+                    {
+                        // if long orb broken, and current close lower than vwap, then how can it check for close > vwap?. both cannot be true.
+                        // do the same for short side
+                        if (close < _nyVwap) _longClosedThrough = true; // long closed through is stateful
+                        longSignal = _longClosedThrough && close > _nyVwap; // so long as a bar closed under vwap, and now a bar close above vwap
                     }
                 }
-            }
+                if (canEnter && _shortOrbBroken)
+                {
+                    if (RetestMode == 1)
+                    {
+                        if (high >= _nyVwap) _shortTouched = true;
+                        shortSignal = _shortTouched && close < _nyVwap;
+                    }
+                    else
+                    {
+                        if (close > _nyVwap) _shortClosedThrough = true;
+                        shortSignal = _shortClosedThrough && close < _nyVwap;
+                    }
+                }
 
-            // The chart owns session liquidation in chart mode. Keep the fixed
-            // HHMM next-bar exit too, without guessing a holiday close or buffer.
-            bool chartClosingBar = chartSessionExit && Bars.LastBarInSession;
-            bool flatten = UseEODFlat && !chartClosingBar && (chartSessionExit ? stamp >= chartCutoff
-                : !_sessionPlan.Cutoff.HasValue || stamp >= _sessionPlan.Cutoff.Value);
-            if (chartSessionExit) GenerateExitOnClose();
-            if (flatten || chartClosingBar) multiAccount.Flatten();
-            if (ShowTradeValidation && chartClosingBar)
-                submissions += "Chart-session exit requested via GenerateExitOnClose; ";
-            int openQuantity = (int)Math.Abs(position);
-            if (position > 0)
-            {
-                if (flatten)
-                {
-                    _longFlat.Send(openQuantity);
-                    if (ShowTradeValidation) submissions += "EOD.L flatten submit; ";
-                }
-                else
-                {
-                    _longTarget.Send(_activeTarget, openQuantity); // keep sending the target and stop
-                    _longStop.Send(_activeStop, openQuantity);
-                    if (ShowTradeValidation) submissions += "Long TP / SL submitted; ";
-                }
-            }
-            if (position < 0)
-            {
-                if (flatten)
-                {
-                    _shortFlat.Send(openQuantity);
-                    if (ShowTradeValidation) submissions += "EOD.S flatten submit; ";
-                }
-                else
-                {
-                    _shortTarget.Send(_activeTarget, openQuantity);
-                    _shortStop.Send(_activeStop, openQuantity);
-                    if (ShowTradeValidation) submissions += "Short TP / SL submitted; ";
-                }
-            }
+                bool longLatched = _longTouched || _longClosedThrough; // touched or closed through then its latched.
+                bool shortLatched = _shortTouched || _shortClosedThrough;
+                if (longLatched && !_prevLongLatched) _pullbackLow = low; // find the most extreme after long latched
+                else if (longLatched && low < _pullbackLow) _pullbackLow = low;
+                if (shortLatched && !_prevShortLatched) _pullbackHigh = high;
+                else if (shortLatched && high > _pullbackHigh) _pullbackHigh = high;
 
-            if (ShowTradeValidation)
-                DrawValidation(stamp, position, high, low, inORB, vwapValid, flatten,
-                    validation, submissions);
+                double longStop = (StopMode == 2 ? _pullbackLow : _lastStopLow) - buffer; // if stop mode 2, use extreme with buffer
+                double shortStop = (StopMode == 2 ? _pullbackHigh : _lastStopHigh) + buffer;
+                double longTarget = _lastTargetHigh;
+                double shortTarget = _lastTargetLow;
+                double longDistance = close - longStop;
+                double shortDistance = shortStop - close;
 
-            // These snapshots match the source's prior-bar boolean variables.
-            _prevInORB = inORB;
-            _prevInVwap = inVwap;
-            _prevLongLatched = longLatched;
-            _prevShortLatched = shortLatched;
-            _firstBar = false;
-            _previousPosition = position;
-            _lastCalculatedBar = Bars.CurrentBar;
+                bool validLong = (StopMode == 2 || _hasStopLow) && _hasTargetHigh
+                    && (StopMode == 1 || longLatched)
+                    && longDistance > 0 && longTarget > close
+                    && (MaxStopPoints == 0 || longDistance <= MaxStopPoints)
+                    && (MinRR == 0 || (longTarget - close) / longDistance >= MinRR);
+                bool validShort = (StopMode == 2 || _hasStopHigh) && _hasTargetLow
+                    && (StopMode == 1 || shortLatched)
+                    && shortDistance > 0 && shortTarget < close
+                    && (MaxStopPoints == 0 || shortDistance <= MaxStopPoints)
+                    && (MinRR == 0 || (close - shortTarget) / shortDistance >= MinRR);
+
+                bool chartSessionExit = UseEODFlat && UseChartSessionExit;
+                DateTime chartCutoff = NqSessionCalendar.SessionDate(stamp)
+                    .AddHours(EODFlatTime / 100).AddMinutes(EODFlatTime % 100);
+                bool entryAllowed = !UseEODFlat || (chartSessionExit
+                    ? !Bars.LastBarInSession && stamp.AddMinutes(1) < chartCutoff
+                    : _sessionPlan.AllowsEntrySignal(stamp));
+                // Capture BEFORE an entry consumes the daily allowance and clears latches.
+                string validation = ShowTradeValidation ? BuildValidation(stamp, position, close,
+                    inORB, inEntry, vwapValid, canEnter, entryAllowed, elevOK, decayOK, adxValue,
+                    longLatched, shortLatched, longSignal, shortSignal, validLong, validShort,
+                    longStop, shortStop, longTarget, shortTarget, longDistance, shortDistance) : null;
+                string submissions = "";
+                if (position == 0 && entryAllowed && _tradesToday < MaxTradesPerDay)
+                {
+                    if (longSignal && validLong && TradeLongs && adxOK)
+                    {
+                        int quantity = GetQuantity(longDistance);
+                        if (quantity >= 1)
+                        {
+                            _activeStop = longStop;
+                            _activeTarget = longTarget;
+                            _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
+                            multiAccount.MirrorSend(_longEntry, quantity);
+                            if (multiAccount.Active)
+                                multiAccount.Enter(1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
+                            if (ShowTradeValidation) submissions += "LONG submit qty=" + quantity + "; ";
+                            LogEntry(stamp, "LONG", quantity, close, longDistance, adxValue);
+                            _tradesToday++;
+                            ClearLatches();
+                        }
+                    }
+                    if (shortSignal && validShort && TradeShorts && adxOK)
+                    {
+                        int quantity = GetQuantity(shortDistance);
+                        if (quantity >= 1)
+                        {
+                            _activeStop = shortStop;
+                            _activeTarget = shortTarget;
+                            _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
+                            multiAccount.MirrorSend(_shortEntry, quantity);
+                            if (multiAccount.Active)
+                                multiAccount.Enter(-1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
+                            if (ShowTradeValidation) submissions += "SHORT submit qty=" + quantity + "; ";
+                            LogEntry(stamp, "SHORT", quantity, close, shortDistance, adxValue);
+                            _tradesToday++;
+                            ClearLatches();
+                        }
+                    }
+                }
+
+                // The chart owns session liquidation in chart mode. Keep the fixed
+                // HHMM next-bar exit too, without guessing a holiday close or buffer.
+                bool chartClosingBar = chartSessionExit && Bars.LastBarInSession;
+                bool flatten = UseEODFlat && !chartClosingBar && (chartSessionExit ? stamp >= chartCutoff
+                    : !_sessionPlan.Cutoff.HasValue || stamp >= _sessionPlan.Cutoff.Value);
+                if (chartSessionExit)
+                {
+                    multiAccount.RecordNativeExitOnClose();
+                    GenerateExitOnClose();
+                }
+                if (flatten || chartClosingBar) multiAccount.Flatten();
+                if (ShowTradeValidation && chartClosingBar)
+                    submissions += "Chart-session exit requested via GenerateExitOnClose; ";
+                int openQuantity = (int)Math.Abs(position);
+                if (position > 0)
+                {
+                    if (flatten)
+                    {
+                        multiAccount.MirrorSend(_longFlat, openQuantity);
+                        if (ShowTradeValidation) submissions += "EOD.L flatten submit; ";
+                    }
+                    else
+                    {
+                        multiAccount.MirrorSend(_longTarget, _activeTarget, openQuantity); // keep sending the target and stop
+                        multiAccount.MirrorSend(_longStop, _activeStop, openQuantity);
+                        if (ShowTradeValidation) submissions += "Long TP / SL submitted; ";
+                    }
+                }
+                if (position < 0)
+                {
+                    if (flatten)
+                    {
+                        multiAccount.MirrorSend(_shortFlat, openQuantity);
+                        if (ShowTradeValidation) submissions += "EOD.S flatten submit; ";
+                    }
+                    else
+                    {
+                        multiAccount.MirrorSend(_shortTarget, _activeTarget, openQuantity);
+                        multiAccount.MirrorSend(_shortStop, _activeStop, openQuantity);
+                        if (ShowTradeValidation) submissions += "Short TP / SL submitted; ";
+                    }
+                }
+
+                if (ShowTradeValidation)
+                    DrawValidation(stamp, position, high, low, inORB, vwapValid, flatten,
+                        validation, submissions);
+
+                // These snapshots match the source's prior-bar boolean variables.
+                _prevInORB = inORB;
+                _prevInVwap = inVwap;
+                _prevLongLatched = longLatched;
+                _prevShortLatched = shortLatched;
+                _firstBar = false;
+                _previousPosition = position;
+                _lastCalculatedBar = Bars.CurrentBar;
+                mirrorDecision.Complete();
+            }
         }
 
         private NqSessionPlan PlanForDay(DateTime day)

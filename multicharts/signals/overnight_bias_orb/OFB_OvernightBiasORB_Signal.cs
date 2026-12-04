@@ -14,6 +14,8 @@ namespace PowerLanguage.Strategy
     public class OFB_OvernightBiasORB_Signal : SignalObject
     {
         [Input] public string MultiAccountFollowers { get; set; }
+        [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         [Input] public int SessStart { get; set; }
         [Input] public int OREnd { get; set; }
@@ -35,6 +37,7 @@ namespace PowerLanguage.Strategy
         [Input] public double TakeProfitRR { get; set; }
         [Input] public int NumContracts { get; set; }
         [Input] public bool showValidation { get; set; }
+        [Input] public string MultiAccountInstanceId { get; set; }
 
         private ADX adx;
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
@@ -56,6 +59,7 @@ namespace PowerLanguage.Strategy
         public OFB_OvernightBiasORB_Signal(object ctx) : base(ctx)
         {
             MultiAccountFollowers = string.Empty;
+            MultiAccountInstanceId = string.Empty;
             SessStart = 930; OREnd = 945; LastEntry = 1300; FlatTime = 1530; SessEnd = 1600;
             MaxTradesPerDay = 4;
             BiasLongMin = 0.67; BiasShortMax = 0.33;
@@ -71,26 +75,20 @@ namespace PowerLanguage.Strategy
         {
             multiAccount = new AQMultiAccountRouting(this);
             adx = new ADX(this);
-            longEntry = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "ORB_L", EOrderAction.Buy));
-            shortEntry = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "ORB_S", EOrderAction.SellShort));
-            longFillStop = OrderCreator.Stop(Exit("L-SL-FB", EOrderAction.Sell, longEntry));
-            longFillTarget = OrderCreator.Limit(Exit("L-TP-FB", EOrderAction.Sell, longEntry));
-            shortFillStop = OrderCreator.Stop(Exit("S-SL-FB", EOrderAction.BuyToCover, shortEntry));
-            shortFillTarget = OrderCreator.Limit(Exit("S-TP-FB", EOrderAction.BuyToCover, shortEntry));
-            longStop = OrderCreator.Stop(Exit("L-SL", EOrderAction.Sell, longEntry));
-            longTarget = OrderCreator.Limit(Exit("L-TP", EOrderAction.Sell, longEntry));
-            shortStop = OrderCreator.Stop(Exit("S-SL", EOrderAction.BuyToCover, shortEntry));
-            shortTarget = OrderCreator.Limit(Exit("S-TP", EOrderAction.BuyToCover, shortEntry));
-            longFlat = OrderCreator.MarketNextBar(Exit("XL", EOrderAction.Sell, longEntry));
-            shortFlat = OrderCreator.MarketNextBar(Exit("XS", EOrderAction.BuyToCover, shortEntry));
+            longEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "ORB_L", EOrderAction.Buy);
+            shortEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "ORB_S", EOrderAction.SellShort);
+            longFillStop = multiAccount.MirrorStop(Contracts.UserSpecified, "L-SL-FB", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+            longFillTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "L-TP-FB", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+            shortFillStop = multiAccount.MirrorStop(Contracts.UserSpecified, "S-SL-FB", EOrderAction.BuyToCover, OrderExit.FromEntry(shortEntry));
+            shortFillTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "S-TP-FB", EOrderAction.BuyToCover, OrderExit.FromEntry(shortEntry));
+            longStop = multiAccount.MirrorStop(Contracts.UserSpecified, "L-SL", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+            longTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "L-TP", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+            shortStop = multiAccount.MirrorStop(Contracts.UserSpecified, "S-SL", EOrderAction.BuyToCover, OrderExit.FromEntry(shortEntry));
+            shortTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "S-TP", EOrderAction.BuyToCover, OrderExit.FromEntry(shortEntry));
+            longFlat = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "XL", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+            shortFlat = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "XS", EOrderAction.BuyToCover, OrderExit.FromEntry(shortEntry));
         }
 
-        private static SOrderParameters Exit(string name, EOrderAction action, IOrderMarket entry)
-        {
-            // There is exactly one parent per direction. Bind the two fill-bar
-            // orders to the pending market parent even as the strategy is flat.
-            return new SOrderParameters(Contracts.UserSpecified, name, action, OrderExit.FromEntry(entry));
-        }
 
         protected override void StartCalc()
         {
@@ -159,113 +157,118 @@ namespace PowerLanguage.Strategy
 
         protected override void CalcBar()
         {
-            if (multiAccount.Service(this, MultiAccountFollowers)) return;
+            if (multiAccount.ServiceMirror(this, MultiAccountFollowers)) return;
 
             if (Bars.Status != EBarState.Close || Bars.CurrentBar <= lastBar) return;
-            lastBar = Bars.CurrentBar;
-            DateTime stamp = Bars.Time[0];
-            int hhmm = 100 * stamp.Hour + stamp.Minute;
-            double high = Bars.High[0], low = Bars.Low[0], close = Bars.Close[0];
-            int quantity = (int)Math.Abs(StrategyInfo.MarketPosition);
-            int side = Math.Sign(StrategyInfo.MarketPosition);
+            using (var mirrorDecision = multiAccount.BeginMirrorDecision())
+            {
+                lastBar = Bars.CurrentBar;
+                DateTime stamp = Bars.Time[0];
+                int hhmm = 100 * stamp.Hour + stamp.Minute;
+                double high = Bars.High[0], low = Bars.Low[0], close = Bars.Close[0];
+                int quantity = (int)Math.Abs(StrategyInfo.MarketPosition);
+                int side = Math.Sign(StrategyInfo.MarketPosition);
 
-            if (stamp.Date != Bars.Time[1].Date)
-                RollDay(high, low);
-            else if (hhmm <= SessStart)
-            {
-                overnightHigh = Math.Max(overnightHigh, high);
-                overnightLow = Math.Min(overnightLow, low);
-            }
-            if (hhmm > SessStart && hhmm <= SessEnd)
-            {
-                rthHigh = rthSeen ? Math.Max(rthHigh, high) : high;
-                rthLow = rthSeen ? Math.Min(rthLow, low) : low;
-                rthSeen = true;
-                rthClose = close;
-            }
-            if (hhmm > SessStart && hhmm <= OREnd)
-            {
-                if (sessionOpen == 0)
+                if (stamp.Date != Bars.Time[1].Date)
+                    RollDay(high, low);
+                else if (hhmm <= SessStart)
                 {
-                    sessionOpen = Bars.Open[0];
-                    if (overnightHigh > overnightLow)
+                    overnightHigh = Math.Max(overnightHigh, high);
+                    overnightLow = Math.Min(overnightLow, low);
+                }
+                if (hhmm > SessStart && hhmm <= SessEnd)
+                {
+                    rthHigh = rthSeen ? Math.Max(rthHigh, high) : high;
+                    rthLow = rthSeen ? Math.Min(rthLow, low) : low;
+                    rthSeen = true;
+                    rthClose = close;
+                }
+                if (hhmm > SessStart && hhmm <= OREnd)
+                {
+                    if (sessionOpen == 0)
                     {
-                        openingPosition = (sessionOpen - overnightLow) / (overnightHigh - overnightLow);
-                        bias = openingPosition >= BiasLongMin ? 1 : openingPosition <= BiasShortMax ? -1 : 9;
+                        sessionOpen = Bars.Open[0];
+                        if (overnightHigh > overnightLow)
+                        {
+                            openingPosition = (sessionOpen - overnightLow) / (overnightHigh - overnightLow);
+                            bias = openingPosition >= BiasLongMin ? 1 : openingPosition <= BiasShortMax ? -1 : 9;
+                        }
+                    }
+                    orHigh = Math.Max(orHigh, high);
+                    orLow = Math.Min(orLow, low);
+                }
+
+                bool locked = !orDone && hhmm > OREnd && orHigh > 0;
+                double priorOR = orReference;
+                if (locked)
+                {
+                    orDone = true;
+                    double width = orHigh - orLow;
+                    regimeOK = orReference <= 0 || (width >= MinORx * orReference && width <= MaxORx * orReference);
+                    orReference = orReference == 0 ? width : orReference + (2.0 / (ORMedianDays + 1)) * (width - orReference);
+                    ++orCount;
+                    if (orCount < ORMedianDays) regimeOK = true;
+                }
+
+                double stopPoints = ATR_k * atrReference;
+                double adxValue = adx[0];
+                double averageRange = 0;
+                for (int i = 1; i <= BarAvgLen; ++i) averageRange += Bars.High[i] - Bars.Low[i];
+                averageRange /= BarAvgLen;
+
+                bool atrOK = atrFilled >= ATR_Days && stopPoints > 0;
+                bool adxOK = adxValue >= ADXMin;
+                bool rangeOK = averageRange == 0 || high - low <= BreakSkipMult * averageRange;
+                bool inWindow = hhmm > OREnd && hhmm <= LastEntry;
+                bool capOK = submissions < MaxTradesPerDay;
+                bool canWork = orDone && regimeOK && adxOK && atrOK && inWindow && side == 0 && capOK;
+                bool longBreak = close > orHigh;
+                bool shortBreak = !longBreak && close < orLow;
+                string action = "";
+                string observed = showValidation ? ObservePosition(side) : "";
+                if (canWork && rangeOK && ((longBreak && bias == 1) || (shortBreak && bias == -1)))
+                {
+                    bool isLong = longBreak;
+                    int sign = isLong ? 1 : -1;
+                    stopPrice = close - sign * stopPoints;
+                    targetPrice = close + sign * stopPoints * TakeProfitRR;
+                    multiAccount.MirrorSend((isLong ? longEntry : shortEntry), NumContracts);
+                    multiAccount.MirrorSend((isLong ? longFillStop : shortFillStop), stopPrice, NumContracts);
+                    multiAccount.MirrorSend((isLong ? longFillTarget : shortFillTarget), targetPrice, NumContracts);
+                    if (multiAccount.Active)
+                        multiAccount.Enter(sign, NumContracts, new AccountBracket(stopPrice, targetPrice, null, null, true));
+                    ++submissions;
+                    if (showValidation)
+                        action = isLong ? "ORB_L next open + L-SL-FB/L-TP-FB" : "ORB_S next open + S-SL-FB/S-TP-FB";
+                }
+
+                if (side != 0)
+                {
+                    bool isLong = side > 0;
+                    if (hhmm >= FlatTime)
+                    {
+                        multiAccount.MirrorSend((isLong ? longFlat : shortFlat), quantity);
+                        if (showValidation) action = isLong ? "XL next open" : "XS next open";
+                    }
+                    else
+                    {
+                        multiAccount.MirrorSend((isLong ? longStop : shortStop), stopPrice, quantity);
+                        multiAccount.MirrorSend((isLong ? longTarget : shortTarget), targetPrice, quantity);
+                        if (showValidation) action = isLong ? "L-SL/L-TP next bar" : "S-SL/S-TP next bar";
                     }
                 }
-                orHigh = Math.Max(orHigh, high);
-                orLow = Math.Min(orLow, low);
-            }
+                multiAccount.RecordNativeExitOnClose();
+                GenerateExitOnClose();
+                if (multiAccount.Active && (hhmm >= FlatTime || Bars.LastBarInSession))
+                    multiAccount.Flatten();
 
-            bool locked = !orDone && hhmm > OREnd && orHigh > 0;
-            double priorOR = orReference;
-            if (locked)
-            {
-                orDone = true;
-                double width = orHigh - orLow;
-                regimeOK = orReference <= 0 || (width >= MinORx * orReference && width <= MaxORx * orReference);
-                orReference = orReference == 0 ? width : orReference + (2.0 / (ORMedianDays + 1)) * (width - orReference);
-                ++orCount;
-                if (orCount < ORMedianDays) regimeOK = true;
-            }
-
-            double stopPoints = ATR_k * atrReference;
-            double adxValue = adx[0];
-            double averageRange = 0;
-            for (int i = 1; i <= BarAvgLen; ++i) averageRange += Bars.High[i] - Bars.Low[i];
-            averageRange /= BarAvgLen;
-
-            bool atrOK = atrFilled >= ATR_Days && stopPoints > 0;
-            bool adxOK = adxValue >= ADXMin;
-            bool rangeOK = averageRange == 0 || high - low <= BreakSkipMult * averageRange;
-            bool inWindow = hhmm > OREnd && hhmm <= LastEntry;
-            bool capOK = submissions < MaxTradesPerDay;
-            bool canWork = orDone && regimeOK && adxOK && atrOK && inWindow && side == 0 && capOK;
-            bool longBreak = close > orHigh;
-            bool shortBreak = !longBreak && close < orLow;
-            string action = "";
-            string observed = showValidation ? ObservePosition(side) : "";
-            if (canWork && rangeOK && ((longBreak && bias == 1) || (shortBreak && bias == -1)))
-            {
-                bool isLong = longBreak;
-                int sign = isLong ? 1 : -1;
-                stopPrice = close - sign * stopPoints;
-                targetPrice = close + sign * stopPoints * TakeProfitRR;
-                (isLong ? longEntry : shortEntry).Send(NumContracts);
-                (isLong ? longFillStop : shortFillStop).Send(stopPrice, NumContracts);
-                (isLong ? longFillTarget : shortFillTarget).Send(targetPrice, NumContracts);
-                if (multiAccount.Active)
-                    multiAccount.Enter(sign, NumContracts, new AccountBracket(stopPrice, targetPrice, null, null, true));
-                ++submissions;
                 if (showValidation)
-                    action = isLong ? "ORB_L next open + L-SL-FB/L-TP-FB" : "ORB_S next open + S-SL-FB/S-TP-FB";
-            }
-
-            if (side != 0)
-            {
-                bool isLong = side > 0;
-                if (hhmm >= FlatTime)
                 {
-                    (isLong ? longFlat : shortFlat).Send(quantity);
-                    if (showValidation) action = isLong ? "XL next open" : "XS next open";
+                    if (locked) validationORBasis = priorOR;
+                    ShowBar(stamp, high, low, close, side, quantity, adxValue, averageRange, stopPoints,
+                        atrOK, adxOK, rangeOK, inWindow, capOK, longBreak, shortBreak, locked, action, observed);
                 }
-                else
-                {
-                    (isLong ? longStop : shortStop).Send(stopPrice, quantity);
-                    (isLong ? longTarget : shortTarget).Send(targetPrice, quantity);
-                    if (showValidation) action = isLong ? "L-SL/L-TP next bar" : "S-SL/S-TP next bar";
-                }
-            }
-            GenerateExitOnClose();
-            if (multiAccount.Active && (hhmm >= FlatTime || Bars.LastBarInSession))
-                multiAccount.Flatten();
-
-            if (showValidation)
-            {
-                if (locked) validationORBasis = priorOR;
-                ShowBar(stamp, high, low, close, side, quantity, adxValue, averageRange, stopPoints,
-                    atrOK, adxOK, rangeOK, inWindow, capOK, longBreak, shortBreak, locked, action, observed);
+                mirrorDecision.Complete();
             }
         }
 

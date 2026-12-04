@@ -124,6 +124,8 @@ namespace PowerLanguage.TradeManager
         public readonly List<Position> Positions = new List<Position>();
         public ITradingProfile[] TradingProfiles { get { return profiles.ToArray(); } }
         public TradingData TradingData { get; private set; }
+        public int EventPumps;
+        public Action OnProcessEvents;
 
         public TestBroker() { TradingData = new TradingData(); }
 
@@ -135,6 +137,8 @@ namespace PowerLanguage.TradeManager
         }
         public void ProcessEvents()
         {
+            ++EventPumps;
+            if (OnProcessEvents != null) OnProcessEvents();
             TradingData.Orders.Items = Placed.Select(ticket => ticket.Snapshot).ToArray();
             TradingData.Positions.Items = Positions.ToArray();
         }

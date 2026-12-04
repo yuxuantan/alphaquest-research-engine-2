@@ -8,6 +8,7 @@ using PowerLanguage.Strategy;
 using PowerLanguage.TradeManager;
 using BrokerOrder = PowerLanguage.TradeManager.Order;
 using BrokerPosition = PowerLanguage.TradeManager.Position;
+using AlphaQuest.Mirroring;
 #if !AQ_ROUTING_TEST
 using System.Drawing;
 #endif
@@ -16,7 +17,7 @@ namespace PowerLanguage.Function
 {
     // This function is called explicitly by the chart signal. Its calculated
     // series is unused. All broker work stays on the study calculation thread.
-    public class AQMultiAccountRouting : FunctionSimple<int>
+    public partial class AQMultiAccountRouting : FunctionSimple<int>
     {
         private AccountRouter router;
         private SignalObject signal;
@@ -24,16 +25,40 @@ namespace PowerLanguage.Function
         private string configuredDestinations, configuredProfile, configuredAccount;
         public bool Active { get; private set; }
 
-        public AQMultiAccountRouting(CStudyControl master) : base(master) { }
+        public AQMultiAccountRouting(CStudyControl master) : base(master) { signal = master as SignalObject; }
 
         protected override int CalcBar() { return 0; }
 
+        public static double ChartTick(double minimumMove, double scaleDenominator)
+        {
+            return MirrorPrices.ChartTick(minimumMove, scaleDenominator);
+        }
+
         public void StartPicker(SignalObject owner)
         {
+            mirrorIdentityReady = false;
+            mirrorRetainedChecked = false;
+            mirrorLastClosingBar = 0;
+            mirrorPrimaryProfile = mirrorPrimaryAccount = "";
+            SuspendMirrorPump();
+            if (mirrorFault != null)
+            {
+                if (mirrorRegistration != null) mirrorRegistration.SuspendSource();
+                mirrorFault = null;
+            }
             StopPicker();
             if (owner.Environment.ApplicationCode == EApplicationCode.Charting && !owner.Environment.Optimizing)
             {
-                try { picker = new FollowerPicker(owner); }
+                try
+                {
+                    if (Preview)
+                    {
+                        signal = owner;
+                        try { mirrorInstance = ReadMirrorIdentity(owner, mirrorInstance); }
+                        catch (Exception error) { CaptureFault(error); return; }
+                    }
+                    picker = new FollowerPicker(owner);
+                }
                 catch (Exception ex)
                 {
                     owner.Output.WriteLine("Follower Accounts could not initialize: {0}", ex.Message);
@@ -53,6 +78,7 @@ namespace PowerLanguage.Function
 
         protected override void StopCalc()
         {
+            SuspendMirrorPump();
             StopPicker();
             base.StopCalc();
         }
@@ -60,6 +86,7 @@ namespace PowerLanguage.Function
         protected override void Destroy()
         {
             StopPicker();
+            ReleaseMirror();
             if (router != null) router.Release();
             base.Destroy();
         }
@@ -104,7 +131,7 @@ namespace PowerLanguage.Function
                     data_feed = owner.Bars.Info.DataFeed
                 };
                 router = new AccountRouter(owner.TradeManager, symbol, owner.Bars.Info.Name,
-                    owner.Bars.Info.MinMove * owner.Bars.Info.PriceScale, destinations, configuredProfile,
+                    ChartTick(owner.Bars.Info.MinMove, owner.Bars.Info.PriceScale), destinations, configuredProfile,
                     configuredAccount, message => owner.Output.WriteLine("{0}", message), owner.GetType().Name);
             }
             else if (configuredDestinations != destinations || configuredProfile != owner.Profile ||
@@ -127,12 +154,21 @@ namespace PowerLanguage.Function
             if (!string.IsNullOrEmpty(owner.PersistData) &&
                 !FollowerSelection.TryRead(owner.PersistData, out previous))
                 throw new InvalidOperationException("This signal already uses workspace storage for other data.");
+            if (Preview)
+            {
+                var identity = Instance();
+                if (mirrorRegistration == null) mirrorRegistration = MirrorHostRegistration.ObserveRetained(owner, identity, destinations);
+                else mirrorRegistration.ConfigureStoppedFollowers(destinations);
+                owner.PersistData = FollowerSelection.Encode(destinations, owner.PersistData);
+                mirrorRetainedChecked = true;
+                return;
+            }
             string profile = owner.Profile, account = owner.Account;
             bool replaceRouter = router != null && (destinations != configuredDestinations ||
                 (!string.IsNullOrWhiteSpace(profile) && profile != configuredProfile) ||
                 (!string.IsNullOrWhiteSpace(account) && account != configuredAccount));
             if (replaceRouter) router.RequireIdleForReconfiguration();
-            owner.PersistData = FollowerSelection.Encode(destinations);
+            owner.PersistData = FollowerSelection.Encode(destinations, owner.PersistData);
             if (replaceRouter)
             {
                 router.Release();
@@ -865,8 +901,50 @@ namespace PowerLanguage.Function
 
         public static string Encode(string destinations) { return Prefix + destinations; }
 
+        public static string EnsureMirrorIdentity(string data, string fallback, string pinned = null)
+        {
+            Guid requested = Guid.Empty;
+            bool hasPin = !string.IsNullOrWhiteSpace(pinned);
+            if (hasPin && (!Guid.TryParseExact(pinned.Trim(), "N", out requested) || requested == Guid.Empty))
+                throw new InvalidOperationException("MultiAccountInstanceId must be a nonzero 32-digit hexadecimal strategy ID.");
+            string destinations;
+            if (!TryRead(data, out destinations))
+            {
+                if (!string.IsNullOrEmpty(data)) throw new InvalidOperationException("This signal already uses workspace storage for other data.");
+                destinations = fallback ?? "";
+            }
+            if (data != null && data.StartsWith("AlphaQuest.Followers.v2\n", StringComparison.Ordinal))
+            {
+                Guid identity;
+                if (!Guid.TryParseExact(data.Split('\n')[1], "N", out identity))
+                    throw new InvalidOperationException("Saved mirror identity is invalid. Restore its workspace record or explicitly create a new identity while stopped.");
+                if (hasPin && identity != requested)
+                    throw new InvalidOperationException("MultiAccountInstanceId conflicts with this chart's saved identity. Copying is paused. Verify the original strategy ID and use a stopped chart with that binding.");
+                return data;
+            }
+            return "AlphaQuest.Followers.v2\n" + (hasPin ? requested : Guid.NewGuid()).ToString("N") + "\n" + destinations;
+        }
+
+        public static string Encode(string destinations, string previous)
+        {
+            if (previous != null && previous.StartsWith("AlphaQuest.Followers.v2\n", StringComparison.Ordinal))
+            {
+                int identityEnd = previous.IndexOf('\n', "AlphaQuest.Followers.v2\n".Length);
+                if (identityEnd < 0) throw new ArgumentException("Incomplete follower identity payload.");
+                return previous.Substring(0, identityEnd + 1) + destinations;
+            }
+            return Encode(destinations);
+        }
+
         public static bool TryRead(string data, out string destinations)
         {
+            if (data != null && data.StartsWith("AlphaQuest.Followers.v2\n", StringComparison.Ordinal))
+            {
+                int identityEnd = data.IndexOf('\n', "AlphaQuest.Followers.v2\n".Length);
+                if (identityEnd < 0) throw new ArgumentException("Incomplete follower identity payload.");
+                destinations = data.Substring(identityEnd + 1);
+                return true;
+            }
             bool saved = data != null && data.StartsWith(Prefix, StringComparison.Ordinal);
             destinations = saved ? data.Substring(Prefix.Length) : null;
             return saved;
@@ -962,7 +1040,7 @@ namespace PowerLanguage.Function
             }
         }
 
-        public void Process(string fallback, Action<SignalObject, string> save)
+        public void Process(string fallback, Action<SignalObject, string> save, string primaryProfile = null, string primaryAccount = null)
         {
             Request request = Interlocked.Exchange(ref pending, null);
             if (disposed || request == null) return;
@@ -975,8 +1053,8 @@ namespace PowerLanguage.Function
             };
             try
             {
-                state.PrimaryProfile = owner.Profile;
-                state.PrimaryAccount = owner.Account;
+                state.PrimaryProfile = primaryProfile ?? owner.Profile;
+                state.PrimaryAccount = primaryAccount ?? owner.Account;
                 // Editing must work even if the host doesn't report the primary while stopped.
                 // The router checks the actual primary before enabling follower orders.
                 state.Editable = !owner.Environment.IsAutoTradingMode;
@@ -1032,6 +1110,7 @@ namespace PowerLanguage.Function
 
         private readonly object gate = new object();
         private readonly string signalName;
+        private readonly SignalObject owner;
         private readonly IntPtr chartHandle;
         private readonly Action<int, bool, FollowerRoute[]> request;
         private AccountsDialog dialog;
@@ -1040,6 +1119,7 @@ namespace PowerLanguage.Function
 
         public FollowerAccountsWindow(SignalObject owner, Action<int, bool, FollowerRoute[]> request)
         {
+            this.owner = owner;
             this.request = request;
             signalName = owner.GetType().Name;
             chartHandle = owner.Environment.ChartWindowHWND;
@@ -1067,7 +1147,8 @@ namespace PowerLanguage.Function
         {
             try
             {
-                using (var form = new AccountsDialog(signalName, request, () => Interlocked.Increment(ref nextRequestId)))
+                using (var form = new AccountsDialog(signalName, request, () => Interlocked.Increment(ref nextRequestId),
+                    item => MirrorHostRegistration.QueueRequest(owner, item)))
                 {
                     lock (gate)
                     {
@@ -1132,6 +1213,7 @@ namespace PowerLanguage.Function
     {
         private readonly Action<int, bool, FollowerRoute[]> request;
         private readonly Func<int> allocateRequestId;
+        private readonly Action<MirrorUiRequest> mirrorRequest;
         private ListView accounts;
         private Label primary, status;
         private Button refresh, cancel, save;
@@ -1139,9 +1221,11 @@ namespace PowerLanguage.Function
         private int requestId;
         private bool updating, loading, saving;
 
-        public AccountsDialog(string signalName, Action<int, bool, FollowerRoute[]> request, Func<int> allocateRequestId)
+        public AccountsDialog(string signalName, Action<int, bool, FollowerRoute[]> request, Func<int> allocateRequestId,
+            Action<MirrorUiRequest> mirrorRequest)
         {
             this.request = request;
+            this.mirrorRequest = mirrorRequest;
             this.allocateRequestId = allocateRequestId;
             Text = "Follower Accounts — " + signalName;
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -1191,6 +1275,9 @@ namespace PowerLanguage.Function
             actions.Controls.Add(save);
             actions.Controls.Add(cancel);
             actions.Controls.Add(refresh);
+            var mirroring = new Button { Text = "Mirroring settings", AutoSize = true };
+            mirroring.Click += delegate { using (var form = new MirrorSettingsDialog(mirrorRequest)) form.ShowDialog(this); };
+            actions.Controls.Add(mirroring);
             panel.Controls.Add(primary, 0, 0);
             panel.Controls.Add(accounts, 0, 1);
             panel.Controls.Add(status, 0, 2);
