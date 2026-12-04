@@ -39,6 +39,51 @@ def insert_once(source, marker, replacement):
     return source.replace(marker, replacement)
 
 
+def withhold_qualification_target(code, instance):
+    """Simulate one missed follower target before any broker command is prepared."""
+    placement = "if (PlacementBlocked(route, ticket)) continue;\n                        Prepare(route, ticket, MirrorAction.Place, effective, false, atUtc);"
+    code = insert_once(code, placement, placement.replace(
+        "Prepare(route, ticket", "if (WithholdQualificationTarget(route, ticket, trade, effective, atUtc)) continue;"
+        "\n                        Prepare(route, ticket"))
+    marker = "        private void Correct(MirrorRoute route, MirrorTrade trade, DateTime atUtc)"
+    helper = r'''        private string heldQualificationTarget;
+
+        private static bool IsQualificationTargetToHold(string sourceInstance, string destination,
+            MirrorSourceContext source, MirrorOrder order, int followerNet)
+        {
+            return sourceInstance == "@INSTANCE@" && destination == "AQ Mirror Qualification|AQ QUAL FOLLOWER A" &&
+                source != null && source.Contract != null && source.Profile == "AQ Mirror Qualification" && source.Account == "AQ QUAL LEADER" &&
+                source.Contract.Symbol == "MNQZ6" && order.Instance == sourceInstance && order.Contract == source.Contract.Key &&
+                order.Trade == "1" && order.Exit && order.Side == -1 && order.Quantity == 1 && order.Kind == MirrorKind.Limit &&
+                order.NativeKind == MirrorNativeKind.ProfitTarget && followerNet == 1;
+        }
+
+        private bool WithholdQualificationTarget(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade,
+            MirrorOrder order, DateTime atUtc)
+        {
+            if (!IsQualificationTargetToHold(route.Instance, route.Destination, route.SourceContext, order, trade.FollowerNet))
+                return false;
+            if (heldQualificationTarget == null)
+            {
+                const string directory = @"C:\ProgramData\AlphaQuest\MirrorQualification\withheld-targets";
+                System.IO.Directory.CreateDirectory(directory);
+                string path = System.IO.Path.Combine(directory, "@INSTANCE@.tsv");
+                using (var file = new System.IO.FileStream(path, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.Read))
+                using (var receipt = new System.IO.StreamWriter(file))
+                    receipt.WriteLine(string.Join("\t", atUtc.ToString("o"), route.Key, order.Key, ticket.LeaderKey,
+                        ticket.LeaderFilled.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        order.LimitTicks.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                heldQualificationTarget = order.Key;
+            }
+            if (heldQualificationTarget != order.Key)
+                throw new InvalidOperationException("The paper qualification can withhold only one mapped target.");
+            return true;
+        }
+
+'''.replace("@INSTANCE@", instance)
+    return insert_once(code, marker, helper + marker)
+
+
 def instrument_paper_host(code):
     phase = "AlphaQuest.Qualification.QualificationPhaseTiming"
     field = "private bool qualificationAccountPending = true;"
@@ -136,7 +181,13 @@ def main():
                         help="Emit a thin Function wrapper and a shared runtime library source")
     parser.add_argument("--qualification-phase-timing", action="store_true",
                         help="Build a diagnostic paper router with per-decision phase timing; use a separate output directory")
+    parser.add_argument("--qualification-withhold-target-instance", metavar="STRATEGY_ID",
+                        help="Withhold one native target from paper follower A for this pinned qualification strategy")
     args = parser.parse_args()
+    held_target = args.qualification_withhold_target_instance
+    if held_target is not None and (not args.qualification_router or
+                                   not re.fullmatch(r"[0-9a-f]{32}", held_target) or not int(held_target, 16)):
+        parser.error("Withholding a target requires the isolated paper router and a nonzero lowercase 32-digit strategy ID")
     if args.qualification_phase_timing and not args.qualification_router:
         parser.error("Phase timing requires the isolated paper router")
     if args.qualification_phase_timing:
@@ -244,6 +295,8 @@ def main():
                     code = code.replace(call, "QualificationRoutingScope.Quantity(signal, quantity); " + call)
         if args.qualification_phase_timing and name == "AQOrderMirrorHost.cs":
             code = instrument_paper_host(code)
+        if held_target is not None and name == "AQOrderMirrorCore.cs":
+            code = withhold_qualification_target(code, held_target)
         parts.append(code)
         parts.append("\n")
     if args.qualification_router:
@@ -345,6 +398,11 @@ namespace AlphaQuest.RoutingQualification
             "followers": ["AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"], "maximum_primary_order_quantity": 2,
             "transmission": "explicit QualificationTransmit input; dedicated Paper Trader scope enforced; legacy fallback disabled", "journal_directory": "AlphaQuest/MirrorRoutingQualification",
         }
+        if held_target is not None:
+            manifest["qualification_constraints"]["withheld_native_target"] = {
+                "instance": held_target, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
+                "receipt_directory": "C:/ProgramData/AlphaQuest/MirrorQualification/withheld-targets",
+            }
         manifest["signal_copies"] = {}
         source_driver = ROOT / "multicharts/AQMirrorQualificationRoutingSource.cs"
         source_copy = args.output.parent / source_driver.name

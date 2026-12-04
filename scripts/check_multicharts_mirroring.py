@@ -61,10 +61,14 @@ def main():
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--qualification-phase-timing", action="store_true",
                         help="Instrument only the isolated Paper Trader build for callback diagnosis")
+    parser.add_argument("--qualification-withhold-target-instance", metavar="STRATEGY_ID",
+                        help="Build an isolated missed-target test for this pinned paper strategy")
     parser.add_argument("--dotnet", default=shutil.which("dotnet") or "/opt/homebrew/opt/dotnet@9/bin/dotnet")
     args = parser.parse_args()
     if args.qualification_phase_timing and not args.sdk_root:
         parser.error("phase timing requires the installed SDK export")
+    if args.qualification_withhold_target_instance is not None and not args.sdk_root:
+        parser.error("the isolated missed-target test requires the installed SDK export")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     source_paths = sorted((ROOT / "multicharts").rglob("*.cs"))
@@ -161,9 +165,11 @@ def main():
                         output / "AQMirrorQualificationSdkDriver.dll", "", environment, library=True)
         isolated = output / "routing-qualification"
         isolated_bundle = isolated / "AQMirrorQualificationRouting.cs"
-        phase_args = ["--qualification-phase-timing"] if args.qualification_phase_timing else []
+        paper_args = ["--qualification-phase-timing"] if args.qualification_phase_timing else []
+        if args.qualification_withhold_target_instance is not None:
+            paper_args += ["--qualification-withhold-target-instance", args.qualification_withhold_target_instance]
         run([sys.executable, str(ROOT / "scripts/build_multicharts_router.py"), "--qualification-router", "--shared-runtime",
-             *phase_args, "--output", str(isolated_bundle)], environment)
+             *paper_args, "--output", str(isolated_bundle)], environment)
         runtime_manifest = json.loads(isolated_bundle.with_suffix(".manifest.json").read_text())["shared_runtime"]
         isolated_runtime = isolated / runtime_manifest["dll"]
         compile_sources(args.dotnet, compiler, windows_references, [isolated / runtime_manifest["source"]], isolated_runtime, "", environment, library=True)

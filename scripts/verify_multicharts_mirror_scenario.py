@@ -8,7 +8,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from zoneinfo import ZoneInfo
 
 from read_multicharts_capture import records as attribution_records
@@ -2125,6 +2125,39 @@ def verify_join_outcome(directory, first, choice_file, last):
     return dict(report, outcome="filled", follower_orders=[order["BrokerKey"]], check=check)
 
 
+def verify_withheld_native_target(directory, case, origin, target, correction_check):
+    """Tie the paper-only missed-target control to the actual corrected episode."""
+    hold = case["withheld_native_target"]
+    pin = case["source_pin"]
+    folder = PureWindowsPath(r"C:\ProgramData\AlphaQuest\MirrorQualification\withheld-targets")
+    require(hold == {"instance": pin, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
+                     "receipt_directory": folder.as_posix()}, "The withheld target declaration differs")
+    data = (directory / "withheld-target.tsv").read_bytes()
+    receipt = read(directory / "withheld-target.manifest.json")
+    digest = hashlib.sha256(data).hexdigest()
+    require(receipt["sha256"] == digest and PureWindowsPath(receipt["source"]) == folder / (pin + ".tsv") and
+            receipt["runtime_sha256"] == case["runtime_sha256"], "The withheld-target capture belongs to another run")
+    rows = data.decode("utf-8").splitlines()
+    require(len(rows) == 1 and len(rows[0].split("\t")) == 6, "Expected one exact withheld-target record")
+    stamp, route, order_key, primary, filled, limit = rows[0].split("\t")
+    desired = origin["Desired"]
+    destination = case["profile"] + "|" + hold["account"]
+    require(route == pin + "@" + destination and order_key == "/".join((pin, desired["Trade"], desired["Name"])) and
+            primary == target["BrokerKey"] and filled in ("0", "1") and re.fullmatch(r"[1-9]\d*", limit) and
+            Decimal(limit) == Decimal(str(target["Limit"])) / Decimal("0.25") and origin["FollowerKey"] is None,
+            "The held target differs from the exact unplaced leader target")
+    require(stamp.endswith("Z"), "Expected the UTC hold receipt")
+    held = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    opened = datetime.fromisoformat(read(directory / "opened-paper-workspace.json")["opened_after"].replace("Z", "+00:00"))
+    captured = datetime.fromisoformat(receipt["captured_utc"].replace("Z", "+00:00"))
+    offset = held - datetime(1, 1, 1, tzinfo=ZoneInfo("UTC"))
+    held_ticks = (offset.days * 86400 + offset.seconds) * 10_000_000 + offset.microseconds * 10
+    require(opened <= held <= captured and held_ticks <= correction_check["CheckedUtcTicks"],
+            "The hold receipt lies outside the installed correction interval")
+    return {"sha256": digest, "route": route, "leader_order": primary, "held_at_utc": stamp,
+            "observed_leader_filled_quantity": int(filled)}
+
+
 def verify_automatic_exit_correction(directory, first, last):
     """Verify a paper market correction on A and the authored target fill on B."""
     case = read(directory / "manifest.json")
@@ -2171,6 +2204,7 @@ def verify_automatic_exit_correction(directory, first, last):
                 row in changes["SdkA"][:market_start] for row in recycled), "Conflicting exit was not settled before correction")
 
     archived = reviewed_routes(directory, last, start, end, new, digest)
+    held_target = None
     for label, exit_order in (("SdkA", market), ("SdkB", peer)):
         account = accounts[label]
         destination = profile + "|" + account
@@ -2205,10 +2239,15 @@ def verify_automatic_exit_correction(directory, first, last):
             verify_correction_check(check, terminal["Policy"], ticket["Desired"], explicit_join=False,
                                     window_start_ms=int(stamp[1]), reference_ticks=target["Average"] / tick,
                                     fill_ticks=market["Average"] / tick)
+            if "withheld_native_target" in case:
+                held_target = verify_withheld_native_target(directory, case, origin, target, check)
         else:
             require(not corrections and ticket is origin, "The correction-disabled follower did not retain the target")
-    return dict(start_sha256=start_hash, end_sha256=digest, native_owner=owner, leader_target=target["BrokerKey"],
-                follower_correction=market["BrokerKey"], follower_target=peer["BrokerKey"], check=check)
+    result = dict(start_sha256=start_hash, end_sha256=digest, native_owner=owner, leader_target=target["BrokerKey"],
+                  follower_correction=market["BrokerKey"], follower_target=peer["BrokerKey"], check=check)
+    if held_target is not None:
+        result["withheld_native_target"] = held_target
+    return result
 
 
 def verify_two_follower_recovery(directory, join=False):

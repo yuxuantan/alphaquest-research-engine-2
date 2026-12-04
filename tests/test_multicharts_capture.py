@@ -4,6 +4,8 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -16,7 +18,6 @@ spec.loader.exec_module(capture)
 def row(event, **kwargs):
     return {"Schema": 1, "Profile": "Paper", "Account": "Qualification", "Event": event,
             "OrderId": "physical-1", "ObservedUtc": "2026-12-01T00:00:00Z", **kwargs}
-
 
 def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, monkeypatch):
     from datetime import datetime, timedelta, timezone
@@ -1055,3 +1056,62 @@ def test_reversal_review_requires_both_distinct_episodes_and_exact_sizes(tmp_pat
         pairs["instance/4/" + other] = pairs.pop("instance/5/" + other)
     with pytest.raises(ValueError, match="separate strategy trades"):
         scenario.verify_market_reversal(tmp_path, *stages)
+
+
+def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import verify_withheld_native_target
+
+    pin = "a" * 32
+    profile = "AQ Mirror Qualification"
+    folder = "C:/ProgramData/AlphaQuest/MirrorQualification/withheld-targets"
+    case = {"source_pin": pin, "profile": profile, "runtime_sha256": "reviewed-runtime",
+            "withheld_native_target": {"instance": pin, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
+                                       "receipt_directory": folder}}
+    route = f"{pin}@{profile}|AQ QUAL FOLLOWER A"
+    order = {"BrokerKey": f"{profile}|AQ QUAL LEADER|42", "Limit": 27625.25}
+    origin = {"Desired": {"Trade": "1", "Name": "native:ProfitTarget#1"}, "FollowerKey": None}
+    stamp = "1970-01-01T00:00:02.0000000Z"
+    checked = {"CheckedUtcTicks": 621355968030000000}
+    fields = (stamp, route, f"{pin}/1/native:ProfitTarget#1", order["BrokerKey"], "0", "110501")
+    (tmp_path / "opened-paper-workspace.json").write_text(json.dumps({"opened_after": "1970-01-01T00:00:01Z"}))
+
+    def capture(row, **overrides):
+        data = ("\t".join(row) + "\r\n").encode()
+        (tmp_path / "withheld-target.tsv").write_bytes(data)
+        receipt = {"source": f"{folder}/{pin}.tsv", "runtime_sha256": case["runtime_sha256"],
+                   "captured_utc": "1970-01-01T00:00:04Z", "sha256": hashlib.sha256(data).hexdigest()}
+        receipt.update(overrides)
+        (tmp_path / "withheld-target.manifest.json").write_text(json.dumps(receipt))
+
+    capture(fields)
+    assert verify_withheld_native_target(tmp_path, case, origin, order, checked)["leader_order"] == order["BrokerKey"]
+    with pytest.raises(ValueError, match="unplaced leader target"):
+        verify_withheld_native_target(tmp_path, case, dict(origin, FollowerKey="already-copied"), order, checked)
+    capture((*fields[:-1], "110502"))
+    with pytest.raises(ValueError, match="unplaced leader target"):
+        verify_withheld_native_target(tmp_path, case, origin, order, checked)
+    capture(("1970-01-01T00:00:03.5000000Z", *fields[1:]))
+    with pytest.raises(ValueError, match="outside the installed correction interval"):
+        verify_withheld_native_target(tmp_path, case, origin, order, checked)
+    capture(fields, runtime_sha256="another-runtime")
+    with pytest.raises(ValueError, match="another run"):
+        verify_withheld_native_target(tmp_path, case, origin, order, checked)
+
+
+def test_missed_target_control_only_bundles_into_the_isolated_paper_runtime(tmp_path):
+    generator = MODULE.with_name("build_multicharts_router.py")
+    pin = "a" * 32
+    flag = ("--qualification-withhold-target-instance", pin)
+    production = tmp_path / "production" / "AQMultiAccountRouting.cs"
+    result = subprocess.run([sys.executable, str(generator), "--shared-runtime", *flag,
+                             "--output", str(production)], capture_output=True, text=True, check=False)
+    assert result.returncode == 2 and not production.exists()
+    paper = tmp_path / "paper" / "AQMirrorQualificationRouting.cs"
+    subprocess.run([sys.executable, str(generator), "--shared-runtime", "--qualification-router", *flag,
+                    "--output", str(paper)], check=True, capture_output=True, text=True)
+    manifest = json.loads(paper.with_suffix(".manifest.json").read_text())
+    assert manifest["qualification_constraints"]["withheld_native_target"]["instance"] == pin
+    runtime = (paper.parent / manifest["shared_runtime"]["source"]).read_text()
+    assert ("if (WithholdQualificationTarget(route, ticket, trade, effective, atUtc)) continue;\n"
+            "                        Prepare(route, ticket, MirrorAction.Place, effective, false, atUtc);") in runtime
