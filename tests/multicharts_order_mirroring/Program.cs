@@ -376,15 +376,18 @@ internal static partial class Program
 
     private static void ReplayCombinedReversal(CapturedReplay input, MirrorEngine engine, MemoryJournal journal)
     {
-        Check(input.Timeline.Length == 3 && input.Baseline.Routes.Length == 2, "Expected two reconciled paper followers and one physical reversal");
-        var frame = input.Timeline[0]; var empty = input.Timeline[1]; var captured = input.Timeline[2];
+        Check(input.Timeline.Length >= 3 && input.Baseline.Routes.Length == 2, "Expected two reconciled paper followers and one physical reversal");
+        var frame = input.Timeline[0];
+        var captured = input.Timeline.Single(step => step.Type == "ObserveCombined" && step.Observation.State == MirrorState.Filled);
+        var empty = input.Timeline.Single(step => step.Type == "Frame" && step.Orders.Length == 0);
         var physical = captured.Observation;
         var close = frame.Orders.Single(order => order.Exit);
         var open = frame.Orders.Single(order => !order.Exit);
-        Check(frame.Type == "Frame" && frame.AtUtc < empty.AtUtc && empty.Type == "Frame" && empty.Orders.Length == 0 &&
-            empty.AtUtc < captured.AtUtc && captured.Type == "ObserveCombined" && captured.AtUtc == physical.AtUtc &&
+        Check(frame.Type == "Frame" && frame.AtUtc < empty.AtUtc && frame.AtUtc < captured.AtUtc &&
+            empty.AtUtc != captured.AtUtc && captured.AtUtc == physical.AtUtc &&
+            input.Timeline.SkipWhile(step => step != captured).Skip(1).All(step => step == empty) &&
             close.Instance == open.Instance && physical.Terms.Key == open.Key && MirrorEngine.IsReversalPair(close, open),
-            "The reconstructed frame and withdrawal precede the verified physical reversal");
+            "The reconstructed authored pair and observed reversal have one unambiguous withdrawal");
         foreach (var snapshot in input.Baseline.Routes)
         {
             var route = engine.GetRoute(snapshot.Key);
@@ -397,9 +400,35 @@ internal static partial class Program
                 "Receipt scope proves the follower was already participating in the closing episode");
         }
         engine.CommitFrame(close.Instance, frame.Orders, frame.AtUtc);
-        engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
-        engine.Tick(empty.AtUtc); journal.Flush();
-        Check(engine.Ready(empty.AtUtc, 16).Length == 0, "The unacknowledged reversal cannot place follower orders");
+        var previousAt = frame.AtUtc;
+        int previousFilled = 0;
+        foreach (var step in input.Timeline.Skip(1).TakeWhile(step => step != captured))
+        {
+            if (step.AtUtc <= previousAt || step.AtUtc >= captured.AtUtc)
+                throw new InvalidOperationException("Captured reversal callbacks are out of order.");
+            previousAt = step.AtUtc;
+            if (step == empty)
+            {
+                engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
+                engine.Tick(empty.AtUtc); journal.Flush();
+                Check(engine.Ready(empty.AtUtc, 16).Length == 0, "A still-working leader reversal cannot place follower orders");
+                continue;
+            }
+            var partial = step.Observation;
+            Check(step.Type == "ObserveCombined" && partial.AtUtc == step.AtUtc && partial.State == MirrorState.Working &&
+                partial.BrokerKey == physical.BrokerKey && partial.PhysicalFingerprint == physical.PhysicalFingerprint &&
+                partial.Terms.SameTerms(physical.Terms) && previousFilled < partial.Filled && partial.Filled < physical.Filled,
+                "The recorded partial must advance the same physical market reversal");
+            previousFilled = partial.Filled;
+            var closingQuantity = Math.Min(close.Quantity, partial.Filled);
+            MirrorOrder matched;
+            Check(engine.ObserveCombinedReversal(partial, out matched) && matched.Key == open.Key &&
+                engine.Routes.All(route => route.Trades[close.TradeKey].LeaderNet == -close.Side * (close.Quantity - closingQuantity) &&
+                    route.Trades[open.TradeKey].LeaderNet == open.Side * (partial.Filled - closingQuantity)),
+                "The recorded partial fills the old episode before allocating anything to the new episode");
+            engine.Tick(step.AtUtc); journal.Flush();
+            Check(engine.Ready(step.AtUtc, 16).Length == 0, "A working combined reversal cannot release a follower order");
+        }
         MirrorOrder accepted;
         Check(engine.ObserveCombinedReversal(physical, out accepted) && accepted.Key == open.Key,
             "The installed Paper Trader physical fill is attributable to both authored market legs");
@@ -422,6 +451,15 @@ internal static partial class Program
             engine.Routes.All(route => route.Trades[close.TradeKey].FollowerNet == 0 &&
                 route.Trades[open.TradeKey].FollowerNet == open.Side * open.Quantity),
             "The counterfactual replay produces exact independent follower exposures without duplicate dispatch");
+        if (empty.AtUtc > captured.AtUtc)
+        {
+            engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
+            engine.Tick(empty.AtUtc); journal.Flush();
+            Check(engine.Ready(empty.AtUtc, 16).Length == 0 &&
+                engine.Routes.All(route => route.Trades[close.TradeKey].FollowerNet == 0 &&
+                    route.Trades[open.TradeKey].FollowerNet == open.Side * open.Quantity),
+                "The recorded later empty frame cannot revive either reversal order");
+        }
         Console.WriteLine("Captured Paper Trader combined reversal replay passed " + checks + ". Follower receipts were synthetic.");
     }
 
