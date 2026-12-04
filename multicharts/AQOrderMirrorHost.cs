@@ -304,7 +304,8 @@ namespace PowerLanguage.Function
                 CaptureFault(new InvalidOperationException("Strategy decision did not complete; reconcile generated leader orders before resuming."));
                 return;
             }
-            try { mirrorRegistration.Commit(mirrorFrame.Values, nativeFrame.Values); }
+            bool retainedFrame;
+            try { retainedFrame = mirrorRegistration.Commit(mirrorFrame.Values, nativeFrame.Values); }
             catch (Exception ex) { CaptureFault(ex); return; }
             previousFrame.Clear();
             foreach (var item in mirrorFrame)
@@ -312,7 +313,8 @@ namespace PowerLanguage.Function
                 previousFrame.Add(item.Key, item.Value.Copy());
                 lastAuthored[item.Key] = item.Value.Copy();
             }
-            mirrorRegistration.RefreshNativeInstructions(previousNative);
+            if (retainedFrame) mirrorRegistration.RefreshNativeInstructions(previousNative);
+            else previousNative.Clear();
         }
 
         public void ServiceMirrorMonitor(SignalObject owner)
@@ -720,15 +722,21 @@ namespace PowerLanguage.Function
             }
         }
 
-        public void Commit(IEnumerable<MirrorOrder> orders, IEnumerable<MirrorNativeDirective> nativeInstructions)
+        public bool Commit(IEnumerable<MirrorOrder> orders, IEnumerable<MirrorNativeDirective> nativeInstructions)
         {
             lock (Gate)
             {
                 var frame = orders as ICollection<MirrorOrder> ?? orders.ToArray();
                 if (frame.Count == 0)
                 {
+                    var instructions = nativeInstructions as ICollection<MirrorNativeDirective>;
+                    // Retained work, including a deselected route's native
+                    // revisions, must still go through the complete frame.
+                    if ((nativeInstructions == null || instructions != null && instructions.Count == 0) &&
+                        !engine.RoutesFor(instance).Any(route => route.Tickets.Count != 0 || route.Trades.Count != 0 ||
+                            route.NativeInstructions.Count != 0)) return false;
                     engine.CommitFrame(instance, frame, DateTime.UtcNow, nativeInstructions);
-                    return;
+                    return true;
                 }
                 var pending = new Dictionary<string, MirrorOrder>(frame.Count, StringComparer.Ordinal);
                 foreach (var order in frame)
@@ -738,6 +746,7 @@ namespace PowerLanguage.Function
                 }
                 engine.CommitFrame(instance, frame, DateTime.UtcNow, nativeInstructions);
                 foreach (var pair in pending) known[pair.Key] = pair.Value;
+                return true;
             }
         }
 

@@ -95,7 +95,7 @@ def instrument_paper_host(code):
         ("Schedule", "owner.ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(mirrorRegistration == null ? MirrorEngine.NormalPumpIntervalMs : mirrorRegistration.PumpIntervalMs));"),
         ("BeginDecision", "if (mirrorDecision) mirrorEpisode = mirrorRegistration.CurrentEpisode;"),
         ("Commit", "catch (Exception ex) { CaptureFault(ex); return; }\n            previousFrame.Clear();"),
-        ("RestoreNative", "mirrorRegistration.RefreshNativeInstructions(previousNative);\n        }"),
+        ("RestoreNative", "else previousNative.Clear();\n        }"),
     ]
     for name, marker in markers:
         mark = f"if (PhaseTiming != null) PhaseTiming.Mark({phase}.Phase.{name});"

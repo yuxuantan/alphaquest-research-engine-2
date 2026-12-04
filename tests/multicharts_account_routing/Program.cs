@@ -145,6 +145,9 @@ internal static class Program
                 var engine = (MirrorEngine)typeof(MirrorHostRegistration).GetField("engine",
                     System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
                 var routes = engine.RoutesFor(instance).ToArray();
+                var noOrders = new MirrorOrder[0];
+                var noNative = new MirrorNativeDirective[0];
+                Check(!registration.Commit(noOrders, noNative), "A quiet chart with no retained state has no frame to publish or restore");
                 var stop = new MirrorNativeDirective { Instance = instance, Trade = "9", Revision = 5,
                     Kind = MirrorNativeKind.StopLoss, Amount = 20, Tick = 0.25, ChartPointValue = 2 };
                 var target = stop.Copy(); target.Kind = MirrorNativeKind.ProfitTarget; target.Trade = "10";
@@ -164,9 +167,17 @@ internal static class Program
                     "Native refresh selects the newest numeric episode before revision and retains withdrawals on inactive routes");
                 restored[MirrorNativeKind.StopLoss].Amount = 99;
                 Check(laterStop.Amount == 20, "Refreshing the chart does not expose mutable reducer state");
+                Check(registration.Commit(noOrders, noNative) && !routes[0].NativeInstructions["StopLoss"].Wanted &&
+                    !routes[0].NativeInstructions["ProfitTarget"].Wanted && routes[1].NativeInstructions["StopLoss"].Wanted,
+                    "An empty frame still withdraws selected native orders and preserves deselected history");
                 foreach (var route in routes) route.NativeInstructions.Clear();
                 registration.RefreshNativeInstructions(restored);
                 Check(restored.Count == 0, "A source with no retained native state clears the reused chart dictionary");
+                var entry = new MirrorOrder { Instance = instance, Trade = "11", Contract = "MNQ", Name = "Entry",
+                    Kind = MirrorKind.Stop, StopTicks = 108000, Quantity = 1, Side = 1, Revision = 1, Tif = "GTC" };
+                registration.Commit(new[] { entry }, null);
+                Check(registration.Commit(noOrders, noNative) && routes[0].Tickets[entry.Key].Desired.Withdrawn,
+                    "An empty frame still withdraws a retained managed order");
             }
         }
         finally
