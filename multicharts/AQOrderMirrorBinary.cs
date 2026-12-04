@@ -44,8 +44,8 @@ namespace AlphaQuest.Mirroring
                 stream.SetLength(0);
                 compressed.SetLength(0);
                 var writer = new Writer(new BinaryWriter(stream, Utf8, true));
-                // Version 19 retains terminal evidence from an operator review.
-                writer.Output.Write(19); writer.Output.Write(records.Length);
+                // Version 21 retains the shared physical reversal and its fill value.
+                writer.Output.Write(21); writer.Output.Write(records.Length);
                 for (int index = 0; index < records.Length; ++index)
                 {
                     if (records[index] == null || sequences[index] <= 0 || index > 0 && sequences[index] <= sequences[index - 1])
@@ -78,7 +78,7 @@ namespace AlphaQuest.Mirroring
                 gzip.CopyTo(stream); stream.Position = 0;
                 var input = new BinaryReader(stream, Utf8, true);
                 int version = input.ReadInt32();
-                if (version < 1 || version > 19) throw new IOException("Unsupported mirror binary version.");
+                if (version < 1 || version > 21) throw new IOException("Unsupported mirror binary version.");
                 var reader = new Reader(input, version);
                 int count = reader.Count(256);
                 if (count < 1) throw new IOException("Empty mirror binary batch.");
@@ -152,6 +152,8 @@ namespace AlphaQuest.Mirroring
                 Output.Write(order.Side); Output.Write(order.Quantity); Output.Write(order.Exit); Output.Write(order.Withdrawn);
                 Output.Write(order.SourceTifPending); Output.Write((int)order.Kind); Date(order.Expiry);
                 Output.Write(order.NativeKind.HasValue); if (order.NativeKind.HasValue) Output.Write((int)order.NativeKind.Value);
+                Text(order.ReversalPeer);
+                if (order.ReversalPeer != null) Output.Write(order.CombinedReversalQuantity);
             }
             private void Policy(CorrectionPolicy value)
             {
@@ -162,6 +164,10 @@ namespace AlphaQuest.Mirroring
             private void Ticket(MirrorTicket value)
             {
                 Order(value.Desired); Order(value.Accepted); Order(value.LeaderAccepted);
+                if (value.Desired.ReversalPeer != null)
+                {
+                    Number(value.CombinedReversalValue); Output.Write(value.CombinedReversalFilled); Output.Write(value.UnpricedLeaderFilled);
+                }
                 Text(value.LeaderKey); Text(value.FollowerKey); Text(value.Pending);
                 Output.Write(value.LeaderFilled); Output.Write(value.FollowerFilled); Output.Write(value.LeaderFillValue); Output.Write(value.FollowerFillValue);
                 Output.Write(value.LeaderSequence); Output.Write(value.FollowerSequence); Output.Write((int)value.LeaderState); Output.Write((int)value.FollowerState);
@@ -316,6 +322,8 @@ namespace AlphaQuest.Mirroring
                     Side = Input.ReadInt32(), Quantity = Input.ReadInt32(), Exit = Input.ReadBoolean(), Withdrawn = Input.ReadBoolean(),
                     SourceTifPending = Input.ReadBoolean(), Kind = EnumValue<MirrorKind>(), Expiry = Date() };
                 if (version >= 3 && Input.ReadBoolean()) order.NativeKind = EnumValue<MirrorNativeKind>();
+                if (version >= 20) order.ReversalPeer = Text();
+                if (version >= 21 && order.ReversalPeer != null) order.CombinedReversalQuantity = Input.ReadInt32();
                 orders.Add(order); return order;
             }
             private CorrectionPolicy Policy()
@@ -326,7 +334,14 @@ namespace AlphaQuest.Mirroring
             }
             private MirrorTicket Ticket()
             {
-                var ticket = new MirrorTicket { Desired = Order(), Accepted = Order(), LeaderAccepted = Order(), LeaderKey = Text(), FollowerKey = Text(), Pending = Text(),
+                MirrorOrder desired = Order(), accepted = Order(), leaderAccepted = Order();
+                double? combined = null;
+                int combinedFilled = 0, unpriced = 0;
+                if (version >= 21 && desired.ReversalPeer != null)
+                { combined = Number(); combinedFilled = Input.ReadInt32(); unpriced = Input.ReadInt32(); }
+                var ticket = new MirrorTicket { Desired = desired, Accepted = accepted, LeaderAccepted = leaderAccepted,
+                    CombinedReversalValue = combined, CombinedReversalFilled = combinedFilled, UnpricedLeaderFilled = unpriced,
+                    LeaderKey = Text(), FollowerKey = Text(), Pending = Text(),
                     LeaderFilled = Input.ReadInt32(), FollowerFilled = Input.ReadInt32(), LeaderFillValue = Input.ReadDouble(), FollowerFillValue = Input.ReadDouble(),
                     LeaderSequence = Input.ReadInt64(), FollowerSequence = Input.ReadInt64(), LeaderState = EnumValue<MirrorState>(), FollowerState = EnumValue<MirrorState>(),
                     LeaderSeen = Input.ReadBoolean(), FollowerSeen = Input.ReadBoolean(), External = Input.ReadBoolean(), Closed = Input.ReadBoolean(), Correction = Input.ReadBoolean(),

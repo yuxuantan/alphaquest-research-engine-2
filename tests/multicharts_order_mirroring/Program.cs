@@ -128,6 +128,10 @@ internal static partial class Program
         CachedOrderIdentity();
         EpisodeCompletionAcrossFollowers();
         SeparateMarketReversalLegs();
+        CombinedMarketReversalTerms();
+        CombinedMarketReversalLifecycle();
+        PartiallyFilledCombinedReversal();
+        ExpiredCombinedReversalOpening();
         InstalledChartPriceGrid();
         NativeIdentityAttribution();
         ActualContractIdentity();
@@ -247,7 +251,7 @@ internal static partial class Program
     private static void ReplayCapture(string path)
     {
         var input = MirrorCodec.Read<CapturedReplay>(File.ReadAllText(path));
-        if (input.Format < 1 || input.Format > 5) throw new ArgumentException("Unsupported captured replay format.");
+        if (input.Format < 1 || input.Format > 6) throw new ArgumentException("Unsupported captured replay format.");
         var journal = new MemoryJournal();
         if (input.Baseline.Commands.Length != 0) throw new ArgumentException("Replay needs a settled baseline.");
         foreach (var route in input.Baseline.Routes)
@@ -259,6 +263,11 @@ internal static partial class Program
         {
             engine.RouteConnection(route.Key, !route.Disconnected);
             if (!route.Paused && !route.Disabled) engine.Resume(route.Key);
+        }
+        if (input.Format == 6)
+        {
+            ReplayCombinedReversal(input, engine, journal);
+            return;
         }
         if (input.Format == 4)
         {
@@ -362,6 +371,66 @@ internal static partial class Program
                 "Summed strategy exposure must match the independently captured follower account net");
         }
         Console.WriteLine("Captured transition replay passed " + checks + " checks across " + input.Steps.Length + " recorded orders. No SDK or orders.");
+    }
+
+    private static void ReplayCombinedReversal(CapturedReplay input, MirrorEngine engine, MemoryJournal journal)
+    {
+        Check(input.Timeline.Length == 3 && input.Baseline.Routes.Length == 2, "Expected two reconciled paper followers and one physical reversal");
+        var frame = input.Timeline[0]; var empty = input.Timeline[1]; var captured = input.Timeline[2];
+        var physical = captured.Observation;
+        var close = frame.Orders.Single(order => order.Exit);
+        var open = frame.Orders.Single(order => !order.Exit);
+        Check(frame.Type == "Frame" && frame.AtUtc < empty.AtUtc && empty.Type == "Frame" && empty.Orders.Length == 0 &&
+            empty.AtUtc < captured.AtUtc && captured.Type == "ObserveCombined" && captured.AtUtc == physical.AtUtc &&
+            close.Instance == open.Instance && physical.Terms.Key == open.Key && MirrorEngine.IsReversalPair(close, open),
+            "The reconstructed frame and withdrawal precede the verified physical reversal");
+        foreach (var snapshot in input.Baseline.Routes)
+        {
+            var route = engine.GetRoute(snapshot.Key);
+            var entry = snapshot.Tickets.Values.Single();
+            engine.ConfirmRecoveredParticipation(route, (key, fingerprint, state, filled) =>
+                key == entry.FollowerKey && fingerprint == entry.FollowerFingerprints[key] && state == entry.FollowerState && filled == entry.FollowerFilled ||
+                key == entry.LeaderKey && fingerprint == entry.LeaderFingerprints[key] && state == entry.LeaderState && filled == entry.LeaderFilled);
+            var prior = route.Trades[close.TradeKey];
+            Check(!prior.AwaitingJoin && prior.LeaderNet == prior.FollowerNet && prior.LeaderNet == -close.Side * close.Quantity,
+                "Receipt scope proves the follower was already participating in the closing episode");
+        }
+        engine.CommitFrame(close.Instance, frame.Orders, frame.AtUtc);
+        engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
+        engine.Tick(empty.AtUtc); journal.Flush();
+        Check(engine.Ready(empty.AtUtc, 16).Length == 0, "The unacknowledged reversal cannot place follower orders");
+        MirrorOrder accepted;
+        Check(engine.ObserveCombinedReversal(physical, out accepted) && accepted.Key == open.Key,
+            "The installed Paper Trader physical fill is attributable to both authored market legs");
+        engine.Tick(captured.AtUtc); journal.Flush();
+        var closes = engine.Ready(captured.AtUtc, 16);
+        Check(closes.Length == 2 && closes.All(command => command.OrderKey == close.Key && command.Order.Quantity == close.Quantity),
+            "One close per follower is queued, with no opposite entry before a follower close");
+        foreach (var command in closes.OrderBy(order => order.Route))
+        {
+            var route = engine.GetRoute(command.Route);
+            AcknowledgeReplayFill(engine, route, command, "close", physical);
+            engine.Tick(captured.AtUtc.AddMilliseconds(100)); journal.Flush();
+            var entry = engine.Ready(captured.AtUtc.AddMilliseconds(100), 16).Single();
+            Check(entry.Route == route.Key && entry.OrderKey == open.Key && entry.Order.Quantity == open.Quantity,
+                "The other follower stays blocked until its own close fills");
+            AcknowledgeReplayFill(engine, route, entry, "open", physical);
+        }
+        engine.Tick(captured.AtUtc.AddMilliseconds(200)); journal.Flush();
+        Check(engine.Ready(captured.AtUtc.AddMilliseconds(200), 16).Length == 0 &&
+            engine.Routes.All(route => route.Trades[close.TradeKey].FollowerNet == 0 &&
+                route.Trades[open.TradeKey].FollowerNet == open.Side * open.Quantity),
+            "The counterfactual replay produces exact independent follower exposures without duplicate dispatch");
+        Console.WriteLine("Captured Paper Trader combined reversal replay passed " + checks + ". Follower receipts were synthetic.");
+    }
+
+    private static void AcknowledgeReplayFill(MirrorEngine engine, MirrorRoute route, MirrorCommand command, string leg, MirrorObservation physical)
+    {
+        string key = route.Destination + "|synthetic-" + leg;
+        engine.Sent(command.Id, key);
+        engine.ObserveFollower(route.Key, command.OrderKey, new MirrorObservation { BrokerKey = key, PhysicalFingerprint = key,
+            State = MirrorState.Filled, Terms = command.Order.Copy(), AtUtc = physical.AtUtc, AverageTicks = physical.AverageTicks,
+            Filled = command.Order.Quantity, Sequence = engine.NextObservationSequence() });
     }
 
     private static void ReplayBracket(CapturedReplay input, MirrorEngine engine, MemoryJournal journal)
@@ -1109,7 +1178,17 @@ internal static partial class Program
             var open = Order("RevEntry", side: -side, quantity: 1); open.Trade = "2";
             Check(f.Engine.ReversalEpisode("VWAP", side * 2, close.Name, open.Name) == 1, "Attributed reversal source");
             close.BaseName = close.Name; open.BaseName = open.Name;
+            close.ReversalPeer = open.Key; open.ReversalPeer = close.Key;
+            bool unpairedRejected = false;
+            try { f.Engine.CommitFrame("VWAP", new[] { open }, Now.AddSeconds(2)); }
+            catch (ArgumentException) { unpairedRejected = true; }
+            Check(unpairedRejected && !f.Route.Tickets.ContainsKey(open.Key), "One reversal leg cannot authorize a paired order");
             f.Engine.CommitFrame("VWAP", new[] { close, open }, Now.AddSeconds(2));
+            var reversalRecord = new MirrorRecord { Sequence = 1, Route = f.Route };
+            var packed = MirrorBinary.Write(new[] { 1L }, new[] { reversalRecord });
+            var retained = MirrorBinary.Read(packed).Records.Single().Route.Tickets;
+            Check(retained[close.Key].Desired.ReversalPeer == open.Key && retained[open.Key].Desired.ReversalPeer == close.Key,
+                "Binary journal retains the exact reciprocal order identities of the reversal");
             Check(f.Engine.ReversalEpisode("VWAP", side * 2, close.Name, open.Name) == 1,
                 "A renewed pending reversal keeps the original two leg identities");
             bool rejected = false;
@@ -1130,8 +1209,163 @@ internal static partial class Program
                 f.Route.Trades[close.TradeKey].FollowerNet == 0 && !f.Route.Trades[open.TradeKey].Terminal &&
                 f.Route.Trades[open.TradeKey].LeaderNet == -side && f.Route.Trades[open.TradeKey].FollowerNet == -side,
                 "The original episode settles flat while the reversal entry remains open at the requested size");
-            Check(new MirrorEngine(f.Journal, false).CurrentEpisode("VWAP") == 2, "Reversal ownership survives recovery");
+            var replay = new MirrorEngine(f.Journal, false);
+            var replayed = replay.Routes.Single().Tickets;
+            Check(replay.CurrentEpisode("VWAP") == 2 && replayed[close.Key].Desired.ReversalPeer == open.Key &&
+                replayed[open.Key].Desired.ReversalPeer == close.Key, "Reversal ownership survives recovery");
         }
+    }
+
+    private static void CombinedMarketReversalTerms()
+    {
+        var close = Order("Q.CloseLong", side: -1, quantity: 2);
+        close.Trade = "1"; close.Exit = true;
+        var open = Order("Q.Short", side: -1, quantity: 1);
+        open.Trade = "2";
+        close.ReversalPeer = open.Key; open.ReversalPeer = close.Key;
+        close.Tif = open.Tif = "PLATFORM";
+        close.SourceTifPending = open.SourceTifPending = true;
+        var actual = open.Copy(); actual.Quantity = 3; actual.Tif = "GTC"; actual.SourceTifPending = false;
+        var physical = new MirrorObservation { BrokerKey = "Paper|Leader|342", PhysicalFingerprint = "342-generation",
+            Terms = actual, AverageTicks = 27245.916666666668 / 0.25 };
+        MirrorOrder closeTerms, openTerms;
+        int closing;
+        for (int filled = 0; filled <= 3; ++filled)
+        {
+            physical.Filled = filled; physical.State = filled == 3 ? MirrorState.Filled : MirrorState.Working;
+            Check(MirrorEngine.TryMatchCombinedReversal(close, open, physical, out closeTerms, out openTerms, out closing) &&
+                closing == Math.Min(2, filled) && filled - closing == Math.Max(0, filled - 2) &&
+                closeTerms.Key == close.Key && closeTerms.Exit && closeTerms.Quantity == 2 &&
+                openTerms.Key == open.Key && !openTerms.Exit && openTerms.Quantity == 1 &&
+                closeTerms.Tif == "GTC" && openTerms.Tif == "GTC" && !openTerms.SourceTifPending,
+                "Combined reversal assigns cumulative fills to the old episode before the opposite entry");
+        }
+        close.Withdrawn = open.Withdrawn = true;
+        Check(MirrorEngine.TryMatchCombinedReversal(close, open, physical, out closeTerms, out openTerms, out closing) &&
+            close.Withdrawn && open.Withdrawn && !closeTerms.Withdrawn && !openTerms.Withdrawn,
+            "A later empty frame preserves prior authored terms when the accepted combined fill arrives afterward");
+        physical.External = true;
+        Check(!MirrorEngine.TryMatchCombinedReversal(close, open, physical, out closeTerms, out openTerms, out closing),
+            "Manual changes cannot be accepted as a combined reversal");
+        physical.External = false; actual.Quantity = 4;
+        Check(!MirrorEngine.TryMatchCombinedReversal(close, open, physical, out closeTerms, out openTerms, out closing),
+            "The combination must have exactly the two authored quantities");
+        actual.Quantity = 3; close.ReversalPeer = null;
+        Check(!MirrorEngine.TryMatchCombinedReversal(close, open, physical, out closeTerms, out openTerms, out closing),
+            "An unrelated market order cannot authorize the missing reversal leg");
+    }
+
+    private static MirrorObservation BeginCombinedReversal(Fixture f, int side, out MirrorOrder close, out MirrorOrder open)
+    {
+        var entry = Order("Original", side: side, quantity: 2); entry.Trade = "1";
+        f.Engine.CommitFrame("VWAP", new[] { entry }, Now);
+        f.Engine.ObserveLeader(Leader(entry, 2));
+        f.Acknowledge(f.Dispatch().Single(), "paper-original", 2, MirrorState.Filled);
+        close = Order("Q.Close", side: -side, quantity: 2); close.Trade = "1"; close.Exit = true;
+        open = Order("Q.Opposite", side: -side, quantity: 1); open.Trade = "2";
+        close.ReversalPeer = open.Key; open.ReversalPeer = close.Key;
+        close.Tif = open.Tif = "PLATFORM"; close.SourceTifPending = open.SourceTifPending = true;
+        f.Engine.CommitFrame("VWAP", new[] { close, open }, Now.AddSeconds(1));
+        f.Engine.CommitFrame("VWAP", new MirrorOrder[0], Now.AddSeconds(2));
+        Check(f.Dispatch(Now.AddSeconds(2)).Length == 0 && f.Route.Tickets[close.Key].Closed && f.Route.Tickets[open.Key].Closed,
+            "The next chart frame withdraws both market legs before the broker delivers acceptance");
+        var actual = open.Copy(); actual.Quantity = 3; actual.Tif = "GTC"; actual.SourceTifPending = false;
+        return new MirrorObservation { BrokerKey = "Paper|Leader|342", PhysicalFingerprint = "full-date-physical-342",
+            AtUtc = Now.AddSeconds(3), Terms = actual, Filled = 3, State = MirrorState.Filled, AverageTicks = 108983.66666666667 };
+    }
+
+    private static void CombinedMarketReversalLifecycle()
+    {
+        foreach (int side in new[] { -1, 1 })
+        {
+            var f = new Fixture();
+            MirrorOrder close, open, accepted;
+            var physical = BeginCombinedReversal(f, side, out close, out open);
+            int before = f.Journal.Records.Count;
+            Check(f.Engine.ObserveCombinedReversal(physical, out accepted) && accepted.Key == open.Key &&
+                f.Journal.Records.Count == before + 1, "One physical fill persists both reversal episodes in one route record");
+            var oldTrade = f.Route.Trades[close.TradeKey];
+            var newTrade = f.Route.Trades[open.TradeKey];
+            var oldTicket = f.Route.Tickets[close.Key];
+            var newTicket = f.Route.Tickets[open.Key];
+            Check(oldTrade.Terminal && oldTrade.LeaderNet == 0 && newTrade.LeaderNet == -side &&
+                oldTicket.LeaderKey == newTicket.LeaderKey && oldTicket.LeaderFills[physical.BrokerKey] == 2 &&
+                newTicket.LeaderFills[physical.BrokerKey] == 1, "The old position closes before the new leader episode receives its fill");
+            Check(!oldTrade.ReferenceTicks.HasValue && !newTrade.ReferenceTicks.HasValue &&
+                oldTicket.UnpricedLeaderFilled == 2 && newTicket.UnpricedLeaderFilled == 1 &&
+                newTicket.CombinedReversalValue == physical.AverageTicks * 3,
+                "An aggregate-only execution records the physical value without inventing per-leg prices");
+            var batch = MirrorBinary.Read(MirrorBinary.Write(new[] { 1L }, new[] { new MirrorRecord { Sequence = 1, Route = f.Route } }));
+            var roundTrip = batch.Records.Single().Route.Tickets;
+            Check(roundTrip[open.Key].CombinedReversalFilled == 3 && roundTrip[close.Key].UnpricedLeaderFilled == 2 &&
+                roundTrip[open.Key].LeaderAccepted.CombinedReversalQuantity == 3,
+                "Binary journal retains both allocations and the canonical physical cumulative state");
+            var replay = new MirrorEngine(f.Journal, false);
+            Check(replay.MappedSource("VWAP", physical.BrokerKey, physical.PhysicalFingerprint).Key == open.Key &&
+                replay.Routes.Single().Trades[open.TradeKey].AwaitingJoin,
+                "Recovery keeps the opening wire owner and requires a missed-entry choice while disconnected");
+            before = f.Journal.Records.Count;
+            Check(f.Engine.ObserveCombinedReversal(physical, out accepted) && f.Journal.Records.Count == before,
+                "A duplicate fill cannot create a second ledger update or change the window");
+            var flatten = f.Dispatch(physical.AtUtc).Single();
+            Check(flatten.Order.Key == close.Key && flatten.Order.Quantity == 2 && flatten.Order.Tif == "GTC",
+                "Only the proved closing follower order is dispatched initially");
+            Check(f.Dispatch(physical.AtUtc.AddMilliseconds(250)).Length == 0, "An in-flight close blocks the opposite follower entry");
+            f.Acknowledge(flatten, "paper-close", 1, MirrorState.Working, 5);
+            Check(f.Dispatch(physical.AtUtc.AddMilliseconds(500)).Length == 0, "A partial follower close still blocks the entry");
+            f.Engine.ObserveFollower(f.Route.Key, close.Key, new MirrorObservation { BrokerKey = "paper-close", Terms = flatten.Order.Copy(),
+                AtUtc = physical.AtUtc, State = MirrorState.Filled, Filled = 2, AverageTicks = 108980, Sequence = 6 });
+            var next = f.Dispatch(physical.AtUtc.AddMilliseconds(700)).Single();
+            Check(next.Order.Key == open.Key && next.Order.Quantity == 1 && next.Order.Side == -side,
+                "Only after the old follower episode is flat may the exact opposite entry be sent");
+            f.Acknowledge(next, "paper-reversal-opening", 1, MirrorState.Filled, 7);
+            Check(oldTrade.FollowerNet == 0 && newTrade.FollowerNet == -side && f.Dispatch(physical.AtUtc.AddSeconds(1)).Length == 0,
+                "Both strategy ledgers converge without a second dispatch");
+            physical.PhysicalFingerprint = "reused-local-id";
+            Check(f.Engine.ObserveCombinedReversal(physical, out accepted) && oldTrade.External && newTrade.External &&
+                oldTrade.LeaderNet == 0 && newTrade.LeaderNet == -side && f.Dispatch(physical.AtUtc.AddSeconds(2)).Length == 0,
+                "A substituted physical order isolates both legs without fabricating new exposure");
+        }
+    }
+
+    private static void PartiallyFilledCombinedReversal()
+    {
+        var f = new Fixture();
+        MirrorOrder close, open, accepted;
+        var physical = BeginCombinedReversal(f, 1, out close, out open);
+        physical.Filled = 1; physical.State = MirrorState.Working; physical.AverageTicks = 108985;
+        Check(f.Engine.ObserveCombinedReversal(physical, out accepted) && f.Route.Trades[close.TradeKey].LeaderNet == 1 &&
+            f.Route.Trades[open.TradeKey].LeaderNet == 0 && f.Dispatch(physical.AtUtc).Length == 0,
+            "A working combined market cannot overclose a follower before the accepted closing quantity settles");
+        var restart = new MirrorEngine(f.Journal, false);
+        physical.State = MirrorState.Cancelled; physical.AtUtc = Now.AddSeconds(4);
+        Check(restart.ObserveCombinedReversal(physical, out accepted) && restart.Routes.Single().Trades[close.TradeKey].LeaderNet == 1 &&
+            restart.Routes.Single().Trades[open.TradeKey].LeaderNet == 0,
+            "Recovery preserves the partial execution on the old episode when the combined remainder cancels");
+        Check(f.Engine.ObserveCombinedReversal(physical, out accepted), "The withdrawn combined remainder settles");
+        var copy = f.Dispatch(physical.AtUtc).Single();
+        Check(copy.Order.Key == close.Key && copy.Order.Quantity == 1 && copy.Order.Exit,
+            "An attributed terminal partial fill authorizes only its executed reduction");
+        f.Acknowledge(copy, "paper-partial-close", 1, MirrorState.Filled);
+        Check(f.Route.Trades[close.TradeKey].FollowerNet == 1 && !f.Route.Trades[close.TradeKey].Terminal &&
+            !f.Route.Trades[open.TradeKey].External && f.Dispatch(physical.AtUtc.AddSeconds(1)).Length == 0,
+            "An unfilled new episode cannot emit a follower entry or duplicate the proved reduction");
+    }
+
+    private static void ExpiredCombinedReversalOpening()
+    {
+        var f = new Fixture();
+        MirrorOrder close, open, accepted;
+        var physical = BeginCombinedReversal(f, 1, out close, out open);
+        Check(f.Engine.ObserveCombinedReversal(physical, out accepted), "The combined leader reversal is accepted");
+        var flatten = f.Dispatch(physical.AtUtc).Single();
+        f.Acknowledge(flatten, "slow-close", 0, MirrorState.Working, 5);
+        DateTime late = physical.AtUtc.AddMilliseconds(f.Route.Policy.CommandTimeoutMs + 1);
+        f.Engine.ObserveFollower(f.Route.Key, close.Key, new MirrorObservation { BrokerKey = "slow-close", Terms = flatten.Order.Copy(),
+            AtUtc = late, State = MirrorState.Filled, Filled = 2, AverageTicks = 108980, Sequence = 6 });
+        Check(f.Dispatch(late).Length == 0 && f.Route.Trades[close.TradeKey].FollowerNet == 0 &&
+            f.Route.Trades[open.TradeKey].AwaitingJoin && f.Route.Trades[open.TradeKey].FollowerNet == 0,
+            "A late old-position settlement cannot silently enter the missed reversal");
     }
 
     private static void DeselectedFollowerEpisodes()

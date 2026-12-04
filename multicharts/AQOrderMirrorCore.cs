@@ -119,6 +119,8 @@ namespace AlphaQuest.Mirroring
     public sealed class MirrorOrder
     {
         [DataMember] public string Instance, Trade, Name, Contract, Tif = "DAY", Group, BaseName;
+        [DataMember(EmitDefaultValue = false)] public string ReversalPeer;
+        [DataMember(EmitDefaultValue = false)] public int CombinedReversalQuantity;
         [DataMember] public int Generation = 1;
         [DataMember] public long Revision, StopTicks, LimitTicks;
         [DataMember] public int Side, Quantity;
@@ -307,6 +309,9 @@ namespace AlphaQuest.Mirroring
         [DataMember] public string LeaderKey, FollowerKey, Pending;
         [DataMember] public int LeaderFilled, FollowerFilled;
         [DataMember] public double LeaderFillValue, FollowerFillValue;
+        [DataMember(EmitDefaultValue = false)] public double? CombinedReversalValue;
+        [DataMember(EmitDefaultValue = false)] public int CombinedReversalFilled;
+        [DataMember(EmitDefaultValue = false)] public int UnpricedLeaderFilled;
         [DataMember(EmitDefaultValue = false)] public MirrorCorrectionCheck CorrectionCheck;
         [DataMember] public long LeaderSequence, FollowerSequence;
         [DataMember] public MirrorState LeaderState, FollowerState;
@@ -1018,7 +1023,9 @@ namespace AlphaQuest.Mirroring
 
         private void IndexTicket(MirrorRoute route, MirrorTicket ticket)
         {
-            foreach (string key in ticket.LeaderPhysicalTerms.Keys) IndexSource(route.Instance, key, ticket);
+            foreach (var binding in ticket.LeaderPhysicalTerms)
+                if (!binding.Value.Exit || binding.Value.CombinedReversalQuantity == 0)
+                    IndexSource(route.Instance, binding.Key, ticket);
             foreach (string key in ticket.FollowerFills.Keys.Concat(ticket.FollowerKey == null ? Enumerable.Empty<string>() : new[] { ticket.FollowerKey }).Distinct())
             {
                 KeyValuePair<MirrorRoute, MirrorTicket> prior;
@@ -1051,6 +1058,15 @@ namespace AlphaQuest.Mirroring
             return sourcePhysical.TryGetValue(brokerKey, out map) && map.TryGetValue(instance, out ticket) &&
                 ticket.LeaderFingerprints.TryGetValue(brokerKey, out expected) && expected == fingerprint &&
                 ticket.LeaderPhysicalTerms.TryGetValue(brokerKey, out physical) ? physical : null;
+        }
+
+        internal MirrorOrder KnownCombinedSource(string instance, string brokerKey)
+        {
+            Dictionary<string, MirrorTicket> map;
+            MirrorTicket owner;
+            MirrorOrder terms;
+            return sourcePhysical.TryGetValue(brokerKey, out map) && map.TryGetValue(instance, out owner) &&
+                owner.LeaderPhysicalTerms.TryGetValue(brokerKey, out terms) && terms.CombinedReversalQuantity != 0 ? terms : null;
         }
 
         internal string RetainedSourceOrderKey(string instance, string brokerKey)
@@ -1222,15 +1238,28 @@ namespace AlphaQuest.Mirroring
             }
             var keys = new string[frame.Length];
             var present = new HashSet<string>(StringComparer.Ordinal);
+            bool hasReversal = false;
             for (int slot = 0; slot < frame.Length; ++slot)
             {
                 MirrorOrder order = frame[slot];
                 order.Validate();
                 if (order.Instance != instance) throw new ArgumentException("Frame belongs to another strategy instance.");
                 if (order.NativeKind.HasValue) throw new ArgumentException("Native exits require independently matched source acceptance.");
+                hasReversal |= order.ReversalPeer != null;
                 keys[slot] = order.Key;
                 if (!present.Add(keys[slot]))
                     throw new ArgumentException("A logical order can occur only once in a decision frame.");
+            }
+            if (hasReversal)
+            {
+                var byKey = frame.ToDictionary(order => order.Key, StringComparer.Ordinal);
+                foreach (var order in frame)
+                {
+                    if (order.ReversalPeer == null) continue;
+                    MirrorOrder peer;
+                    if (!byKey.TryGetValue(order.ReversalPeer, out peer) || !IsReversalPair(order, peer))
+                        throw new ArgumentException("A reversal needs two reciprocal market legs in the same authored frame.");
+                }
             }
             MirrorRoute[] subscribers = RoutesFor(instance).Where(value => !value.Disabled).ToArray();
             int addedTickets = 0, addedEntries = 0;
@@ -1265,6 +1294,8 @@ namespace AlphaQuest.Mirroring
                     {
                         if (order.Contract != existing.Desired.Contract || order.Side != existing.Desired.Side || order.Exit != existing.Desired.Exit)
                             throw new InvalidOperationException("A new contract, side or entry/exit role requires a new logical order identity.");
+                        if (order.ReversalPeer != existing.Desired.ReversalPeer)
+                            throw new InvalidOperationException("A different reversal peer requires a new logical order identity.");
                         if (order.Revision == existing.Desired.Revision && !order.SameTerms(existing.Desired))
                             throw new InvalidOperationException("Conflicting terms for the same authored revision.");
                         validatedPrior[slot] = existing.Desired;
@@ -1372,6 +1403,218 @@ namespace AlphaQuest.Mirroring
                 }
                 if (nativeChanged || route.Tickets.Values.Any(ticket => ticket.Dirty) || route.Trades.Values.Any(trade => trade.Dirty))
                     Save(route, null, null, null, null, nativeChanged);
+            }
+        }
+
+        internal static bool IsReversalPair(MirrorOrder order, MirrorOrder peer)
+        {
+            if (peer == null || order.ReversalPeer != peer.Key || peer.ReversalPeer != order.Key ||
+                order.Instance != peer.Instance || order.Contract != peer.Contract || order.Side != peer.Side ||
+                order.Exit == peer.Exit || order.Kind != MirrorKind.Market || peer.Kind != MirrorKind.Market ||
+                order.NativeKind.HasValue || peer.NativeKind.HasValue || order.Group != null || peer.Group != null)
+                return false;
+            MirrorOrder close = order.Exit ? order : peer;
+            MirrorOrder open = order.Exit ? peer : order;
+            long closeEpisode, openEpisode;
+            return long.TryParse(close.Trade, out closeEpisode) && long.TryParse(open.Trade, out openEpisode) &&
+                closeEpisode > 0 && openEpisode > closeEpisode && openEpisode - closeEpisode == 1;
+        }
+
+        // MultiCharts can combine the two same-side market instructions into
+        // one physical entry carrying the opening leg's emitted identity.
+        internal static bool TryMatchCombinedReversal(MirrorOrder close, MirrorOrder open, MirrorObservation physical,
+            out MirrorOrder closeTerms, out MirrorOrder openTerms, out int closeFilled)
+        {
+            closeTerms = openTerms = null;
+            closeFilled = 0;
+            MirrorOrder actual = physical.Terms;
+            if (!close.Exit || open.Exit || !IsReversalPair(close, open) || physical.External || actual == null ||
+                string.IsNullOrEmpty(physical.BrokerKey) || string.IsNullOrEmpty(physical.PhysicalFingerprint) ||
+                !string.IsNullOrEmpty(physical.GroupKey) || actual.Key != open.Key || actual.Exit ||
+                physical.State != MirrorState.Working && !Final(physical.State) ||
+                actual.Quantity != (long)close.Quantity + open.Quantity || physical.Filled < 0 ||
+                physical.Filled > actual.Quantity || (physical.State == MirrorState.Filled) != (physical.Filled == actual.Quantity) ||
+                physical.Filled != 0 && !ValidFill(physical.AverageTicks))
+                return false;
+
+            var matchedClose = CombinedReversalTerms(close, actual);
+            var matchedOpen = CombinedReversalTerms(open, actual);
+            if (matchedClose == null || matchedOpen == null) return false;
+            matchedClose.CombinedReversalQuantity = matchedOpen.CombinedReversalQuantity = actual.Quantity;
+            closeTerms = matchedClose;
+            openTerms = matchedOpen;
+            closeFilled = Math.Min(close.Quantity, physical.Filled);
+            return true;
+        }
+
+        private static MirrorOrder CombinedReversalTerms(MirrorOrder authored, MirrorOrder actual)
+        {
+            var accepted = authored.Copy();
+            accepted.Withdrawn = false;
+            if (accepted.SourceTifPending)
+            {
+                accepted.Tif = actual.Tif;
+                accepted.Expiry = actual.Expiry;
+                accepted.SourceTifPending = false;
+            }
+            var physicalLeg = actual.Copy();
+            physicalLeg.Quantity = authored.Quantity;
+            physicalLeg.Exit = authored.Exit;
+            return accepted.SameTerms(physicalLeg) ? accepted : null;
+        }
+
+        // The host first verifies the non-manual opening wire name and the actual
+        // dated source contract. Both logical updates then share one route record.
+        internal bool ObserveCombinedReversal(MirrorObservation physical, out MirrorOrder openingAccepted)
+        {
+            openingAccepted = null;
+            var actual = physical.Terms;
+            if (actual.ReversalPeer == null) return false;
+            var owner = KnownCombinedSource(actual.Instance, physical.BrokerKey) ??
+                MappedSource(actual.Instance, physical.BrokerKey, physical.PhysicalFingerprint);
+            bool combined = owner != null && owner.CombinedReversalQuantity != 0;
+            if (actual.Exit && !combined) return false;
+            foreach (var route in RoutesFor(actual.Instance))
+            {
+                MirrorTicket open, close;
+                if (!route.Tickets.TryGetValue(actual.Key, out open) || open.Desired.ReversalPeer == null ||
+                    !combined && actual.Quantity <= open.Desired.Quantity) continue;
+                combined = true;
+                MirrorOrder openTerms, closeTerms;
+                int closeFilled;
+                if (!route.Tickets.TryGetValue(open.Desired.ReversalPeer, out close))
+                {
+                    if (DuplicateCombinedReversal(open, actual, physical)) continue;
+                    External(route, open.Desired.TradeKey, "Combined leader reversal is missing its authored closing episode");
+                    continue;
+                }
+                if (!TryMatchCombinedReversal(close.Desired, open.Desired, physical, out closeTerms, out openTerms, out closeFilled) ||
+                    !CanBindCombinedLeg(close, physical) || !CanBindCombinedLeg(open, physical) ||
+                    owner != null && owner.Key != open.Desired.Key && owner.Key != close.Desired.Key)
+                {
+                    FlagCombinedReversal(route, close, open, "Combined leader reversal differs from its authored pair or physical identity");
+                    continue;
+                }
+                if (open.CombinedReversalValue.HasValue && physical.Filled > 0 && physical.Filled == open.CombinedReversalFilled &&
+                    Math.Abs(open.CombinedReversalValue.Value - physical.Filled * physical.AverageTicks.Value) > 0.000001)
+                {
+                    FlagCombinedReversal(route, close, open, "Combined reversal fill price changed without a new execution");
+                    continue;
+                }
+                if (physical.Filled < open.CombinedReversalFilled || DuplicateCombinedReversal(open, actual, physical))
+                { openingAccepted = open.LeaderAccepted; continue; }
+                if (open.LeaderKey != null && Final(open.LeaderState) && physical.Filled == open.CombinedReversalFilled && !Final(physical.State)) continue;
+                if (physical.Filled == 0 && Final(physical.State) && open.LeaderKey == null)
+                {
+                    FlagCombinedReversal(route, close, open, "Unaccepted combined reversal ended without a provable execution");
+                    continue;
+                }
+                var oldTrade = route.Trades[close.Desired.TradeKey];
+                var newTrade = route.Trades[open.Desired.TradeKey];
+                int openFilled = physical.Filled - closeFilled;
+                int closeDelta = closeFilled - close.LeaderFilled, openDelta = openFilled - open.LeaderFilled;
+                if (closeDelta < 0 || openDelta < 0 || closeDelta > 0 && oldTrade.LeaderNet != -close.Desired.Side * (close.Desired.Quantity - close.LeaderFilled))
+                {
+                    FlagCombinedReversal(route, close, open, "Combined reversal no longer agrees with the closing strategy exposure");
+                    continue;
+                }
+                double value = physical.Filled == 0 ? 0 : physical.Filled * physical.AverageTicks.Value;
+                double delta = value - (open.CombinedReversalValue ?? 0);
+                if (closeDelta + openDelta > 0 && !ValidFill(delta))
+                {
+                    FlagCombinedReversal(route, close, open, "Combined reversal has an inconsistent cumulative fill value");
+                    continue;
+                }
+                // The physical average alone cannot price two legs when the
+                // same update fills both. Keep the aggregate and withhold the
+                // unproven leg reference from market correction and native exits.
+                double? knownValue = closeDelta > 0 && openDelta > 0 ? (double?)null : delta;
+                long seen = NextObservationSequence();
+                ApplyCombinedLeg(route, close, oldTrade, closeTerms, physical, closeFilled, knownValue, seen);
+                ApplyCombinedLeg(route, open, newTrade, openTerms, physical, openFilled, knownValue, seen);
+                open.CombinedReversalValue = value;
+                open.CombinedReversalFilled = physical.Filled;
+                IndexSource(route.Instance, physical.BrokerKey, open);
+                if (physical.State == MirrorState.Cancelled && (!close.Desired.Withdrawn || !open.Desired.Withdrawn))
+                    FlagCombinedReversal(route, close, open, "Combined leader reversal was cancelled outside its authored withdrawal");
+                if (physical.State == MirrorState.Rejected)
+                    FlagCombinedReversal(route, close, open, "Combined leader reversal was rejected; reconcile both episodes");
+                Save(route, null, null);
+                openingAccepted = openTerms;
+            }
+            return combined;
+        }
+
+        private static bool CanBindCombinedLeg(MirrorTicket ticket, MirrorObservation physical)
+        {
+            return (ticket.LeaderKey == null || ticket.LeaderKey == physical.BrokerKey &&
+                ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity == physical.Terms.Quantity) &&
+                ticket.UnprovenLeaderIds.Count == 0 && FingerprintMatches(ticket.LeaderFingerprints, physical);
+        }
+
+        private static bool DuplicateCombinedReversal(MirrorTicket open, MirrorOrder actual, MirrorObservation physical)
+        {
+            return !physical.External && open.LeaderKey == physical.BrokerKey && open.LeaderAccepted != null &&
+                open.LeaderAccepted.CombinedReversalQuantity == actual.Quantity && physical.Filled == open.CombinedReversalFilled &&
+                open.LeaderState == physical.State && FingerprintMatches(open.LeaderFingerprints, physical) &&
+                string.IsNullOrEmpty(physical.GroupKey) && CombinedReversalTerms(open.LeaderAccepted, actual) != null;
+        }
+
+        private static void ApplyCombinedLeg(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder accepted,
+            MirrorObservation physical, int filled, double? value, long seen)
+        {
+            int delta = filled - ticket.LeaderFilled;
+            if (delta > 0)
+            {
+                trade.LeaderNet += accepted.Side * delta;
+                trade.ChangedUtc = physical.AtUtc;
+                trade.ReferenceTicks = value.HasValue ? value / delta : null;
+                if (value.HasValue)
+                {
+                    double prior;
+                    ticket.LeaderValues.TryGetValue(physical.BrokerKey, out prior);
+                    ticket.LeaderValues[physical.BrokerKey] = prior + value.Value;
+                    ticket.LeaderFillValue += value.Value;
+                }
+                else ticket.UnpricedLeaderFilled += delta;
+                if (accepted.Exit && trade.LeaderNet == 0) trade.Terminal = true;
+                if (!accepted.Exit && ticket.FollowerKey == null && (route.Paused || route.Disconnected || trade.External)) trade.AwaitingJoin = true;
+                trade.Dirty = true;
+            }
+            if (ticket.Desired.SourceTifPending)
+            {
+                ticket.Desired = ticket.Desired.Copy();
+                ticket.Desired.Tif = accepted.Tif;
+                ticket.Desired.Expiry = accepted.Expiry;
+                ticket.Desired.SourceTifPending = false;
+            }
+            ticket.LeaderAccepted = accepted;
+            ticket.LeaderKey = physical.BrokerKey;
+            ticket.LeaderFilled = filled;
+            ticket.LeaderFills[physical.BrokerKey] = filled;
+            ticket.LeaderPhysicalTerms[physical.BrokerKey] = accepted;
+            ticket.LeaderFingerprints[physical.BrokerKey] = physical.PhysicalFingerprint;
+            ticket.LeaderState = filled == accepted.Quantity ? MirrorState.Filled : physical.State;
+            ticket.LeaderSeen = true;
+            ticket.LeaderSequence = seen;
+            if (delta > 0 || !ticket.LeaderEventUtc.HasValue) ticket.LeaderEventUtc = physical.AtUtc;
+            if (delta > 0 && ticket.FollowerKey == null) ticket.Closed = false;
+            ticket.Dirty = true;
+        }
+
+        private void FlagCombinedReversal(MirrorRoute route, MirrorTicket close, MirrorTicket open, string reason)
+        {
+            External(route, close.Desired.TradeKey, reason);
+            External(route, open.Desired.TradeKey, reason);
+        }
+
+        internal void ExternalCombinedSource(MirrorOrder opening, string reason)
+        {
+            foreach (var route in RoutesFor(opening.Instance))
+            {
+                MirrorTicket closing;
+                if (route.Tickets.TryGetValue(opening.ReversalPeer, out closing)) External(route, closing.Desired.TradeKey, reason);
+                External(route, opening.TradeKey, reason);
             }
         }
 
@@ -1509,6 +1752,15 @@ namespace AlphaQuest.Mirroring
             {
                 MirrorTicket ticket;
                 if (!route.Tickets.TryGetValue(observation.Terms.Key, out ticket)) continue;
+                if (ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0 &&
+                    observation.BrokerKey != ticket.LeaderKey)
+                {
+                    MirrorTicket peer;
+                    if (route.Tickets.TryGetValue(ticket.LeaderAccepted.ReversalPeer, out peer))
+                        External(route, peer.Desired.TradeKey, "A separate leader order conflicts with the accepted combined reversal");
+                    External(route, ticket.Desired.TradeKey, "A separate leader order conflicts with the accepted combined reversal");
+                    continue;
+                }
                 if (RepeatsReviewedCancellation(ticket, true, observation)) continue;
                 if (MatchesReviewedAlias(ticket, true, observation.BrokerKey, observation.PhysicalFingerprint))
                 { FlagChangedReviewedCancellation(route, ticket, true); continue; }
@@ -2475,10 +2727,14 @@ namespace AlphaQuest.Mirroring
                         trade.AwaitingJoin = true;
                         trade.Dirty = true;
                     }
+                    if (IsCombinedOpening(ticket) && ticket.LeaderFilled > 0 && ticket.FollowerKey == null && ticket.Pending == null &&
+                        !trade.Terminal && !trade.AwaitingJoin && !trade.JoinApproved && !trade.Skipped && !AuthoredExecutionFresh(ticket, trade, atUtc))
+                    { trade.AwaitingJoin = true; trade.Dirty = true; }
                     if (trade.External || route.Disconnected || route.Paused || ticket.Closed) continue;
                     if (cancellationTrades != null && cancellationTrades.Contains(ticket.Desired.Trade)) continue;
-                    bool copiedExecutedExit = ExecutedAuthoredExit(ticket, trade, atUtc);
-                    if (ticket.Desired.Withdrawn && !copiedExecutedExit || ticket.LeaderCancellationEligible || trade.Terminal && !copiedExecutedExit || trade.Skipped)
+                    bool copiedExecution = ExecutedAuthoredExit(ticket, trade, atUtc) || ExecutedCombinedOpening(ticket, trade, atUtc);
+                    if (ticket.Desired.Withdrawn && !copiedExecution || ticket.LeaderCancellationEligible ||
+                        trade.Terminal && !copiedExecution || trade.Skipped)
                     {
                         if (Working(ticket) && ticket.Accepted != null)
                         {
@@ -2488,8 +2744,9 @@ namespace AlphaQuest.Mirroring
                         else if (ticket.FollowerKey == null || Final(ticket.FollowerState)) { ticket.Closed = true; ticket.Dirty = true; }
                         continue;
                     }
-                    if (!transmit || ticket.Desired.SourceTifPending || !ticket.LeaderSeen || !ticket.Desired.SameTerms(ticket.LeaderAccepted) && !copiedExecutedExit || ticket.LeaderState == MirrorState.Rejected ||
+                    if (!transmit || ticket.Desired.SourceTifPending || !ticket.LeaderSeen || !ticket.Desired.SameTerms(ticket.LeaderAccepted) && !copiedExecution || ticket.LeaderState == MirrorState.Rejected ||
                         ticket.LeaderState == MirrorState.Unknown) continue;
+                    if (ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0 && !Final(ticket.LeaderState)) continue;
                     if (trade.Correcting) continue;
                     if (!ticket.Desired.Exit && (trade.AwaitingJoin || trade.JoinApproved || ticket.JoinSuppressed)) continue;
                     if (ticket.ReplaceAfterCancel && Working(ticket) && ticket.Accepted != null)
@@ -2497,7 +2754,7 @@ namespace AlphaQuest.Mirroring
                         Prepare(route, ticket, MirrorAction.Cancel, ticket.Accepted, false, atUtc);
                         continue;
                     }
-                    var effective = NextWorkingOrder(ticket, trade, copiedExecutedExit);
+                    var effective = NextWorkingOrder(ticket, trade, copiedExecution);
                     int quantity = effective.Quantity;
                     if (quantity <= ticket.FollowerFilled)
                     {
@@ -2551,16 +2808,16 @@ namespace AlphaQuest.Mirroring
         { return state == MirrorState.Filled || state == MirrorState.Cancelled || state == MirrorState.Rejected; }
         private static bool ValidFill(double? price)
         { return price.HasValue && !double.IsNaN(price.Value) && !double.IsInfinity(price.Value) && price.Value > 0; }
-        private static MirrorOrder NextWorkingOrder(MirrorTicket ticket, MirrorTrade trade, bool copiedExit)
+        private static MirrorOrder NextWorkingOrder(MirrorTicket ticket, MirrorTrade trade, bool preserveExecution)
         {
             while (true)
             {
                 var order = ticket.WorkingAmendments == null ? ticket.Desired : ticket.WorkingAmendments[0];
                 int quantity = AuthoredQuantity(ticket, trade, order);
-                if (quantity != order.Quantity || copiedExit && order.Withdrawn)
+                if (quantity != order.Quantity || preserveExecution && order.Withdrawn)
                 {
                     order = order.Copy(); order.Quantity = quantity;
-                    if (copiedExit) order.Withdrawn = false;
+                    if (preserveExecution) order.Withdrawn = false;
                 }
                 if (ticket.WorkingAmendments == null || !order.SameTerms(ticket.Accepted)) return order;
                 ticket.PopWorkingAmendment(); ticket.Dirty = true;
@@ -2569,9 +2826,11 @@ namespace AlphaQuest.Mirroring
 
         private static int AuthoredQuantity(MirrorTicket ticket, MirrorTrade trade, MirrorOrder order)
         {
-            if (!order.Exit) return order.Quantity - ticket.HistoricalFilled - ticket.EntryCorrectionFilled;
+            int quantity = ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0 ?
+                Math.Min(order.Quantity, ticket.LeaderFilled) : order.Quantity;
+            if (!order.Exit) return quantity - ticket.HistoricalFilled - ticket.EntryCorrectionFilled;
             if (trade.FollowerNet == 0 || Math.Sign(trade.FollowerNet) == order.Side) return 0;
-            return Math.Min(Math.Max(0, order.Quantity - ticket.HistoricalFilled), ticket.FollowerFilled + Math.Abs(trade.FollowerNet));
+            return Math.Min(Math.Max(0, quantity - ticket.HistoricalFilled), ticket.FollowerFilled + Math.Abs(trade.FollowerNet));
         }
 
         private static bool QuantityStillValid(MirrorCommand command, MirrorTicket ticket, MirrorTrade trade)
@@ -2610,7 +2869,24 @@ namespace AlphaQuest.Mirroring
             // Continue an already mapped authored exit at its original terms. A
             // timeout or reconnection must not invent its cancellation.
             if (Working(ticket)) return true;
-            return !trade.AwaitingJoin && ticket.LeaderEventUtc.HasValue && ticket.LeaderEventUtc.Value.Year >= 1970 &&
+            return !trade.AwaitingJoin && AuthoredExecutionFresh(ticket, trade, atUtc);
+        }
+
+        private static bool IsCombinedOpening(MirrorTicket ticket)
+        {
+            return !ticket.Desired.Exit && ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0;
+        }
+
+        private static bool ExecutedCombinedOpening(MirrorTicket ticket, MirrorTrade trade, DateTime atUtc)
+        {
+            return IsCombinedOpening(ticket) && ticket.LeaderFilled > 0 && Final(ticket.LeaderState) &&
+                !trade.Terminal && !trade.External && !trade.Skipped && !trade.AwaitingJoin &&
+                (Working(ticket) || AuthoredExecutionFresh(ticket, trade, atUtc));
+        }
+
+        private static bool AuthoredExecutionFresh(MirrorTicket ticket, MirrorTrade trade, DateTime atUtc)
+        {
+            return ticket.LeaderEventUtc.HasValue && ticket.LeaderEventUtc.Value.Year >= 1970 &&
                 atUtc >= ticket.LeaderEventUtc.Value && (atUtc - ticket.LeaderEventUtc.Value).TotalMilliseconds <= trade.Policy.CommandTimeoutMs;
         }
         private static bool ConfirmsPeerCancellation(MirrorTicket cancelled, MirrorTrade trade, MirrorRoute route)
@@ -2706,6 +2982,7 @@ namespace AlphaQuest.Mirroring
             // Separate SDK callbacks can acknowledge the two legs of one
             // primary OCO. An early follower submission would be standalone.
             if (AwaitingOcoPeer(route, ticket)) return true;
+            if (ReversalOpeningBlocked(route, ticket)) return true;
             MirrorTrade trade;
             bool terminalExit = ticket.Desired.Exit &&
                 route.Trades.TryGetValue(ticket.Desired.TradeKey, out trade) && trade.Terminal;
@@ -2716,12 +2993,22 @@ namespace AlphaQuest.Mirroring
                  other.Accepted.Group != other.Desired.Group));
         }
 
+        private static bool ReversalOpeningBlocked(MirrorRoute route, MirrorTicket ticket)
+        {
+            MirrorTicket close;
+            if (!IsCombinedOpening(ticket) || !route.Tickets.TryGetValue(ticket.LeaderAccepted.ReversalPeer, out close)) return false;
+            var prior = route.Trades[close.Desired.TradeKey];
+            return !prior.Terminal || prior.External || prior.Detached || prior.FollowerNet != 0 ||
+                route.Tickets.Values.Any(other => other.Desired.TradeKey == prior.Key && (Working(other) || other.Pending != null));
+        }
+
         private void Correct(MirrorRoute route, MirrorTrade trade, DateTime atUtc)
         {
             if (route.Paused || route.Disconnected || trade.External || trade.Detached || trade.Skipped) return;
             if (trade.Terminal && trade.JoinApproved) { trade.JoinApproved = false; trade.Dirty = true; }
             if (!trade.Correcting && trade.LeaderNet == trade.FollowerNet) return;
             var tickets = route.Tickets.Values.Where(ticket => ticket.Desired.TradeKey == trade.Key).ToArray();
+            if (tickets.Any(ticket => ReversalOpeningBlocked(route, ticket))) return;
             if (tickets.Any(ticket => ticket.PendingLeaderCancellation)) return;
             if (tickets.Any(ticket => ticket.Pending != null)) return;
             if (tickets.Any(ticket => Working(ticket) && ticket.Accepted == null)) return;
@@ -2826,6 +3113,7 @@ namespace AlphaQuest.Mirroring
                     continue;
                 }
                 bool copiedExecutedExit = ExecutedAuthoredExit(ticket, trade, atUtc);
+                bool copiedExecution = copiedExecutedExit || ExecutedCombinedOpening(ticket, trade, atUtc);
                 if (ticket.UnprovenLeaderIds.Count != 0 || ticket.UnprovenFollowerIds.Count != 0) continue;
                 if (command.Action == MirrorAction.Place && !command.Order.Exit && !command.Correction && trade.AwaitingJoin)
                 {
@@ -2835,10 +3123,10 @@ namespace AlphaQuest.Mirroring
                     continue;
                 }
                 if (command.Action != MirrorAction.Cancel && !command.Correction &&
-                    (trade.Terminal && !copiedExecutedExit || trade.Skipped || ticket.Desired.Withdrawn && !copiedExecutedExit || !CurrentRevision(command, ticket)))
+                    (trade.Terminal && !copiedExecutedExit || trade.Skipped || ticket.Desired.Withdrawn && !copiedExecution || !CurrentRevision(command, ticket)))
                 {
                     Complete(route, ticket);
-                    if (!Working(ticket) && (trade.Terminal && !copiedExecutedExit || trade.Skipped || ticket.Desired.Withdrawn && !copiedExecutedExit)) ticket.Closed = true;
+                    if (!Working(ticket) && (trade.Terminal && !copiedExecutedExit || trade.Skipped || ticket.Desired.Withdrawn && !copiedExecution)) ticket.Closed = true;
                     ticket.Dirty = true;
                     Save(route, null, null);
                     continue;
@@ -3090,7 +3378,8 @@ namespace AlphaQuest.Mirroring
             if (!QuantityStillValid(command, ticket, trade)) return false;
             if (command.Action == MirrorAction.Place && !command.Order.Exit && trade.AwaitingJoin) return false;
             bool copiedExit = ExecutedAuthoredExit(ticket, trade, atUtc);
-            return (!trade.Terminal || copiedExit) && !trade.Skipped && (!ticket.Desired.Withdrawn || copiedExit) &&
+            bool copiedExecution = copiedExit || ExecutedCombinedOpening(ticket, trade, atUtc);
+            return (!trade.Terminal || copiedExit) && !trade.Skipped && (!ticket.Desired.Withdrawn || copiedExecution) &&
                 CurrentRevision(command, ticket) &&
                 (command.Action != MirrorAction.Place || command.PlacementGroup == PlacementGroup(ticket) && !PlacementBlocked(route, ticket));
         }
@@ -3168,6 +3457,15 @@ namespace AlphaQuest.Mirroring
             if (route.SourceContext == null || !trade.Terminal || trade.FollowerNet != 0 || trade.LeaderNet != 0 && !trade.Detached ||
                 trade.External && !trade.Detached || trade.AwaitingJoin) return null;
             var tickets = route.Tickets.Where(item => item.Value.Desired.TradeKey == trade.Key).OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
+            // An opening leg can still receive fills after the closing ledger
+            // reaches zero. Retain its other half until the physical order ends.
+            if (tickets.Any(item =>
+            {
+                var accepted = item.Value.LeaderAccepted;
+                MirrorTicket peer;
+                return accepted != null && accepted.Exit && accepted.CombinedReversalQuantity != 0 &&
+                    route.Tickets.TryGetValue(accepted.ReversalPeer, out peer) && !Final(peer.LeaderState);
+            })) return null;
             if (tickets.Length > 100 || tickets.Any(item => Working(item.Value) || item.Value.Pending != null ||
                 item.Value.LeaderKey != null && !Final(item.Value.LeaderState) || item.Value.PendingLeaderCancellation ||
                 item.Value.UnprovenLeaderIds.Count != 0 || item.Value.UnprovenFollowerIds.Count != 0 ||
@@ -3282,8 +3580,12 @@ namespace AlphaQuest.Mirroring
                 foreach (var binding in item.Value.LeaderFingerprints)
                 {
                     MirrorTicket existing; string fingerprint;
-                    if (sourcePhysical.TryGetValue(binding.Key, out sources) && sources.TryGetValue(route.Instance, out existing) && (existing.Desired.Key != item.Key ||
-                        !existing.LeaderFingerprints.TryGetValue(binding.Key, out fingerprint) || fingerprint != binding.Value))
+                    MirrorOrder accepted, live;
+                    if (sourcePhysical.TryGetValue(binding.Key, out sources) && sources.TryGetValue(route.Instance, out existing) &&
+                        (!existing.LeaderFingerprints.TryGetValue(binding.Key, out fingerprint) || fingerprint != binding.Value ||
+                         existing.Desired.Key != item.Key && !(item.Value.LeaderPhysicalTerms.TryGetValue(binding.Key, out accepted) &&
+                         existing.LeaderPhysicalTerms.TryGetValue(binding.Key, out live) && accepted.Exit && accepted.CombinedReversalQuantity != 0 &&
+                         accepted.CombinedReversalQuantity == live.CombinedReversalQuantity && IsReversalPair(accepted, live))))
                         throw new InvalidOperationException("Cold source identity collides with current ownership; inspect reused broker IDs.");
                 }
             }

@@ -123,22 +123,35 @@ namespace PowerLanguage.Function
         }
         public void MirrorReverse(IOrderMarket close, int closeQuantity, IOrderMarket open, int openQuantity)
         {
-            long openingEpisode = 0;
             if (mirrorDecision)
             {
                 try
                 {
                     MirrorOrder closing = mirrorDefinitions[close], opening = mirrorDefinitions[open];
-                    if (!closing.Exit || opening.Exit || closing.Side != opening.Side || closeQuantity <= 0 || openQuantity <= 0)
+                    if (!closing.Exit || opening.Exit || closing.Side != opening.Side || closing.BaseName == opening.BaseName ||
+                        closeQuantity <= 0 || openQuantity <= 0)
                         throw new InvalidOperationException("Reversal requires a full close and an opposite entry.");
                     mirrorEpisode = mirrorRegistration.ReversalEpisode(-closing.Side * closeQuantity, closing.BaseName, opening.BaseName);
-                    openingEpisode = checked(mirrorEpisode + 1);
+                    Author(close, closeQuantity, null, null, reversal: true);
+                    mirrorEpisode = checked(mirrorEpisode + 1);
+                    Author(open, openQuantity, null, null, reversal: true);
+                    var closeLeg = mirrorFrame[closing.BaseName];
+                    var openLeg = mirrorFrame[opening.BaseName];
+                    closeLeg.ReversalPeer = openLeg.Key;
+                    openLeg.ReversalPeer = closeLeg.Key;
                 }
                 catch (Exception error) { CaptureFault(error); }
             }
-            MirrorSend(close, closeQuantity);
-            if (mirrorDecision) mirrorEpisode = openingEpisode;
-            MirrorSend(open, openQuantity);
+            if (mirrorDecision)
+            {
+                close.Send(WireName(close), closeQuantity);
+                open.Send(WireName(open), openQuantity);
+            }
+            else
+            {
+                close.Send(closeQuantity);
+                open.Send(openQuantity);
+            }
         }
 
         public void MirrorSend(IOrderPriced order, double price, int quantity)
@@ -214,7 +227,7 @@ namespace PowerLanguage.Function
             return checked((long)(roundUp ? Math.Ceiling(scaled) : Math.Floor(scaled)));
         }
 
-        private void Author(object handle, int quantity, double? price, double? limit)
+        private void Author(object handle, int quantity, double? price, double? limit, bool reversal = false)
         {
             if (!mirrorDecision || mirrorRegistration == null) return;
             MirrorOrder order;
@@ -240,7 +253,8 @@ namespace PowerLanguage.Function
             if (order.Exit && order.Kind != MirrorKind.Market) order.Group = "exits";
             if (!order.Exit && order.Kind == MirrorKind.Stop) order.Group = "entries";
             MirrorOrder prior, latest;
-            bool continuing = previousFrame.TryGetValue(order.BaseName, out prior) && prior.Trade == order.Trade;
+            bool continuing = previousFrame.TryGetValue(order.BaseName, out prior) && prior.Trade == order.Trade &&
+                (prior.ReversalPeer != null) == reversal;
             if (continuing)
             {
                 order.Name = prior.Name;
@@ -1236,6 +1250,16 @@ namespace PowerLanguage.Function
                 // order. Ignoring it would allow a later empty strategy frame
                 // to cancel followers indirectly on the manual close's behalf.
                 MirrorOrder physical = MappedSourceOrder(snapshot);
+                if (MirrorSdkStates.Convert(snapshot.State) != MirrorState.Pending)
+                {
+                    var combined = physical ?? engine.KnownCombinedSource(instance, PhysicalKey(snapshot));
+                    if (combined != null && combined.CombinedReversalQuantity != 0 &&
+                        (physical == null || manual || name != ExpectedSourceName(combined)))
+                    {
+                        engine.ExternalCombinedSource(combined, "Combined reversal identity or manual leader intervention requires reconciliation");
+                        continue;
+                    }
+                }
                 if (physical == null && ReviewSourceCancellationAlias(instance, snapshot)) continue;
                 if (manual)
                 {
@@ -1286,6 +1310,7 @@ namespace PowerLanguage.Function
                 if (state == MirrorState.Pending) continue;
                 RequireContract(snapshot, sourceProfile);
                 observed = MirrorSdkTerms.Read(snapshot, intent, Tick);
+                if (ObserveCombinedReversal(snapshot, intent, observed, state, Tick)) continue;
                 if (intent.SourceTifPending && (state == MirrorState.Working || state == MirrorState.Filled))
                 {
                     MirrorOrder managed = observed.Copy(); managed.Tif = intent.Tif; managed.Expiry = intent.Expiry;
@@ -1390,6 +1415,19 @@ namespace PowerLanguage.Function
             }
             sourceEntries[activation] = new SourceEntry { Instance = intent.Instance, Trade = intent.TradeKey, PhysicalKey = key,
                 Fingerprint = row.PhysicalFingerprint, Generated = row.GeneratedDT };
+        }
+
+        private static bool ObserveCombinedReversal(MirrorSdkOrder row, MirrorOrder intent, MirrorOrder actual, MirrorState state, double tick)
+        {
+            if (row.IsManual || intent.Exit || intent.ReversalPeer == null || row.Name != MirrorWireIdentity.For(intent)) return false;
+            actual.Withdrawn = false;
+            MirrorOrder opening;
+            var observation = new MirrorObservation { BrokerKey = PhysicalKey(row), PhysicalFingerprint = row.PhysicalFingerprint,
+                GroupKey = row.OCOGroupID ?? string.Empty, Terms = actual, State = state, Filled = row.FilledContracts,
+                AverageTicks = row.ExecPrice / tick, AtUtc = row.ObservedUtc };
+            if (!engine.ObserveCombinedReversal(observation, out opening)) return false;
+            if (opening != null) BindObservedSource(row, opening, opening, state);
+            return true;
         }
 
         private IEnumerable<MirrorSdkOrder> RetireUnfilledNativeSnapshots(List<MirrorSdkOrder> snapshots)
@@ -1557,8 +1595,9 @@ namespace PowerLanguage.Function
             // supply no TIF or expiry amendment to an existing native slot.
             if (previous != null && (previous.Tif != actual.Tif || previous.Expiry != actual.Expiry))
                 throw new InvalidOperationException("Native order duration changed without an authored instruction.");
-            var matched = MirrorNativeMatcher.Match(instruction, attributed, snapshot.Name, actual, trade.LeaderNet,
-                entries.Sum(ticket => ticket.LeaderFillValue) / filled, previous);
+            var entryAverage = entries.Any(ticket => ticket.UnpricedLeaderFilled != 0) ? double.NaN :
+                entries.Sum(ticket => ticket.LeaderFillValue) / filled;
+            var matched = MirrorNativeMatcher.Match(instruction, attributed, snapshot.Name, actual, trade.LeaderNet, entryAverage, previous);
             if (previous != null && (newPhysical && matched.SameTerms(previous) || previous.Group != matched.Group &&
                 !MirrorNativeTopology.AuthorizesGroupChange(previous, matched, route.NativeInstructions.Values)))
                 throw new InvalidOperationException("Native physical/OCO replacement has no new authored terms or topology; explicit attribution required.");
@@ -1649,7 +1688,13 @@ namespace PowerLanguage.Function
                     childKeys.Add(key);
                     children.Add(snapshot);
                 }
-                else ObserveMappedRetained(snapshot, key, state);
+                else
+                {
+                    ObserveMappedRetained(snapshot, key, state);
+                    if (snapshot.Category == ETM_OrderCategory.eTM_OC_Market && snapshot.Type == ETM_OrderType.eTM_OT_Entry &&
+                        !snapshot.IsManual && snapshot.Contracts > 1 && snapshot.Name != null && snapshot.Name.StartsWith("AQ", StringComparison.Ordinal) &&
+                        !engine.SourceOwners(key).Any()) ObserveUnboundRetainedReversal(snapshot, state);
+                }
             }
             if (children == null) return;
             Dictionary<string, SourceEntry> waiting = null;
@@ -1690,7 +1735,13 @@ namespace PowerLanguage.Function
                 var context = source.SourceContext;
                 if (snapshot.Profile != context.Profile || snapshot.Account != context.Account) continue;
                 var mapped = engine.MappedSource(source.Instance, physicalKey, snapshot.PhysicalFingerprint);
-                if (mapped == null) { ReviewSourceCancellationAlias(instance, snapshot); continue; }
+                if (mapped == null)
+                {
+                    var combined = engine.KnownCombinedSource(instance, physicalKey);
+                    if (combined != null) engine.ExternalCombinedSource(combined, "Retained combined reversal physical identity changed");
+                    else ReviewSourceCancellationAlias(instance, snapshot);
+                    continue;
+                }
                 try
                 {
                     var contract = context.Contract;
@@ -1699,6 +1750,7 @@ namespace PowerLanguage.Function
                     if (snapshot.IsManual || snapshot.Name != ExpectedSourceName(mapped))
                         throw new InvalidOperationException("Manual intervention on a retained source order");
                     var actual = MirrorSdkTerms.Read(snapshot, mapped, contract.Tick);
+                    if (ObserveCombinedReversal(snapshot, mapped, actual, state, contract.Tick)) continue;
                     if (mapped.NativeKind.HasValue && state != MirrorState.Cancelled && state != MirrorState.Rejected)
                         actual.Group = string.IsNullOrEmpty(snapshot.OCOGroupID) ? null : "native-oco:" + snapshot.OCOGroupID;
                     engine.ObserveLeader(new MirrorObservation { BrokerKey = physicalKey,
@@ -1710,10 +1762,41 @@ namespace PowerLanguage.Function
                 }
                 catch (Exception error)
                 {
-                    foreach (var route in engine.RoutesFor(source.Instance))
-                        engine.External(route, mapped.TradeKey, error.Message);
+                    if (mapped.CombinedReversalQuantity != 0) engine.ExternalCombinedSource(mapped, error.Message);
+                    else foreach (var route in engine.RoutesFor(source.Instance)) engine.External(route, mapped.TradeKey, error.Message);
                 }
             }
+        }
+
+        private static void ObserveUnboundRetainedReversal(MirrorSdkOrder row, MirrorState state)
+        {
+            MirrorOrder opening = null;
+            MirrorContractIdentity contract = null;
+            foreach (var route in engine.Routes)
+            {
+                MirrorHostRegistration registered;
+                var context = route.SourceContext;
+                if (context == null || context.Profile != row.Profile || context.Account != row.Account ||
+                    context.Contract.Symbol != row.MCSymbol && context.Contract.Symbol != row.BrokerSymbol ||
+                    Instances.TryGetValue(route.Instance, out registered) && registered.sourceActive) continue;
+                foreach (var ticket in route.Tickets.Values)
+                {
+                    var order = ticket.Desired;
+                    if (order.Exit || order.ReversalPeer == null || ticket.LeaderKey != null || row.Contracts <= order.Quantity ||
+                        !route.Tickets.ContainsKey(order.ReversalPeer) || row.Name != MirrorWireIdentity.For(order)) continue;
+                    if (opening != null && opening.Key != order.Key)
+                        throw new InvalidOperationException("Retained reversal opening wire identity is ambiguous.");
+                    opening = order;
+                    contract = context.Contract;
+                }
+            }
+            if (opening == null) return;
+            try
+            {
+                var actual = MirrorSdkTerms.Read(row, opening, contract.Tick);
+                ObserveCombinedReversal(row, opening, actual, state, contract.Tick);
+            }
+            catch (Exception error) { engine.ExternalCombinedSource(opening, error.Message); }
         }
 
         private static string ExpectedSourceName(MirrorOrder order)
@@ -2087,6 +2170,12 @@ namespace PowerLanguage.Function
                 MirrorSdkOrder row;
                 if (!orders.TryGetValue(ticket.LeaderKey, out row) || row == null || contract == null || ticket.LeaderAccepted == null)
                     return "Recover the mapped working leader order before copying: " + ticket.LeaderKey;
+                if (ticket.LeaderAccepted.CombinedReversalQuantity != 0)
+                {
+                    if (!MatchesWorkingCombinedReversal(route, ticket, row, contract))
+                        return "The current combined leader reversal requires physical identity, terms and fill review: " + ticket.LeaderKey;
+                    continue;
+                }
                 if (row.IsManual || row.Name != ExpectedSourceName(ticket.LeaderAccepted))
                     return "The broker no longer attributes this working leader order to the strategy: " + ticket.LeaderKey;
                 string review = "The current working leader identity, terms or fills require review: " + ticket.LeaderKey;
@@ -2105,6 +2194,36 @@ namespace PowerLanguage.Function
                 catch (OverflowException) { return review; }
             }
             return null;
+        }
+
+        private static bool MatchesWorkingCombinedReversal(MirrorRoute route, MirrorTicket ticket, MirrorSdkOrder row, MirrorContractIdentity contract)
+        {
+            MirrorTicket peer;
+            if (row.IsManual || !route.Tickets.TryGetValue(ticket.LeaderAccepted.ReversalPeer, out peer) ||
+                row.MCSymbol != contract.Symbol && row.BrokerSymbol != contract.Symbol) return false;
+            var opening = ticket.Desired.Exit ? peer : ticket;
+            var closing = ticket.Desired.Exit ? ticket : peer;
+            if (opening.LeaderAccepted == null || closing.LeaderAccepted == null || opening.LeaderKey != closing.LeaderKey ||
+                row.Name != ExpectedSourceName(opening.LeaderAccepted)) return false;
+            string openFingerprint, closeFingerprint;
+            if (!opening.LeaderFingerprints.TryGetValue(opening.LeaderKey, out openFingerprint) ||
+                !closing.LeaderFingerprints.TryGetValue(closing.LeaderKey, out closeFingerprint) ||
+                row.PhysicalFingerprint != openFingerprint || row.PhysicalFingerprint != closeFingerprint) return false;
+            try
+            {
+                var state = MirrorSdkStates.Convert(row.State);
+                var actual = MirrorSdkTerms.Read(row, opening.LeaderAccepted, contract.Tick);
+                MirrorOrder closeTerms, openTerms;
+                int closeFilled;
+                return state == MirrorState.Working && MirrorEngine.TryMatchCombinedReversal(closing.LeaderAccepted,
+                    opening.LeaderAccepted, new MirrorObservation { BrokerKey = PhysicalKey(row), PhysicalFingerprint = row.PhysicalFingerprint,
+                        Terms = actual, State = state, GroupKey = row.OCOGroupID, Filled = row.FilledContracts, AverageTicks = row.ExecPrice / contract.Tick },
+                    out closeTerms, out openTerms, out closeFilled) && closeFilled == closing.LeaderFilled &&
+                    row.FilledContracts == opening.CombinedReversalFilled && row.FilledContracts - closeFilled == opening.LeaderFilled;
+            }
+            catch (ArgumentException) { return false; }
+            catch (InvalidOperationException) { return false; }
+            catch (OverflowException) { return false; }
         }
 
         private void ReviewNewSources(MirrorSdkOrder[] baseline)
