@@ -218,7 +218,7 @@ def verify_command_window(build, inspector, dotnet, start, end, start_sha, end_s
     return activity
 
 
-def verify(directory, dotnet, before_cancel=False):
+def verify(directory, dotnet, before_cancel=False, *, compiled_binding=None):
     case = read(directory / "manifest.json")
     require((case["profile"], case["plugin"], case["contract"]) == ("AQ Mirror Qualification", "Paper Trader", "MNQZ6") and
             checksum(directory / "AQMirrorQualification.wsp") == case["workspace_sha256"], "Different observer test workspace")
@@ -229,7 +229,7 @@ def verify(directory, dotnet, before_cancel=False):
     build = directory.parent / case["candidate_build"]
     candidate = build / "results.json"
     inspector = build / "InspectRouter.exe"
-    bindings = read(build / "verified-compiled-bindings.json")["Compiled"]
+    bindings = read(compiled_binding or build / "verified-compiled-bindings.json")["Compiled"]
     require(checksum(candidate) == case["candidate_manifest_sha256"] and checksum(inspector) == read(candidate)["artifact_sha256"]["InspectRouter.exe"] and
             bindings["RuntimeSha256"] == case["runtime_sha256"], "The installed compiled binding or command inspector differs from the reviewed build")
     report = verify_shared_order_coverage(directory, "armed-flat", "working")

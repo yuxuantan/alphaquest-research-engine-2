@@ -41,6 +41,23 @@ public static class FixtureGcTrace
         public IntPtr descriptor;
         public uint count;
     }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MemoryCounters {
+        public uint size, pageFaults;
+        public UIntPtr peakWorkingSet, workingSet, peakPagedPool, pagedPool, peakNonpagedPool, nonpagedPool;
+        public UIntPtr committed, peakCommitted, privateCommitted;
+    }
+    [DllImport("psapi.dll", SetLastError=true)]
+    static extern bool GetProcessMemoryInfo(IntPtr process, ref MemoryCounters counters, uint size);
+
+    static MemoryCounters ReadMemory(Process process) {
+        var counters = new MemoryCounters {size=(uint)Marshal.SizeOf(typeof(MemoryCounters))};
+        if (!GetProcessMemoryInfo(process.Handle, ref counters, counters.size))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (counters.privateCommitted.ToUInt64()==0 || counters.peakCommitted.ToUInt64()<counters.privateCommitted.ToUInt64())
+            throw new InvalidOperationException("Invalid Windows private commit counters.");
+        return counters;
+    }
     [DllImport("advapi32.dll", CharSet=CharSet.Unicode)]
     static extern uint StartTraceW(out ulong session, string name, IntPtr properties);
     [DllImport("advapi32.dll", CharSet=CharSet.Unicode)]
@@ -83,7 +100,14 @@ public static class FixtureGcTrace
                 var config=new Enable {version=2, descriptor=descriptor, count=1};
                 Check(EnableTraceEx2(session,ref provider,1,5,1,0,10000,ref config));
                 File.WriteAllText(Path.Combine(directory,"worker-pid.txt"),worker.Id.ToString());
+                var before=ReadMemory(worker);
                 run.Invoke(null,new object[] {new[] {"--mixed-sustained"}});
+                var after=ReadMemory(worker);
+                File.WriteAllLines(Path.Combine(directory,"private-commit.tsv"),new[] {
+                    "worker_pid\tstart_private_commit_bytes\tstart_lifetime_peak_commit_bytes\tend_private_commit_bytes\tend_lifetime_peak_commit_bytes",
+                    worker.Id+"\t"+before.privateCommitted.ToUInt64()+"\t"+before.peakCommitted.ToUInt64()+"\t"+
+                        after.privateCommitted.ToUInt64()+"\t"+after.peakCommitted.ToUInt64()
+                });
             } finally {
                 Check(ControlTraceW(session,name,memory,1));
                 var stats=(Properties)Marshal.PtrToStructure(memory,typeof(Properties));
@@ -128,6 +152,7 @@ if ($null -ne $pending -or $pauses.Count -eq 0 -or $ticks -eq 0) { throw 'Incomp
 $sorted=@($pauses | Sort-Object)
 [ordered]@{fixture_sha256=$digest;trace_sha256=(Get-FileHash -LiteralPath $trace).Hash.ToLowerInvariant();fixture_priority=$Priority;
     fixture_pid=$workerId;scope='Full synthetic workload including warm-up and drain, fixture PID only';
+    private_commit_sha256=(Get-FileHash -LiteralPath (Join-Path $out 'private-commit.tsv')).Hash.ToLowerInvariant();
     suspension_count=$pauses.Count;pause_ms=$pauses;maximum_pause_ms=$sorted[-1];p99_pause_ms=$sorted[[int][Math]::Ceiling(0.99*$sorted.Count)-1];
     allocation_ticks=$ticks;sampled_allocated_bytes=$alloc;workload=$work
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $out 'summary.json')

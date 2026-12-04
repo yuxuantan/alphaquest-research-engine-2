@@ -552,6 +552,12 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
                 add(f"{base}/{name}.json", path)
             for name in ("fixture.etl", "summary.json", "workload.json", "worker-pid.txt"):
                 add(f"{base}/gc/{name}", gc / name)
+            if "active_private_commit" in measured:
+                memory = measured["active_private_commit"]
+                add(f"{base}/gc/private-commit.tsv", gc / "private-commit.tsv", memory["counters_sha256"])
+                if "windows_receipt_sha256" in memory:
+                    add(f"{base}/gc/windows-gc-and-crash-receipt.json", gc / "windows-gc-and-crash-receipt.json",
+                        memory["windows_receipt_sha256"])
             entries[base + "/verified.json"] = encoded(measured)
             commands.append(f"python3 scripts/verify_multicharts_resource_measurements.py {fixture_dir} "
                             f"{base}/idle.json {base}/sustained.json {base}/burst.json {base}/gc")

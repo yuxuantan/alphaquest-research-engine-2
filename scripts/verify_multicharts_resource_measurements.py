@@ -1,6 +1,7 @@
 """Verify idle, mixed-load and process-scoped GC measurements for one frozen Windows fixture."""
 
 import argparse
+import csv
 import hashlib
 import json
 from datetime import datetime
@@ -14,6 +15,40 @@ def checksum(path):
 
 def read(path):
     return json.loads(path.read_bytes())
+
+
+def verify_private_commit(directory, fixture, worker_pid, embedded_checksum=None):
+    counter_path = directory / "private-commit.tsv"
+    receipt_path = directory / "windows-gc-and-crash-receipt.json"
+    if not counter_path.exists() and not receipt_path.exists() and embedded_checksum is None:
+        return None
+    if not counter_path.is_file() or (not receipt_path.is_file() and embedded_checksum is None):
+        raise ValueError("The active private commit counters require a matching trace summary or Windows receipt")
+    counter_checksum = checksum(counter_path)
+    if embedded_checksum is not None and embedded_checksum != counter_checksum:
+        raise ValueError("The active private commit evidence differs from the trace summary")
+    if receipt_path.is_file():
+        receipt = read(receipt_path)
+        expected_files = ("fixture.etl", "summary.json", "workload.json", "worker-pid.txt", counter_path.name)
+        if (receipt["fixture_sha256"] != fixture or receipt["before"] != receipt["after"] or
+                receipt["trace_hashes"] != {name: checksum(directory / name) for name in expected_files}):
+            raise ValueError("The active private commit evidence differs from the Windows trace receipt")
+    with counter_path.open(newline="", encoding="utf-8-sig") as counters:
+        rows = list(csv.DictReader(counters, delimiter="\t"))
+    fields = {"worker_pid", "start_private_commit_bytes", "start_lifetime_peak_commit_bytes",
+              "end_private_commit_bytes", "end_lifetime_peak_commit_bytes"}
+    if len(rows) != 1 or set(rows[0]) != fields or any(not value or not value.isdecimal() for value in rows[0].values()):
+        raise ValueError("Malformed active private commit counters")
+    memory = {key: int(value) for key, value in rows[0].items()}
+    initial, initial_peak = memory["start_private_commit_bytes"], memory["start_lifetime_peak_commit_bytes"]
+    final, peak = memory["end_private_commit_bytes"], memory["end_lifetime_peak_commit_bytes"]
+    if memory["worker_pid"] != worker_pid or not (0 < initial <= initial_peak <= peak and 0 < final <= peak):
+        raise ValueError("Active private commit counters differ from the traced worker or have impossible values")
+    memory.update(upper_bound_incremental_bytes=peak - initial, counters_sha256=counter_checksum,
+                  scope="Private process commit above the baseline immediately before the traced sustained workload")
+    if receipt_path.is_file():
+        memory["windows_receipt_sha256"] = checksum(receipt_path)
+    return memory
 
 
 def verify(package, idle_path, sustained_path, burst_path, gc_directory):
@@ -126,6 +161,10 @@ def verify(package, idle_path, sustained_path, burst_path, gc_directory):
         priorities["gc"] = gc["fixture_priority"]
     if priorities:
         result["scheduling_priorities"] = priorities
+    memory = verify_private_commit(gc_directory, fixture, gc["fixture_pid"], gc.get("private_commit_sha256"))
+    if memory is not None:
+        result["active_private_commit"] = memory
+        result["within_targets"]["active_incremental_private_bytes"] = memory["upper_bound_incremental_bytes"] < 64 * 1024 * 1024
     return result
 
 
