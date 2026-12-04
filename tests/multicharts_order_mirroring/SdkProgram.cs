@@ -334,6 +334,7 @@ internal static class SdkProgram
         HostStoppedSourceLeader();
         HostStoppedSourceNativeExit();
         HostAuthoredInboxAndNative();
+        HostCombinedReversalNativeTarget();
         HostNativeCancelledBeforeAttribution();
         HostFollowerOcoOrdering();
         Check(MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_Submitted) == MirrorState.Working &&
@@ -1548,6 +1549,71 @@ internal static class SdkProgram
         }
         finally { field.SetValue(null, previous); identities.SetValue(null, priorIdentities); }
       }
+    }
+
+    private static void HostCombinedReversalNativeTarget()
+    {
+        var now = DateTime.UtcNow;
+        string instance = Guid.NewGuid().ToString("N"), contract = FixtureBindings()["Paper"].Identity.Key;
+        var engine = new MirrorEngine(new FixtureJournal());
+        var isolated = engine.Register(instance, "Paper|B", new CorrectionPolicy());
+        var route = engine.Register(instance, "Paper|A", new CorrectionPolicy());
+        var entry = new MirrorOrder { Instance = instance, Trade = "1", Name = "Old", Contract = contract,
+            Kind = MirrorKind.Market, Side = 1, Quantity = 1, Tif = "GTC", Revision = 1 };
+        engine.CommitFrame(instance, new[] { entry }, now);
+        engine.ObserveLeader(new MirrorObservation { Terms = entry, BrokerKey = "Paper|Lead|10",
+            PhysicalFingerprint = "original-10", Sequence = 1, AtUtc = now, Filled = 1,
+            AverageTicks = 108004, State = MirrorState.Filled });
+        var close = entry.Copy(); close.Name = "Close"; close.Side = -1; close.Exit = true;
+        var opening = entry.Copy(); opening.Name = "Open"; opening.Trade = "2"; opening.Side = -1;
+        close.ReversalPeer = opening.Key; opening.ReversalPeer = close.Key;
+        var target = new MirrorNativeDirective { Instance = instance, Trade = "1", Kind = MirrorNativeKind.ProfitTarget,
+            Amount = 2, ChartPointValue = 2, Tick = .25, Mode = MirrorNativeMode.PerContract, Revision = 1 };
+        engine.CommitFrame(instance, new[] { close, opening }, now.AddMilliseconds(100), new[] { target });
+
+        var row = SourceSnapshot("Profit Target", false, 12, ETM_OrderState.eTM_OS_Submitted, now.AddMilliseconds(400));
+        Set(row, "Type", ETM_OrderType.eTM_OT_Exit); Set(row, "Category", ETM_OrderCategory.eTM_OC_Limit);
+        Set(row, "StopPrice", null); Set(row, "LimitPrice", (double?)26999);
+        var match = typeof(MirrorHostRegistration).GetMethod("MatchNative", BindingFlags.Static | BindingFlags.NonPublic);
+        Func<MirrorOrder> readTarget = () => (MirrorOrder)match.Invoke(null, new object[] { route, contract, .25, row, null, null, instance });
+        Check(readTarget() == null, "An early buy exit cannot belong to the old long just because its size matches");
+
+        var physical = opening.Copy(); physical.Quantity = 2;
+        MirrorOrder accepted;
+        string brokerKey = "Paper|Lead|11", fingerprint = "combined-11";
+        var fillAt = now.AddMilliseconds(500);
+        Check(engine.ObserveCombinedReversal(new MirrorObservation { Terms = physical, BrokerKey = brokerKey,
+            PhysicalFingerprint = fingerprint, AtUtc = fillAt, Filled = 2, AverageTicks = 108001, State = MirrorState.Filled }, out accepted),
+            "The host fixture has an authenticated combined reversal");
+        Check(readTarget() == null && !route.Trades[opening.TradeKey].External,
+            "A native target can wait for the split price without isolating the episode");
+        engine.External(isolated, opening.TradeKey, "Unexplained position on follower B");
+        var request = engine.CombinedEntryRequest(instance, opening.Key, fillAt);
+        Check(request != null && engine.ObserveCombinedEntryBasis(instance, request, -1, 108000, fillAt.AddMilliseconds(200)),
+            "A synthetic strategy broker sample supplies the independent opening price");
+        var matched = readTarget();
+        Check(matched != null && matched.Trade == opening.Trade && matched.Side == 1 && matched.Quantity == 1 &&
+            matched.LimitTicks == 107996 && matched.NativeKind == target.Kind, "The SDK terms match the post-reversal target only");
+        engine.CommitNativeAcceptance(matched, fillAt.AddMilliseconds(200));
+        Check(route.Tickets.Values.Count(ticket => ticket.Desired.NativeKind.HasValue) == 1,
+            "The host adapter retains the optional target without creating a stop");
+        Check(isolated.Tickets[opening.Key].UnpricedLeaderFilled == 1,
+            "The affected follower retains its unresolved ledger");
+        var host = typeof(MirrorHostRegistration);
+        var registration = (MirrorHostRegistration)FormatterServices.GetUninitializedObject(host);
+        Set(registration, "instance", instance); Set(registration, "<Tick>k__BackingField", .25);
+        Set(registration, "<Contract>k__BackingField", contract);
+        var engineField = host.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var prior = engineField.GetValue(null);
+        try
+        {
+            engineField.SetValue(null, engine);
+            var existing = (MirrorOrder)host.GetMethod("MatchNative", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(registration, new object[] { row, matched, matched, instance });
+            Check(existing != null && existing.Key == matched.Key,
+                "An isolated follower does not block independently matched native updates on the healthy route");
+        }
+        finally { engineField.SetValue(null, prior); }
     }
 
     private static void HostAuthoredInboxAndNative()

@@ -44,8 +44,8 @@ namespace AlphaQuest.Mirroring
                 stream.SetLength(0);
                 compressed.SetLength(0);
                 var writer = new Writer(new BinaryWriter(stream, Utf8, true));
-                // Version 21 retains the shared physical reversal and its fill value.
-                writer.Output.Write(21); writer.Output.Write(records.Length);
+                // Version 22 retains the reversal price and linked native instructions.
+                writer.Output.Write(22); writer.Output.Write(records.Length);
                 for (int index = 0; index < records.Length; ++index)
                 {
                     if (records[index] == null || sequences[index] <= 0 || index > 0 && sequences[index] <= sequences[index - 1])
@@ -78,7 +78,7 @@ namespace AlphaQuest.Mirroring
                 gzip.CopyTo(stream); stream.Position = 0;
                 var input = new BinaryReader(stream, Utf8, true);
                 int version = input.ReadInt32();
-                if (version < 1 || version > 21) throw new IOException("Unsupported mirror binary version.");
+                if (version < 1 || version > 22) throw new IOException("Unsupported mirror binary version.");
                 var reader = new Reader(input, version);
                 int count = reader.Count(256);
                 if (count < 1) throw new IOException("Empty mirror binary batch.");
@@ -167,6 +167,7 @@ namespace AlphaQuest.Mirroring
                 if (value.Desired.ReversalPeer != null)
                 {
                     Number(value.CombinedReversalValue); Output.Write(value.CombinedReversalFilled); Output.Write(value.UnpricedLeaderFilled);
+                    Date(value.StrategyBrokerBasisUtc);
                 }
                 Text(value.LeaderKey); Text(value.FollowerKey); Text(value.Pending);
                 Output.Write(value.LeaderFilled); Output.Write(value.FollowerFilled); Output.Write(value.LeaderFillValue); Output.Write(value.FollowerFillValue);
@@ -233,6 +234,7 @@ namespace AlphaQuest.Mirroring
                 Text(value.Instance); Text(value.Trade); Output.Write((int)value.Kind); Output.Write((int)value.Mode);
                 Output.Write(value.Amount); Output.Write(value.ChartPointValue); Output.Write(value.Tick); Output.Write(value.Revision);
                 Output.Write(value.Generation); Output.Write(value.Wanted);
+                Text(value.ReversalOpeningKey);
             }
             private void Command(MirrorCommand value)
             {
@@ -337,10 +339,15 @@ namespace AlphaQuest.Mirroring
                 MirrorOrder desired = Order(), accepted = Order(), leaderAccepted = Order();
                 double? combined = null;
                 int combinedFilled = 0, unpriced = 0;
+                DateTime? strategyBrokerBasis = null;
                 if (version >= 21 && desired.ReversalPeer != null)
-                { combined = Number(); combinedFilled = Input.ReadInt32(); unpriced = Input.ReadInt32(); }
+                {
+                    combined = Number(); combinedFilled = Input.ReadInt32(); unpriced = Input.ReadInt32();
+                    if (version >= 22) strategyBrokerBasis = Date();
+                }
                 var ticket = new MirrorTicket { Desired = desired, Accepted = accepted, LeaderAccepted = leaderAccepted,
                     CombinedReversalValue = combined, CombinedReversalFilled = combinedFilled, UnpricedLeaderFilled = unpriced,
+                    StrategyBrokerBasisUtc = strategyBrokerBasis,
                     LeaderKey = Text(), FollowerKey = Text(), Pending = Text(),
                     LeaderFilled = Input.ReadInt32(), FollowerFilled = Input.ReadInt32(), LeaderFillValue = Input.ReadDouble(), FollowerFillValue = Input.ReadDouble(),
                     LeaderSequence = Input.ReadInt64(), FollowerSequence = Input.ReadInt64(), LeaderState = EnumValue<MirrorState>(), FollowerState = EnumValue<MirrorState>(),
@@ -413,9 +420,11 @@ namespace AlphaQuest.Mirroring
             }
             private MirrorNativeDirective Native()
             {
-                return new MirrorNativeDirective { Instance = Text(), Trade = Text(), Kind = EnumValue<MirrorNativeKind>(), Mode = EnumValue<MirrorNativeMode>(),
+                var result = new MirrorNativeDirective { Instance = Text(), Trade = Text(), Kind = EnumValue<MirrorNativeKind>(), Mode = EnumValue<MirrorNativeMode>(),
                     Amount = Input.ReadDouble(), ChartPointValue = Input.ReadDouble(), Tick = Input.ReadDouble(), Revision = Input.ReadInt64(),
                     Generation = Input.ReadInt32(), Wanted = Input.ReadBoolean() };
+                if (version >= 22) result.ReversalOpeningKey = Text();
+                return result;
             }
             private MirrorCommand Command()
             {

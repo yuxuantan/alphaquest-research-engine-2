@@ -130,6 +130,7 @@ internal static partial class Program
         SeparateMarketReversalLegs();
         CombinedMarketReversalTerms();
         CombinedMarketReversalLifecycle();
+        CombinedReversalEntryBasis();
         PartiallyFilledCombinedReversal();
         ExpiredCombinedReversalOpening();
         InstalledChartPriceGrid();
@@ -1255,23 +1256,108 @@ internal static partial class Program
             "An unrelated market order cannot authorize the missing reversal leg");
     }
 
-    private static MirrorObservation BeginCombinedReversal(Fixture f, int side, out MirrorOrder close, out MirrorOrder open)
+    private static MirrorObservation BeginCombinedReversal(Fixture f, int side, out MirrorOrder close, out MirrorOrder open,
+        MirrorNativeDirective[] native = null)
     {
         var entry = Order("Original", side: side, quantity: 2); entry.Trade = "1";
+        if (f.Route.SourceContext != null) entry.Contract = f.Route.SourceContext.Contract.Key;
         f.Engine.CommitFrame("VWAP", new[] { entry }, Now);
-        f.Engine.ObserveLeader(Leader(entry, 2));
-        f.Acknowledge(f.Dispatch().Single(), "paper-original", 2, MirrorState.Filled);
-        close = Order("Q.Close", side: -side, quantity: 2); close.Trade = "1"; close.Exit = true;
-        open = Order("Q.Opposite", side: -side, quantity: 1); open.Trade = "2";
+        var sourceFill = Leader(entry, 2); sourceFill.PhysicalFingerprint = "original-leader";
+        f.Engine.ObserveLeader(sourceFill);
+        var opening = f.Dispatch().Single();
+        f.Engine.Sent(opening.Id, "paper-original");
+        f.Engine.ObserveFollower(opening.Route, opening.OrderKey, new MirrorObservation { BrokerKey = "paper-original",
+            PhysicalFingerprint = "original-follower", Terms = opening.Order.Copy(), Filled = 2, State = MirrorState.Filled,
+            Sequence = 1, AtUtc = Now.AddSeconds(1), AverageTicks = 108081 });
+        close = entry.Copy(); close.Name = "Q.Close"; close.Side = -side; close.Exit = true;
+        open = entry.Copy(); open.Name = "Q.Opposite"; open.Side = -side; open.Quantity = 1; open.Trade = "2";
         close.ReversalPeer = open.Key; open.ReversalPeer = close.Key;
         close.Tif = open.Tif = "PLATFORM"; close.SourceTifPending = open.SourceTifPending = true;
-        f.Engine.CommitFrame("VWAP", new[] { close, open }, Now.AddSeconds(1));
+        f.Engine.CommitFrame("VWAP", new[] { close, open }, Now.AddSeconds(1), native);
         f.Engine.CommitFrame("VWAP", new MirrorOrder[0], Now.AddSeconds(2));
         Check(f.Dispatch(Now.AddSeconds(2)).Length == 0 && f.Route.Tickets[close.Key].Closed && f.Route.Tickets[open.Key].Closed,
             "The next chart frame withdraws both market legs before the broker delivers acceptance");
         var actual = open.Copy(); actual.Quantity = 3; actual.Tif = "GTC"; actual.SourceTifPending = false;
         return new MirrorObservation { BrokerKey = "Paper|Leader|342", PhysicalFingerprint = "full-date-physical-342",
             AtUtc = Now.AddSeconds(3), Terms = actual, Filled = 3, State = MirrorState.Filled, AverageTicks = 108983.66666666667 };
+    }
+
+    private static void CombinedReversalEntryBasis()
+    {
+        var f = new Fixture();
+        var contract = MirrorContractIdentity.Future("MNQZ6", "MNQ", "CME", "USD", Now.AddDays(18), 25, .01, 2);
+        f.Engine.BindSource("VWAP", "Paper", "Leader", contract);
+        var target = new MirrorNativeDirective { Instance = "VWAP", Trade = "1", Kind = MirrorNativeKind.ProfitTarget,
+            Amount = 2, ChartPointValue = 2, Tick = .25, Mode = MirrorNativeMode.PerContract, Generation = 2, Revision = 3 };
+        MirrorOrder close, open, accepted;
+        var physical = BeginCombinedReversal(f, 1, out close, out open, new[] { target });
+        Check(MirrorEngine.NativeInstruction(f.Route, target.Kind).Trade == "1" &&
+            MirrorEngine.NativeInstruction(f.Route, target.Kind, "2") == null &&
+            f.Engine.CombinedEntryRequest("VWAP", open.Key, physical.AtUtc) == null,
+            "A reversal decision alone neither rolls over a native instruction nor authorizes an entry-price observation");
+        Check(f.Engine.ObserveCombinedReversal(physical, out accepted), "Authenticated combined physical fill");
+        var activeTarget = MirrorEngine.NativeInstruction(f.Route, target.Kind);
+        Check(activeTarget.Trade == "2" && activeTarget.Generation == 1 && activeTarget.Amount == target.Amount &&
+            MirrorEngine.NativeInstruction(f.Route, MirrorNativeKind.StopLoss) == null,
+            "The filled pair scopes only the explicitly authored target to the new episode");
+        var request = f.Engine.CombinedEntryRequest("VWAP", open.Key, physical.AtUtc.AddMilliseconds(10));
+        Check(request != null && request.SignedPosition == -1 && request.BrokerKey == physical.BrokerKey &&
+            request.Fingerprint == physical.PhysicalFingerprint, "The request carries the unique physical opening and exact signed position");
+        var substitute = new MirrorCombinedEntryRequest { OrderKey = request.OrderKey, BrokerKey = request.BrokerKey,
+            Fingerprint = "reused order ID", SignedPosition = request.SignedPosition, FilledUtc = request.FilledUtc, DeadlineUtc = request.DeadlineUtc };
+        int prior = f.Journal.Records.Count;
+        Check(!f.Engine.ObserveCombinedEntryBasis("VWAP", request, 1, 108982, physical.AtUtc) &&
+            !f.Engine.ObserveCombinedEntryBasis("VWAP", request, -1, 108982, physical.AtUtc.AddTicks(-1)) &&
+            !f.Engine.ObserveCombinedEntryBasis("VWAP", request, -1, 108982, request.DeadlineUtc.AddTicks(1)) &&
+            !f.Engine.ObserveCombinedEntryBasis("VWAP", substitute, -1, 108982, physical.AtUtc) &&
+            !f.Engine.ObserveCombinedEntryBasis("VWAP", request, -1, double.NaN, physical.AtUtc) &&
+            f.Journal.Records.Count == prior, "Wrong quantities, stale observations and substituted fingerprints cannot change either leg");
+        var observedAt = physical.AtUtc.AddMilliseconds(250);
+        Check(f.Engine.ObserveCombinedEntryBasis("VWAP", request, -1, 108982, observedAt) &&
+            f.Journal.Records.Count == prior + 1, "Both priced allocations are recorded atomically on the route");
+        var opening = f.Route.Tickets[open.Key]; var closing = f.Route.Tickets[close.Key];
+        Check(opening.LeaderFillValue == 108982 && Math.Abs(closing.LeaderFillValue - 217969) < .000001 &&
+            opening.UnpricedLeaderFilled == 0 && closing.UnpricedLeaderFilled == 0 &&
+            f.Route.Trades[open.TradeKey].ReferenceTicks == 108982 &&
+            Math.Abs(f.Route.Trades[close.TradeKey].ReferenceTicks.Value - 108984.5) < .000001,
+            "The post-reversal position supplies the new entry price and the two legs reconcile to the physical total");
+        Check(f.Engine.CombinedEntryRequest("VWAP", open.Key, observedAt) == null &&
+            !f.Engine.ObserveCombinedEntryBasis("VWAP", request, -1, 108982, observedAt), "A proved basis is immutable on replay");
+        var raw = Order("native", side: 1, quantity: 1); raw.Trade = "2"; raw.Exit = true; raw.Contract = contract.Key;
+        raw.Kind = MirrorKind.Limit; raw.LimitTicks = 108978;
+        var matched = MirrorNativeMatcher.Match(activeTarget, "VWAP", "Profit Target", raw, -1, opening.LeaderFillValue, null);
+        f.Engine.CommitNativeAcceptance(matched, observedAt);
+        Check(f.Route.Tickets[matched.Key].Desired.LimitTicks == 108978 && matched.Trade == "2",
+            "The native target matches the new entry basis and is retained on the opening episode");
+        var batch = MirrorBinary.Read(MirrorBinary.Write(new[] { 1L }, new[] { new MirrorRecord { Sequence = 1, Route = f.Route } }));
+        var roundTrip = batch.Records.Single().Route;
+        Check(roundTrip.Tickets[close.Key].StrategyBrokerBasisUtc == observedAt &&
+            roundTrip.Tickets[open.Key].StrategyBrokerBasisUtc == observedAt &&
+            roundTrip.Tickets[open.Key].LeaderValues[physical.BrokerKey] == 108982 &&
+            MirrorEngine.NativeInstruction(roundTrip, target.Kind).Trade == "2",
+            "Binary recovery preserves the proven price, observation time, and authored native scope");
+        var flatten = f.Dispatch(observedAt).Single();
+        Check(flatten.Order.Key == close.Key, "The follower only closes first");
+        f.Engine.Sent(flatten.Id, "paper-follower-close");
+        f.Engine.ObserveFollower(flatten.Route, flatten.OrderKey, new MirrorObservation { BrokerKey = "paper-follower-close",
+            PhysicalFingerprint = "follower-close-proof", Terms = flatten.Order.Copy(), Filled = 2, State = MirrorState.Filled,
+            Sequence = 2, AtUtc = observedAt, AverageTicks = 108984 });
+        string directory = Path.Combine(Path.GetTempPath(), "aq-reversal-native-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var history = new MirrorHistoryStore(directory, null);
+            Check(f.Engine.ArchiveSettled(history) == 0 && !f.Engine.RetirementPending,
+                "A flat prior episode remains available while it authenticates the linked native exit");
+            f.Engine.CommitFrame("VWAP", new MirrorOrder[0], Now.AddSeconds(4), new MirrorNativeDirective[0]);
+            Check(MirrorEngine.NativeInstruction(f.Route, target.Kind) == null && f.Route.Tickets[matched.Key].Desired.Withdrawn,
+                "A later authored withdrawal removes the carried target");
+            f.Engine.ArchiveSettled(history);
+            Check(f.Engine.RetirementPending, "The old settled episode can retire after the native instruction is withdrawn");
+            for (int step = 0; step < 32 && history.ProcessOne(); ++step) { }
+            Check(f.Engine.ArchiveSettled(history) == 1 && !f.Route.Trades.ContainsKey(close.TradeKey),
+                "The old episode is archived without accumulating inactive native scope");
+        }
+        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
 
     private static void CombinedMarketReversalLifecycle()

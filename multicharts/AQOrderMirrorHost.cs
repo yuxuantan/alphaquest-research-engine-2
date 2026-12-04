@@ -425,7 +425,13 @@ namespace PowerLanguage.Function
                     // The following repeated/inside Timer can pump normally.
                     if (reason == CalculationReason.Default)
                         mirrorRegistration.CheckPrimary(mirrorPrimaryProfile, mirrorPrimaryAccount);
-                    else if (!primaryTimer) mirrorRegistration.Pump();
+                    else if (!primaryTimer)
+                    {
+#if !AQ_ROUTING_TEST
+                        if (timer) mirrorRegistration.CaptureCombinedEntryBasis();
+#endif
+                        mirrorRegistration.Pump();
+                    }
                     mirrorCaptureReady = mirrorFault == null;
                 }
             }
@@ -477,6 +483,8 @@ namespace PowerLanguage.Function
         private static MirrorArchivedObservations archivedFollowers = new MirrorArchivedObservations(false);
         private static DateTime nextRetirement;
         private static long lastRetentionSequence = -1;
+        private volatile MirrorCombinedEntryRequest pendingCombinedBasis;
+        private DateTime nextCombinedBasisRead;
         private const string OcoWaitReason = "Awaiting a mapped follower OCO execution before accepting its reduced size";
         private sealed class AttributionOverflow : InvalidOperationException
         { public AttributionOverflow() : base("Follower attribution inbox reached capacity; a complete broker baseline is required.") { } }
@@ -861,6 +869,46 @@ namespace PowerLanguage.Function
             if (sourceActive && (profile != sourceProfile || account != sourceAccount))
                 throw new InvalidOperationException("Primary account changed during a mirror registration; reconcile before changing its identity.");
         }
+
+#if !AQ_ROUTING_TEST
+        internal void CaptureCombinedEntryBasis()
+        {
+            var request = pendingCombinedBasis;
+            if (request == null || !owner.Environment.IsRealTimeCalc) return;
+            var now = DateTime.UtcNow;
+            if (now > request.DeadlineUtc)
+            {
+                lock (Gate)
+                    if (pendingCombinedBasis == request) pendingCombinedBasis = null;
+                return;
+            }
+            if (now < nextCombinedBasisRead) return;
+            nextCombinedBasisRead = now.AddMilliseconds(MirrorEngine.NormalPumpIntervalMs);
+            double averageTicks;
+            try
+            {
+                // These properties belong to the chart strategy. A chart
+                // running multiple signals cannot prove a per-signal price.
+                var strategy = owner.StrategyInfo;
+                var signals = strategy == null ? null : strategy.Signals;
+                if (signals == null || signals.Length != 1 ||
+                    strategy.MarketPositionAtBrokerForTheStrategy != request.SignedPosition) return;
+                averageTicks = strategy.AvgEntryPriceAtBrokerForTheStrategy / Tick;
+                if (strategy.MarketPositionAtBrokerForTheStrategy != request.SignedPosition) return;
+            }
+            catch (InvalidOperationException)
+            {
+                // Trading context can be briefly unavailable during a reload.
+                // The existing native attribution deadline still applies.
+                return;
+            }
+            catch (System.Runtime.InteropServices.COMException) { return; }
+            lock (Gate)
+                if (sourceActive && !sourceCaptureFailed && pendingCombinedBasis == request &&
+                    engine.ObserveCombinedEntryBasis(instance, request, request.SignedPosition, averageTicks, DateTime.UtcNow))
+                    pendingCombinedBasis = null;
+        }
+#endif
 
         public void Pump()
         {
@@ -1426,7 +1474,20 @@ namespace PowerLanguage.Function
                 GroupKey = row.OCOGroupID ?? string.Empty, Terms = actual, State = state, Filled = row.FilledContracts,
                 AverageTicks = row.ExecPrice / tick, AtUtc = row.ObservedUtc };
             if (!engine.ObserveCombinedReversal(observation, out opening)) return false;
-            if (opening != null) BindObservedSource(row, opening, opening, state);
+            if (opening != null)
+            {
+                BindObservedSource(row, opening, opening, state);
+                MirrorHostRegistration registration;
+                if ((row.Event == "added" || row.Event == "changed") &&
+                    sourceIdentities.Owner(SourceIdentity(row), false) == opening.Instance &&
+                    Instances.TryGetValue(opening.Instance, out registration) && registration.HasActiveCapture)
+                {
+                    var request = engine.CombinedEntryRequest(opening.Instance, opening.Key, DateTime.UtcNow);
+                    if (request != null && (registration.pendingCombinedBasis == null ||
+                        registration.pendingCombinedBasis.FilledUtc < request.FilledUtc))
+                        registration.pendingCombinedBasis = request;
+                }
+            }
             return true;
         }
 
@@ -1556,18 +1617,36 @@ namespace PowerLanguage.Function
 
         private MirrorOrder MatchNative(MirrorSdkOrder snapshot, MirrorOrder actual, MirrorOrder previous, string attributed)
         {
-            var route = engine.Routes.First(value => value.Instance == instance && !value.Disabled);
+            MirrorRoute route = null;
+            var kind = NativeKind(snapshot.Name);
+            foreach (var candidate in engine.RoutesFor(instance))
+            {
+                if (candidate.Disabled) continue;
+                if (route == null) route = candidate;
+                var instruction = MirrorEngine.NativeInstruction(candidate, kind, previous == null ? null : previous.Trade);
+                MirrorTrade trade;
+                if (instruction == null || !candidate.Trades.TryGetValue(instance + "/" + instruction.Trade, out trade) ||
+                    trade.External || trade.Detached || trade.LeaderNet == 0) continue;
+                route = candidate;
+                break;
+            }
+            if (route == null) return null;
             return MatchNative(route, Contract, Tick, snapshot, actual, previous, attributed);
+        }
+
+        private static MirrorNativeKind NativeKind(string name)
+        {
+            return name == "Stop Loss" ? MirrorNativeKind.StopLoss :
+                name == "Profit Target" ? MirrorNativeKind.ProfitTarget : MirrorNativeKind.SessionExit;
         }
 
         private static MirrorOrder MatchNative(MirrorRoute route, string contract, double tick, MirrorSdkOrder snapshot,
             MirrorOrder actual, MirrorOrder previous, string attributed)
         {
             string instance = route.Instance;
-            MirrorNativeKind kind = snapshot.Name == "Stop Loss" ? MirrorNativeKind.StopLoss :
-                snapshot.Name == "Profit Target" ? MirrorNativeKind.ProfitTarget : MirrorNativeKind.SessionExit;
-            MirrorNativeDirective instruction;
-            if (!NativeName(snapshot.Name) || !route.NativeInstructions.TryGetValue(kind.ToString(), out instruction) || !instruction.Wanted)
+            var kind = NativeKind(snapshot.Name);
+            var instruction = MirrorEngine.NativeInstruction(route, kind, previous == null ? null : previous.Trade);
+            if (!NativeName(snapshot.Name) || instruction == null)
                 throw new InvalidOperationException("Attributed native exit has no matching current authored instruction; retain existing follower intent.");
             MirrorTrade trade;
             if (!route.Trades.TryGetValue(instance + "/" + instruction.Trade, out trade) || trade.LeaderNet == 0) return null;
@@ -1575,6 +1654,7 @@ namespace PowerLanguage.Function
                 ticket.Desired.Trade == instruction.Trade && ticket.LeaderFilled > 0).ToArray();
             int filled = entries.Sum(ticket => ticket.LeaderFilled);
             if (filled == 0) return null;
+            if (kind != MirrorNativeKind.SessionExit && entries.Any(ticket => ticket.UnpricedLeaderFilled != 0)) return null;
             if (actual == null)
                 actual = MirrorSdkTerms.Read(snapshot, new MirrorOrder { Instance = instance, Trade = instruction.Trade,
                     Name = "native", Contract = contract, Revision = 1, Exit = true,
@@ -1583,6 +1663,8 @@ namespace PowerLanguage.Function
             // quantity reduction. Do not classify that size mismatch as an
             // external edit before the bounded attribution inbox sees its fill.
             if (actual.Quantity != Math.Abs((long)trade.LeaderNet)) return null;
+            if (previous == null && instruction.ReversalOpeningKey != null && actual.Side == Math.Sign(trade.LeaderNet))
+                return null;
             bool newPhysical = previous == null;
             if (previous == null)
             {
@@ -1595,11 +1677,10 @@ namespace PowerLanguage.Function
             // supply no TIF or expiry amendment to an existing native slot.
             if (previous != null && (previous.Tif != actual.Tif || previous.Expiry != actual.Expiry))
                 throw new InvalidOperationException("Native order duration changed without an authored instruction.");
-            var entryAverage = entries.Any(ticket => ticket.UnpricedLeaderFilled != 0) ? double.NaN :
-                entries.Sum(ticket => ticket.LeaderFillValue) / filled;
+            var entryAverage = entries.Sum(ticket => ticket.LeaderFillValue) / filled;
             var matched = MirrorNativeMatcher.Match(instruction, attributed, snapshot.Name, actual, trade.LeaderNet, entryAverage, previous);
             if (previous != null && (newPhysical && matched.SameTerms(previous) || previous.Group != matched.Group &&
-                !MirrorNativeTopology.AuthorizesGroupChange(previous, matched, route.NativeInstructions.Values)))
+                !MirrorNativeTopology.AuthorizesGroupChange(previous, matched, MirrorEngine.NativeInstructionsForTrade(route, matched.Trade))))
                 throw new InvalidOperationException("Native physical/OCO replacement has no new authored terms or topology; explicit attribution required.");
             return matched;
         }
@@ -1840,8 +1921,9 @@ namespace PowerLanguage.Function
             var parent = engine.MappedSource(instance, entry.PhysicalKey, entry.Fingerprint);
             if (parent == null || parent.TradeKey != entry.Trade) return null;
             var routes = engine.RoutesFor(instance);
-            var route = routes.FirstOrDefault(value => !value.Disabled && value.SourceContext != null &&
-                value.Trades.ContainsKey(entry.Trade) && value.Tickets.ContainsKey(parent.Key));
+            var route = routes.Where(value => !value.Disabled && value.SourceContext != null &&
+                value.Trades.ContainsKey(entry.Trade) && value.Tickets.ContainsKey(parent.Key))
+                .OrderBy(value => value.Trades[entry.Trade].External || value.Trades[entry.Trade].Detached).FirstOrDefault();
             if (route == null) return null;
             var context = route.SourceContext;
             var contract = context.Contract;
