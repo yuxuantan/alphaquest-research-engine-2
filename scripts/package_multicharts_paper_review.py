@@ -431,6 +431,11 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             add(base + "/manifest.json", directory / "manifest.json")
             add(base + "/AQMirrorQualification.wsp", directory / "AQMirrorQualification.wsp", declaration["workspace_sha256"])
             shared_observations(directory, stages, base)
+            if "native_after_reversal" in proof:
+                attribution = reversed_stage + ".attribution.journal"
+                add(base + "/" + attribution, directory / attribution, proof["native_after_reversal"]["owner"]["journal_sha256"])
+                attribution = reversed_stage + ".attribution.manifest.json"
+                add(base + "/" + attribution, directory / attribution)
             entries[base + "/verified.json"] = encoded(proof)
             commands.append(f"python3 scripts/verify_multicharts_mirror_scenario.py {base} --market-reversal {entered} {reversed_stage} {closed}")
         for directory, start, end in shared_batches:

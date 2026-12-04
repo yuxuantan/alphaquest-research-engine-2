@@ -1245,7 +1245,68 @@ def verify_target_before_stop(directory, signal, first, last):
             "legs": legs, "owner": owner, "journal_sha256": digest}
 
 
-def verify_market_reversal(directory, entered, reversed_stage=None, flattened=None):
+REVERSAL_NATIVE_EXITS = {
+    "StopLoss": ("eTM_OC_Stop", "Stop", -1),
+    "ProfitTarget": ("eTM_OC_Limit", "Limit", 1),
+}
+
+
+def verify_reversal_native_basis(directory, stage, capture, source, current, opening, distances):
+    """Tie the retained opening basis to the physical reversal and resting native exits."""
+    primary = source["primary"]
+    leader_id, episode, side, quantity = current[opening][primary]
+    physical_orders = physical(capture, "SdkSource")[1]
+    combined = physical_orders[leader_id]
+    state, digest = router_state(capture)
+    baseline = read(directory / "armed-flat.json")
+    routes = reviewed_routes(directory, stage, baseline, capture, state, digest)
+    routes = {r["Destination"]: r for r in routes if r["Instance"] == source["instance"] and not r["Disabled"]}
+    trade_key = source["instance"] + "/" + episode
+    bases = {}
+    primary_exits = {}
+    for follower in source["followers"]:
+        route = routes[combined["Profile"] + "|" + follower]
+        trade, = [item["Value"] for item in route["Trades"] if item["Key"] == trade_key]
+        tick = Decimal(str(route["SourceContext"]["Contract"]["Tick"]))
+        allocations = [item["Value"] for item in route["Tickets"] if item["Value"]["LeaderKey"] == leader_id]
+        by_role = {item["Desired"]["Exit"]: item for item in allocations}
+        require(len(allocations) == 2 and set(by_role) == {False, True}, "Two retained price allocations are required")
+        entry, close = by_role[False], by_role[True]
+        observed = re.fullmatch(r"/Date\((\d+)\)/", entry.get("StrategyBrokerBasisUtc") or "")
+        fill = re.fullmatch(r"/Date\((\d+)\)/", entry.get("LeaderEventUtc") or "")
+        require(observed and fill and 0 <= int(observed[1]) - int(fill[1]) <= trade["Policy"]["CommandTimeoutMs"] and
+                entry["StrategyBrokerBasisUtc"] == close.get("StrategyBrokerBasisUtc") and
+                not entry.get("UnpricedLeaderFilled") and not close.get("UnpricedLeaderFilled"),
+                "Missing or stale strategy broker price basis for the combined fill")
+        require(entry["Desired"]["Trade"] == episode and entry["LeaderFilled"] == quantity and
+                entry["LeaderFilled"] + close["LeaderFilled"] == combined["Filled"] and tick.is_finite() and tick > 0,
+                "The priced reversal allocations disagree with the declared trade")
+        values = [{value["Key"]: Decimal(str(value["Value"])) for value in leg["LeaderValues"]} for leg in (entry, close)]
+        require(all(set(value) == {leader_id} and value[leader_id].is_finite() and value[leader_id] > 0 for value in values),
+                "Missing or invalid price allocation for the combined physical order")
+        opening_value, closing_value = (value[leader_id] for value in values)
+        total = Decimal(str(combined["Average"])) * combined["Filled"] / tick
+        require(total.is_finite() and abs(total - opening_value - closing_value) <= Decimal("0.000001"),
+                "The two leg prices do not add up to the physical fill value")
+        opening_ticks = opening_value / quantity
+        for kind, distance in distances.items():
+            _, field, offset = REVERSAL_NATIVE_EXITS[kind]
+            key = current["native:" + kind][primary][0]
+            row = physical_orders[key]
+            require(Decimal(str(row[field])) == (opening_ticks + side * distance * offset) * tick,
+                    "The physical native exit price differs from the proved opening basis")
+            primary_exits[kind] = key
+        bases[follower] = (opening_ticks, int(observed[1]))
+    require(len(set(bases.values())) == 1, "Follower ledgers disagree about the leader opening price")
+    opening_ticks, observed_ms = next(iter(bases.values()))
+    owner = native_ownership(directory, stage, {
+        "profile": combined["Profile"], "primary": primary, "study": source["study"],
+    }, {key: physical_orders[key] for key in (leader_id, *primary_exits.values())})
+    return {"opening_average_ticks": str(opening_ticks), "basis_observed_utc_ms": observed_ms,
+            "leader_native_orders": primary_exits, "owner": owner}
+
+
+def verify_market_reversal(directory, entered, reversed_stage=None, flattened=None, *, before_native=False):
     """Verify each observed leg of a reversal in order, through the last supplied stage."""
     require(entered and (not flattened or reversed_stage), "Reversal stages must start with the entry and proceed in order")
     declaration = read(directory / "manifest.json")
@@ -1253,10 +1314,18 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
     name, side = spec["source"], spec["initial_side"]
     initial, opposite = spec["initial_quantity"], spec["opposite_quantity"]
     initial_type = spec.get("initial_order_type", "Market")
+    distances = spec.get("native_exit_ticks", {})
     require(side in (-1, 1) and initial in (1, 2) and opposite in (1, 2), "Unexpected paper reversal size or side")
     require(initial_type in ("Market", "Limit"), "Expected a market or limit opening order")
     source = declaration["sources"][name]
     instance = source["instance"]
+    require(isinstance(distances, dict) and all(kind in REVERSAL_NATIVE_EXITS and type(ticks) is int and ticks > 0
+                                               for kind, ticks in distances.items()) and
+            (not distances or spec.get("allow_combined_primary") is True and source.get("study")),
+            "A native exit declaration needs positive whole-tick offsets and a combined paper reversal source")
+    if before_native:
+        require(distances and reversed_stage and not flattened, "A pre-native check needs an unclosed declared reversal")
+        distances = {}
     require(source["primary"] == "AQ QUAL LEADER" and set(source["followers"]) == {"AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"},
             "The reversal requires the declared dedicated primary and both followers")
     entry, other_entry = ("Q.Long", "Q.Short") if side == 1 else ("Q.Short", "Q.Long")
@@ -1265,12 +1334,15 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
     close, other_close = ("Q.CloseLong", "Q.CloseShort") if side == 1 else ("Q.CloseShort", "Q.CloseLong")
     steps = [(entered, side * initial, [(entry, side, initial)])]
     if reversed_stage:
-        steps.append((reversed_stage, -side * opposite, [(close, -side, initial), (other_entry, -side, opposite)]))
+        native_legs = [("native:" + kind, side, opposite) for kind in distances]
+        steps.append((reversed_stage, -side * opposite, [(close, -side, initial), (other_entry, -side, opposite), *native_legs]))
     if flattened:
         steps.append((flattened, 0, [(other_close, side, opposite)]))
     labels = {"AQ QUAL LEADER": "SdkSource", "AQ QUAL FOLLOWER A": "SdkA", "AQ QUAL FOLLOWER B": "SdkB"}
     episodes, seen, rows = {}, {}, []
     shared_reversal = None
+    native_basis = None
+    native_terms = {}
     for stage, net, additions in steps:
         options = {"combined_reversal": True} if spec.get("allow_combined_primary") else {}
         proof = verify_shared_order_coverage(directory, "armed-flat", stage, **options)
@@ -1288,11 +1360,17 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
                 leg = leg.split("#")[0]
                 destinations = current.setdefault(leg, {})
                 category = "eTM_OC_" + (initial_type if leg == entry else "Market")
+                native_kind = leg.removeprefix("native:") if leg.startswith("native:") else None
                 for account, ids in ((source["primary"], leader_ids), (follower, follower_ids)):
                     row = orders[account][ids[0]]
-                    require(row["Category"] == category and row["State"] == "eTM_OS_Filled" and
-                            row["Filled"] == row["Quantity"] and row["Action"] in ("eTM_OA_Buy", "eTM_OA_Sell"),
-                            "Expected a fully executed " + category.removeprefix("eTM_OC_").lower() + " leg")
+                    require(row["Action"] in ("eTM_OA_Buy", "eTM_OA_Sell"), "Unexpected reversal order side")
+                    if native_kind:
+                        require(native_kind in distances and row["Category"] == REVERSAL_NATIVE_EXITS[native_kind][0] and
+                                row["State"] == ("eTM_OS_Cancelled" if stage == flattened else "eTM_OS_Submitted") and
+                                row["Filled"] == 0 and row["Quantity"] == opposite, "Unexpected native reversal exit status or terms")
+                    else:
+                        require(row["Category"] == category and row["State"] == "eTM_OS_Filled" and row["Filled"] == row["Quantity"],
+                                "Expected a fully executed " + category.removeprefix("eTM_OC_").lower() + " leg")
                     action = 1 if row["Action"] == "eTM_OA_Buy" else -1
                     combined = route.get("combined_leader_legs", {}).get(key) if account == source["primary"] else None
                     if combined is not None:
@@ -1300,7 +1378,10 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
                                 "A combined physical order can cover only the declared reversal legs")
                         require(shared_reversal in (None, ids[0]), "The reversal has more than one combined primary order")
                         shared_reversal = ids[0]
-                    value = (ids[0], episode, action, combined["filled"] if combined else row["Filled"])
+                    allocated = row["Quantity"] if native_kind else row["Filled"]
+                    if combined:
+                        allocated = combined["filled"]
+                    value = (ids[0], episode, action, allocated)
                     require(destinations.setdefault(account, value) == value, "A reversal leg was remapped or duplicated")
         require(set(current) == set(seen) | {leg for leg, _, _ in additions} and
                 all(current[leg] == old for leg, old in seen.items()), "Unexpected, missing or modified reversal leg")
@@ -1316,6 +1397,36 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
                     "The close and opposite entry must belong to consecutive, separate strategy trades")
         if other_close in episodes:
             require(episodes[other_close] == episodes[other_entry], "Final exit closed the wrong strategy trade")
+        if before_native and stage == reversed_stage:
+            require(shared_reversal is not None, "The pre-native checkpoint requires the combined physical reversal")
+            native_basis = verify_reversal_native_basis(directory, stage, capture, source, current, other_entry, {})
+        if distances and stage in (reversed_stage, flattened):
+            baseline = read(directory / "armed-flat.json")
+            for account, label in labels.items():
+                account_rows = physical_rows(capture, label)
+                initial_rows = physical_rows(baseline, label)
+                exits = [current["native:" + kind][account][0] for kind in distances]
+                for key in exits:
+                    terms = accepted_order_history(initial_rows, account_rows, key)
+                    require(len(terms) == 1 and native_terms.setdefault((account, key), terms) == terms,
+                            "Unexpected amendment to the resting reversal exit")
+                if stage == flattened:
+                    continue
+                opening_id = current[other_entry][account][0]
+                filled_at = next((i for i, row in enumerate(account_rows)
+                                  if row.get("BrokerKey") == opening_id and row["State"] == "eTM_OS_Filled"), None)
+                for key in exits:
+                    working_at = next((i for i, row in enumerate(account_rows)
+                                       if row.get("BrokerKey") == key and row["State"] == "eTM_OS_Submitted"), None)
+                    require(filled_at is not None and working_at is not None and filled_at < working_at,
+                            "A native exit was working before the new position filled")
+                if len(exits) == 2:
+                    first, second = (orders[account][key]["Oco"] for key in exits)
+                    require(first and first == second, "The native reversal bracket must share one OCO group per account")
+            if stage == reversed_stage:
+                require(shared_reversal and all(episodes["native:" + kind] == episodes[other_entry] for kind in distances),
+                        "Native exits must belong to the new combined reversal episode")
+                native_basis = verify_reversal_native_basis(directory, stage, capture, source, current, other_entry, distances)
         seen = current
         rows.append({"stage": stage, "net": net, "physical_orders": proof["physical_orders"], "journal_sha256": proof["journal_sha256"]})
     result = {"source": instance, "stages": rows, "legs": seen}
@@ -1323,6 +1434,11 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
         result["initial_order_type"] = initial_type
     if shared_reversal is not None:
         result["combined_primary_order"] = shared_reversal
+    if before_native:
+        result["native_exits_pending"] = True
+        result["pre_native_basis"] = native_basis
+    elif native_basis is not None:
+        result["native_after_reversal"] = native_basis
     return result
 
 

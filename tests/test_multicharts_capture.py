@@ -1121,6 +1121,117 @@ def test_combined_reversal_proof_requires_both_allocations(monkeypatch):
         combined_leader_leg(closing, tickets[closing], tickets, physical)
 
 
+@pytest.mark.parametrize("with_stop", (False, True))
+def test_reversal_native_review_checks_working_orders_against_independent_opening_basis(tmp_path, monkeypatch, with_stop):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_mirror_scenario as scenario
+
+    leader, first, second = "AQ QUAL LEADER", "AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"
+    labels = {leader: "SdkSource", first: "SdkA", second: "SdkB"}
+    profile = "AQ Mirror Qualification"
+    source = {"instance": "source", "primary": leader, "followers": [first, second], "study": "PaperReversalStudy"}
+    offsets = {"ProfitTarget": 4, **({"StopLoss": 7} if with_stop else {})}
+    spec = {"source": "reversal", "initial_side": 1, "initial_quantity": 2, "opposite_quantity": 1,
+            "allow_combined_primary": True, "native_exit_ticks": offsets}
+    (tmp_path / "manifest.json").write_text(json.dumps({"sources": {"reversal": source}, "reversal": spec}))
+    (tmp_path / "armed-flat.json").write_text(json.dumps({label: [] for label in labels.values()}))
+    authored = [("1", "Q.Long", 1, 2), ("1", "Q.CloseLong", -1, 2), ("2", "Q.Short", -1, 1),
+                *(("2", "native:" + kind, 1, 1) for kind in offsets), ("2", "Q.CloseShort", 1, 1)]
+    source_order = "SdkSource|combined"
+
+    def key_for(label, leg):
+        return source_order if label == "SdkSource" and leg in ("Q.CloseLong", "Q.Short") else label + "|" + leg
+
+    def synthesize(net, limit, flat=False):
+        rows = {label: [] for label in labels.values()}
+        by_follower = {name: {"physical_order_ids": {}, "combined_leader_legs": {}} for name in (first, second)}
+        for episode, leg, side, quantity in authored[:limit]:
+            path = f"source/{episode}/{leg}"
+            lead_id = key_for("SdkSource", leg)
+            for follower, proof in by_follower.items():
+                proof["physical_order_ids"][path] = [[lead_id], [key_for(labels[follower], leg)]]
+                if lead_id == source_order:
+                    proof["combined_leader_legs"][path] = {"primary_order": source_order, "filled": quantity}
+            for label, orders in rows.items():
+                if label == "SdkSource" and leg == "Q.Short":
+                    continue
+                physical_id = key_for(label, leg)
+                native = leg.startswith("native:")
+                category = {"native:StopLoss": "Stop", "native:ProfitTarget": "Limit"}.get(leg, "Market")
+                size = 3 if physical_id == source_order else quantity
+                row = {"BrokerKey": physical_id, "Profile": profile, "BrokerSymbol": "MNQZ6", "Contract": "contract",
+                       "Action": "eTM_OA_Buy" if side == 1 else "eTM_OA_Sell",
+                       "Category": "eTM_OC_" + category, "Quantity": size, "Filled": 0 if native else size,
+                       "State": "eTM_OS_Submitted" if native else "eTM_OS_Filled", "Event": "change", "Net": net,
+                       "Average": 25.5 if physical_id == source_order else None,
+                       "Stop": 26.75 if category == "Stop" else None, "Limit": 24 if category == "Limit" else None,
+                       "Tif": "eTM_TIF_GTC", "Expiry": None, "Oco": "oco-" + label if native and with_stop else ""}
+                orders.append(row)
+        if flat:
+            for orders in rows.values():
+                orders.extend({**row, "State": "eTM_OS_Cancelled"} for row in tuple(orders) if row["State"] == "eTM_OS_Submitted")
+        proof = {"physical_orders": sum(len({row["BrokerKey"] for row in orders}) for orders in rows.values()),
+                 "journal_sha256": "fixture", "account_net": dict.fromkeys(labels, net),
+                 "strategies": {"reversal": {"followers": by_follower}}}
+        return rows, proof
+
+    closes = len(authored)
+    stages = {"entered": synthesize(2, 1), "before-native": synthesize(-1, 3),
+              "reversed": synthesize(-1, closes - 1), "flat": synthesize(0, closes, flat=True)}
+    for stage, (rows, _) in stages.items():
+        (tmp_path / f"{stage}.json").write_text(json.dumps(rows))
+    routes = []
+    for follower in (first, second):
+        actions = [{"Value": {"LeaderKey": source_order, "Desired": {"Trade": episode, "Exit": is_exit},
+                              "LeaderFilled": quantity, "LeaderEventUtc": "/Date(1200)/", "StrategyBrokerBasisUtc": "/Date(1250)/",
+                              "LeaderValues": [{"Key": source_order, "Value": value}]}}
+                   for episode, is_exit, quantity, value in (("1", True, 2, 206), ("2", False, 1, 100))]
+        routes.append({"Instance": "source", "Destination": profile + "|" + follower, "Disabled": False,
+                       "SourceContext": {"Contract": {"Tick": 0.25}}, "Tickets": actions,
+                       "Trades": [{"Key": "source/2", "Value": {"Policy": {"CommandTimeoutMs": 300}}}]})
+
+    monkeypatch.setattr(scenario, "verify_shared_order_coverage", lambda _, start, stage, **options: stages[stage][1])
+    monkeypatch.setattr(scenario, "physical_rows", lambda capture, label: capture[label])
+    monkeypatch.setattr(scenario, "router_state", lambda _: ({"Routes": routes}, "fixture"))
+
+    def owner(directory, stage, case, rows):
+        assert case == {"profile": profile, "primary": leader, "study": source["study"]}
+        expected = {source_order, *("SdkSource|native:" + kind for kind in offsets)} if stage == "reversed" else {source_order}
+        assert stage in ("before-native", "reversed") and set(rows) == expected
+        return {"chart": 1, "strategy": "paper"}
+
+    monkeypatch.setattr(scenario, "native_ownership", owner)
+    prefix = scenario.verify_market_reversal(tmp_path, "entered", "before-native", before_native=True)
+    assert prefix["native_exits_pending"] and prefix["stages"][-1]["physical_orders"] == 8
+    assert prefix["pre_native_basis"]["opening_average_ticks"] == "100"
+    with pytest.raises(ValueError, match="missing or modified reversal leg"):
+        scenario.verify_market_reversal(tmp_path, "entered", "before-native")
+    report = scenario.verify_market_reversal(tmp_path, "entered", "reversed", "flat")
+    assert report["combined_primary_order"] == source_order
+    assert report["native_after_reversal"]["opening_average_ticks"] == "100"
+    assert set(report["native_after_reversal"]["leader_native_orders"]) == set(offsets)
+    assert report["stages"][-1]["net"] == 0
+
+    opening_ticket = routes[0]["Tickets"][1]["Value"]
+    opening_ticket["LeaderValues"][0]["Value"] = 102
+    with pytest.raises(ValueError, match="add up to the physical fill value"):
+        scenario.verify_market_reversal(tmp_path, "entered", "reversed")
+    opening_ticket["LeaderValues"][0]["Value"] = 100
+    opening_ticket["StrategyBrokerBasisUtc"] = "/Date(2000)/"
+    with pytest.raises(ValueError, match="stale strategy broker price basis"):
+        scenario.verify_market_reversal(tmp_path, "entered", "reversed")
+    opening_ticket["StrategyBrokerBasisUtc"] = "/Date(1250)/"
+
+    path = tmp_path / "reversed.json"
+    reversed_rows = json.loads(path.read_text())
+    target = next(row for row in reversed_rows["SdkA"] if row["Category"] == "eTM_OC_Limit")
+    reversed_rows["SdkA"].remove(target)
+    reversed_rows["SdkA"].insert(0, target)
+    path.write_text(json.dumps(reversed_rows))
+    with pytest.raises(ValueError, match="working before the new position filled"):
+        scenario.verify_market_reversal(tmp_path, "entered", "reversed")
+
+
 def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     from verify_multicharts_mirror_scenario import verify_withheld_native_target
