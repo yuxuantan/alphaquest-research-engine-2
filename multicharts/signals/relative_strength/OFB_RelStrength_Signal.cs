@@ -16,6 +16,7 @@ namespace PowerLanguage.Strategy
     public class OFB_RelStrength_Signal : SignalObject
     {
         [Input] public string MultiAccountFollowers { get; set; }
+        [Input] public bool MultiAccountMirrorPreview { get; set; }
         private AQMultiAccountRouting multiAccount;
         [Input] public int DecideHHMM { get; set; }
         [Input] public double ZMin { get; set; }
@@ -30,6 +31,7 @@ namespace PowerLanguage.Strategy
         [Input] public int FlatHHMM { get; set; }
         [Input] public bool SkipHolidays { get; set; }
         [Input] public bool showValidation { get; set; }
+        [Input] public string MultiAccountInstanceId { get; set; }
 
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
         private IOrderPriced longStop, shortStop, longTarget, shortTarget;
@@ -74,6 +76,7 @@ namespace PowerLanguage.Strategy
         public OFB_RelStrength_Signal(object ctx) : base(ctx)
         {
             MultiAccountFollowers = string.Empty;
+            MultiAccountInstanceId = string.Empty;
             DecideHHMM = 900;
             ZMin = 1.25;
             BetaDays = 20;
@@ -92,20 +95,16 @@ namespace PowerLanguage.Strategy
         protected override void Create()
         {
             multiAccount = new AQMultiAccountRouting(this);
-            longEntry = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "RS.L", EOrderAction.Buy));
-            shortEntry = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "RS.S", EOrderAction.SellShort));
-            longStop = OrderCreator.Stop(Exit("RS.LS", EOrderAction.Sell));
-            shortStop = OrderCreator.Stop(Exit("RS.SS", EOrderAction.BuyToCover));
-            longTarget = OrderCreator.Limit(Exit("RS.LT", EOrderAction.Sell));
-            shortTarget = OrderCreator.Limit(Exit("RS.ST", EOrderAction.BuyToCover));
-            longFlat = OrderCreator.MarketThisBar(Exit("RS.LF", EOrderAction.Sell));
-            shortFlat = OrderCreator.MarketThisBar(Exit("RS.SF", EOrderAction.BuyToCover));
+            longEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "RS.L", EOrderAction.Buy);
+            shortEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "RS.S", EOrderAction.SellShort);
+            longStop = multiAccount.MirrorStop(Contracts.UserSpecified, "RS.LS", EOrderAction.Sell, OrderExit.Total);
+            shortStop = multiAccount.MirrorStop(Contracts.UserSpecified, "RS.SS", EOrderAction.BuyToCover, OrderExit.Total);
+            longTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "RS.LT", EOrderAction.Sell, OrderExit.Total);
+            shortTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "RS.ST", EOrderAction.BuyToCover, OrderExit.Total);
+            longFlat = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "RS.LF", EOrderAction.Sell, OrderExit.Total);
+            shortFlat = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "RS.SF", EOrderAction.BuyToCover, OrderExit.Total);
         }
 
-        private static SOrderParameters Exit(string name, EOrderAction action)
-        {
-            return new SOrderParameters(Contracts.UserSpecified, name, action, OrderExit.Total);
-        }
 
         protected override void StartCalc()
         {
@@ -197,119 +196,123 @@ namespace PowerLanguage.Strategy
 
         protected override void CalcBar()
         {
-            if (multiAccount.Service(this, MultiAccountFollowers)) return;
+            if (multiAccount.ServiceMirror(this, MultiAccountFollowers)) return;
 
             if (Bars.Status != EBarState.Close || Bars.CurrentBar <= lastBar) return;
-            var esBars = BarsOfData(2);
-            DateTime stamp = Bars.Time[0], previousStamp = Bars.Time[1];
-            bool first = lastBar == 0;
-            if (first && (esBars == null || Bars.Info.Resolution.Type != EResolution.Minute ||
-                esBars.Info.Resolution.Type != EResolution.Minute || Bars.Info.Resolution.Size != 1 ||
-                esBars.Info.Resolution.Size != 1))
-                throw new InvalidOperationException("Relative Strength requires synchronized one-minute NQ/MNQ Data1 and ES Data2.");
+            using (var mirrorDecision = multiAccount.BeginMirrorDecision())
+            {
+                var esBars = BarsOfData(2);
+                DateTime stamp = Bars.Time[0], previousStamp = Bars.Time[1];
+                bool first = lastBar == 0;
+                if (first && (esBars == null || Bars.Info.Resolution.Type != EResolution.Minute ||
+                    esBars.Info.Resolution.Type != EResolution.Minute || Bars.Info.Resolution.Size != 1 ||
+                    esBars.Info.Resolution.Size != 1))
+                    throw new InvalidOperationException("Relative Strength requires synchronized one-minute NQ/MNQ Data1 and ES Data2.");
 
-            // Read the secondary close exposed by the chart as of this Data1 bar.
-            // C2[1] is the preceding Data1 calculation's C2, even when Data2 repeats.
-            DateTime exposedEsStamp = esBars.Time[0];
-            DateTime? usedEsStamp = null;
-            double es = 0, lastEs = previousEs;
-            if (exposedEsStamp <= stamp)
-            {
-                usedEsStamp = exposedEsStamp;
-                es = esBars.Close[0];
-            }
-            else if (esBars.Time[1] <= stamp)
-            {
-                usedEsStamp = esBars.Time[1];
-                es = esBars.Close[1];
-            }
-            bool newDate = stamp.Date != previousStamp.Date;
-            if (first || newDate)
-            {
-                entriesToday = 0;
-                int dateCode = (stamp.Year - 1900) * 10000 + stamp.Month * 100 + stamp.Day;
-                dayOK = !SkipHolidays || !Holidays.Contains(dateCode);
-            }
-            lastBar = Bars.CurrentBar;
-            previousEs = es;
-
-            int hhmm = Clock(stamp);
-            bool rth = InRth(hhmm);
-            double nq = Bars.Close[0], lastNq = Bars.Close[1], high = Bars.High[0], low = Bars.Low[0];
-            int side = Math.Sign(StrategyInfo.MarketPosition);
-            int qty = (int)Math.Abs(StrategyInfo.MarketPosition);
-            bool changed = side != previousSide;
-            double entryPrice = StrategyInfo.AvgEntryPrice;
-            if (side != 0 && changed)
-            {
-                ++entriesToday;
-                stopPrice = entryPrice - side * StopFrac * averageRange;
-                targetPrice = entryPrice + side * TgtFrac * averageRange;
-            }
-
-            if (rth && (newDate || !InRth(Clock(previousStamp)))) StartRth(high, low, lastNq, lastEs);
-            else if (rth)
-            {
-                rthHigh = Math.Max(rthHigh, high);
-                rthLow = Math.Min(rthLow, low);
-            }
-            if (rth && anchorNq > 0) ++barsSinceAnchor;
-            if (rth && dayOK && lastNq > 0 && lastEs > 0 && es > 0) UpdateMoments(nq, es, lastNq, lastEs);
-
-            int signal = 0;
-            double residual = double.NaN, z = double.NaN;
-            bool decision = rth && !decided && hhmm >= DecideHHMM;
-            if (decision)
-            {
-                decided = true;
-                if (dayOK && barsSinceAnchor >= 1 && samples >= 5 * barsDay &&
-                    residualVariance > 0 && anchorNq > 0 && anchorEs > 0 && es > 0)
+                // Read the secondary close exposed by the chart as of this Data1 bar.
+                // C2[1] is the preceding Data1 calculation's C2, even when Data2 repeats.
+                DateTime exposedEsStamp = esBars.Time[0];
+                DateTime? usedEsStamp = null;
+                double es = 0, lastEs = previousEs;
+                if (exposedEsStamp <= stamp)
                 {
-                    residual = 10000 * Math.Log(nq / anchorNq) - beta * 10000 * Math.Log(es / anchorEs);
-                    z = residual / Math.Sqrt(residualVariance * barsSinceAnchor);
-                    if (z >= ZMin) signal = 1;
-                    if (z <= -ZMin) signal = -1;
+                    usedEsStamp = exposedEsStamp;
+                    es = esBars.Close[0];
                 }
-            }
-
-            int submitted = 0;
-            if (signal != 0 && side == 0 && entriesToday == 0 && hhmm < FlatHHMM)
-            {
-                if (signal == 1 && TradeDir >= 0) { longEntry.Send(NumContracts); submitted = 1; }
-                if (signal == -1 && TradeDir <= 0) { shortEntry.Send(NumContracts); submitted = -1; }
-            }
-            if (submitted != 0 && multiAccount.Active)
-            {
-                double? stopDistance = StopFrac > 0 && averageRange > 0 ? (double?)(StopFrac * averageRange) : null;
-                double? targetDistance = TgtFrac > 0 && averageRange > 0 ? (double?)(TgtFrac * averageRange) : null;
-                multiAccount.Enter(submitted, NumContracts, new AccountBracket(null, null, stopDistance, targetDistance, false));
-            }
-
-            bool sendStop = side != 0 && StopFrac > 0 && averageRange > 0;
-            bool sendTarget = side != 0 && TgtFrac > 0 && averageRange > 0;
-            bool flatten = side != 0 && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM);
-            if (sendStop) (side == 1 ? longStop : shortStop).Send(stopPrice, qty);
-            if (sendTarget) (side == 1 ? longTarget : shortTarget).Send(targetPrice, qty);
-            if (flatten) (side == 1 ? longFlat : shortFlat).Send(qty);
-            if (multiAccount.Active && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM))
-                multiAccount.Flatten();
-
-            if (showValidation)
-            {
-                if (exposedEsStamp != stamp && alignmentLogs < AlignmentLogLimit)
+                else if (esBars.Time[1] <= stamp)
                 {
-                    ++alignmentLogs;
-                    Output.WriteLine("Relative Strength Data2 alignment | Data1={0:yyyy-MM-dd HH:mm:ss} | " +
-                        "Data2 exposed={1:yyyy-MM-dd HH:mm:ss} | ES used={2} | Close={3:G17}",
-                        stamp, exposedEsStamp, FormatStamp(usedEsStamp), es);
+                    usedEsStamp = esBars.Time[1];
+                    es = esBars.Close[1];
                 }
+                bool newDate = stamp.Date != previousStamp.Date;
+                if (first || newDate)
+                {
+                    entriesToday = 0;
+                    int dateCode = (stamp.Year - 1900) * 10000 + stamp.Month * 100 + stamp.Day;
+                    dayOK = !SkipHolidays || !Holidays.Contains(dateCode);
+                }
+                lastBar = Bars.CurrentBar;
+                previousEs = es;
+
+                int hhmm = Clock(stamp);
+                bool rth = InRth(hhmm);
+                double nq = Bars.Close[0], lastNq = Bars.Close[1], high = Bars.High[0], low = Bars.Low[0];
+                int side = Math.Sign(StrategyInfo.MarketPosition);
+                int qty = (int)Math.Abs(StrategyInfo.MarketPosition);
+                bool changed = side != previousSide;
+                double entryPrice = StrategyInfo.AvgEntryPrice;
+                if (side != 0 && changed)
+                {
+                    ++entriesToday;
+                    stopPrice = entryPrice - side * StopFrac * averageRange;
+                    targetPrice = entryPrice + side * TgtFrac * averageRange;
+                }
+
+                if (rth && (newDate || !InRth(Clock(previousStamp)))) StartRth(high, low, lastNq, lastEs);
+                else if (rth)
+                {
+                    rthHigh = Math.Max(rthHigh, high);
+                    rthLow = Math.Min(rthLow, low);
+                }
+                if (rth && anchorNq > 0) ++barsSinceAnchor;
+                if (rth && dayOK && lastNq > 0 && lastEs > 0 && es > 0) UpdateMoments(nq, es, lastNq, lastEs);
+
+                int signal = 0;
+                double residual = double.NaN, z = double.NaN;
+                bool decision = rth && !decided && hhmm >= DecideHHMM;
                 if (decision)
-                    ShowDecision(stamp, high, nq, es, usedEsStamp, side, residual, z, signal, submitted);
-                if (changed || flatten) ShowExit(stamp, low, side, qty, entryPrice, sendStop, sendTarget, flatten);
-                UpdateExitLine(ref activeStopLine, stamp, stopPrice, Color.IndianRed, sendStop && !flatten, changed);
-                UpdateExitLine(ref activeTargetLine, stamp, targetPrice, Color.SeaGreen, sendTarget && !flatten, changed);
+                {
+                    decided = true;
+                    if (dayOK && barsSinceAnchor >= 1 && samples >= 5 * barsDay &&
+                        residualVariance > 0 && anchorNq > 0 && anchorEs > 0 && es > 0)
+                    {
+                        residual = 10000 * Math.Log(nq / anchorNq) - beta * 10000 * Math.Log(es / anchorEs);
+                        z = residual / Math.Sqrt(residualVariance * barsSinceAnchor);
+                        if (z >= ZMin) signal = 1;
+                        if (z <= -ZMin) signal = -1;
+                    }
+                }
+
+                int submitted = 0;
+                if (signal != 0 && side == 0 && entriesToday == 0 && hhmm < FlatHHMM)
+                {
+                    if (signal == 1 && TradeDir >= 0) { multiAccount.MirrorSend(longEntry, NumContracts); submitted = 1; }
+                    if (signal == -1 && TradeDir <= 0) { multiAccount.MirrorSend(shortEntry, NumContracts); submitted = -1; }
+                }
+                if (submitted != 0 && multiAccount.Active)
+                {
+                    double? stopDistance = StopFrac > 0 && averageRange > 0 ? (double?)(StopFrac * averageRange) : null;
+                    double? targetDistance = TgtFrac > 0 && averageRange > 0 ? (double?)(TgtFrac * averageRange) : null;
+                    multiAccount.Enter(submitted, NumContracts, new AccountBracket(null, null, stopDistance, targetDistance, false));
+                }
+
+                bool sendStop = side != 0 && StopFrac > 0 && averageRange > 0;
+                bool sendTarget = side != 0 && TgtFrac > 0 && averageRange > 0;
+                bool flatten = side != 0 && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM);
+                if (sendStop) multiAccount.MirrorSend((side == 1 ? longStop : shortStop), stopPrice, qty);
+                if (sendTarget) multiAccount.MirrorSend((side == 1 ? longTarget : shortTarget), targetPrice, qty);
+                if (flatten) multiAccount.MirrorSend((side == 1 ? longFlat : shortFlat), qty);
+                if (multiAccount.Active && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM))
+                    multiAccount.Flatten();
+
+                if (showValidation)
+                {
+                    if (exposedEsStamp != stamp && alignmentLogs < AlignmentLogLimit)
+                    {
+                        ++alignmentLogs;
+                        Output.WriteLine("Relative Strength Data2 alignment | Data1={0:yyyy-MM-dd HH:mm:ss} | " +
+                            "Data2 exposed={1:yyyy-MM-dd HH:mm:ss} | ES used={2} | Close={3:G17}",
+                            stamp, exposedEsStamp, FormatStamp(usedEsStamp), es);
+                    }
+                    if (decision)
+                        ShowDecision(stamp, high, nq, es, usedEsStamp, side, residual, z, signal, submitted);
+                    if (changed || flatten) ShowExit(stamp, low, side, qty, entryPrice, sendStop, sendTarget, flatten);
+                    UpdateExitLine(ref activeStopLine, stamp, stopPrice, Color.IndianRed, sendStop && !flatten, changed);
+                    UpdateExitLine(ref activeTargetLine, stamp, targetPrice, Color.SeaGreen, sendTarget && !flatten, changed);
+                }
+                previousSide = side;
+                mirrorDecision.Complete();
             }
-            previousSide = side;
         }
 
         private static string FormatStamp(DateTime? stamp)
