@@ -67,6 +67,28 @@ are empty. The local controller waits for the prior comparison to close flat
 before loading this workspace. The 5% primary-chart gate still needs a result.
 [Timing declaration](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/scheduled-priority-measurement.json) · [Windows staging receipt](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/staged-workspace.json) · [Verified runner](../build/vps-qualification/paper-one-scope-position-matched-callbacks-20261207/verified-runner.json)
 
+A standalone Windows SDK comparison measured 192 samples per profile lookup
+method, alternating through all six call orders and recording wall time and
+executing-thread cycles. With the scope checks enabled, the managed
+catalogue scan measured 0.785 ms p99. The unique native catalogue scan and
+native lookup by name measured 3.274 ms and 0.915 ms, respectively. The
+qualification guard keeps the managed lookup.
+[Windows profile lookup measurements](../build/vps-qualification/paper-profile-catalogue-cost-20261204/verified-windows-profile-lookup.json)
+
+A blank source decision can skip the reducer frame and second native-state
+read when all its routes are empty. The host still publishes empty frames
+that withdraw managed orders or native instructions, and continues to
+restore the retained history of deselected followers. In a local host-double
+comparison, empty decisions fell from 928 to about 149 allocated bytes and
+from 0.479 to 0.363 microseconds at the median. Retained-frame allocation
+was 1,464 bytes in both builds, with medians of 0.789 and 0.821 microseconds.
+The updated build passed the 166 host-double routing checks, 834 reducer
+checks and 265 Windows SDK checks. Its standalone soak executable is
+byte-identical to the reserved build. The two-chart Windows timing workspace
+is staged stopped with fresh identities and both entry windows closed. The
+5% installed p99 gate still needs a matched result on this build.
+[Local host comparison](../build/vps-qualification/quiet-host-frames-verified-20261204/quiet-host-frame-timing.json) · [Windows fixture receipt](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-windows-reversal-native-price.json) · [Build lineage](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-host-only-build-lineage.json) · [Stopped timing workspace](../build/vps-qualification/paper-quiet-frame-matched-callbacks/staged-workspace.json)
+
 The automatic exit-correction setup saved and verified both follower policies
 with Auto Trading off. Follower A has exit corrections enabled with an
 eight-tick deviation limit. Follower B has market corrections disabled. The
@@ -190,12 +212,66 @@ new runtime and journal inspector were staged by checksum for a later Paper
 Trader test. No active chart references were changed to this reversal build.
 [SDK compilation and reducer fixtures](../build/vps-qualification/combined-reversal-ledger-verified-20261204/results.json) · [Captured leader replay](../build/vps-qualification/combined-reversal-ledger-verified-20261204/verified-captured-combined-reversal-replay.json) · [Windows fixture results](../build/vps-qualification/combined-reversal-ledger-verified-20261204/verified-windows-combined-reversal-fixtures.json) · [Staged paper runtime](../build/vps-qualification/combined-reversal-ledger-verified-20261204/staged-paper-runtime.json)
 
+The next candidate reads MultiCharts' broker average for the owning chart
+strategy during a timer callback after a live, attributed combined fill. It
+requires one signal on that chart strategy and the exact signed opening
+position before and after the average is read. The journal records the
+verified opening basis and derives the closing allocation from the physical
+cumulative fill value. A strategy's native stop or target declared in the
+reversal frame can follow the authenticated opening episode. An early priced
+native order waits in the existing bounded inbox for the independent basis.
+The prior trade remains in active history while an authored native
+instruction depends on its closing proof. Healthy followers continue to match
+the leader's native orders while an affected follower is isolated for review.
+
+All five signals compiled against the installed SDK export. Windows passed
+834 reducer checks and 265 SDK adapter checks. The replay of the recorded
+Paper Trader leader fill passed with synthetic follower receipts. The
+candidate runtime and inspector were staged by checksum in separate files.
+An installed combined reversal with native exits still needs physical
+acknowledgements on both follower accounts and independent confirmation of
+the strategy broker average on the operating chart.
+[Exact build](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/results.json) · [Windows fixtures and replay](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/verified-windows-reversal-native-price.json) · [Staged paper runtime](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/staged-paper-runtime.json)
+
+The installed trial has a staged stopped workspace with one saved signal on
+the source strategy, a dedicated Paper Trader leader and two followers. The
+trial checks the two-contract entry, then the combined reversal to short one.
+Once both follower ledgers agree and the recorded strategy price reconciles
+to the physical fill, the next authored frame requests a native stop and
+target. The verifier requires both exits to be acknowledged working at the
+declared prices on all three accounts before the final market close. It then
+checks that the same resting exits were cancelled and the accounts are flat.
+The expected physical order counts are 3, 8, 14 and 17 across the four stages.
+The new capture checks cover both a target-only trade and an OCO pair.
+Windows validated the four permitted command forms and rejected four altered
+packets while the stopped case's order inbox remained empty.
+[Trial declaration](../build/vps-qualification/paper-combined-native-single-source-20261204/manifest.json) · [Stopped Windows workspace receipt](../build/vps-qualification/paper-combined-native-single-source-20261204/staged-workspace.json) · [Windows action guard checks](../build/vps-qualification/paper-combined-native-single-source-20261204/verified-post-action-worker.json) · [Capture verifier](../scripts/verify_multicharts_mirror_scenario.py)
+
+A second workspace stages the same sequence on the build that skips empty
+decision frames. Windows verified the pinned source, the stopped chart
+switches and the empty order inbox. The sequence controller accepted the
+matched entry from the earlier paper run and withheld both reversal settlement
+and the next native-exit stage when given the captured divergent positions.
+The new workspace awaits its installed Paper Trader run.
+[Stopped runtime receipt](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/staged-workspace.json) · [Archived settlement controls](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-sequence-controls.json)
+
 Two sequential local synthetic runs used 1,000 mappings across ten strategies
 and ten followers. The candidate measured 0.394 ms reducer p99 and 40.038 ms
 event-to-dispatch p99. It used 14.859% of one logical core against the 10% target.
-The earlier candidate used 15.779% in the same local workload. The installed
-primary-chart latency and final runtime resource qualification remain open.
+The earlier candidate used 15.779% in the same local workload. The new
+reversal-price build settled all 1,000 mappings and measured 0.306 ms reducer
+p99, 37.245 ms event-to-dispatch p99 and 15.570% of one logical core in a separate
+local run. The installed chart latency and sustained CPU gates remain open.
 [Local sustained comparison](../build/vps-qualification/combined-reversal-ledger-verified-20261204/local-sustained-comparison.json)
+[Latest local sustained fixture](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/local-sustained-workload.json)
+
+The candidate's one-minute Windows retention smoke settled 120 ledgers with
+990 working mappings retained. Windows reserved the eight-hour run for
+December 4 at 09:20 UTC, using the older unopened candidate's slot. The earlier
+worker was independently observed running with a fresh sample and a scheduled
+completion before that slot. The replacement task is ready and requires the
+earlier worker to finish before starting.
+[Verified smoke](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/smoke-verified.json) · [Windows schedule](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/scheduled-retention.json)
 
 The reserved VWAP resting-bracket workspace reopened with its own pinned
 runtime and Auto Trading off. The chart inspection now reads the saved data
