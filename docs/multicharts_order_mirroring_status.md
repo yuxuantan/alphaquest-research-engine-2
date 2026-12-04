@@ -321,6 +321,18 @@ callback result that exceeded the 5% gate. The exact reconnect build still
 needs its scheduled chart timing, soak, and open physical paper scenarios.
 [All-five-signal reconnect review](../build/vps-qualification/paper-review-reconnect-all-five-signals-20261204.zip) · [Clean extraction and restored state](../build/vps-qualification/reconnect-all-five-paper-review-20261204/verified-clean-all-five-review.json)
 
+Use the updated deployment archive for staging. The earlier review archive
+omitted the `AQMirrorQualificationRouting.manifest.json` file required by the
+Windows staging and study verification scripts. The packager now includes it
+and checks its runtime, Function and five signal references against the frozen
+build before writing the archive. A clean extraction verified 526 members,
+reproduced 33 offline commands, and restored the 41-file historical backup.
+Windows staged the exact runtime and inspector twice in a disposable directory
+and verified all five source copies. Both MultiCharts process identities
+matched before and after staging. The archive retains the same qualification
+runtime and has a new archive hash.
+[Updated deployment archive](../build/vps-qualification/paper-review-reconnect-all-five-signals-deployment-20261204.zip) · [Clean extraction receipt](../build/vps-qualification/reconnect-paper-deployment-20261204/verified-clean-paper-deployment.json) · [Windows staging receipt](../build/vps-qualification/reconnect-paper-deployment-20261204/verified-windows-archive-staging.json)
+
 The exact reconnect executable settled 120 synthetic ledgers in its
 one-minute Windows soak check and retained 990 working tickets. Windows
 confirmed the eight-hour task for December 6 at 00:10 UTC, after the existing
@@ -345,13 +357,37 @@ increases of 0.0555, 0.0555 and 0.3140 ms. Each comparison's baseline and
 candidate p99 came from different bars. All three put the selected follower
 on the VWAP chart whose primary was AQ QUAL LEADER, so the comparisons alone
 cannot separate follower overhead from a fixed primary-account or chart effect.
-A local crossover workspace moves the follower selection to the other chart,
+The crossover workspace moves follower A's selection to the other chart,
 keeps each primary on its original chart, and uses two fresh strategy IDs.
 Verification reproduced the four workspace edits byte for byte, kept all six
 Auto Trading switches off, and rejected changes to the entry window, transmit
-setting, follower and identity. The crossover has no Windows reservation and
-provides a diagnostic control if the exact reconnect build misses its gate.
-[Archived callback pairs](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-archived-tail-pairs.json) · [Stopped crossover verification](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-stopped-crossover.json) · [Reproduction script](../build/vps-qualification/paper-callback-role-crossover-20261204/review.py)
+setting, follower and identity. Windows verified the stopped clone and the
+exact reconnect runtime in a separate qualification directory. Opening and
+timing the crossover still require a dedicated window and picker checks for
+the swapped selections. The crossover provides a diagnostic control if the
+exact reconnect build misses its gate.
+[Archived callback pairs](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-archived-tail-pairs.json) · [Stopped crossover verification](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-stopped-crossover.json) · [Windows staging receipt](../build/vps-qualification/paper-callback-role-crossover-20261208/staged-workspace.json)
+
+The guarded picker reader now stages with the stopped crossover. A grouped
+WinForms list in a disposable Windows session returned the selected account A
+and then the empty selection after a controlled clear. The reader rejected a
+handle whose process did not match. It pairs native checkbox state with the
+accessibility row label and rejects incomplete or changing readbacks. The
+staged dialog wrapper requires the dedicated MultiCharts process and verified
+foreground study before reading the list. Its live picker check remains
+pending until the crossover opens.
+[Windows checkbox fixture](../build/vps-qualification/paper-callback-role-crossover-20261208/picker/native-picker-fixture.json) · [Staged picker reader](../build/vps-qualification/paper-callback-role-crossover-20261208/picker/verified-staged-reader.json) · [Windows list-view state](https://learn.microsoft.com/en-us/windows/win32/controls/lvm-getitemstate) · [Windows accessibility labels](https://learn.microsoft.com/en-us/windows/win32/winauto/list-view-control)
+
+The crossover now has a conditional December 8 window from 14:10 to 15:50 UTC.
+The waiting controller reproduces the exact ordinary result before opening the
+stopped Windows clone. An ordinary pass leaves that clone stopped. An ordinary
+miss still requires the preceding partial-fill trial's verified flat closure,
+the identical stopped account inventory, and the staged picker checks. Both
+VWAP entry windows remain closed and follower transmission stays off. The
+controller collects 101 paired callbacks at the original trading-process
+priority and verifies priority restoration after sampling. This is a diagnostic
+run for the chart and account effect on the timing comparison.
+[Timed Windows clone](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/staged-workspace.json) · [Window and sampler declaration](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/scheduled-priority-measurement.json) · [Conditional checks](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/verified-conditional-controls.json) · [CME Micro E-mini trading hours](https://www.cmegroup.com/articles/faqs/micro-e-mini-equity-index-futures-frequently-asked-questions.html)
 
 The exact four-long, two-short case now has a staged Windows workspace with
 six stopped charts, two scoped sources and their shared paper follower. The
@@ -1900,6 +1936,19 @@ exposure without resubmission. All 275 checks passed in the Windows SDK
 fixture. The inputs test the response to a mismatch after order submission.
 [Windows mismatch fixture receipt](../build/vps-qualification/follower-expiry-mismatch-20261204/verified-windows-expiry-mismatch.json) · [Adapter fixture](../tests/multicharts_order_mirroring/SdkProgram.cs)
 
+The Windows SDK fixture now covers a quantity and price amendment after both
+followers have partially filled the same authored GTC limit. The in-place
+amendment retains the physical ID and leaves two contracts working after the
+first fill. On the other follower, simulated unsupported modification requires
+cancel-and-replace. A fill before the cancellation receipt reduces its
+replacement to one contract. A further late fill on the cancelled physical ID
+is counted once and prevents that replacement from reaching the SDK. Journal
+replay preserves both followers' fill totals and no stale command. All 285
+checks passed on Windows. Production and qualification study sources match
+the frozen reconnect build. Physical amendment during a partial-fill race
+still requires Paper Trader evidence.
+[Windows partial-fill amendment fixture](../build/vps-qualification/follower-partial-amendment-20261204/verified-windows-partial-amendment.json)
+
 A reducer regression reproduced a follower partial fill reopening the automatic
 market correction window while an exit cancellation was settling. The scenario
 starts with four follower contracts and a strategy-attributed leader exit. One
@@ -2064,6 +2113,18 @@ synthetic validation wait for the ordinary timing process to restore priority.
 The diagnostic has no measurement reservation and does not establish the 5%
 release result.
 [Build scope proof](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/verified-diagnostic-scope.json) · [Reader controls](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/verified-cycle-reader-controls.json) · [Diagnostic workspace](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/diagnostic-workspace.json)
+
+The current reconnect candidate now has its own diagnostic build staged on
+Windows. The source comparison reproduced the diagnostic runtime by applying
+only the phase instrumentation to the frozen ordinary runtime. Removing the
+instrumentation from each generated signal reproduced its ordinary source.
+Both production source bundles and the Windows load executable matched exactly.
+Windows passed the 122 synthetic driver checks with the diagnostic workspace
+closed. The diagnostic records elapsed time and raw Windows callback-thread
+cycles for scope and total decision time. This can show whether a slow elapsed
+sample also did more thread work. The separate ordinary 101-bar run remains the
+measurement for the 5% gate.
+[Exact source comparison](../build/vps-qualification/reconnect-scope-cycles-diagnostics-20261204/verified-diagnostic-scope.json) · [Windows diagnostic staging receipt](../build/vps-qualification/reconnect-scope-cycles-diagnostics-20261204/staged-diagnostic-workspace.json) · [Microsoft thread-cycle measurement](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime)
 
 A separate read-only SDK probe tests whether direct profile-name lookup can
 reduce work in the paper scope check. The installed interop compilation exposes
@@ -3185,6 +3246,21 @@ candidate inspector rejected an archived interval containing six command
 records and accepted an archived interval that contained none. The new
 installed handoff is pending.
 [Observer-transfer verifier](../scripts/verify_multicharts_observer_transfer.py) · [Recorded order and journal controls](../build/vps-qualification/paper-observer-transfer-20261204/continuous-handoff-controls.json)
+
+The observer-transfer verifier also accepts `--complete-command-history`.
+It requires every durable ordinal in the handoff and cancellation intervals,
+in addition to the inspector's before/after hash and command checks. An archival
+reconnect reproduced all 96 records through the rebuilt working orders and all
+30 subsequent records through separate cleanup, with zero router command
+records. The independent SDK histories showed three unfilled limits with the
+same numeric IDs and changed physical fingerprints after reconnect. Both
+follower routes stayed isolated while the rebuilt orders worked and through
+their zero-fill cancellation. A known placement interval and a synthetic gap
+in a legacy journal both failed the complete check. The upcoming installed
+monitor trial still uses its pinned quiet-frame build. Its pump-election
+source matches the current reconnect build. The current build adds the earlier
+follower identity check and idempotent isolation to the observation path.
+[Complete reconnect audit](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verified-reconnect-command-absence.json) · [Archived input verifier](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verify.py)
 
 The earlier stop also restarted all three independent account streams. The
 replacement workspace puts the paper source on chart 5, the three account
@@ -4679,6 +4755,16 @@ cancelled optional targets, healthy routes and zero commands. This establishes
 that bounded pair-to-single replacement step; it does not qualify its subsequent
 maintenance or the complete native lifecycle.
 
+Independent SDK order histories establish the sequence on each follower.
+Follower A's standalone stop 104 was generated 97 ms after both original legs
+were observed cancelled. Follower B's standalone stop 103 was generated 93 ms
+after both cancellations. Each retained the 27,251 stop, stayed long one and
+had its new stop acknowledged working without a new target. The retained journal
+records corroborate cancellation completion before replacement preparation on
+both routes. The older journal has two missing ordinals, 495 and 496, so this
+receipt is scoped to the observed replacement sequence.
+[Verified physical chronology](../build/vps-qualification/optional-native-peer-withdrawal-20261204/verified-optional-native-peer-withdrawal.json) · [Read-only verifier](../build/vps-qualification/optional-native-peer-withdrawal-20261204/verify.py)
+
 The later native-fill attempt **failed**. The raw callback trace shows bar 404
 closing at 06:34:00.290 UTC on a Timer callback (`Bars.Status=Close`, chart time
 00:34, source lastBar=403). No Default/Close callback exists for that bar in the
@@ -4788,9 +4874,10 @@ USD500 native exits were leader 133/134, A/140/139 and B/137/138. All three
 accounts were long one with the same stop/target prices and working pairs.
 The actual dedicated chart's **Close** control and **Close Position Confirmation**
 created leader-only manual market sell 141 at 07:36:28.886 UTC. The independent
-SDK record has `IsManual=true`, `Name=Close Position`, role Exit, exact dedicated
-profile/account/contract and a fully filled quantity of one. Original leader
-exits 133/134 cancelled. Both follower positions stayed long one and all four
+SDK observer recorded its fill at 07:36:29.100 UTC with `IsManual=true`,
+`Name=Close Position`, role Exit, exact dedicated profile/account/contract and
+a fully filled quantity of one. Original leader exits 133/134 cancelled.
+Both follower positions stayed long one and all four
 original follower exits remained working with their original physical IDs and
 terms. The router retained leader/follower attribution at +1/+1 and marked the
 trade external/isolated after the unexplained source cancellation; no follower
@@ -4822,6 +4909,16 @@ real-broker action was used. The test chart was stopped afterward. Its native
 Auto Trading Warning still referenced stale virtual entry 132; **Do Not Close
 Position** was explicitly selected, since another sell would incorrectly open
 short exposure in the already-flat broker account.
+
+An offline check with the December 4 journal reader confirmed that the before
+capture is an exact prefix of the after capture. All 14 durable records from
+769 through 782 are present. They contain zero follower commands, send receipts
+or completions. Checksummed independent SDK observations preserve the original
+stop at 27,003.25 and target at 27,503.25 on both followers, with one contract
+long on each after the manual close. The archive also verifies the separately
+allocated cleanup and both detached routes. Run `python3 verify.py` after
+extracting the archive with .NET 9 on `PATH`.
+[Portable review](../build/vps-qualification/manual-close-command-window-20261204/paper-manual-close-review.zip) · [Verified result](../build/vps-qualification/manual-close-command-window-20261204/verified-clean-extraction.json)
 
 The paper recovery also exposes an operational display defect: terminal detached
 orders still contributed a false managed-order mismatch, and the composite
