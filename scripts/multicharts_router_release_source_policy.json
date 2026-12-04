@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "policy": "startup-persistence-v1",
+  "measured_build_sha256": "dc8fb28df23297d5e13efc2aca638483b374c8b1b412ba36c9bc8ba717bc929b",
+  "changed": {
+    "multicharts/AQMultiAccountRouting.cs": {
+      "before": "5089ecea22dfbd029bea1a86ef139e5afe69975d89dcd14909b0cfb71389face",
+      "after": "d8046a268d7c1fa7174032f84e22cdbc0413b6a4e747c7a7aef92c40c49acea3"
+    },
+    "multicharts/AQOrderMirrorHost.cs": {
+      "before": "acd07baee73c0a488e638ed538cb80fa4b75ff2cc1e1604fc13128ac03d9b17d",
+      "after": "bdc4125b64545349dcbfb6988c534fa53c5e249fa2809c2af93eadc1434fdfd1"
+    }
+  },
+  "patch_sha256": "456a8c5c80508eec2d8c583aac53ccabf25bc8c594296226bcabc0c84fade474",
+  "steady_state_service_mirror_sha256": "4e2291d5fd1f9c7e3359cae1ace6fa90b84b89c47eccd79cd6c2688bdde1067a",
+  "scope": [
+    "Explicit production opt-in gate",
+    "Durable identity input required before source registration",
+    "Restore selected followers from the existing journal at startup",
+    "Persist first stopped-picker selection in the existing journal",
+    "Correct stopped-copy binding instructions"
+  ],
+  "reuse": "Normal active callback source unchanged. Startup, stopped configuration and operator paths are separately qualified. Engine, feed, history, journal format, dispatcher, pump and resource workload unchanged; preserve original measured identities."
+}

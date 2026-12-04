@@ -1,0 +1,2 @@
+# Frozen unified diffs contain a single space on blank context lines.
+scripts/multicharts_router_release_changes.patch -whitespace
