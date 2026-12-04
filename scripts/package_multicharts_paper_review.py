@@ -26,6 +26,7 @@ from verify_multicharts_mirror_scenario import (
 )
 from verify_multicharts_resource_measurements import verify as verify_resources
 from verify_multicharts_journal_recovery import verify as verify_recovery
+from verify_multicharts_order_receipts import measure_amendment_window
 from verify_multicharts_settlement_soak import verify as verify_soak
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +43,7 @@ def encoded(value):
 def package(build, cases, destination, dotnet, installed_build=None, windows_crashes=None, resources=None, soaks=(), callback_pairs=(),
             shared_batches=(), stopped_native=(), recovery_cases=(), restart_stages=(), interventions=(), state_copy=None,
             archive_lookup=None, native_review=None, join_outcomes=(), fast_targets=(), market_reversals=(), profile_cycles=(),
-            cancelled_exit_pairs=(), retained_exit_pairs=(), november_incident=None):
+            cancelled_exit_pairs=(), retained_exit_pairs=(), november_incident=None, amendment_windows=()):
     if destination.exists():
         raise FileExistsError(destination)
     if archive_lookup and not state_copy:
@@ -544,6 +545,15 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
                 add(base + "/run/" + name, directory / name)
             entries[base + "/verified.json"] = encoded(measured)
             commands.append(f"python3 scripts/verify_multicharts_settlement_soak.py {base} {base}/run")
+        for window in amendment_windows:
+            measured = measure_amendment_window(json.loads(window.read_bytes()), reducer, dotnet)
+            base = "evidence/amendments/" + window.stem
+            if base + "/verified.json" in entries:
+                raise ValueError(f"Duplicate amendment window {window.stem}")
+            shared_observations(window.parent, (window.stem,), base)
+            entries[base + "/verified.json"] = encoded(measured)
+            commands.append(f"python3 scripts/verify_multicharts_order_receipts.py --amendment-window "
+                            f"{quote(base + '/' + window.name)} --reducer {fixture_dir}/MirroringCheck/Check.dll")
         if resources:
             idle, sustained, burst, gc = resources
             measured = verify_resources(build, idle, sustained, burst, gc)
@@ -797,6 +807,8 @@ if __name__ == "__main__":
                         help="Include a full eight-hour sample stream with the exact build that produced it")
     parser.add_argument("--callback-pair", nargs="+", action="append", default=[], type=Path, metavar="PATH",
                         help="Include chart timing from CASE_DIR INSTALLED_BINDINGS [PRE_WINDOW_CAPTURE]")
+    parser.add_argument("--amendment-window", type=Path, action="append", default=[],
+                        help="Include a verified same-ID amendment window with router and independent account receipts")
     parser.add_argument("--shared-orders", nargs=3, action="append", default=[], metavar=("CASE_DIR", "FLAT_BASELINE", "STAGE"),
                         help="Include raw paper journals and reproduce order coverage for multiple strategies on one follower")
     parser.add_argument("--stopped-native", nargs=2, action="append", default=[], type=Path, metavar=("CASE_DIR", "WINDOWS_RECEIPT"),
@@ -830,7 +842,7 @@ if __name__ == "__main__":
     if not any((args.bracket, args.no_entry_window, args.overlap, args.manual_limit, args.overlapping_brackets, args.native_session_close,
                 args.copy_collision, args.copy_repaired, args.shared_orders, args.stopped_native, args.two_follower_recovery,
                 args.restart_stage, args.mapped_intervention, args.native_review, args.join_outcome, args.target_before_stop,
-                args.market_reversal, args.profile_cycle, args.cancelled_exit_pair, args.retained_exit_pair)):
+                args.market_reversal, args.profile_cycle, args.cancelled_exit_pair, args.retained_exit_pair, args.amendment_window)):
         parser.error("Select an installed paper case for review")
     selected = [("bracket", path) for path in args.bracket] + [("overlap", path) for path in args.overlap]
     selected += [("no-entry-window", path) for path in args.no_entry_window]
@@ -848,4 +860,5 @@ if __name__ == "__main__":
                              [(Path(d), *fields) for d, *fields in args.market_reversal],
                              [(Path(d), start, receipt, end, Path(inspector)) for d, start, receipt, end, inspector in args.profile_cycle],
                              [(Path(d), *fields) for d, *fields in args.cancelled_exit_pair],
-                             [(Path(d), *fields) for d, *fields in args.retained_exit_pair], args.november_incident), indent=2))
+                             [(Path(d), *fields) for d, *fields in args.retained_exit_pair], args.november_incident,
+                             args.amendment_window), indent=2))

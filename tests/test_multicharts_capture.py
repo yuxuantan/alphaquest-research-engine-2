@@ -136,6 +136,39 @@ def test_sdk_driver_timing_requires_the_same_host_operation(monkeypatch, tmp_pat
         receipts.measure_sdk_calls(tmp_path)
 
 
+def test_amendment_timing_requires_revised_working_terms_on_the_original_order(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    key = "paper|follower|9"
+    original = {"Kind": 3, "Side": 1, "Exit": False, "Tif": "GTC", "Expiry": None, "Group": None,
+                "Quantity": 1, "StopTicks": 104_000, "LimitTicks": 104_004}
+    revised = dict(original, Quantity=2, StopTicks=104_004, LimitTicks=104_008)
+    working = {"BrokerKey": key, "BrokerSymbol": "MNQZ6", "Role": "eTM_OT_Entry", "Action": "eTM_OA_Buy",
+               "Filled": 0, "Tif": "eTM_TIF_GTC", "Expiry": None, "Manual": False, "Oco": "",
+               "Category": "eTM_OC_StopLimit", "Quantity": 1, "Stop": 26_000, "Limit": 26_001,
+               "State": "eTM_OS_Submitted", "Utc": "/Date(100)/", "fingerprint": "original"}
+    preparing = dict(working, State="eTM_OS_PreSubmitted", Tif="eTM_TIF_UNSPECIFIED", Utc="/Date(90)/")
+    pending = dict(working, State="eTM_OS_PreChanged", Quantity=2, Stop=26_001, Limit=26_002, Utc="/Date(200)/")
+    amended = dict(pending, State="eTM_OS_Submitted", Utc="/Date(500)/")
+    cancelled = dict(amended, State="eTM_OS_Cancelled", Utc="/Date(800)/")
+    monkeypatch.setattr(receipts, "physical_fingerprint", lambda row: row["fingerprint"])
+
+    def measure(last_working):
+        return receipts.amendment_observation([preparing, working, pending, last_working, cancelled],
+                                              key, "original", original, revised, leader=True)
+
+    assert measure(amended) == (100, 500)
+    with pytest.raises(ValueError, match="revised working acknowledgements"):
+        measure(dict(amended, State="eTM_OS_PreChanged"))
+    with pytest.raises(ValueError, match="revised working acknowledgements"):
+        measure(dict(amended, Limit=26_001))
+    with pytest.raises(ValueError, match="physical order identity"):
+        measure(dict(amended, fingerprint="rebuilt"))
+    with pytest.raises(ValueError, match="physical order identity"):
+        measure(dict(amended, Manual=True))
+
+
 def test_observer_transfer_requires_retained_orders_and_only_the_scoped_cancellation(monkeypatch):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     import verify_multicharts_observer_transfer as transfer
