@@ -12,10 +12,91 @@ from read_multicharts_capture import records as attribution_records
 
 from verify_multicharts_mirror_scenario import (WORKING_ORDER_STATES, physical, physical_fingerprint, physical_rows, read, require,
                                                router_state, verify, verify_manual_limit, verify_native_bracket,
-                                               verify_signal_orders, verify_two_follower_recovery, verify_target_before_stop)
+                                               verify_signal_orders, verify_two_follower_recovery, verify_target_before_stop,
+                                               wire_token)
 
 
 REPLAY_OBSERVATION_STATES = (WORKING_ORDER_STATES, {"eTM_OS_Filled"}, {"eTM_OS_Cancelled"})
+
+
+def prepare_combined_reversal(directory):
+    manifest = read(directory / "manifest.json")
+    proof = read(directory / "verified-combined-reversal-divergence.json")
+    entered = read(directory / "entered.json")
+    failed_path = directory / (proof["capture"] + ".json")
+    failed = read(failed_path)
+    baseline, baseline_hash = router_state(entered)
+    retained, retained_hash = router_state(failed)
+    require(retained_hash == proof["journal_sha256"] and hashlib.sha256(failed_path.read_bytes()).hexdigest() == proof["capture_sha256"],
+            "The combined reversal capture differs from its verified paper snapshot")
+    require(manifest["profile"] == "AQ Mirror Qualification" and manifest["plugin"] == "Paper Trader" and manifest["contract"] == "MNQZ6",
+            "Expected the dedicated reversal paper workspace")
+    source, = manifest["sources"].values()
+    pin = source["instance"]
+    close, opening = None, None
+    routes = [route for route in baseline["Routes"] if route["Instance"] == pin and not route["Disabled"]]
+    require(len(routes) == 2 and not baseline["Commands"] and not retained["Commands"] and
+            {route["Destination"] for route in routes} == {manifest["profile"] + "|" + account for account in source["followers"]},
+            "Expected only the two verified paper reversal routes")
+    for candidate in proof["unmapped_legs"]:
+        route, = [r for r in retained["Routes"] if r["Instance"] == pin and r["Destination"] == candidate["follower"]]
+        tickets = {x["Key"]: x["Value"] for x in route["Tickets"]}
+        leg = candidate["closing"], candidate["opening"]
+        require(all(item["Instance"] == pin and item["Withdrawn"] and item["Revision"] > 1 and
+                    tickets["/".join((pin, item["Trade"], item["Name"]))]["Desired"] == item and
+                    not tickets["/".join((pin, item["Trade"], item["Name"]))]["LeaderKey"] for item in leg),
+                "The recorded authored reversal legs are missing or already mapped")
+        require(close is None or leg == (close, opening), "The followers retained different reversal terms")
+        close, opening = leg
+    require(close is not None and len(proof["unmapped_legs"]) == len(routes) and
+            {leg["follower"] for leg in proof["unmapped_legs"]} == {route["Destination"] for route in routes} and
+            (close["Trade"], opening["Trade"], close["Exit"], opening["Exit"]) == ("1", "2", True, False) and
+            close["Side"] == opening["Side"] and close["Kind"] == opening["Kind"] == 0,
+            "Expected the same reciprocal closing and opening intent on both followers")
+    for account in ("SdkSource", "SdkA", "SdkB"):
+        expected = -close["Side"] * close["Quantity"]
+        before_net, before_rows = physical(entered, account)
+        after_net, after_rows = physical(failed, account)
+        require(before_net == expected and after_net == proof["paper_nets"][account] and not failed["physical"][account]["nonterminal"],
+                "Paper position or working orders differ from the verified entry and divergence")
+        additions = set(after_rows) - set(before_rows)
+        require(additions == ({proof["main_order"]["BrokerKey"]} if account == "SdkSource" else set()),
+                "The leader's combined order must be the only added physical order")
+    key = proof["main_order"]["BrokerKey"]
+    row = physical(failed, "SdkSource")[1][key]
+    opening_key = "/".join((pin, opening["Trade"], opening["Name"]))
+    close_key = "/".join((pin, close["Trade"], close["Name"]))
+    action = "eTM_OA_Buy" if opening["Side"] == 1 else "eTM_OA_Sell"
+    require(row == proof["main_order"] and row["RawName"] == "AQ" + wire_token(pin)[:6] + "_" + wire_token(opening_key) and
+            (row["BrokerSymbol"], row["Manual"], row["Category"], row["Role"], row["State"], row["Action"]) ==
+            (manifest["contract"], False, "eTM_OC_Market", "eTM_OT_Entry", "eTM_OS_Filled", action) and
+            row["Filled"] == row["Quantity"] == close["Quantity"] + opening["Quantity"],
+            "The captured physical order does not prove the authored combination")
+    for route in routes:
+        trade, = [item["Value"] for item in route["Trades"] if item["Key"] == pin + "/1"]
+        entry, = [item["Value"] for item in route["Tickets"] if not item["Value"]["Desired"]["Exit"]]
+        account = "SdkA" if route["Destination"].endswith(" FOLLOWER A") else "SdkB"
+        leader_row = physical(entered, "SdkSource")[1][entry["LeaderKey"]]
+        follower_row = physical(entered, account)[1][entry["FollowerKey"]]
+        require(trade["LeaderNet"] == trade["FollowerNet"] == -close["Side"] * close["Quantity"] and
+                entry["LeaderFingerprints"] == [{"Key": entry["LeaderKey"], "Value": physical_fingerprint(leader_row)}] and
+                entry["FollowerFingerprints"] == [{"Key": entry["FollowerKey"], "Value": physical_fingerprint(follower_row)}] and
+                leader_row["Filled"] == follower_row["Filled"] == close["Quantity"],
+                "The pre-reversal execution baseline is not reconciled")
+    close = {**close, "Revision": close["Revision"] - 1, "Withdrawn": False, "ReversalPeer": opening_key}
+    opening = {**opening, "Revision": opening["Revision"] - 1, "Withdrawn": False, "ReversalPeer": close_key}
+    physical_terms = {**opening, "Quantity": row["Quantity"], "Tif": row["Tif"].removeprefix("eTM_TIF_"), "SourceTifPending": False}
+    tick = routes[0]["SourceContext"]["Contract"]["Tick"]
+    milliseconds = int(re.fullmatch(r"/Date\((\d+)(?:[+-]\d{4})?\)/", row["Utc"]).group(1))
+    synthetic_time = lambda offset: f"/Date({milliseconds + offset})/"
+    return {"Format": 6, "Scope": "Recorded Paper Trader leader fill with reconstructed authored frame and synthetic follower receipts",
+            "BaselineJournalSha256": baseline_hash, "DivergenceJournalSha256": retained_hash,
+            "Baseline": {**baseline, "Routes": routes}, "Timeline": [
+                {"Type": "Frame", "AtUtc": synthetic_time(-2), "Orders": [close, opening]},
+                {"Type": "Frame", "AtUtc": synthetic_time(-1), "Orders": []},
+                {"Type": "ObserveCombined", "AtUtc": row["Utc"], "Observation": {"BrokerKey": key,
+                    "PhysicalFingerprint": physical_fingerprint(row), "Terms": physical_terms,
+                    "Filled": row["Filled"], "State": 1, "AverageTicks": row["Average"] / tick, "AtUtc": row["Utc"]}}]}
 
 
 def prepare(directory):
@@ -528,6 +609,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--manual-limit", action="store_true", help="Replay a primary manual edit, cancellation and any host reissue")
+    mode.add_argument("--combined-reversal", action="store_true", help="Replay the captured physical leader order from the failed paper reversal")
     mode.add_argument("--recovery-choice", choices=("Skip", "Join"), help="Replay a recorded operator choice on its affected route")
     mode.add_argument("--bracket-reducer", type=Path, help="Decode the installed strategy bracket journal with this C# fixture DLL")
     mode.add_argument("--signal-reducer", type=Path, help="Replay a verified shared-account strategy episode with this C# fixture DLL")
@@ -547,7 +629,9 @@ def main():
         parser.error("--shared-stage requires --bracket-reducer or --signal-reducer")
     if args.signal_reducer and not args.shared_stage:
         parser.error("--signal-reducer requires --shared-stage")
-    if args.manual_limit:
+    if args.combined_reversal:
+        replay = prepare_combined_reversal(args.directory)
+    elif args.manual_limit:
         replay = prepare_manual_limit(args.directory)
     elif args.recovery_choice:
         replay = prepare_choice(args.directory, args.recovery_choice)

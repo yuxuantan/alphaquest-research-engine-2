@@ -33,7 +33,19 @@ $left = [int](Get-Field $section 'Left')
 $top = [int](Get-Field $section 'Top')
 $width = [int](Get-Field $section 'Width')
 $height = [int](Get-Field $section 'Height')
-if ($caption -notmatch '^MNQ[A-Z][0-9]+ - [1-9][0-9]* Minutes? - Rithmic$') { throw 'Expected a dated MNQ minute chart.' }
+if ($caption -notmatch '^(?<symbol>MNQ[A-Z][0-9]+) - [1-9][0-9]* Minutes? - Rithmic$') { throw 'Expected a dated MNQ minute chart.' }
+$symbol = $Matches['symbol']
+# The strategy trading section can retain its former interval when a chart's
+# data series changes. The native window caption follows the chart's request.
+$series = $section + '\ChartManager\Chart_0\Series_0\DataSeries\Request'
+if ($workspace -match ('(?m)^\[' + [regex]::Escape($series) + '\]\r?$')) {
+    $size = Get-Field $series 'ResolutionSizeId'
+    if ((Get-Field $series 'Symbol') -cne $symbol -or (Get-Field $series 'ResolutionName') -cne 'Minute' -or $size -notmatch '^[1-9][0-9]*$') {
+        throw 'The saved data-series request is outside the dated MNQ minute chart scope.'
+    }
+    $unit = if ($size -eq '1') { 'Minute' } else { 'Minutes' }
+    $caption = "$symbol - $size $unit - Rithmic"
+}
 
 if (!('AQPaperChartSelection' -as [type])) {
 Add-Type @'

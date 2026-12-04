@@ -1090,6 +1090,37 @@ def test_reversal_review_requires_both_distinct_episodes_and_exact_sizes(tmp_pat
         scenario.verify_market_reversal(tmp_path, *stages)
 
 
+def test_combined_reversal_proof_requires_both_allocations(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import combined_leader_leg, physical_fingerprint
+
+    physical = {"BrokerKey": "Paper|Leader|342", "Profile": "Paper", "Account": "Leader", "McId": "mc342", "BrokerId": "br342",
+                "BrokerSymbol": "MNQZ6", "Detail": "mc342|br342|2026-12-03T20:51:00.0000000", "Role": "eTM_OT_Entry",
+                "Category": "eTM_OC_Market", "Tif": "eTM_TIF_GTC",
+                "Contract": "CME|MNQZ6", "Filled": 3, "Quantity": 3, "Manual": False, "Oco": "", "State": "eTM_OS_Filled"}
+    raw = physical["BrokerKey"]
+    closing, opening = "instance/1/Close", "instance/2/Short"
+    fingerprint = physical_fingerprint(physical)
+
+    def ticket(trade, exit_order, quantity, peer):
+        terms = {"Trade": trade, "Exit": exit_order, "Quantity": quantity, "ReversalPeer": peer,
+                 "CombinedReversalQuantity": 3, "Kind": 0, "Side": -1, "Contract": physical["Contract"], "Tif": "GTC"}
+        return {"Desired": {"ReversalPeer": peer}, "LeaderKey": raw, "LeaderFilled": quantity,
+                "LeaderPhysicalTerms": [{"Key": raw, "Value": terms}], "LeaderFills": [{"Key": raw, "Value": quantity}],
+                "LeaderFingerprints": [{"Key": raw, "Value": fingerprint}]}
+
+    tickets = {closing: ticket("1", True, 2, opening), opening: ticket("2", False, 1, closing)}
+    assert combined_leader_leg(closing, tickets[closing], tickets, physical) == (opening, 2)
+    assert combined_leader_leg(opening, tickets[opening], tickets, physical) == (opening, 1)
+    with pytest.raises(ValueError, match="reciprocal authored legs"):
+        combined_leader_leg(closing, tickets[closing], {closing: tickets[closing]}, physical)
+    with pytest.raises(ValueError, match="two accepted legs"):
+        combined_leader_leg(closing, tickets[closing], tickets, {**physical, "Manual": True})
+    tickets[opening]["LeaderFills"][0]["Value"] = 2
+    with pytest.raises(ValueError, match="generation or fill quantity"):
+        combined_leader_leg(closing, tickets[closing], tickets, physical)
+
+
 def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     from verify_multicharts_mirror_scenario import verify_withheld_native_target

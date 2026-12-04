@@ -917,7 +917,37 @@ def verify_flat_initializations(before, after):
     return evidence
 
 
-def verify_shared_order_coverage(directory, first, last, *, independent_fills=False):
+def combined_leader_leg(ticket_key, ticket, tickets, row):
+    """Verify one of the two exact logical allocations of a filled paper market reversal."""
+    physical = {item["Key"]: item["Value"] for item in ticket["LeaderPhysicalTerms"]}
+    terms = physical[row["BrokerKey"]]
+    peer_key = terms.get("ReversalPeer")
+    peer = tickets.get(peer_key)
+    require(peer is not None and ticket_key != peer_key and ticket["Desired"].get("ReversalPeer") == peer_key and
+            peer["Desired"].get("ReversalPeer") == ticket_key and peer["LeaderKey"] == ticket["LeaderKey"] == row["BrokerKey"],
+            "The combined reversal must retain both reciprocal authored legs")
+    peer_terms = {item["Key"]: item["Value"] for item in peer["LeaderPhysicalTerms"]}.get(row["BrokerKey"])
+    require(peer_terms and peer_terms.get("CombinedReversalQuantity") == terms["CombinedReversalQuantity"] == row["Quantity"] and
+            terms["Quantity"] + peer_terms["Quantity"] == row["Filled"] == row["Quantity"] and
+            terms["Side"] == peer_terms["Side"] and terms["Exit"] != peer_terms["Exit"] and
+            terms["Kind"] == peer_terms["Kind"] == 0 and terms["Contract"] == peer_terms["Contract"] == row["Contract"] and
+            terms["Tif"] == peer_terms["Tif"] == row["Tif"].removeprefix("eTM_TIF_") and
+            not row["Manual"] and not row["Oco"] and row["Role"] == "eTM_OT_Entry" and
+            row["Category"] == "eTM_OC_Market" and row["State"] == "eTM_OS_Filled",
+            "The combined physical market order differs from its two accepted legs")
+    for leg, accepted in ((ticket, terms), (peer, peer_terms)):
+        key = row["BrokerKey"]
+        require(leg["LeaderFilled"] == accepted["Quantity"] and
+                {k["Key"]: k["Value"] for k in leg["LeaderFills"]}.get(key) == accepted["Quantity"] and
+                {k["Key"]: k["Value"] for k in leg["LeaderFingerprints"]}.get(key) == physical_fingerprint(row),
+                "Either combined reversal allocation disagrees with the physical generation or fill quantity")
+    closing, opening = (terms, peer_terms) if terms["Exit"] else (peer_terms, terms)
+    require(closing["Trade"].isdigit() and opening["Trade"].isdigit() and int(opening["Trade"]) == int(closing["Trade"]) + 1,
+            "The combined reversal legs must belong to consecutive episodes")
+    return (peer_key if terms["Exit"] else ticket_key), terms["Quantity"]
+
+
+def verify_shared_order_coverage(directory, first, last, *, independent_fills=False, combined_reversal=False):
     """Reconcile a batch of paper strategies from a flat start, including an offsetting shared account."""
     declaration = read(directory / "manifest.json")
     sources = declaration.get("signals") or declaration["sources"]
@@ -964,7 +994,8 @@ def verify_shared_order_coverage(directory, first, last, *, independent_fills=Fa
         require(route["Destination"] == declaration["profile"] + "|" + follower and context.get("Account") == primary and
                 context.get("Profile") == declaration["profile"] and context["Contract"]["Symbol"] == declaration["contract"],
                 "Registered source or destination differs from the declared batch")
-        totals, pairs = {}, {}
+        totals, pairs, combined = {}, {}, {}
+        tickets = {item["Key"]: item["Value"] for item in route["Tickets"]}
         for item in route["Tickets"]:
             ticket = item["Value"]
             desired = ticket["Desired"]
@@ -975,24 +1006,29 @@ def verify_shared_order_coverage(directory, first, last, *, independent_fills=Fa
                 physical_orders = []
                 for key, fingerprint in ids.items():
                     row = new[account][key]
-                    require(physical_fingerprint(row) == fingerprint and row["Filled"] == fills.get(key, 0)
+                    primary_key, leg_filled = item["Key"], row["Filled"]
+                    if side == "Leader" and combined_reversal and any(term["Key"] == key and term["Value"].get("CombinedReversalQuantity")
+                                                                     for term in ticket["LeaderPhysicalTerms"]):
+                        primary_key, leg_filled = combined_leader_leg(item["Key"], ticket, tickets, row)
+                        combined[item["Key"]] = {"primary_order": key, "opening": primary_key, "filled": leg_filled}
+                    require(physical_fingerprint(row) == fingerprint and leg_filled == fills.get(key, 0)
                             and row["Contract"] == desired["Contract"] and row["BrokerSymbol"] == declaration["contract"],
                             "Physical identity, cumulative execution or contract disagrees with the ledger")
                     if side == "Leader":
-                        raw = ("AQ" + wire_token(instance)[:6] + "_" + wire_token(item["Key"]) if desired["NativeKind"] is None
+                        raw = ("AQ" + wire_token(instance)[:6] + "_" + wire_token(primary_key) if desired["NativeKind"] is None
                                else ("Stop Loss", "Profit Target", "End of Day Exit")[desired["NativeKind"]])
                         require(row["RawName"] == raw and not row["Manual"] and
-                                row["Role"] == ("eTM_OT_Exit" if desired["Exit"] else "eTM_OT_Entry"),
+                                row["Role"] == ("eTM_OT_Exit" if desired["Exit"] and item["Key"] not in combined else "eTM_OT_Entry"),
                                 "The primary physical order disagrees with its authored role")
                     require(row["Action"] == ("eTM_OA_Buy" if desired["Side"] == 1 else "eTM_OA_Sell"),
                             "Order direction disagrees with the selected strategy")
-                    owner = (instance, item["Key"], side)
+                    owner = (instance, primary_key, side)
                     if key in consumed:
                         require(side == "Leader" and consumed[key] == owner, "Physical order allocated twice")
                     else:
                         consumed[key] = owner
                         filled_by_account[account] += desired["Side"] * row["Filled"]
-                    physical_orders.append(row)
+                    physical_orders.append({**row, "Filled": leg_filled} if leg_filled != row["Filled"] else row)
                 owned.append(sorted(physical_orders, key=lambda row: row["Detail"].rsplit("|", 1)[-1]))
             if not any(owned):
                 continue
@@ -1004,7 +1040,17 @@ def verify_shared_order_coverage(directory, first, last, *, independent_fills=Fa
                     return [(accepted_order_history(*streams[account], r["BrokerKey"]), bool(r["Oco"])) for r in orders]
                 return [(accepted_order_history(*streams[account], r["BrokerKey"]), r["State"], r["Filled"], bool(r["Oco"]))
                         for r in orders]
-            require(lifecycle(primary, owned[0]) == lifecycle(follower, owned[1]), "Accepted order lifecycle differs: " + item["Key"])
+            if item["Key"] in combined:
+                require(len(owned[0]) == len(owned[1]) == 1, "A combined reversal must reconcile to one exact follower market order per leg")
+                leader_history = accepted_order_history(*streams[primary], owned[0][0]["BrokerKey"])
+                follower_history = accepted_order_history(*streams[follower], owned[1][0]["BrokerKey"])
+                quantity = combined[item["Key"]]["filled"]
+                require(len(leader_history) == len(follower_history) == 1 and
+                        tuple(leader_history[0][:4]) + (quantity,) + tuple(leader_history[0][5:]) == tuple(follower_history[0]) and
+                        owned[1][0]["State"] == "eTM_OS_Filled" and owned[1][0]["Filled"] == quantity and not owned[1][0]["Oco"],
+                        "The follower market terms or fill differ from the combined reversal allocation")
+            else:
+                require(lifecycle(primary, owned[0]) == lifecycle(follower, owned[1]), "Accepted order lifecycle differs: " + item["Key"])
             for lead, follow in zip(*owned):
                 if lead["Oco"]:
                     lg, fg = (primary, lead["Oco"]), (follower, follow["Oco"])
@@ -1020,7 +1066,21 @@ def verify_shared_order_coverage(directory, first, last, *, independent_fills=Fa
             require(net == [trade["LeaderNet"], trade["FollowerNet"]] and not any(trade[field] for field in
                     ("External", "AwaitingJoin", "Detached")) and not route["Paused"] and not route["Disconnected"],
                     "Independent trade executions disagree with the strategy ledger or require review")
-        return {"instance": instance, "trades": totals, "physical_order_ids": pairs}
+        result = {"instance": instance, "trades": totals, "physical_order_ids": pairs}
+        if combined:
+            for key, leg in combined.items():
+                if key == leg["opening"]:
+                    continue
+                opening = combined.get(leg["opening"])
+                require(opening and opening["primary_order"] == leg["primary_order"], "The combined reversal is missing its mapped opposite entry")
+                close_id, opening_id = pairs[key][1][0], pairs[leg["opening"]][1][0]
+                _, history = streams[follower]
+                close_fills = [index for index, row in enumerate(history) if row.get("BrokerKey") == close_id and row["State"] == "eTM_OS_Filled"]
+                entries = [index for index, row in enumerate(history) if row.get("BrokerKey") == opening_id and row["State"] in ACCEPTED_ORDER_STATES]
+                require(close_fills and entries and min(close_fills) < min(entries),
+                        "The new follower episode was accepted before its prior episode closed")
+            result["combined_leader_legs"] = combined
+        return result
 
     for name, source in sources.items():
         instance, primary = source["instance"], source["primary"]
@@ -1043,6 +1103,7 @@ def verify_shared_order_coverage(directory, first, last, *, independent_fills=Fa
                 same_primary_net = {trade: net[0] for trade, net in observed["trades"].items()} == {
                     trade: net[0] for trade, net in first_route["trades"].items()}
                 require({key: ids[0] for key, ids in observed["physical_order_ids"].items()} == leader_orders and
+                        observed.get("combined_leader_legs") == first_route.get("combined_leader_legs") and
                         (same_primary_net if independent_fills else observed["trades"] == first_route["trades"]),
                         "Follower ledgers disagree about the primary episode")
             reports[name] = {"instance": instance, "followers": by_follower}
@@ -1209,8 +1270,10 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
         steps.append((flattened, 0, [(other_close, side, opposite)]))
     labels = {"AQ QUAL LEADER": "SdkSource", "AQ QUAL FOLLOWER A": "SdkA", "AQ QUAL FOLLOWER B": "SdkB"}
     episodes, seen, rows = {}, {}, []
+    shared_reversal = None
     for stage, net, additions in steps:
-        proof = verify_shared_order_coverage(directory, "armed-flat", stage)
+        options = {"combined_reversal": True} if spec.get("allow_combined_primary") else {}
+        proof = verify_shared_order_coverage(directory, "armed-flat", stage, **options)
         routes = proof["strategies"][name]["followers"]
         require(set(routes) == set(source["followers"]) and all(value == net for value in proof["account_net"].values()),
                 "Physical account position differs from the expected reversal stage")
@@ -1231,7 +1294,13 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
                             row["Filled"] == row["Quantity"] and row["Action"] in ("eTM_OA_Buy", "eTM_OA_Sell"),
                             "Expected a fully executed " + category.removeprefix("eTM_OC_").lower() + " leg")
                     action = 1 if row["Action"] == "eTM_OA_Buy" else -1
-                    value = (ids[0], episode, action, row["Filled"])
+                    combined = route.get("combined_leader_legs", {}).get(key) if account == source["primary"] else None
+                    if combined is not None:
+                        require(options and leg in (close, other_entry) and combined["primary_order"] == ids[0],
+                                "A combined physical order can cover only the declared reversal legs")
+                        require(shared_reversal in (None, ids[0]), "The reversal has more than one combined primary order")
+                        shared_reversal = ids[0]
+                    value = (ids[0], episode, action, combined["filled"] if combined else row["Filled"])
                     require(destinations.setdefault(account, value) == value, "A reversal leg was remapped or duplicated")
         require(set(current) == set(seen) | {leg for leg, _, _ in additions} and
                 all(current[leg] == old for leg, old in seen.items()), "Unexpected, missing or modified reversal leg")
@@ -1252,6 +1321,8 @@ def verify_market_reversal(directory, entered, reversed_stage=None, flattened=No
     result = {"source": instance, "stages": rows, "legs": seen}
     if initial_type == "Limit":
         result["initial_order_type"] = initial_type
+    if shared_reversal is not None:
+        result["combined_primary_order"] = shared_reversal
     return result
 
 
