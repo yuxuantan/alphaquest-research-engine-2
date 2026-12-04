@@ -86,6 +86,16 @@ retained orders and fills. Restart the source study with its existing strategy
 identity to re-establish capture. The follower stays paused through the restart.
 Review its current broker state before choosing **Resume selected follower**.
 
+A shared **Journal queue capacity reached** fault pauses copying for all
+routes using that journal. Preserve the state files and capture current
+orders and positions for the affected accounts. Use the backup and comparison
+steps in **Save and verify router state** before reopening the journal. After
+restart, reconcile each recovered working order against its broker identity
+and cumulative fills. A submitted order without a verified outcome stays
+isolated. Resume only after the broker state and the corresponding strategy
+ledger agree.
+[Windows overload and restart verification](../build/vps-qualification/reconnect-journal-overload-20261204/verified-windows-overload.json)
+
 The source candidate also opens this choice after a withdrawn entry is
 confirmed cancelled with zero fills and the follower entirely missed the
 strategy trade. An exact late fill on the original mapped order can resolve
