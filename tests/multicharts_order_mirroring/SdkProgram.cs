@@ -1736,7 +1736,7 @@ internal static class SdkProgram
 
     private static void HostFollowerOcoOrdering()
     {
-        var clock = DateTime.UtcNow; var engine = new MirrorEngine(new FixtureJournal());
+        var clock = DateTime.UtcNow; var journal = new FixtureJournal(); var engine = new MirrorEngine(journal);
         string instance = Guid.NewGuid().ToString("N"); var route = engine.Register(instance, "Paper|A", new CorrectionPolicy());
         var shared = engine.Register("same-follower", "Paper|A", new CorrectionPolicy());
         var healthy = engine.Register("other-follower", "Paper|B", new CorrectionPolicy());
@@ -1784,6 +1784,17 @@ internal static class SdkProgram
             capture(new[] { manual });
             Check(route.Paused && shared.Paused && !healthy.Paused,
                 "An unmatched follower price edit isolates every strategy sharing that destination without stopping another follower");
+            var rebuilt = snapshot(102, 1, 0, false);
+            Set(rebuilt, "GeneratedDT", clock.AddSeconds(1)); Set(rebuilt, "StopPrice", (double?)26902);
+            long beforeRebuild = journal.DurableThrough;
+            capture(new[] { rebuilt });
+            Check(journal.DurableThrough == beforeRebuild + 2 && pending.Count == 0 &&
+                route.Reason.StartsWith("Follower physical identity changed") && shared.Reason == route.Reason && !healthy.Paused,
+                "A rebuilt follower order with changed terms records one identity pause per affected route and never enters the OCO wait");
+            long afterRebuild = journal.DurableThrough;
+            for (int snapshotNumber = 0; snapshotNumber < 10; ++snapshotNumber) capture(new[] { rebuilt });
+            Check(journal.DurableThrough == afterRebuild && pending.Count == 0 && route.Trades.Values.Single().FollowerNet == 1,
+                "Repeated rebuilt follower rows neither rewrite pause reasons nor change retained exposure");
             capture(new[] { snapshot(103, 2, 2, true) });
             Check(route.Trades.Values.Single().FollowerNet == 0 && route.Paused,
                 "A follower's existing mapped executions continue reconciling while it remains isolated");

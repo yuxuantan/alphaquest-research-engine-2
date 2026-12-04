@@ -2318,12 +2318,7 @@ namespace AlphaQuest.Mirroring
             bool known = ticket.FollowerFills.TryGetValue(observation.BrokerKey, out previousFill);
             if (!current && !known)
                 throw new InvalidOperationException("Follower observation belongs to an unmapped order.");
-            if (ticket.UnprovenFollowerIds.Contains(observation.BrokerKey) || !FingerprintMatches(ticket.FollowerFingerprints, observation))
-            {
-                foreach (var affected in routes.Values.Where(value => value.Destination == route.Destination))
-                { affected.Paused = true; affected.Reason = "Follower physical identity changed; reconcile reused local order ID"; Save(affected, null, null); }
-                return;
-            }
+            if (IsolateUnverifiedFollower(route, ticket, observation)) return;
             if (!known) previousFill = ticket.FollowerFilled;
             if (observation.Filled < previousFill || current && observation.Sequence < ticket.FollowerSequence && observation.Filled <= previousFill) return;
             // Retired physical IDs can report a late execution after their
@@ -2495,6 +2490,15 @@ namespace AlphaQuest.Mirroring
             string expected;
             return !fingerprints.TryGetValue(observation.BrokerKey, out expected) ||
                 !string.IsNullOrEmpty(observation.PhysicalFingerprint) && expected == observation.PhysicalFingerprint;
+        }
+
+        internal bool IsolateUnverifiedFollower(MirrorRoute route, MirrorTicket ticket, MirrorObservation observation)
+        {
+            if (!ticket.UnprovenFollowerIds.Contains(observation.BrokerKey) &&
+                FingerprintMatches(ticket.FollowerFingerprints, observation)) return false;
+            foreach (var affected in routes.Values.Where(value => value.Destination == route.Destination))
+                Pause(affected.Key, "Follower physical identity changed; reconcile reused local order ID");
+            return true;
         }
 
         private static bool GroupMatches(Dictionary<string, string> groups, MirrorObservation observation)

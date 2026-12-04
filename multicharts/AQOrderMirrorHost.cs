@@ -2028,6 +2028,7 @@ namespace PowerLanguage.Function
                             Sequence = engine.NextObservationSequence(), AtUtc = order.ObservedUtc };
                         if (MirrorEngine.RepeatsReviewedCancellation(ticket, false, observation)) continue;
                         bool expected = engine.ExpectedFollowerTerms(route.Key, ticket.Desired.Key, observation);
+                        if (!expected && engine.IsolateUnverifiedFollower(route, ticket, observation)) continue;
                         observation.OcoReduction = !expected && engine.ProvesFollowerReduction(route.Key, ticket.Desired.Key, observation);
                         if (!expected && !observation.OcoReduction && engine.CouldBeFollowerReduction(route.Key, ticket.Desired.Key, observation) &&
                             (DateTime.UtcNow - order.ObservedUtc).TotalMilliseconds < route.Trades[ticket.Desired.TradeKey].Policy.CommandTimeoutMs)

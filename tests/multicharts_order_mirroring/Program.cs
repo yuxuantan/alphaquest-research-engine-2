@@ -1948,6 +1948,11 @@ internal static partial class Program
         Check(fixture.Route.Paused && fixture.Route.Trades.Values.Single().FollowerNet == 0 &&
             !fixture.Engine.Routes.Single(value => value.Destination == "Paper|Other").Paused,
             "Reused follower identity cannot allocate another order's fills and isolates only the affected account");
+        int identityPauseRecords = fixture.Journal.Records.Count;
+        for (int snapshot = 0; snapshot < 100; ++snapshot)
+            fixture.Engine.ObserveFollower(command.Route, command.OrderKey, follower);
+        Check(fixture.Journal.Records.Count == identityPauseRecords,
+            "Repeated unresolved follower identity observations do not grow the journal");
         follower.PhysicalFingerprint = identity;
         fixture.Engine.ObserveFollower(command.Route, command.OrderKey, follower);
         Check(fixture.Route.Trades.Values.Single().FollowerNet == 4 && fixture.Route.Paused,
