@@ -1,0 +1,1057 @@
+"""Integrity checks for exported installed-host diagnostic evidence."""
+import base64
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+MODULE = Path(__file__).parents[1] / "scripts/read_multicharts_capture.py"
+spec = importlib.util.spec_from_file_location("multicharts_capture", MODULE)
+capture = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(capture)
+
+
+def row(event, **kwargs):
+    return {"Schema": 1, "Profile": "Paper", "Account": "Qualification", "Event": event,
+            "OrderId": "physical-1", "ObservedUtc": "2026-12-01T00:00:00Z", **kwargs}
+
+
+def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_settlement_soak import verify
+
+    fixture = b"fixture"
+    fingerprint = hashlib.sha256(fixture).hexdigest()
+    (tmp_path / "CoreLoad.exe").write_bytes(fixture)
+    (tmp_path / "results.json").write_text(json.dumps({"artifact_sha256": {"CoreLoad.exe": fingerprint}}))
+    (tmp_path / "errors.txt").write_bytes(b"")
+    start = datetime(2026, 12, 3, tzinfo=timezone.utc)
+    (tmp_path / "run.json").write_text(json.dumps({"fixture_sha256": fingerprint, "minutes": 2,
+                                                  "interval_ms": 60_000, "started_utc": start.isoformat()}))
+
+    def capture(middle_elapsed):
+        rows = []
+        for index, elapsed in enumerate((0.25, middle_elapsed, 120.25)):
+            rows.append({"utc": (start + timedelta(seconds=elapsed + 2)).isoformat(), "elapsed_seconds": elapsed,
+                         "complete": index == 2, "settled_ledgers": min(index + 1, 2) * 10, "hot_tickets": 990,
+                         "private_bytes": 1_000, "managed_bytes": 500, "private_delta_after_warmup": 0,
+                         "private_delta_from_start": 100, "one_core_cpu_pct": 0.1, "durable_sequence": index})
+        samples = "\n".join(map(json.dumps, rows)).encode()
+        (tmp_path / "samples.jsonl").write_bytes(samples)
+        (tmp_path / "result.json").write_text(json.dumps({"sample": rows[-1], "completed": True, "exit_code": 0,
+            "samples_sha256": hashlib.sha256(samples).hexdigest(), "ended_utc": (start + timedelta(seconds=123)).isoformat()}))
+
+    capture(60.25)
+    assert verify(tmp_path, tmp_path, 2)["samples"] == 3
+    capture(59.25)
+    with pytest.raises(ValueError, match="Missing scheduled soak sample at minute 1"):
+        verify(tmp_path, tmp_path, 2)
+
+
+def test_paper_receipt_report_keeps_first_observed_fill_distinct_from_working(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    account = "AQ Mirror Qualification|AQ QUAL FOLLOWER A"
+    route, order, physical = f"source@{account}", "source/1/entry", f"{account}|9"
+    prepared_at, claimed_at = "/Date(100)/", "/Date(120)/"
+    pending = {"Id": "entry", "Route": route, "OrderKey": order, "Action": 0, "AtUtc": prepared_at}
+    command = dict(pending, AtUtc=claimed_at, DurableSequence=2, Taken=True, Failure=None)
+    replay = {"Format": 2, "InitialJournalSHA256": "before", "FinalJournalSHA256": "after", "Route": route, "Timeline": [
+        {"Type": "Command", "Expected": pending, "Envelope": 2, "AtUtc": prepared_at, "Key": order},
+        {"Type": "Sent", "Expected": command, "Envelope": 3, "AtUtc": claimed_at, "Key": order, "Physical": physical},
+        {"Type": "Follower", "Observation": {"BrokerKey": physical, "PhysicalFingerprint": "original", "State": 1, "AtUtc": "/Date(200)/"}},
+    ]}
+    baseline = {"Event": "baseline-complete"}
+    sent = {"BrokerKey": physical, "Generated": "/Date(125)/", "Utc": "/Date(130)/", "State": "eTM_OS_Sent", "fingerprint": "original"}
+    filled = dict(sent, Utc="/Date(200)/", State="eTM_OS_Filled")
+    before, after = {"hash": "before", "rows": [baseline]}, {"hash": "after", "rows": [baseline, sent, filled], "sdk": {"SdkA": str(tmp_path)}}
+    monkeypatch.setattr(receipts, "router_state", lambda capture: ({}, capture["hash"]))
+    monkeypatch.setattr(receipts, "physical_rows", lambda capture, _: capture["rows"])
+    monkeypatch.setattr(receipts, "physical_fingerprint", lambda event: event["fingerprint"])
+    (tmp_path / "manifest.json").write_text(json.dumps({"SHA256": "observer"}))
+
+    sample, = receipts.measure(replay, before, after)["commands"]
+    assert (sample["prepare_to_claim_ms"], sample["claim_to_generation_ms"], sample["generation_to_first_observation_ms"]) == (20, 5, 75)
+    assert sample["first_observed_state"] == "eTM_OS_Filled"
+    with pytest.raises(ValueError, match="observation used in replay is missing"):
+        receipts.measure(replay, before, dict(after, rows=[baseline, sent]))
+    with pytest.raises(ValueError, match="physical ID changed"):
+        receipts.measure(replay, before, dict(after, rows=[baseline, sent, dict(filled, fingerprint="reused")]))
+
+
+def test_sdk_driver_timing_requires_the_same_host_operation(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    context = {"HostProcess": 1, "Thread": 2, "Account": "follower A", "Profile": "paper", "Contract": "MNQZ6"}
+    claim = dict(context, Command="one", Event="claimed-before-sdk", Detail="Modify", Utc="/Date(120)/")
+    returned = dict(claim, Event="modify-returned", Utc="/Date(129)/")
+    denied = dict(claim, Command="two", Utc="/Date(130)/")
+    records = [claim, returned, denied, dict(denied, Event="uncertain-no-retry", Utc="/Date(133)/")]
+    monkeypatch.setattr(receipts, "physical_rows", lambda *_: records)
+    (tmp_path / "manifest.json").write_text(json.dumps({"SHA256": "observer"}))
+    accepted, failed = receipts.measure_sdk_calls(tmp_path)["commands"]
+    assert accepted["claim_to_sdk_driver_return_ms"] == 9
+    assert failed["outcome"] == "uncertain-no-retry" and failed["claim_to_sdk_driver_return_ms"] is None
+    returned["Thread"] += 1
+    with pytest.raises(ValueError, match="different host, account or contract"):
+        receipts.measure_sdk_calls(tmp_path)
+
+
+def test_observer_transfer_requires_retained_orders_and_only_the_scoped_cancellation(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_observer_transfer as transfer
+
+    def order(account, key):
+        return dict.fromkeys(transfer.TERMS, None) | {
+            "BrokerKey": key, "Profile": "AQ Mirror Qualification", "Account": account, "McId": key, "BrokerId": key,
+            "BrokerSymbol": "MNQZ6", "Detail": f"{key}|{key}|2026-12-03T16:00:00.0000000Z", "Quantity": 1, "Filled": 0,
+            "State": transfer.WORKING, "Event": "changed", "Net": 0, "Utc": "/Date(1796313600000)/",
+        }
+
+    leader = order("AQ QUAL LEADER", "leader")
+    follower = order("AQ QUAL FOLLOWER A", "follower")
+    working = {"SdkSource": [leader], "SdkA": [follower], "SdkB": [{"Net": 0}]}
+    stopped = {**working, "SdkSource": [leader, dict(leader, Utc="/Date(1796313605000)/")]}
+    expected = {"SdkSource": {"leader"}, "SdkA": {"follower"}, "SdkB": set()}
+    cancelled = {**stopped, "SdkA": [follower, dict(follower, State="eTM_OS_PreCancelled"),
+                                    dict(follower, State="eTM_OS_Cancelled", Utc="/Date(1796313610000)/")]}
+    monkeypatch.setattr(transfer, "physical_rows", lambda capture, label: capture[label])
+    histories, inventories, fingerprints = transfer.working_orders(working, stopped, expected)
+    transitions = transfer.verify_follower_cancellation(histories, inventories, cancelled, "follower")
+    assert set(fingerprints) == {"leader", "follower"} and transitions[-1] == {"state": "eTM_OS_Cancelled", "utc_ms": 1796313610000}
+
+    leader_withdrawn = {**stopped, "SdkSource": [dict(leader, State="eTM_OS_Cancelled")]}
+    with pytest.raises(ValueError, match="Stopping the source did not retain"):
+        transfer.working_orders(working, leader_withdrawn, expected)
+    restarted_handoff = {**stopped, "SdkSource": [dict(leader, Utc="/Date(1796313605000)/")]}
+    with pytest.raises(ValueError, match="observer restarted.*during handoff"):
+        transfer.working_orders(working, restarted_handoff, expected)
+    replaced_then_restored = {**stopped, "SdkSource": [leader, dict(leader, Limit=1), leader]}
+    with pytest.raises(ValueError, match="changed on SdkSource while the source stopped"):
+        transfer.working_orders(working, replaced_then_restored, expected)
+    filled = {**stopped, "SdkA": [follower, dict(follower, State="eTM_OS_Filled", Filled=1)]}
+    with pytest.raises(ValueError, match="Unexpected order, execution or account event"):
+        transfer.verify_follower_cancellation(histories, inventories, filled, "follower")
+    restarted = {**cancelled, "SdkA": cancelled["SdkA"][1:]}
+    with pytest.raises(ValueError, match="observer restarted"):
+        transfer.verify_follower_cancellation(histories, inventories, restarted, "follower")
+
+
+def test_observer_transfer_source_callback_window_is_continuous(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_observer_transfer import verify_callback_absence
+
+    label, instance = "PumpTransferDec04", "1" * 32
+    module = "11111111-1111-1111-1111-111111111111"
+    source_name = f"{label}-20261203-160000-{'0' * 32}.tsv"
+    source = rf"C:\ProgramData\AlphaQuest\MirrorQualification\routing-source\{source_name}"
+    log = f"2026-12-03T16:00:00Z\treport\t{label}\t\tAQ Mirror Qualification\tAQ QUAL LEADER\tV2|{instance}\t5\tTimer\tFalse\tFalse\trouterAssembly={instance}\n".encode()
+    before, after = (tmp_path / name for name in ("before", "after"))
+
+    def capture(path, utc, content=log, inventory=None):
+        path.mkdir(exist_ok=True)
+        (path / "callbacks.tsv").write_bytes(content)
+        receipt = {"Source": source, "Utc": utc, "Bytes": len(content), "SHA256": hashlib.sha256(content).hexdigest()}
+        if inventory is not None:
+            receipt["SourceInventory"] = inventory
+        (path / "manifest.json").write_text(json.dumps(receipt))
+
+    capture(before, "2026-12-03T16:00:01Z")
+    capture(after, "2026-12-03T16:01:05Z")
+    start, end, prefix = verify_callback_absence(before, after, label, instance, module)
+    assert (end - start).total_seconds() == 64 and prefix == hashlib.sha256(log).hexdigest()
+    with pytest.raises(ValueError, match="inventory changed or was not recorded"):
+        verify_callback_absence(before, after, label, instance, module, require_inventory=True)
+    capture(after, "2026-12-03T16:01:05Z", log * 2)
+    with pytest.raises(ValueError, match="callback prefix changed"):
+        verify_callback_absence(before, after, label, instance, module)
+
+    initial = {source_name: {"Bytes": len(log), "LastWriteUtc": "2026-12-03T16:00:00Z"}}
+    capture(before, "2026-12-03T16:00:01Z", inventory=initial)
+    capture(after, "2026-12-03T16:01:05Z", inventory=initial)
+    assert verify_callback_absence(before, after, label, instance, module, require_inventory=True) == (start, end, prefix)
+    restarted = {**initial, f"{label}-20261203-160045-{'1' * 32}.tsv": {"Bytes": 120, "LastWriteUtc": "2026-12-03T16:00:45Z"}}
+    capture(after, "2026-12-03T16:01:05Z", inventory=restarted)
+    with pytest.raises(ValueError, match="inventory changed"):
+        verify_callback_absence(before, after, label, instance, module, require_inventory=True)
+
+
+def test_observer_transfer_resting_limit_uses_fresh_dated_quote(monkeypatch):
+    from datetime import datetime
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_observer_transfer import verify_entry_quote, verify_resting_entry_quote
+
+    captured = {"rows": [{"mode": "symbol", "exit": 0, "timeout": False, "error": "",
+                          "output": "QUOTE|2026-12-04T05:00:00Z|2026-12-04T04:59:59.900Z|108112|108115|100.0"}]}
+    now = datetime.fromisoformat("2026-12-04T05:00:10Z")
+    proof = verify_resting_entry_quote(captured, now)
+    assert proof["observed_bid"] == "27028" and proof["limit"] == "26878" and proof["valid_until_utc"] == "2026-12-04T05:00:30+00:00"
+    assert verify_entry_quote(captured, now)["observed_ask"] == "27028.75"
+    with pytest.raises(ValueError, match="quote is stale"):
+        verify_resting_entry_quote(captured, datetime.fromisoformat("2026-12-04T05:00:30Z"))
+    invalid = {"rows": [dict(captured["rows"][0], output=captured["rows"][0]["output"].replace("|100.0", "|5.0"))]}
+    with pytest.raises(ValueError, match="age differs"):
+        verify_resting_entry_quote(invalid, now)
+
+
+def test_target_fill_requires_both_local_and_cross_account_resting_brackets(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_mirror_scenario as scenario
+
+    def order(key, category, state, filled, instant):
+        return {"BrokerKey": key, "Category": "eTM_OC_" + category, "State": "eTM_OS_" + state,
+                "Filled": filled, "Utc": f"/Date({instant})/", "Oco": "pair", "Event": "changed"}
+
+    entry = order("entry", "Market", "Filled", 1, 10)
+    stop = order("stop", "Stop", "Submitted", 0, 30)
+    target = order("target", "Limit", "Submitted", 0, 20)
+    fill = order("target", "Limit", "Filled", 1, 40)
+    orders = {item["BrokerKey"]: item for item in (entry, stop, fill)}
+    monkeypatch.setattr(scenario, "physical_rows", lambda capture, _: capture)
+    monkeypatch.setattr(scenario, "physical_fingerprint", lambda item: item["BrokerKey"])
+
+    leader = scenario.verify_observed_bracket([], [entry, target, stop, fill], "SdkSource", orders, "entry", "target")
+    later_stop = order("stop", "Stop", "Submitted", 0, 35)
+    later_fill = order("target", "Limit", "Filled", 1, 50)
+    follower = scenario.verify_observed_bracket([], [entry, target, later_stop, later_fill], "SdkA", orders, "entry", "target")
+    assert scenario.verify_targets_after_both_brackets({"leader": leader, "follower": follower}) == 5
+    with pytest.raises(ValueError, match="first observed target fill"):
+        scenario.verify_targets_after_both_brackets({"leader": leader, "follower": dict(follower, working_intervals_utc_ms=[(40, 50)])})
+    early_cancel = order("stop", "Stop", "Cancelled", 0, 33)
+    interrupted = scenario.verify_observed_bracket([], [entry, target, stop, early_cancel, fill], "SdkSource", orders, "entry", "target")
+    with pytest.raises(ValueError, match="at the same time"):
+        scenario.verify_targets_after_both_brackets({"leader": interrupted, "follower": follower})
+    late_stop = order("stop", "Stop", "Submitted", 0, 45)
+    stale_target = order("target", "Limit", "Submitted", 0, 46)
+    with pytest.raises(ValueError, match="two simultaneously working"):
+        scenario.verify_observed_bracket([], [entry, target, fill, late_stop, stale_target], "SdkA", orders, "entry", "target")
+
+
+def test_retained_exit_requires_leader_first_with_a_working_follower_oco(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from prepare_multicharts_mirror_replay import verify_retained_exit_pair
+
+    def observed(side, key, sequence, state, group=""):
+        return {"Type": side, "Key": key, "Envelope": sequence, "AtUtc": f"/Date({1000 + sequence})/",
+                "Observation": {"State": state, "Filled": int(state == 1), "GroupKey": group}}
+
+    working = [observed("Leader", "entry", 1, 1), observed("Follower", "entry", 2, 1),
+               observed("Leader", "stop", 3, 0, "l"), observed("Leader", "target", 4, 0, "l"),
+               observed("Follower", "stop", 5, 0, "f"), observed("Follower", "target", 6, 0, "f")]
+    lead = observed("Leader", "stop", 7, 1, "l")
+    follow = observed("Follower", "stop", 9, 1, "f")
+    sibling_cancelled = observed("Follower", "target", 8, 2, "f")
+    args = ("entry", "stop", "target")
+    assert verify_retained_exit_pair(working + [lead, sibling_cancelled, follow], *args) == {
+        "leader_fill_envelope": 7, "follower_fill_envelope": 9, "gap_ms": 2}
+
+    router_cancel = {"Type": "Sent", "Key": "target", "Envelope": 8, "Expected": {"Action": 2}}
+    with pytest.raises(ValueError, match="before the follower exit settled"):
+        verify_retained_exit_pair(working + [lead, router_cancel, follow], *args)
+    with pytest.raises(ValueError, match="before the follower exit"):
+        verify_retained_exit_pair(working + [follow, lead], *args)
+    with pytest.raises(ValueError, match="before the follower exit"):
+        verify_retained_exit_pair(working + [lead, dict(follow, Envelope=7)], *args)
+    with pytest.raises(ValueError, match="Missing working OCO"):
+        verify_retained_exit_pair(working[:-1] + [lead, follow], *args)
+    with pytest.raises(ValueError, match="stopped working before it filled"):
+        verify_retained_exit_pair(working + [lead, observed("Follower", "stop", 8, 2, "f"), follow], *args)
+
+
+def test_retained_exit_verifies_the_filled_physical_pair_after_replacement(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from prepare_multicharts_mirror_replay import select_retained_bracket, verify_retained_exit_pair
+
+    def order(category, group="", filled=0):
+        return {"Category": "eTM_OC_" + category, "Oco": group, "Filled": filled, "Quantity": 1,
+                "State": "eTM_OS_Filled" if filled else "eTM_OS_Cancelled"}
+
+    lead = {"e": order("Market", filled=1), "s1": order("Stop", "first"), "t1": order("Limit", "first"),
+            "s2": order("Stop", "second", 1), "t2": order("Limit", "second")}
+    follower = {key + "f": dict(row, Oco="f" + row["Oco"] if row["Oco"] else "") for key, row in lead.items()}
+    observed = {"pairs": {"entry": (["e"], ["ef"]), "stop": (["s1", "s2"], ["s1f", "s2f"]),
+                          "target": (["t1", "t2"], ["t1f", "t2f"])}, "leader_orders": lead,
+                "follower_orders": {"account": follower}}
+    mappings, selected = select_retained_bracket(observed, "account")
+    assert len(mappings) == 5 and selected == [("entry", "e", "ef"), ("stop", "s2", "s2f"), ("target", "t2", "t2f")]
+    identities = {"Leader": {key: primary for key, primary, _ in selected},
+                  "Follower": {key: copy for key, _, copy in selected}}
+
+    def observation(side, key, sequence, state):
+        broker_key = identities[side][key]
+        rows = lead if side == "Leader" else follower
+        return {"Type": side, "Key": key, "Envelope": sequence, "AtUtc": f"/Date({1000 + sequence})/",
+                "Observation": {"BrokerKey": broker_key, "State": state, "Filled": int(state == 1),
+                                "GroupKey": rows[broker_key]["Oco"]}}
+
+    earlier_cancel = {"Type": "Sent", "Key": "target", "Envelope": 3, "Physical": "t1f",
+                      "Expected": {"Action": 2, "BrokerKey": "t1f"}}
+    timeline = [observation("Leader", "entry", 1, 1), observation("Follower", "entry", 2, 1), earlier_cancel,
+                observation("Leader", "stop", 4, 0), observation("Leader", "target", 5, 0),
+                observation("Follower", "stop", 6, 0), observation("Follower", "target", 7, 0),
+                observation("Leader", "stop", 8, 1), observation("Follower", "stop", 10, 1)]
+    assert verify_retained_exit_pair(timeline, "entry", "stop", "target", physical=identities)["gap_ms"] == 2
+    later_cancel = dict(earlier_cancel, Envelope=9, Expected={"Action": 2, "BrokerKey": "t2f"})
+    with pytest.raises(ValueError, match="before the follower exit settled"):
+        verify_retained_exit_pair(timeline[:-1] + [later_cancel, timeline[-1]], "entry", "stop", "target", physical=identities)
+
+
+def test_runtime_observer_requires_the_declared_disarmed_paper_chart(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import verify_disarmed_runtime_observer
+
+    label = "VwapRestingDec04"
+    profile = "AQ Mirror Qualification"
+    trace = {"File": rf"C:\ProgramData\AlphaQuest\MirrorQualification\routing-source\{label}-20261204-140000-{'1' * 32}.tsv"}
+    row = ["2026-12-04T14:00:00Z", "default-after-service", label, "", profile, "", "", "91", "Default", "False", "False"]
+    verify_disarmed_runtime_observer(trace, [row], label, profile)
+    with pytest.raises(ValueError, match="another paper observer"):
+        verify_disarmed_runtime_observer(trace, [row], "OtherObserver", profile)
+    for index, value in ((2, "OtherObserver"), (3, "order"), (4, "OtherProfile"), (9, "True"), (10, "True")):
+        tampered = row.copy()
+        tampered[index] = value
+        with pytest.raises(ValueError, match="lacked a paper callback"):
+            verify_disarmed_runtime_observer(trace, [tampered], label, profile)
+
+
+def test_runtime_source_changes_require_a_historical_predecision_correction(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import verify_declared_runtime_source
+
+    case = {"runtime_source_sha256": "old", "declared_utc": "2026-12-04T14:00:00Z", "decision_central": "09:00"}
+    correction = {"source_sha256": "new", "previous_source_sha256": "old", "reason": "Correct inherited hash",
+                  "declared_utc": "2026-12-04T14:05:00Z"}
+    callback = "2026-12-04T14:10:00Z"
+    verify_declared_runtime_source(case, correction, callback)
+    for plan, identity in ((case, {"source_sha256": "new"}), (case, dict(correction, declared_utc="2026-12-04T14:11:00Z")),
+                           (dict(case, runtime_observer="VWAP"), correction)):
+        with pytest.raises(ValueError, match="declared scenario"):
+            verify_declared_runtime_source(plan, identity, callback)
+
+
+def test_automatic_exit_correction_checks_the_executable_side_and_deadline(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import verify_correction_check
+
+    policy = {"Exits": True, "ExitDelayMs": 250, "MaximumAgeMs": 500, "QuoteAgeMs": 100, "MaximumDeviationTicks": 2}
+    window = 621355968010000000
+    check = {
+        "WindowStartUtcTicks": window, "CheckedUtcTicks": window + 5_000_000, "QuoteUtcTicks": window + 4_000_000,
+        "GraceMs": 250, "MaximumAgeMs": 500, "MaximumQuoteAgeMs": 100, "MaximumDeviationTicks": 2,
+        "BidTicks": 98, "AskTicks": 100, "ReferenceTicks": 100, "AverageFillTicks": 97, "SlippageTicks": 1,
+        "ExplicitJoin": False,
+    }
+    order = {"Exit": True, "Side": -1}
+    expected = dict(explicit_join=False, window_start_ms=1000, reference_ticks=100, fill_ticks=97)
+    verify_correction_check(check, policy, order, **expected)
+    with pytest.raises(ValueError, match="different decision"):
+        verify_correction_check(dict(check, ExplicitJoin=True), policy, order, **expected)
+    with pytest.raises(ValueError, match="time window"):
+        verify_correction_check(dict(check, CheckedUtcTicks=window + 5_000_001), policy, order, **expected)
+    with pytest.raises(ValueError, match="Quote, reference"):
+        verify_correction_check(dict(check, BidTicks=97), policy, order, **expected)
+
+
+def test_paper_window_can_be_declared_the_previous_evening(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import scheduled_paper_time
+
+    case = {"declared_utc": "2026-12-03T04:41:13+00:00", "decision_central": "03:02"}
+    assert scheduled_paper_time(case, "decision_central").isoformat() == "2026-12-02T03:02:00-06:00"
+    case["decision_date_central"] = "2026-12-03"
+    assert scheduled_paper_time(case, "decision_central").isoformat() == "2026-12-03T03:02:00-06:00"
+
+
+def test_working_history_keeps_intermediate_revisions(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import accepted_order_history
+
+    def working(price):
+        return dict(Event="changed", BrokerKey="order-1", State="eTM_OS_Submitted", Action="eTM_OA_Sell",
+                    BrokerSymbol="MNQZ6", Contract="MNQZ6", Category="eTM_OC_Limit", Quantity=1,
+                    Stop=None, Limit=price, Tif="GTC", Expiry=None)
+
+    partial = dict(working(101), State="eTM_OS_PartiallyFilled", Quantity=2, Filled=1)
+    source = [working(100), partial, partial, working(100)]
+    complete = accepted_order_history([], source, "order-1")
+    assert [terms[6] for terms in complete] == [100, 101, 100]
+    assert [terms[4] for terms in complete] == [1, 2, 1]
+    assert accepted_order_history([], [working(100), working(100)], "order-1") != complete
+    with pytest.raises(ValueError, match="restarted"):
+        accepted_order_history([], source + [{"Event": "baseline-complete"}], "order-1")
+
+
+def test_replay_keeps_the_intermediate_physical_fill(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import prepare_multicharts_mirror_replay as replay
+
+    route_key = "source@AQ Mirror Qualification|AQ QUAL FOLLOWER A"
+    terms = {"Instance": "source", "Trade": "1", "NativeKind": None, "Withdrawn": False,
+             "Quantity": 2, "StopTicks": 0, "LimitTicks": 400, "Tif": "GTC"}
+    ticket = {"Desired": terms, "Correction": False, "Closed": False, "ChangedUtc": "/Date(1000)/"}
+    rows = {}
+    for side, label in (("Leader", "SdkSource"), ("Follower", "SdkA")):
+        key = side.lower()
+        ticket.update({side + "Key": key, side + "Sequence": 1, side + "State": 0, side + "Filled": 1,
+                       side + "Fingerprints": [{"Key": key, "Value": key}], side + "OcoIds": []})
+        rows[label] = {"BrokerKey": key, "State": "eTM_OS_PartiallyFilled", "Quantity": 2, "Filled": 1,
+                       "Stop": None, "Limit": 100, "Oco": None, "Tif": "eTM_TIF_GTC", "Average": 100, "Utc": "/Date(1100)/"}
+    ticket.update(LeaderAccepted=terms, Accepted=terms)
+    record = {"Version": 2, "Route": {"Key": route_key, "Tickets": [{"Key": "entry", "Value": ticket}]}}
+    finish = {"Routes": [{"Key": route_key, "SourceContext": {"Contract": {"Tick": 0.25}}}]}
+    monkeypatch.setattr(replay, "router_state", lambda stage: (stage["state"], "journal"))
+    monkeypatch.setattr(replay, "physical_rows", lambda stage, label: [rows[label]])
+    monkeypatch.setattr(replay, "physical_fingerprint", lambda row: row["BrokerKey"])
+    monkeypatch.setattr(replay.subprocess, "run", lambda *args, **kwargs:
+                        SimpleNamespace(stdout="2\t" + json.dumps(record), stderr=""))
+    case = {"instance": "source", "profile": "AQ Mirror Qualification", "primary": "AQ QUAL LEADER",
+            "followers": ["AQ QUAL FOLLOWER A"]}
+    initial = {"state": {"Routes": []}, "tail": 1}
+    final = {"state": finish, "tail": 2, "router": str(tmp_path)}
+    proof = {"trade": "source/1", "pairs": [("leader", "follower")], "net": 1}
+
+    result = replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+    leader, follower = [step["Observation"] for step in result["Timeline"] if step["Type"] in ("Leader", "Follower")]
+    assert [(row["State"], row["Filled"], row["Terms"]["Quantity"]) for row in (leader, follower)] == [(0, 1, 2), (0, 1, 2)]
+    rows["SdkA"]["Filled"] = 0
+    with pytest.raises(ValueError, match="No independent SDK observation.*Follower"):
+        replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+
+
+def test_replay_keeps_the_final_observation_that_retires_a_replaced_order(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import prepare_multicharts_mirror_replay as replay
+
+    route = "source@AQ Mirror Qualification|AQ QUAL FOLLOWER A"
+    terms = {"Instance": "source", "Trade": "1", "NativeKind": None, "Withdrawn": False, "SourceTifPending": False,
+             "Quantity": 1, "StopTicks": 0, "LimitTicks": 400, "Tif": "GTC"}
+    working = {"Desired": terms, "Correction": False, "Closed": False, "ChangedUtc": "/Date(1000)/",
+               "FollowerKey": "old-order", "FollowerSequence": 1, "FollowerState": 0, "FollowerFilled": 0,
+               "FollowerFingerprints": [{"Key": "old-order", "Value": "old-order"}], "FollowerOcoIds": [],
+               "Accepted": terms, "Replacements": 0, "LeaderSequence": 0}
+    retired = dict(working, FollowerKey=None, FollowerSequence=2, FollowerState=2, Accepted=None, Replacements=1,
+                   FollowerPhysicalTerms=[{"Key": "old-order", "Value": terms}],
+                   FollowerFills=[{"Key": "old-order", "Value": 0}])
+    order = {"BrokerKey": "old-order", "Quantity": 1, "Filled": 0, "Stop": None, "Limit": 100,
+             "Oco": None, "Tif": "eTM_TIF_GTC", "Average": None}
+    sdk = [dict(order, State="eTM_OS_Submitted", Utc="/Date(1100)/"),
+           dict(order, State="eTM_OS_Cancelled", Utc="/Date(1150)/")]
+
+    def decode(*args, **kwargs):
+        lines = [f"{sequence}\t" + json.dumps({"Version": 2, "Route": {"Key": route, "Tickets": [{"Key": "target", "Value": ticket}]}})
+                 for sequence, ticket in ((2, working), (3, retired))]
+        return SimpleNamespace(stdout="\n".join(lines), stderr="")
+
+    monkeypatch.setattr(replay, "router_state", lambda stage: (stage["state"], "journal"))
+    monkeypatch.setattr(replay, "physical_rows", lambda stage, label: sdk if label == "SdkA" else [])
+    monkeypatch.setattr(replay, "physical_fingerprint", lambda row: row["BrokerKey"])
+    monkeypatch.setattr(replay.subprocess, "run", decode)
+    initial = {"state": {"Routes": []}, "tail": 1}
+    final = {"state": {"Routes": [{"Key": route, "SourceContext": {"Contract": {"Tick": 0.25}}}]},
+             "tail": 3, "router": str(tmp_path)}
+    case = {"instance": "source", "profile": "AQ Mirror Qualification", "primary": "AQ QUAL LEADER", "followers": ["AQ QUAL FOLLOWER A"]}
+    proof = {"trade": "source/1", "pairs": [("leader", "old-order")], "net": 1}
+
+    result = replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+    events = [step["Observation"] for step in result["Timeline"] if step["Type"] == "Follower"]
+    assert [(event["BrokerKey"], event["State"], event["Terms"]) for event in events] == [
+        ("old-order", 0, terms), ("old-order", 2, terms)]
+
+    retired["FollowerPhysicalTerms"] = []
+    with pytest.raises(ValueError, match="Missing accepted terms or fills for retired follower order"):
+        replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+
+
+@pytest.mark.parametrize("initial_episodes, later_episodes, archived, missing_decision_time", [
+    ([], ["2"], None, False),
+    ([], ["1"], None, True),
+    (["1"], ["2"], None, True),
+    (["1"], ["1", "2"], None, False),
+    (["1"], ["2"], "closed", False),
+    (["1"], ["2"], "filled", False),
+    (["1"], ["2"], "working", True),
+    ([], ["1"], "closed", True),
+    (["1"], ["2"], "reopened", True),
+])
+def test_native_only_replay_changes_need_a_time_when_the_selected_episode_changes(
+        monkeypatch, tmp_path, initial_episodes, later_episodes, archived, missing_decision_time):
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import prepare_multicharts_mirror_replay as replay
+
+    route = "source@AQ Mirror Qualification|AQ QUAL FOLLOWER A"
+
+    def instructions(episodes):
+        return [{"Key": "SessionExit" if episode == "2" else "StopLoss",
+                 "Value": {"Instance": "source", "Trade": episode, "Wanted": True}}
+                for episode in episodes]
+
+    entry = {"Instance": "source", "Trade": "1", "NativeKind": None, "Withdrawn": False, "SourceTifPending": False}
+    ticket = {"Desired": entry, "Correction": False, "ChangedUtc": "/Date(1100)/", "Closed": False,
+              "LeaderSequence": 0, "FollowerSequence": 0}
+    records = [{"Version": 2, "Route": {"Key": route, "Tickets": [{"Key": "entry", "Value": ticket}]}}]
+    if archived:
+        closed = dict(ticket, Closed=archived in ("closed", "reopened"), FollowerKey="order",
+                      FollowerState=0 if archived == "working" else 1)
+        records.append({"Version": 2, "Route": {"Key": route, "Tickets": [{"Key": "entry", "Value": closed}]}})
+        records.append({"Version": 2, "Route": {"Key": route, "Tickets": []},
+                        "RemovedTrades": ["source/1"], "RemovedTickets": ["entry"]})
+        if archived == "reopened":
+            records.append({"Version": 2, "Route": {"Key": route, "Tickets": [], "Trades": [{"Key": "source/1"}]}})
+    records.append({"Version": 2, "Route": {"Key": route, "Tickets": [],
+                                           "NativeInstructions": instructions(later_episodes)}})
+    decoded = "\n".join(f"{seq}\t{json.dumps(row)}" for seq, row in enumerate(records, 2))
+    monkeypatch.setattr(replay, "router_state", lambda stage: (stage["state"], stage["stage"]))
+    monkeypatch.setattr(replay, "physical_rows", lambda stage, label: [])
+    monkeypatch.setattr(replay.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(stdout=decoded, stderr=""))
+    initial = {"stage": "initial", "tail": 1,
+               "state": {"Routes": [{"Key": route, "NativeInstructions": instructions(initial_episodes)}]}}
+    final = {"stage": "final", "tail": len(records) + 1, "router": str(tmp_path),
+             "state": {"Routes": [{"Key": route, "SourceContext": {"Contract": {"Tick": 0.25}}}]}}
+    case = {"instance": "source", "profile": "AQ Mirror Qualification", "primary": "AQ QUAL LEADER",
+            "followers": ["AQ QUAL FOLLOWER A"]}
+    proof = {"trade": "source/1", "pairs": [], "net": 0}
+
+    if missing_decision_time:
+        with pytest.raises(ValueError, match="Native-only instruction change lacks a recorded decision time"):
+            replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+    else:
+        result = replay.prepare_order_transitions(case, initial, final, proof, tmp_path / "check.dll", "dotnet")
+        assert result["Timeline"] == [{"Type": "Frame", "Orders": [entry], "NativeInstructions": None,
+                                       "AtUtc": "/Date(1100)/", "Envelope": 2}]
+        assert result["FinalJournalSHA256"] == "final"
+
+
+def test_partial_fill_report_requires_the_reconciled_physical_order(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import verified_partial_fills
+
+    old = {"Event": "baseline-complete", "Net": 0}
+    working = {"BrokerKey": "leader", "Profile": "AQ Mirror Qualification", "Account": "AQ QUAL LEADER",
+               "McId": "mc", "BrokerId": "broker", "BrokerSymbol": "MNQZ6",
+               "Detail": "mc|broker|2026-12-03T16:00:00.0000000Z", "Quantity": 2,
+               "State": "eTM_OS_Submitted", "Filled": 0, "Average": None}
+    partial = dict(working, State="eTM_OS_PartiallyFilled", Filled=1, Average=27000.25, Utc="/Date(1796313601000)/")
+    settled = dict(working, State="eTM_OS_Cancelled", Filled=1, Average=27000.25)
+    orders = {"leader": settled}
+    unrelated = dict(partial, BrokerKey="manual")
+    duplicate = dict(partial, Utc="/Date(1796313602000)/")
+    matches = verified_partial_fills([old], [old, working, unrelated, partial, duplicate, settled], orders)
+    assert [(row["broker_key"], row["utc"], row["quantity"], row["filled"], row["final_state"]) for row in matches] == [
+        ("leader", partial["Utc"], 2, 1, "eTM_OS_Cancelled")]
+    assert not verified_partial_fills([old], [old, working, unrelated, settled], orders)
+    assert verified_partial_fills([old], [old, working, dict(partial, State="eTM_OS_Submitted"), settled], orders) == matches
+
+    recycled = dict(partial, Detail="mc|broker|2026-12-03T16:00:01.0000000Z")
+    with pytest.raises(ValueError, match="different physical order"):
+        verified_partial_fills([old], [old, working, recycled, settled], orders)
+    with pytest.raises(ValueError, match="Invalid intermediate cumulative fill"):
+        verified_partial_fills([old], [old, working, dict(partial, Filled=2), settled], orders)
+
+
+def test_partial_fill_review_reconciles_each_follower_separately(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_mirror_scenario as review
+
+    profile, contract, instance = "AQ Mirror Qualification", "Rithmic|MNQZ6", "a" * 32
+    leader, follower_a, follower_b = "AQ QUAL LEADER", "AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"
+    accounts = dict(SdkSource=leader, SdkA=follower_a, SdkB=follower_b)
+    study, label = "AQMirrorQualificationPartialSource", "PartialAcknowledgementDec04"
+    trade = instance + "/1"
+    logical_key = trade + "/Q.LimitLong"
+    target = {"Instance": instance, "Trade": "1", "Contract": contract, "Side": 1, "Exit": False, "NativeKind": None}
+    primary_name = "AQ" + review.wire_token(instance)[:6] + "_" + review.wire_token(logical_key)
+    scope = dict(study=study, instance=instance, primary=leader, followers=[follower_a, follower_b])
+    workspace = tmp_path / "AQMirrorQualification.wsp"
+    workspace.write_bytes(b"reserved paper workspace fixture")
+    manifest = dict(profile=profile, contract="MNQZ6", signals={label: scope},
+                    workspace_sha256=hashlib.sha256(workspace.read_bytes()).hexdigest())
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    study_dir = tmp_path / label
+    study_dir.mkdir()
+    (study_dir / "expected-native-lifecycle.json").write_text(json.dumps(dict(scope, profile=profile, contract="MNQZ6")))
+    (tmp_path / "armed-flat.json").write_text(json.dumps({"capture": "before"}))
+    (tmp_path / "fills-observed.json").write_text(json.dumps({"capture": "after"}))
+    flat = {"Event": "baseline-complete", "Net": 0}
+    states = ("eTM_OS_PartiallyFilled", "eTM_OS_Filled", "eTM_OS_Submitted")
+
+    def order(role, fill, state):
+        account = accounts[role]
+        stamp = "2026-12-03T16:00:00.0000000Z"
+        return {"Event": "changed", "BrokerKey": profile + "|" + account + "|1", "Profile": profile, "Account": account,
+                "McId": "mc-" + role, "BrokerId": "native-" + role, "Detail": "mc-" + role + "|native-" + role + "|" + stamp,
+                "Generated": stamp, "Contract": contract, "BrokerSymbol": "MNQZ6", "Category": "eTM_OC_Limit",
+                "RawName": primary_name if role == "SdkSource" else "", "Oco": "", "Manual": False, "Role": "eTM_OT_Entry",
+                "Quantity": 2, "Filled": fill, "Net": fill, "State": state, "Average": 27000.25 if fill else None,
+                "Action": "eTM_OA_Buy", "Tif": "eTM_TIF_GTC", "Expiry": None, "Stop": None, "Limit": 27000.25,
+                "Utc": "/Date(1796313601000)/"}
+
+    final = {role: order(role, fill, state) for role, fill, state in zip(accounts, (1, 2, 0), states)}
+    observed = {role: [flat, order(role, 0, "eTM_OS_Submitted"), final[role]] for role in accounts}
+
+    def route(role):
+        source, follower = final["SdkSource"], final[role]
+        terms = {"Desired": target, "Correction": False}
+        for side, row in (("Leader", source), ("Follower", follower)):
+            terms[side + "Fingerprints"] = [{"Key": row["BrokerKey"], "Value": review.physical_fingerprint(row)}]
+            terms[side + "Fills"] = [{"Key": row["BrokerKey"], "Value": row["Filled"]}]
+        execution = dict(LeaderNet=source["Filled"], FollowerNet=follower["Filled"], External=False, AwaitingJoin=False, Detached=False)
+        return dict(Instance=instance, Destination=profile + "|" + accounts[role], Disabled=False, Paused=False, Disconnected=False,
+                    SourceContext={"Account": leader, "Profile": profile, "Contract": {"Symbol": "MNQZ6"}},
+                    Tickets=[{"Key": logical_key, "Value": terms}], Trades=[{"Key": trade, "Value": execution}])
+
+    routes = [route("SdkA"), route("SdkB")]
+    monkeypatch.setattr(review, "router_state", lambda snapshot: ({"Commands": [], "Routes": routes}, "journal"))
+    monkeypatch.setattr(review, "physical_rows", lambda snapshot, role: observed[role] if snapshot["capture"] == "after" else [flat])
+    monkeypatch.setattr(review, "native_ownership", lambda *args: {"chart": "fixture"})
+    with pytest.raises(ValueError, match="Accepted order lifecycle differs"):
+        review.verify_signal_orders(tmp_path, label, "armed-flat", "fills-observed")
+    report = review.verify_signal_orders(tmp_path, label, "armed-flat", "fills-observed", require_partial_fill=True)
+    assert report["trades_by_follower"] == {follower_a: {trade: [1, 2]}, follower_b: {trade: [1, 0]}}
+    assert report["partial_fills"][leader][0]["filled"] == 1
+    assert not report["partial_fills"][follower_a] and not report["partial_fills"][follower_b]
+
+    final["SdkA"]["Limit"] += 0.25
+    with pytest.raises(ValueError, match="Accepted order lifecycle differs"):
+        review.verify_signal_orders(tmp_path, label, "armed-flat", "fills-observed", require_partial_fill=True)
+    final["SdkA"]["Limit"] -= 0.25
+    routes[1]["Trades"][0]["Value"]["FollowerNet"] = 1
+    with pytest.raises(ValueError, match="Independent trade executions disagree"):
+        review.verify_signal_orders(tmp_path, label, "armed-flat", "fills-observed", require_partial_fill=True)
+
+
+def journal(path, rows):
+    lines = []
+    for sequence, value in enumerate(rows, 1):
+        payload = base64.b64encode(json.dumps(value).encode())
+        body = str(sequence).encode() + b"\t" + payload
+        lines.append(body + b"\t" + base64.b64encode(hashlib.sha256(body).digest()) + b"\n")
+    path.write_bytes(b"".join(lines))
+
+
+def test_native_order_owner_survives_first_acknowledgement_as_partial(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_mirror_scenario import native_ownership
+
+    source = tmp_path / "final.attribution.journal"
+    manifest = tmp_path / "final.attribution.manifest.json"
+    case = {"profile": "AQ Mirror Qualification", "primary": "AQ QUAL LEADER", "study": "AQQual_Noise_Signal"}
+    baseline = {"Profile": case["profile"], "Account": case["primary"], "Baseline": "complete"}
+    order = {"McId": "mc", "BrokerId": "broker", "Generated": "/Date(1796313600000)/",
+             "RawName": "authored", "BrokerSymbol": "MNQZ6"}
+    acknowledgement = row("changed", **baseline, CoverageIncomplete=False, State="eTM_OS_PartiallyFilled",
+                          LocalOrderId=42, BrokerId="broker", Generated=order["Generated"], Name=order["RawName"],
+                          BrokerSymbol="MNQZ6", Manual=False, Strategy=case["study"], Workspace="AQMirrorQualification",
+                          NativeChartId=2, NativeStrategyId=3)
+    acknowledgement["OrderId"] = order["McId"]
+    rows = [row("baseline_begin", **baseline, CoverageIncomplete=True), row("baseline_end", **baseline, CoverageIncomplete=False)]
+    orders = {case["profile"] + "|" + case["primary"] + "|42": order}
+
+    journal(source, [*rows, acknowledgement])
+    manifest.write_text(json.dumps({"sha256": hashlib.sha256(source.read_bytes()).hexdigest()}))
+    assert native_ownership(tmp_path, "final", case, orders)["chart"] == 2
+
+    journal(source, [*rows, dict(acknowledgement, Strategy="unrelated")])
+    manifest.write_text(json.dumps({"sha256": hashlib.sha256(source.read_bytes()).hexdigest()}))
+    with pytest.raises(ValueError, match="different installed signal"):
+        native_ownership(tmp_path, "final", case, orders)
+
+
+def test_paired_primary_callback_timing(tmp_path):
+    module = MODULE.with_name("compare_multicharts_callback_timing.py")
+    spec = importlib.util.spec_from_file_location("callback_timing", module)
+    timing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(timing)
+    first, second = tmp_path / "before.tsv", tmp_path / "after.tsv"
+
+    def write(path, change, extra=False):
+        rows = [f"{bar}\t{bar}\t2\tdefault\t{100 + change}" for bar in range(102)]
+        rows.insert(3, "2\t2\t2\ttimer\t900")
+        if extra:
+            rows.insert(4, rows[4])
+        path.write_text(f"AQCallbackV1\tSignal\t{path.stem}\t1000\t{len(rows)}\t{len(rows)}\tmodule\n"
+                        + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n" + "\n".join(rows) + "\n")
+
+    write(first, 0)
+    write(second, 5)
+    result = timing.compare(first, second, 1, 100)
+    assert result["within_5pct"] and result["matched_primary_callbacks"] == 100
+    assert result["baseline_p99_ms"] == 100 and result["candidate_p99_ms"] == 105
+    assert result["timer_diagnostics"]["candidate"] == {"count": 1, "p99_ms": 900}
+    write(second, 6)
+    assert not timing.compare(first, second, 1, 100)["within_5pct"]
+    write(second, 1, extra=True)
+    with pytest.raises(ValueError, match="membership differs"):
+        timing.compare(first, second, 1, 100)
+
+
+def test_completed_bar_timing_uses_actual_strategy_decision(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import compare
+
+    baseline, candidate = tmp_path / "baseline.tsv", tmp_path / "candidate.tsv"
+
+    def write(path, reason, duration, omit=()):
+        auxiliary = ["2\t2\t2\tdefault\t900", "2\t2\t2\ttimer\t700"]
+        decisions = [f"{bar}\t{bar}\t2\tdecision-{reason}\t{duration}"
+                     for bar in range(5) if bar not in omit]
+        path.write_text(f"AQCallbackV2\tSignal\t{path.stem}\t1000\t2\t2\tmodule\t{len(decisions)}\t{len(decisions)}\n"
+                        + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n"
+                        + "\n".join(auxiliary + decisions) + "\n")
+
+    write(baseline, "default", 100)
+    write(candidate, "timer", 105)
+    result = compare(baseline, candidate, 1, 3)
+    assert result["within_5pct"] and result["matched_primary_callbacks"] == 3
+    assert result["baseline_p99_ms"] == 100 and result["candidate_p99_ms"] == 105
+    assert result["candidate"]["timer_decisions"] == 3
+    write(candidate, "timer", 100, omit=(2,))
+    with pytest.raises(ValueError, match="membership differs"):
+        compare(baseline, candidate, 1, 3)
+    candidate.write_text("AQCallbackV1\tSignal\tcandidate\t1000\t5\t5\tmodule\n"
+                         + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n"
+                         + "".join(f"{bar}\t{bar}\t2\tdefault\t100\n" for bar in range(5)))
+    with pytest.raises(ValueError, match="separate captures"):
+        compare(baseline, candidate, 1, 3)
+
+
+def test_complete_timing_window_rejects_a_duplicate_minute_replacing_a_missing_bar(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import compare_paper_pair
+
+    workspace = tmp_path / "AQMirrorQualification.wsp"
+    workspace.write_bytes(b"fixture")
+    case = {"workspace_sha256": hashlib.sha256(workspace.read_bytes()).hexdigest(),
+            "study": "Signal", "baseline": {"instance": "b"}, "candidate": {"instance": "c"},
+            "interval": "MNQZ6 1 minute Chicago", "first_bar_central": "0001-01-01T00:01:00",
+            "last_bar_central": "0001-01-01T00:03:00", "minimum_pairs": 3}
+    (tmp_path / "manifest.json").write_text(json.dumps(case))
+    before, after = tmp_path / "b.tsv", tmp_path / "c.tsv"
+
+    def write(stamps):
+        for path in (before, after):
+            rows = [f"{60 * 10_000_000 * minute}\t{bar}\t2\tdecision-default\t100"
+                    for bar, minute in enumerate(stamps)]
+            path.write_text(f"AQCallbackV2\tSignal\t{path.stem}\t1000\t0\t0\tmodule\t5\t5\n"
+                            + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n" + "\n".join(rows) + "\n")
+
+    write([0, 1, 2, 3, 4])
+    assert compare_paper_pair(before, after, tmp_path)["matched_primary_callbacks"] == 3
+    write([0, 1, 1, 3, 4])
+    with pytest.raises(ValueError, match="exactly one decision for every bar"):
+        compare_paper_pair(before, after, tmp_path)
+
+
+def test_predeclared_paper_pair_rejects_swapped_chart_inputs(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import compare_paper_pair
+
+    workspace = tmp_path / "AQMirrorQualification.wsp"
+    workspace.write_bytes(b"fixture")
+    case = {"workspace_sha256": hashlib.sha256(workspace.read_bytes()).hexdigest(),
+            "study": "Signal", "baseline": {"instance": "b"}, "candidate": {"instance": "c"},
+            "first_bar_central": "0001-01-01T00:00:00.000001",
+            "last_bar_central": "0001-01-01T00:00:00.000003", "minimum_pairs": 3}
+    (tmp_path / "manifest.json").write_text(json.dumps(case))
+    before, after = tmp_path / "b.tsv", tmp_path / "c.tsv"
+    for path in (before, after):
+        path.write_text(f"AQCallbackV2\tSignal\t{path.stem}\t1000\t0\t0\tmodule\t5\t5\n"
+                        + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n"
+                        + "".join(f"{10*i}\t{i}\t2\tdecision-default\t100\n" for i in range(5)))
+    assert compare_paper_pair(before, after, tmp_path)["matched_primary_callbacks"] == 3
+    bindings = tmp_path / "installed.json"
+    compiled = {"RuntimeModule": "module", "RuntimeSha256": "a" * 64, "Bindings": [{"Signal": "PowerLanguage.Strategy.Signal"}]}
+    bindings.write_text(json.dumps({"Compiled": compiled}))
+    assert compare_paper_pair(before, after, tmp_path, bindings)["installed_runtime_sha256"] == "a" * 64
+    compiled["RuntimeModule"] = "previous-build"
+    bindings.write_text(json.dumps({"Compiled": compiled}))
+    with pytest.raises(ValueError, match="reviewed installed"):
+        compare_paper_pair(before, after, tmp_path, bindings)
+    with pytest.raises(ValueError, match="different paper study"):
+        compare_paper_pair(after, before, tmp_path)
+    case["runtime_sha256"] = "b" * 64
+    (tmp_path / "manifest.json").write_text(json.dumps(case))
+    with pytest.raises(ValueError, match="requires installed binding evidence"):
+        compare_paper_pair(before, after, tmp_path)
+    compiled["RuntimeModule"] = "module"
+    bindings.write_text(json.dumps({"Compiled": compiled}))
+    with pytest.raises(ValueError, match="differs from the pinned binary"):
+        compare_paper_pair(before, after, tmp_path, bindings)
+    compiled["RuntimeSha256"] = case["runtime_sha256"]
+    bindings.write_text(json.dumps({"Compiled": compiled}))
+    assert compare_paper_pair(before, after, tmp_path, bindings)["installed_runtime_sha256"] == case["runtime_sha256"]
+    workspace.write_bytes(b"modified")
+    with pytest.raises(ValueError, match="workspace differs"):
+        compare_paper_pair(before, after, tmp_path)
+
+
+def test_paired_host_counters_cover_interval_and_handle_process_restart(monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import host_load
+
+    manifest = tmp_path / "manifest.json"
+    declaration = dict(first_bar_central="2026-12-02T17:30:00", last_bar_central="2026-12-02T17:31:00")
+    manifest.write_text(json.dumps(declaration))
+    samples = tmp_path / "host.jsonl"
+    rows = [dict(utc="2026-12-02T" + stamp + "Z", elapsed_ticks=150 + 30000 * i, frequency=1000,
+                 logical_processors=4, guest_idle_100ns=300_000_000 * i, guest_total_100ns=1_200_000_000 * i,
+                 paper_pid=133, paper_start="same", paper_cpu_100ns=60_000_000 * i, paper_private_bytes=10100)
+            for i, stamp in enumerate(("23:29:50", "23:30:20", "23:30:50", "23:31:20"))]
+    def write():
+        samples.write_text("\n".join(map(json.dumps, rows)) + "\n")
+
+    write()
+    result = host_load(samples, tmp_path)
+    assert result["intervals"] == 3 and result["longest_sample_seconds"] == 30
+    assert result["guest_busy_pct_all_cores"] == 75 and result["paper_process_cpu_pct_one_core"] == 20
+    declaration["normal_priority"] = "Match the installed trading process and restore paper priority."
+    manifest.write_text(json.dumps(declaration))
+    with pytest.raises(ValueError, match="requires complete host priority counters"):
+        host_load(samples, tmp_path)
+    for row in rows:
+        row.update(paper_priority="Normal", reference_priority="Normal", reference_pid=47, reference_start="reference")
+    write()
+    with pytest.raises(ValueError, match="Missing the dedicated scheduling priority restoration receipt"):
+        host_load(samples, tmp_path)
+    receipt = samples.with_suffix(".priority.json")
+    restore = dict(utc="2026-12-02T23:31:21Z", paper_pid=133, paper_start="same", reference_pid=47,
+                   reference_start="reference", original_priority="BelowNormal", measured_priority="Normal", restored=True)
+    receipt.write_text(json.dumps(restore))
+    assert host_load(samples, tmp_path)["scheduling_priority"]["paper"] == "Normal"
+    priority_schedule = tmp_path / "scheduled-priority-measurement.json"
+    pinned = dict(timing_manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                  paper_pid=133, paper_start="same", trading_pid=47, trading_start="reference")
+    priority_schedule.write_text(json.dumps(pinned))
+    assert host_load(samples, tmp_path)["scheduling_priority"]["reference_pid"] == 47
+    for key, wrong in (("timing_manifest_sha256", "unrelated"), ("paper_pid", 134), ("trading_start", "new")):
+        priority_schedule.write_text(json.dumps(dict(pinned, **{key: wrong})))
+        with pytest.raises(ValueError, match="sampling scope differs"):
+            host_load(samples, tmp_path)
+    priority_schedule.write_text(json.dumps(pinned))
+    rows[-1]["paper_priority"] = "BelowNormal"
+    write()
+    with pytest.raises(ValueError, match="priority or reference identity changed"):
+        host_load(samples, tmp_path)
+    rows[-1]["paper_priority"] = "Normal"
+    restore["restored"] = False
+    receipt.write_text(json.dumps(restore))
+    write()
+    with pytest.raises(ValueError, match="restoration is unverified"):
+        host_load(samples, tmp_path)
+    rows[-1]["paper_start"] = "restarted"
+    write()
+    with pytest.raises(ValueError, match="identity"):
+        host_load(samples, tmp_path)
+    rows.pop()
+    write()
+    with pytest.raises(ValueError, match="cover"):
+        host_load(samples, tmp_path)
+
+
+def test_complete_collection_baseline_does_not_claim_attribution(tmp_path):
+    source, output = tmp_path / "capture", tmp_path / "export"
+    journal(source, [row("baseline_begin", Baseline="a", CoverageIncomplete=True),
+                     row("baseline_snapshot", Baseline="a", CoverageIncomplete=True),
+                     row("baseline_end", Baseline="a", CoverageIncomplete=False),
+                     row("changed", Baseline="a", CoverageIncomplete=False)])
+    result = capture.export(source, output)
+    assert result["complete_collection_baselines"] == ["a"]
+    assert result["host_attribution_qualified"] is False
+    assert len(output.read_text().splitlines()) == 4
+    original = output.read_bytes()
+    with pytest.raises(FileExistsError):
+        capture.export(source, output)
+    assert output.read_bytes() == original
+
+
+@pytest.mark.parametrize("rows", [
+    [row("baseline_begin", Baseline="a", CoverageIncomplete=True)],
+    [row("baseline_end", Baseline="a", CoverageIncomplete=False)],
+    [row("baseline_snapshot", Baseline="a", CoverageIncomplete=True)],
+    [row("baseline_begin", Baseline="a", CoverageIncomplete=True),
+     row("baseline_end", Baseline="b", CoverageIncomplete=False)],
+    [row("baseline_begin", Baseline="a", CoverageIncomplete=True),
+     row("baseline_end", Baseline="a", CoverageIncomplete=True)],
+])
+def test_invalid_baseline_never_publishes(tmp_path, rows):
+    source, output = tmp_path / "capture", tmp_path / "export"
+    journal(source, rows)
+    with pytest.raises(ValueError):
+        capture.export(source, output)
+    assert not output.exists()
+    assert not list(tmp_path.glob(".attribution-*"))
+
+
+@pytest.mark.parametrize("corruption", ["truncation", "checksum", "gap"])
+def test_corrupt_envelope_never_publishes(tmp_path, corruption):
+    source, output = tmp_path / "capture", tmp_path / "export"
+    journal(source, [row("snapshot"), row("changed")])
+    data = source.read_bytes()
+    if corruption == "truncation":
+        data = data[:-1]
+    elif corruption == "checksum":
+        data = data.replace(b"1\t", b"9\t", 1)
+    else:
+        data = data.splitlines(keepends=True)[1]
+    source.write_bytes(data)
+    with pytest.raises(ValueError):
+        capture.export(source, output)
+    assert not output.exists()
+
+
+def test_settled_trade_review_uses_matching_interval_and_keeps_current_route_health(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_mirror_scenario as scenario
+
+    monkeypatch.setattr(scenario, "router_state", lambda stage: ({}, "initial"))
+    start, end = {"tail": 10}, {"tail": 13}
+    route = {"Key": "id@A", "Instance": "id", "Destination": "A", "Paused": True,
+             "SourceContext": {"Contract": {"Expiry": "/Date(1000)/"}}, "Trades": [], "Tickets": []}
+    trade = {"Key": "id/1", "Value": {"Key": "id/1", "Terminal": True, "AwaitingJoin": False, "FollowerNet": 0}}
+    owner = {**route, "Paused": False, "SourceContext": {"Contract": {"Expiry": "/Date(1000-0600)/"}},
+             "Trades": [trade], "Tickets": [{"Key": "id/1/order", "Value": {"Desired": {"Instance": "id", "Trade": "1"}}}]}
+    doc = {"StartSha256": "initial", "EndSha256": "final", "StartSequence": 10, "EndSequence": 13,
+           "Retirements": [{"Sequence": 12, "Owner": owner}]}
+    path = tmp_path / "final.retirements.json"
+
+    def review():
+        path.write_text(json.dumps(doc))
+        return scenario.reviewed_routes(tmp_path, "final", start, end, {"Routes": [route]}, "final")[0]
+
+    result = review()
+    assert result["Trades"] == [trade] and result["Paused"] and not route["Trades"]
+    doc["EndSequence"] = 14
+    with pytest.raises(ValueError, match="different capture interval"):
+        review()
+    doc["EndSequence"] = 13
+    owner["SourceContext"]["Contract"]["Expiry"] = "/Date(999)/"
+    with pytest.raises(ValueError, match="registered route identity"):
+        review()
+    owner["SourceContext"] = route["SourceContext"]
+    doc["Retirements"].append(doc["Retirements"][0])
+    with pytest.raises(ValueError, match="repeated retired trade"):
+        review()
+
+
+def test_phase_timings_match_the_exact_original_decision(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import decision_phases
+
+    decisions = [f"{bar}\t{bar}\t2\tdecision-default\t200" for bar in range(5)]
+    callback = tmp_path / "chart.tsv"
+    callback.write_text("AQCallbackV2\tVWAP\tinstance\t1000\t0\t0\tmodule\t5\t5\n"
+                        + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n" + "\n".join(decisions))
+    phase = tmp_path / "phase.tsv"
+    prefix = ("AQPhaseV1\tVWAP\tinstance\tmodule\t1000\t5\t0\t5\n"
+              "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\tScope\tSelection\tRegistration\tSchedule\tService"
+              "\tBeginDecision\tStrategy\tCommit\tRestoreNative\n")
+    text = prefix + "\n".join(row + "\t3\t10\t0\t0\t15\t20\t105\t180\t194" for row in decisions)
+    phase.write_text(text)
+    result = decision_phases(phase, callback, 1, 3)
+    assert [entry["bar"] for entry in result["decisions"]] == [1, 2, 3]
+    assert result["decisions"][0]["elapsed_to_boundary_ms"] == {
+        "Scope": 3, "Selection": 7, "Service": 5, "BeginDecision": 5, "Strategy": 85,
+        "Commit": 75, "RestoreNative": 14, "Finish": 6,
+    }
+    for bad, message in ((text.replace("decision-default", "decision-timer", 1), "original decisions"),
+                         (text.replace("\t180\t194", "\t180\t179", 1), "out of order"),
+                         (text.replace("\tmodule\t", "\tother\t"), "unrelated")):
+        phase.write_text(bad)
+        with pytest.raises(ValueError, match=message):
+            decision_phases(phase, callback, 1, 3)
+
+    version_two = prefix.replace("AQPhaseV1", "AQPhaseV2").replace("RestoreNative\n", "RestoreNative\tthread_cycles\n")
+    traces = [row + f"\t3\t10\t0\t0\t15\t20\t105\t180\t194\t{1000 + bar}" for bar, row in enumerate(decisions)]
+    phase.write_text(version_two + "\n".join(traces))
+    assert decision_phases(phase, callback, 1, 3)["decisions"] == [
+        dict(entry, thread_cycles=1000 + entry["bar"]) for entry in result["decisions"]
+    ]
+    version_three = version_two.replace("AQPhaseV2", "AQPhaseV3").replace("thread_cycles\n", "thread_cycles\tscope_thread_cycles\n")
+    scoped = version_three + "\n".join(row + f"\t{300 + bar}" for bar, row in enumerate(traces))
+    phase.write_text(scoped)
+    assert decision_phases(phase, callback, 1, 3)["decisions"] == [
+        dict(entry, thread_cycles=1000 + entry["bar"], scope_thread_cycles=300 + entry["bar"])
+        for entry in result["decisions"]
+    ]
+    for invalid in (scoped.replace("\t1000\t300", "\t1000\t1001", 1),
+                    scoped.replace("\t1000\t300", "\t1000\t0", 1),
+                    scoped.replace("\t200\t3\t10", "\t200\t0\t10", 1)):
+        phase.write_text(invalid)
+        with pytest.raises(ValueError, match="through the paper scope check"):
+            decision_phases(phase, callback, 1, 3)
+
+    traces[0] = traces[0].rsplit("\t", 1)[0] + "\t0"
+    phase.write_text(version_two + "\n".join(traces))
+    with pytest.raises(ValueError, match="Invalid thread-cycle sample"):
+        decision_phases(phase, callback, 1, 3)
+
+
+@pytest.mark.parametrize("side", (1, -1))
+@pytest.mark.parametrize("initial_type", (None, "Limit"))
+def test_reversal_review_requires_both_distinct_episodes_and_exact_sizes(tmp_path, monkeypatch, side, initial_type):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_mirror_scenario as scenario
+
+    source = "controlled"
+    leader, first, second = "AQ QUAL LEADER", "AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"
+    declaration = {"sources": {source: {"instance": "instance", "primary": leader, "followers": [first, second]}},
+                   "reversal": {"source": source, "initial_side": side, "initial_quantity": 2, "opposite_quantity": 1}}
+    if initial_type:
+        declaration["reversal"]["initial_order_type"] = initial_type
+    (tmp_path / "manifest.json").write_text(json.dumps(declaration))
+    entry, close = ("Q.Long", "Q.CloseLong") if side == 1 else ("Q.Short", "Q.CloseShort")
+    if initial_type == "Limit":
+        entry = "Q.LimitLong" if side == 1 else "Q.LimitShort"
+    other, other_close = ("Q.Short", "Q.CloseShort") if side == 1 else ("Q.Long", "Q.CloseLong")
+    legs = [(entry, "4", side, 2), (close, "4", -side, 2), (other, "5", -side, 1), (other_close, "5", side, 1)]
+    stages = {"entered": (1, 2 * side), "reversed": (3, -side), "flat": (4, 0)}
+    labels = {first: "SdkA", second: "SdkB"}
+    snapshots = {}
+    for stage, (count, net) in stages.items():
+        rows = {label: {} for label in ["SdkSource", *labels.values()]}
+        for label, orders in rows.items():
+            for leg, episode, direction, size in legs[:count]:
+                category = "eTM_OC_Limit" if initial_type == "Limit" and leg == entry else "eTM_OC_Market"
+                orders[label + leg] = {"Category": category, "State": "eTM_OS_Filled",
+                                       "Action": "eTM_OA_Buy" if direction == 1 else "eTM_OA_Sell",
+                                       "Filled": size, "Quantity": size}
+        (tmp_path / (stage + ".json")).write_text(json.dumps(rows))
+        snapshots[stage] = {"physical_orders": 3 * count, "journal_sha256": stage,
+                            "account_net": dict.fromkeys([leader, first, second], net),
+                            "strategies": {source: {"followers": {account: {"physical_order_ids": {
+                                "instance/" + episode + "/" + leg: [["SdkSource" + leg], [label + leg]]
+                                for leg, episode, _, _ in legs[:count]}} for account, label in labels.items()}}}}
+    monkeypatch.setattr(scenario, "physical", lambda snapshot, label: (None, snapshot[label]))
+    monkeypatch.setattr(scenario, "verify_shared_order_coverage", lambda _, start, stage: snapshots[stage])
+    for names, count in ((("entered",), 1), (("entered", "reversed"), 3)):
+        assert len(scenario.verify_market_reversal(tmp_path, *names)["legs"]) == count
+    with pytest.raises(ValueError, match="proceed in order"):
+        scenario.verify_market_reversal(tmp_path, "entered", flattened="flat")
+    verified = scenario.verify_market_reversal(tmp_path, *stages)
+    assert len(verified["legs"]) == 4 and verified.get("initial_order_type") == initial_type
+    reversed_path = tmp_path / "reversed.json"
+    reversed_rows = json.loads(reversed_path.read_text())
+    wrong = reversed_rows["SdkSource"]["SdkSource" + other]
+    wrong["Category"] = "eTM_OC_Limit"
+    reversed_path.write_text(json.dumps(reversed_rows))
+    with pytest.raises(ValueError, match="fully executed market leg"):
+        scenario.verify_market_reversal(tmp_path, "entered", "reversed")
+    wrong["Category"] = "eTM_OC_Market"
+    reversed_path.write_text(json.dumps(reversed_rows))
+    for route in snapshots["reversed"]["strategies"][source]["followers"].values():
+        pairs = route["physical_order_ids"]
+        pairs["instance/4/" + other] = pairs.pop("instance/5/" + other)
+    with pytest.raises(ValueError, match="separate strategy trades"):
+        scenario.verify_market_reversal(tmp_path, *stages)
