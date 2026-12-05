@@ -44,6 +44,7 @@ internal static class Program
         PickerReconfiguration();
         ManagedStopLimitForwarding();
         MonitorSchedulesStartupTimer();
+        MirroringTransmissionOptIn();
         MirrorInspectionCallbacks();
         MirrorDecisionContextIsolation();
         RestoreNativeInstructionsAcrossFollowers();
@@ -53,6 +54,8 @@ internal static class Program
         MirrorMarketReversal();
         PersistedMirrorIdentity();
         RecoverCopiedChartIdentity();
+        DurableTransmissionIdentity();
+        DurableFollowerSelection();
         Console.WriteLine("MultiCharts routing checks passed: " + checks);
     }
 
@@ -116,6 +119,21 @@ internal static class Program
             MirrorHostRegistration.TestStateDirectory = null;
             if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
         }
+    }
+
+    private static void MirroringTransmissionOptIn()
+    {
+        Check(!AQMultiAccountRouting.TransmissionRequested(null), "An absent source cannot authorize transmission");
+        var study = new Study();
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Existing chart defaults do not opt into the new transmitter");
+        study.MultiAccountMirrorPreview = true;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Existing preview charts remain observation-only");
+        study.MultiAccountOrderMirroring = true;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Explicit preview takes precedence over transmission opt-in");
+        study.MultiAccountMirrorPreview = false;
+        Check(AQMultiAccountRouting.TransmissionRequested(study), "The distinct mirroring input requests the strategy-scoped transmitter");
+        study.MultiAccountOrderMirroring = false;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Removing the opt-in removes transmission permission");
     }
 
     private static void MirrorInspectionCallbacks()
@@ -255,6 +273,52 @@ internal static class Program
         }
     }
 
+    private static void DurableFollowerSelection()
+    {
+        string instance = Guid.NewGuid().ToString("N");
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-selection-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        var source = new Study { MultiAccountMirrorPreview = true, MultiAccountInstanceId = instance, Routes = "Paper|OldInput" };
+        try
+        {
+            using (var observer = MirrorHostRegistration.ObserveRetained(source, instance, "Paper|Chosen"))
+                Check(observer != null, "First picker save creates durable membership even without an existing route");
+            var reopened = new Study { MultiAccountMirrorPreview = true, MultiAccountInstanceId = instance, Routes = "Paper|OldInput" };
+            Check(AQMultiAccountRouting.ReadMirrorIdentity(reopened, null) == instance &&
+                reopened.PersistData.EndsWith("\nPaper|Chosen"), "Restart restores journal membership rather than the old input fallback");
+            using (var observer = MirrorHostRegistration.ObserveRetained(reopened, instance, "")) { }
+            reopened.PersistData = null;
+            Check(AQMultiAccountRouting.ReadMirrorIdentity(reopened, null) == instance && reopened.PersistData.EndsWith("\n"),
+                "Explicit empty selection survives restart instead of re-enabling input followers");
+        }
+        finally { MirrorHostRegistration.TestStateDirectory = null; if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true); }
+    }
+
+    private static void DurableTransmissionIdentity()
+    {
+        string instance = Guid.NewGuid().ToString("N");
+        var source = new Study { MultiAccountOrderMirroring = true, Profile = "Paper", Account = "Leader",
+            TradeManager = new TestBroker() };
+        foreach (string pin in new[] { (string)null, "", "invalid", Guid.Empty.ToString("N"), Guid.NewGuid().ToString("N") })
+        {
+            source.MultiAccountInstanceId = pin;
+            bool rejected = false;
+            try { MirrorHostRegistration.Register(source, instance, new MCSymbolInfo(), "Paper|Follower"); }
+            catch (InvalidOperationException error) { rejected = error.Message.StartsWith("Save this strategy ID"); }
+            Check(rejected && source.PersistData == null,
+                "A transmitting source rejects missing, malformed or mismatched durable identity before registration");
+        }
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-durable-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        try
+        {
+            source.MultiAccountInstanceId = instance.ToUpperInvariant();
+            using (var registration = MirrorHostRegistration.Register(source, instance, new MCSymbolInfo(), "Paper|Follower"))
+                Check(registration != null, "A matching saved identity admits registration without submitting orders");
+        }
+        finally { MirrorHostRegistration.TestStateDirectory = null; if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true); }
+    }
+
     private static void PersistedMirrorIdentity()
     {
         string first = FollowerSelection.EnsureMirrorIdentity(null, "Paper|A;Paper|B");
@@ -325,6 +389,7 @@ internal static class Program
                 send(new MirrorUiRequest { Action = MirrorUiAction.NewCopyIdentity, DuplicateInstance = original, OperatorConfirmed = true });
                 string assigned = copy.PersistData.Split('\n')[1];
                 Check(assigned != original && source.PersistData.Split('\n')[1] == original && result.Routes.Single().Instance == assigned &&
+                    result.Message.Contains("MultiAccountInstanceId") &&
                     result.Routes.Single().Destination == "Paper|CopyFollower" && !result.Routes.Single().Trades.Any() &&
                     result.Commands.Length == 0 && broker.Placed.Count == 0, "Only the copy receives a new identity and a fresh ledger with its selected follower");
                 MirrorUiState owned = null;
@@ -946,7 +1011,9 @@ internal static class Program
     {
         private AQMultiAccountRouting routing;
         public bool MultiAccountMirrorPreview { get; set; }
+        public bool MultiAccountOrderMirroring { get; set; }
         public string MultiAccountInstanceId { get; set; }
+        public string MultiAccountFollowers { get { return Routes; } set { Routes = value; } }
         public string Routes;
         public bool EmitEntry;
         public int Decisions;

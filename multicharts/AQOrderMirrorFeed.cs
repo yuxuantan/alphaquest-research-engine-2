@@ -561,7 +561,8 @@ namespace PowerLanguage.Function
         {
             if (item.Proof.Failure != null) throw new InvalidOperationException(item.Proof.Failure);
             if (item.Proof.Matches.Length == 0) return true;
-            foreach (var archived in item.Proof.Matches)
+            foreach (var archived in item.Proof.Matches.OrderBy(snapshot =>
+                snapshot.Tickets.Values.Single(t => MirrorHistoryStore.HasBinding(t, source, item.Key, item.Fingerprint)).Desired.Exit ? 1 : 0))
             {
                 var route = engine.GetRoute(archived.Key);
                 var ticket = archived.Tickets.Values.Single(t => MirrorHistoryStore.HasBinding(t, source, item.Key, item.Fingerprint));
@@ -573,7 +574,7 @@ namespace PowerLanguage.Function
                     continue;
                 }
                 if (route.Trades.ContainsKey(archived.Trades.Keys.Single())) continue;
-                if (UnchangedTerminal(archived, ticket, item)) continue;
+                if (UnchangedTerminal(engine, archived, ticket, item)) continue;
                 engine.RestoreHistoricalTrade(archived);
             }
             if (source) return engine.SourceOwners(item.Key).Any(instance => engine.MappedSource(instance, item.Key, item.Fingerprint) != null);
@@ -582,13 +583,60 @@ namespace PowerLanguage.Function
                 fingerprint == item.Fingerprint;
         }
 
-        private bool UnchangedTerminal(MirrorRoute archived, MirrorTicket ticket, Pending item)
+        private bool UnchangedCombinedTerminal(MirrorEngine engine, MirrorRoute archived, MirrorTicket ticket, Pending item)
+        {
+            var row = item.Order;
+            if (row.IsManual || archived.SourceContext == null || archived.SourceContext.Contract == null) return false;
+            var cohort = item.Proof.Matches.Where(snapshot => snapshot.Key == archived.Key)
+                .SelectMany(snapshot => snapshot.Tickets.Values).ToDictionary(value => value.Desired.Key);
+            var active = engine.GetRoute(archived.Key);
+            MirrorTicket peer;
+            if (ticket.Desired.ReversalPeer == null || !cohort.TryGetValue(ticket.Desired.ReversalPeer, out peer) &&
+                !active.Tickets.TryGetValue(ticket.Desired.ReversalPeer, out peer) ||
+                !MirrorHistoryStore.CombinedSourcePair(ticket, peer, item.Key)) return false;
+            var open = ticket.Desired.Exit ? peer : ticket;
+            var close = ticket.Desired.Exit ? ticket : peer;
+            MirrorOrder accepted = open.LeaderPhysicalTerms[item.Key];
+            int openingFill, closingFill;
+            if (!open.LeaderFills.TryGetValue(item.Key, out openingFill) || !close.LeaderFills.TryGetValue(item.Key, out closingFill) ||
+                openingFill + closingFill != row.FilledContracts || open.CombinedReversalFilled != row.FilledContracts ||
+                !open.CombinedReversalValue.HasValue || row.FilledContracts > 0 &&
+                (!row.ExecPrice.HasValue || Math.Abs(row.ExecPrice.Value / archived.SourceContext.Contract.Tick * row.FilledContracts -
+                    open.CombinedReversalValue.Value) > .000001) ||
+                row.Name != MirrorWireIdentity.For(accepted) || !string.IsNullOrEmpty(row.OCOGroupID)) return false;
+            string fingerprint;
+            if (!peer.LeaderFingerprints.TryGetValue(item.Key, out fingerprint) || fingerprint != item.Fingerprint) return false;
+            var contract = archived.SourceContext.Contract;
+            if (row.MCSymbol != contract.Symbol && row.BrokerSymbol != contract.Symbol) return false;
+            try
+            {
+                var expected = accepted.Copy(); expected.Quantity = accepted.CombinedReversalQuantity; expected.Exit = false;
+                var actual = MirrorSdkTerms.Read(row, expected, contract.Tick);
+                MirrorOrder closeTerms, openTerms; int closeFilled;
+                return actual.SameTerms(expected) && MirrorEngine.TryMatchCombinedReversal(close.LeaderPhysicalTerms[item.Key], accepted,
+                    new MirrorObservation { Terms = actual, BrokerKey = item.Key, PhysicalFingerprint = item.Fingerprint,
+                        State = MirrorSdkStates.Convert(row.State), Filled = row.FilledContracts,
+                        AverageTicks = row.ExecPrice.HasValue ? row.ExecPrice.Value / contract.Tick : (double?)null },
+                    out closeTerms, out openTerms, out closeFilled) && closeFilled == closingFill;
+            }
+            catch (ArgumentException) { return false; }
+            catch (InvalidOperationException) { return false; }
+            catch (OverflowException) { return false; }
+        }
+
+        private bool UnchangedTerminal(MirrorEngine engine, MirrorRoute archived, MirrorTicket ticket, Pending item)
         {
             var row = item.Order;
             var state = MirrorSdkStates.Convert(row.State);
             if (state != MirrorState.Cancelled && state != MirrorState.Filled && state != MirrorState.Rejected) return false;
             bool current = item.Key == (source ? ticket.LeaderKey : ticket.FollowerKey);
             if (current && state != (source ? ticket.LeaderState : ticket.FollowerState)) return false;
+            if (source)
+            {
+                MirrorOrder combined;
+                if (ticket.LeaderPhysicalTerms.TryGetValue(item.Key, out combined) && combined.CombinedReversalQuantity != 0)
+                    return UnchangedCombinedTerminal(engine, archived, ticket, item);
+            }
             int filled;
             if (!(source ? ticket.LeaderFills : ticket.FollowerFills).TryGetValue(item.Key, out filled) ||
                 filled != row.FilledContracts || archived.SourceContext == null || archived.SourceContext.Contract == null) return false;

@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 from datetime import datetime
-from math import ceil
+from math import ceil, isfinite
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -46,6 +46,18 @@ def read_capture(path, first, last):
 def p99(rows):
     values = sorted(ms for _, ms in rows)
     return values[ceil(len(values) * .99) - 1] if values else None
+
+
+def assess_release_latency(result):
+    baseline = result["baseline_p99_ms"]
+    candidate = result["candidate_p99_ms"]
+    if not all(isinstance(value, (int, float)) and isfinite(value) and value >= 0
+               for value in (baseline, candidate)):
+        raise ValueError("Release latency requires finite nonnegative measurements")
+    increase = candidate - baseline
+    return {"policy": "primary-callback-increase-1000ms-v1",
+            "maximum_increase_ms": 1000, "increase_ms": increase,
+            "within_target": increase <= 1000}
 
 
 def compare(baseline, candidate, first, last, *, decision_step=None):
@@ -249,6 +261,8 @@ if __name__ == "__main__":
     parser.add_argument("--installed-bindings", type=Path, help="Verify the runtime recorded by the two charts against the installed Study Editor bindings")
     parser.add_argument("--phase-files", nargs=2, type=Path, metavar=("BASELINE", "CANDIDATE"),
                         help="Attach per-decision stage times from an instrumented diagnostic build")
+    parser.add_argument("--release-assessment", action="store_true",
+                        help="Also assess the user-approved 1,000 ms p99 increase limit")
     args = parser.parse_args()
     if args.paper_pair and args.first_bar_ticks is None and args.last_bar_ticks is None:
         if not args.host_counters and json.loads((args.paper_pair / "manifest.json").read_bytes()).get("normal_priority"):
@@ -265,4 +279,6 @@ if __name__ == "__main__":
             name: decision_phases(path, callbacks, result["first_bar_ticks"], result["last_bar_ticks"])
             for name, path, callbacks in zip(("baseline", "candidate"), args.phase_files, (args.baseline, args.candidate))
         }
+    if args.release_assessment:
+        result["release_assessment"] = assess_release_latency(result)
     print(json.dumps(result, indent=2))

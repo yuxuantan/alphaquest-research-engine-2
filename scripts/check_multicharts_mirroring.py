@@ -74,7 +74,8 @@ def main():
     source_paths = sorted((ROOT / "multicharts").rglob("*.cs"))
     source_paths += sorted(path for directory in (ROOT / "tests").glob("multicharts_*")
                            for path in directory.glob("*") if path.suffix in {".cs", ".csproj"})
-    source_paths += [Path(__file__).resolve(), ROOT / "scripts/build_multicharts_router.py", ROOT / "scripts/inspect_multicharts_router.cs"]
+    source_paths += [Path(__file__).resolve(), ROOT / "scripts/build_multicharts_router.py", ROOT / "scripts/inspect_multicharts_router.cs",
+                     ROOT / "scripts/verify_multicharts_release_activation.cs", ROOT / "scripts/compare_multicharts_runtime_methods.cs"]
     source_hashes = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in source_paths}
     environment = os.environ.copy()
     environment.setdefault("DOTNET_CLI_HOME", str(output / "dotnet-home"))
@@ -183,6 +184,9 @@ def main():
         sources = [ROOT / "multicharts" / name for name in ["AQMultiAccountRouting.cs", "AQOrderMirrorCore.cs", "AQOrderMirrorPump.cs", "AQOrderMirrorJournal.cs", "AQOrderMirrorHistory.cs", "AQOrderMirrorBinary.cs", "AQOrderMirrorDispatch.cs", "AQOrderMirrorAttribution.cs", "AQOrderMirrorContracts.cs", "AQOrderMirrorSdk.cs", "AQOrderMirrorFeed.cs", "AQOrderMirrorHost.cs", "AQOrderMirrorSettings.cs"]]
         sources.append(ROOT / "tests/multicharts_order_mirroring/SdkProgram.cs")
         compile_sources(args.dotnet, compiler, windows_references, sources, output / "SdkChecks.exe", "AQ_INSTALLED_SDK_TEST", environment)
+        compile_sources(args.dotnet, compiler, windows_references,
+                        [ROOT / "scripts/verify_multicharts_release_activation.cs"],
+                        output / "ActivationChecks.exe", "", environment)
         # Repeat reducer/journal measurements on the installed host's CLR with
         # the same acknowledged synthetic mappings. This executable references
         # only framework assemblies and cannot instantiate the native SDK.

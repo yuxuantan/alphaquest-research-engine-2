@@ -52,9 +52,21 @@ namespace PowerLanguage.Function
         {
             get
             {
-                PropertyInfo property = signal.GetType().GetProperty("MultiAccountMirrorPreview");
-                return property != null && (bool)property.GetValue(signal, null);
+                return InputBoolean(signal, "MultiAccountMirrorPreview") || InputBoolean(signal, "MultiAccountOrderMirroring");
             }
+        }
+
+        private static bool InputBoolean(SignalObject owner, string name)
+        {
+            var input = owner.GetType().GetProperty(name);
+            return input != null && (bool)input.GetValue(owner, null);
+        }
+
+        // Existing preview charts stay observation-only. The new explicit input
+        // selects the strategy-scoped transmitter without changing legacy defaults.
+        internal static bool TransmissionRequested(SignalObject owner)
+        {
+            return owner != null && InputBoolean(owner, "MultiAccountOrderMirroring") && !InputBoolean(owner, "MultiAccountMirrorPreview");
         }
 
         private string Instance()
@@ -76,6 +88,11 @@ namespace PowerLanguage.Function
                 throw new InvalidOperationException("The running study already owns a different mirror identity. Stop copying and verify the saved chart binding.");
             string data = FollowerSelection.EnsureMirrorIdentity(owner.PersistData, InputString(owner, "MultiAccountFollowers"),
                 string.IsNullOrWhiteSpace(pin) ? current : pin);
+            if (string.IsNullOrEmpty(owner.PersistData) && !string.IsNullOrWhiteSpace(pin))
+            {
+                string saved = MirrorHostRegistration.SavedFollowers(data.Split('\n')[1]);
+                if (saved != null) data = FollowerSelection.Encode(saved, data);
+            }
             owner.PersistData = data;
             return data.Split('\n')[1];
         }
@@ -527,10 +544,10 @@ namespace PowerLanguage.Function
         private MirrorSdkBroker sdkBroker;
         private MirrorDispatcher dispatcher;
         private bool coverageEstablished;
-        // Enabled only in the separately named, account-restricted paper
-        // qualification bundle until the installed-host matrix is complete.
-        private const bool TransmissionQualified = false;
-        private bool TransmissionEnabled { get { return TransmissionQualified; } }
+        // Qualified transmitter; each strategy still requires its explicit opt-in.
+        // Preview always takes precedence over that opt-in.
+        private const bool TransmissionQualified = true;
+        private bool TransmissionEnabled { get { return TransmissionQualified && AQMultiAccountRouting.TransmissionRequested(owner); } }
         private static bool CanTransmitRoute(MirrorRoute route)
         {
             lock (Gate)
@@ -609,18 +626,40 @@ namespace PowerLanguage.Function
             }
         }
 
-        public static MirrorHostRegistration ObserveRetained(SignalObject owner, string instance)
+        internal static string SavedFollowers(string instance)
+        {
+#if AQ_ROUTING_TEST
+            if (string.IsNullOrEmpty(TestStateDirectory)) return null;
+#endif
+            lock (Gate)
+            {
+                if (engine == null && !System.IO.File.Exists(System.IO.Path.Combine(StateDirectory, "orders.journal"))) return null;
+                OpenState();
+                var routes = engine.RoutesFor(instance).ToArray();
+                if (routes.Length == 0) { CloseUnusedJournal(); return null; }
+                string selected = string.Join(";", routes.Where(route => !route.Disabled).Select(route => route.Destination).OrderBy(value => value, StringComparer.Ordinal));
+                CloseUnusedJournal();
+                return selected;
+            }
+        }
+
+        public static MirrorHostRegistration ObserveRetained(SignalObject owner, string instance, string stoppedSelection = null)
         {
             lock (Gate)
             {
+                if (stoppedSelection != null && owner.Environment.IsAutoTradingMode)
+                    throw new InvalidOperationException("Turn off Auto Trading to change followers.");
                 MirrorHostRegistration existing;
                 if (Instances.TryGetValue(instance, out existing))
                 {
                     if (!ReferenceEquals(existing.owner, owner)) throw new InvalidOperationException("Duplicate strategy instance identity.");
+                    if (stoppedSelection != null) existing.ConfigureStoppedFollowers(stoppedSelection);
                     return existing;
                 }
-                if (engine == null && !System.IO.File.Exists(System.IO.Path.Combine(StateDirectory, "orders.journal"))) return null;
+                if (stoppedSelection == null && engine == null && !System.IO.File.Exists(System.IO.Path.Combine(StateDirectory, "orders.journal"))) return null;
                 OpenState();
+                if (stoppedSelection != null)
+                    engine.ConfigureFollowers(instance, FollowerRoute.Parse(stoppedSelection, null).Select(route => route.Key), new CorrectionPolicy());
                 var routes = engine.RoutesFor(instance).ToArray();
                 if (routes.Length == 0) { CloseUnusedJournal(); return null; }
                 if (Instances.Keys.Count(key => key != MonitorInstance) >= MirrorEngine.MaximumInstances) throw new InvalidOperationException("Mirror observer capacity reached.");
@@ -661,6 +700,17 @@ namespace PowerLanguage.Function
         public static MirrorHostRegistration Register(SignalObject owner, string instance, MCSymbolInfo symbol, string destinations,
             string profileName = null, string accountName = null)
         {
+            // PersistData can be discarded when the installed host reopens a
+            // workspace. A transmitting production source needs its durable input.
+            if (AQMultiAccountRouting.TransmissionRequested(owner))
+            {
+                var binding = owner.GetType().GetProperty("MultiAccountInstanceId");
+                string pinned = binding == null ? null : (string)binding.GetValue(owner, null);
+                Guid saved;
+                if (string.IsNullOrWhiteSpace(pinned) || !Guid.TryParseExact(pinned.Trim(), "N", out saved) ||
+                    saved == Guid.Empty || !string.Equals(saved.ToString("N"), instance, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Save this strategy ID in MultiAccountInstanceId on the stopped chart before enabling order mirroring.");
+            }
             if (owner.Environment.CalcReason != CalculationReason.Default)
                 throw new InvalidOperationException("Capture a source registration on its ordinary calculation callback, not a Timer callback.");
             if (profileName == null && accountName == null) { profileName = owner.Profile; accountName = owner.Account; }
@@ -2028,6 +2078,7 @@ namespace PowerLanguage.Function
                             Sequence = engine.NextObservationSequence(), AtUtc = order.ObservedUtc };
                         if (MirrorEngine.RepeatsReviewedCancellation(ticket, false, observation)) continue;
                         bool expected = engine.ExpectedFollowerTerms(route.Key, ticket.Desired.Key, observation);
+                        if (!expected && engine.IsolateUnverifiedFollower(route, ticket, observation)) continue;
                         observation.OcoReduction = !expected && engine.ProvesFollowerReduction(route.Key, ticket.Desired.Key, observation);
                         if (!expected && !observation.OcoReduction && engine.CouldBeFollowerReduction(route.Key, ticket.Desired.Key, observation) &&
                             (DateTime.UtcNow - order.ObservedUtc).TotalMilliseconds < route.Trades[ticket.Desired.TradeKey].Policy.CommandTimeoutMs)
@@ -2547,13 +2598,16 @@ namespace PowerLanguage.Function
                             selectedInstance = owner.PersistData.Split('\n')[1];
                             newCopyIdentity(selectedInstance);
                             result.DuplicateInstance = null;
-                            result.Message = "Assigned a new strategy identity to this copy. Save the workspace to retain it.";
+                            result.Message = "Assigned a new strategy identity to this copy. Copy strategy ID into MultiAccountInstanceId on this stopped chart, then save the workspace.";
                         }
                         else if (request.Action == MirrorUiAction.NewCopyIdentity)
                             throw new InvalidOperationException("The other chart no longer owns this identity. Refresh before changing the copy.");
                         var followers = FollowerRoute.Parse(selection, null);
                         OpenState();
                         engine.ConfigureFollowers(selectedInstance, followers.Select(follower => follower.Key), new CorrectionPolicy());
+                        var durableInput = owner.GetType().GetProperty("MultiAccountInstanceId");
+                        if (result.Message == null && (durableInput == null || string.IsNullOrWhiteSpace((string)durableInput.GetValue(owner, null))))
+                            result.Message = "Copy strategy ID into MultiAccountInstanceId on this stopped chart, then save the workspace before enabling mirroring.";
                         var selected = new HashSet<string>(followers.Select(follower => selectedInstance + "@" + follower.Key));
                         routes = engine.Routes.Where(route => selected.Contains(route.Key)).ToArray();
                     }

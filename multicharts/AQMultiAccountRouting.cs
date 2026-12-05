@@ -157,8 +157,8 @@ namespace PowerLanguage.Function
             if (Preview)
             {
                 var identity = Instance();
-                if (mirrorRegistration == null) mirrorRegistration = MirrorHostRegistration.ObserveRetained(owner, identity);
-                if (mirrorRegistration != null) mirrorRegistration.ConfigureStoppedFollowers(destinations);
+                if (mirrorRegistration == null) mirrorRegistration = MirrorHostRegistration.ObserveRetained(owner, identity, destinations);
+                else mirrorRegistration.ConfigureStoppedFollowers(destinations);
                 owner.PersistData = FollowerSelection.Encode(destinations, owner.PersistData);
                 mirrorRetainedChecked = true;
                 return;

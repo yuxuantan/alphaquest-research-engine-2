@@ -55,7 +55,7 @@ def withhold_qualification_target(code, instance):
                 source != null && source.Contract != null && source.Profile == "AQ Mirror Qualification" && source.Account == "AQ QUAL LEADER" &&
                 source.Contract.Symbol == "MNQZ6" && order.Instance == sourceInstance && order.Contract == source.Contract.Key &&
                 order.Trade == "1" && order.Exit && order.Side == -1 && order.Quantity == 1 && order.Kind == MirrorKind.Limit &&
-                order.NativeKind == MirrorNativeKind.ProfitTarget && followerNet == 1;
+                (order.NativeKind == MirrorNativeKind.ProfitTarget || !order.NativeKind.HasValue && order.BaseName == "Long TP") && followerNet == 1;
         }
 
         private bool WithholdQualificationTarget(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade,
@@ -182,7 +182,7 @@ def main():
     parser.add_argument("--qualification-phase-timing", action="store_true",
                         help="Build a diagnostic paper router with per-decision phase timing; use a separate output directory")
     parser.add_argument("--qualification-withhold-target-instance", metavar="STRATEGY_ID",
-                        help="Withhold one native target from paper follower A for this pinned qualification strategy")
+                        help="Withhold one native or named Long TP target from paper follower A for this pinned qualification strategy")
     args = parser.parse_args()
     held_target = args.qualification_withhold_target_instance
     if held_target is not None and (not args.qualification_router or
@@ -234,7 +234,7 @@ def main():
                 if code.count(diagnostic) != 1:
                     raise RuntimeError("Qualification fault capture insertion point changed")
                 code = code.replace(diagnostic, diagnostic + '\n            if (firstFault) { string folder = @"C:\\ProgramData\\AlphaQuest\\MirrorQualification\\routing-faults"; System.IO.Directory.CreateDirectory(folder); System.IO.File.WriteAllText(System.IO.Path.Combine(folder, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".txt"), error.ToString()); }')
-                switch = "private bool TransmissionEnabled { get { return TransmissionQualified; } }"
+                switch = "private bool TransmissionEnabled { get { return TransmissionQualified && AQMultiAccountRouting.TransmissionRequested(owner); } }"
                 if code.count(switch) != 1:
                     raise RuntimeError("Qualification transmission switch insertion point changed")
                 code = code.replace(switch, """internal volatile bool QualificationAccountPending;
@@ -385,8 +385,8 @@ namespace AlphaQuest.RoutingQualification
         }
         internal static void Quantity(SignalObject owner, int quantity)
         {
-            if (owner.Environment.IsAutoTradingMode && (quantity < 1 || quantity > 2))
-                throw new InvalidOperationException("Qualification primary orders are capped at two contracts.");
+            if (owner.Environment.IsAutoTradingMode && (quantity < 1 || quantity > 4))
+                throw new InvalidOperationException("Qualification primary orders are capped at four contracts.");
         }
     }
 }
@@ -395,12 +395,16 @@ namespace AlphaQuest.RoutingQualification
             "profile": "AQ Mirror Qualification", "plugin": "Paper Trader", "leader": "AQ QUAL LEADER",
             "permitted_primaries": ["AQ QUAL LEADER", "AQ QUAL FOLLOWER B"],
             "secondary_primary_followers": ["AQ QUAL FOLLOWER A"],
-            "followers": ["AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"], "maximum_primary_order_quantity": 2,
+            "followers": ["AQ QUAL FOLLOWER A", "AQ QUAL FOLLOWER B"], "maximum_primary_order_quantity": 4,
             "transmission": "explicit QualificationTransmit input; dedicated Paper Trader scope enforced; legacy fallback disabled", "journal_directory": "AlphaQuest/MirrorRoutingQualification",
         }
         if held_target is not None:
             manifest["qualification_constraints"]["withheld_native_target"] = {
                 "instance": held_target, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
+                "receipt_directory": "C:/ProgramData/AlphaQuest/MirrorQualification/withheld-targets",
+            }
+            manifest["qualification_constraints"]["withheld_named_target"] = {
+                "instance": held_target, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6", "name": "Long TP",
                 "receipt_directory": "C:/ProgramData/AlphaQuest/MirrorQualification/withheld-targets",
             }
         manifest["signal_copies"] = {}

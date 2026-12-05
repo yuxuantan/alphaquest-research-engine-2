@@ -65,6 +65,14 @@ class Program
         Reject(() => QualificationScope.Require(true, true, "AQ Mirror Qualification", "AQ QUAL LEADER", "Paper Trader", false, false));
         Reject(() => QualificationScope.Require(true, true, "AQ Mirror Qualification", "AQ QUAL LEADER", "Paper Trader", true, true));
         const string prefix = "b84b11aa747b4b2ab73257c8448fadca|";
+        var named = QualificationRoutingCommand.Parse(prefix + "Bracket|1|4|27000|27020|0|0", .25, false);
+        Check(named.Quantity == 4 && named.Stop == 27000 && named.Limit == 27020);
+        Check(QualificationRoutingCommand.Parse(prefix + "Bracket|-1|2|27020|0|0|0", .25, false).Limit == 0);
+        Check(QualificationRoutingCommand.Parse(prefix + "Market|1|4|0|0|0|0", .25, false).Quantity == 4);
+        foreach (string invalid in new[] { "Market|1|5|0|0|0|0", "Bracket|0|4|27000|27020|0|0",
+            "Bracket|1|4|27000.1|27020|0|0", "Bracket|1|4|NaN|27020|0|0" })
+            Reject(() => QualificationRoutingCommand.Parse(prefix + invalid, .25, false));
+        Reject(() => QualificationRoutingCommand.Parse(prefix + "ProbeLimit|1|1|0|27000|0|0", .25, false));
         var optional = QualificationCommand.Parse(prefix + "Market|1|1|0|0|0|0", .25);
         Check(optional.NativeStop == 0 && optional.NativeTarget == 0);
         var stopLimit = QualificationCommand.Parse(prefix + "StopLimit|-1|2|27000|26999.75|10|20", .25);

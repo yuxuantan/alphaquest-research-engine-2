@@ -4,6 +4,7 @@ param(
     [string]$RuntimeDirectory,
     [string]$SdkDirectory,
     [string]$BuildResults,
+    [switch]$RequireMirroringInput,
     [string]$StudySourceDirectory = (Join-Path $env:ProgramData 'TS Support\MultiCharts .NET64\StudyServer\Techniques\CS')
 )
 $ErrorActionPreference = 'Stop'
@@ -52,6 +53,12 @@ function Test-CompiledBindings {
             $type = $studies.GetType(('PowerLanguage.Strategy.' + [IO.Path]::GetFileNameWithoutExtension($signal)), $true)
             $fields = @($type.GetFields([Reflection.BindingFlags]'Instance,NonPublic,DeclaredOnly') | Where-Object { $_.FieldType -eq $wrapper })
             if ($fields.Count -ne 1) { throw "Unexpected compiled router field in $signal" }
+            if ($RequireMirroringInput -and $signal -cne 'AQMirrorQualificationRoutingSource.cs') {
+                $input = $type.GetProperty('MultiAccountOrderMirroring')
+                if (!$input -or $input.PropertyType.FullName -cne 'System.Boolean' -or !$input.CanRead -or !$input.CanWrite) {
+                    throw "The compiled signal is missing its explicit Boolean mirroring input: $signal"
+                }
+            }
             [pscustomobject]@{ Signal = $type.FullName; Field = $fields[0].Name }
         }
         [pscustomobject]@{ Path = $CompiledAssembly; Sha256 = (Get-FileHash -LiteralPath $CompiledAssembly -Algorithm SHA256).Hash

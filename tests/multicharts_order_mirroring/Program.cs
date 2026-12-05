@@ -166,9 +166,11 @@ internal static partial class Program
         NoProtectionAndDurability();
         ObservationOnlyRouting();
         PendingArchiveObservation();
+        UnsupportedOrderBeforeSubmission();
         SeparateSyncMeasurements();
         DetachedOrderMeasurements();
         ManualActions();
+        GtdCancellationNeedsCause();
         OverlappingTrades();
         RetainedFollowerSelection();
         DeselectedFollowerEpisodes();
@@ -376,15 +378,18 @@ internal static partial class Program
 
     private static void ReplayCombinedReversal(CapturedReplay input, MirrorEngine engine, MemoryJournal journal)
     {
-        Check(input.Timeline.Length == 3 && input.Baseline.Routes.Length == 2, "Expected two reconciled paper followers and one physical reversal");
-        var frame = input.Timeline[0]; var empty = input.Timeline[1]; var captured = input.Timeline[2];
+        Check(input.Timeline.Length >= 3 && input.Baseline.Routes.Length == 2, "Expected two reconciled paper followers and one physical reversal");
+        var frame = input.Timeline[0];
+        var captured = input.Timeline.Single(step => step.Type == "ObserveCombined" && step.Observation.State == MirrorState.Filled);
+        var empty = input.Timeline.Single(step => step.Type == "Frame" && step.Orders.Length == 0);
         var physical = captured.Observation;
         var close = frame.Orders.Single(order => order.Exit);
         var open = frame.Orders.Single(order => !order.Exit);
-        Check(frame.Type == "Frame" && frame.AtUtc < empty.AtUtc && empty.Type == "Frame" && empty.Orders.Length == 0 &&
-            empty.AtUtc < captured.AtUtc && captured.Type == "ObserveCombined" && captured.AtUtc == physical.AtUtc &&
+        Check(frame.Type == "Frame" && frame.AtUtc < empty.AtUtc && frame.AtUtc < captured.AtUtc &&
+            empty.AtUtc != captured.AtUtc && captured.AtUtc == physical.AtUtc &&
+            input.Timeline.SkipWhile(step => step != captured).Skip(1).All(step => step == empty) &&
             close.Instance == open.Instance && physical.Terms.Key == open.Key && MirrorEngine.IsReversalPair(close, open),
-            "The reconstructed frame and withdrawal precede the verified physical reversal");
+            "The reconstructed authored pair and observed reversal have one unambiguous withdrawal");
         foreach (var snapshot in input.Baseline.Routes)
         {
             var route = engine.GetRoute(snapshot.Key);
@@ -397,9 +402,35 @@ internal static partial class Program
                 "Receipt scope proves the follower was already participating in the closing episode");
         }
         engine.CommitFrame(close.Instance, frame.Orders, frame.AtUtc);
-        engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
-        engine.Tick(empty.AtUtc); journal.Flush();
-        Check(engine.Ready(empty.AtUtc, 16).Length == 0, "The unacknowledged reversal cannot place follower orders");
+        var previousAt = frame.AtUtc;
+        int previousFilled = 0;
+        foreach (var step in input.Timeline.Skip(1).TakeWhile(step => step != captured))
+        {
+            if (step.AtUtc <= previousAt || step.AtUtc >= captured.AtUtc)
+                throw new InvalidOperationException("Captured reversal callbacks are out of order.");
+            previousAt = step.AtUtc;
+            if (step == empty)
+            {
+                engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
+                engine.Tick(empty.AtUtc); journal.Flush();
+                Check(engine.Ready(empty.AtUtc, 16).Length == 0, "A still-working leader reversal cannot place follower orders");
+                continue;
+            }
+            var partial = step.Observation;
+            Check(step.Type == "ObserveCombined" && partial.AtUtc == step.AtUtc && partial.State == MirrorState.Working &&
+                partial.BrokerKey == physical.BrokerKey && partial.PhysicalFingerprint == physical.PhysicalFingerprint &&
+                partial.Terms.SameTerms(physical.Terms) && previousFilled < partial.Filled && partial.Filled < physical.Filled,
+                "The recorded partial must advance the same physical market reversal");
+            previousFilled = partial.Filled;
+            var closingQuantity = Math.Min(close.Quantity, partial.Filled);
+            MirrorOrder matched;
+            Check(engine.ObserveCombinedReversal(partial, out matched) && matched.Key == open.Key &&
+                engine.Routes.All(route => route.Trades[close.TradeKey].LeaderNet == -close.Side * (close.Quantity - closingQuantity) &&
+                    route.Trades[open.TradeKey].LeaderNet == open.Side * (partial.Filled - closingQuantity)),
+                "The recorded partial fills the old episode before allocating anything to the new episode");
+            engine.Tick(step.AtUtc); journal.Flush();
+            Check(engine.Ready(step.AtUtc, 16).Length == 0, "A working combined reversal cannot release a follower order");
+        }
         MirrorOrder accepted;
         Check(engine.ObserveCombinedReversal(physical, out accepted) && accepted.Key == open.Key,
             "The installed Paper Trader physical fill is attributable to both authored market legs");
@@ -422,6 +453,15 @@ internal static partial class Program
             engine.Routes.All(route => route.Trades[close.TradeKey].FollowerNet == 0 &&
                 route.Trades[open.TradeKey].FollowerNet == open.Side * open.Quantity),
             "The counterfactual replay produces exact independent follower exposures without duplicate dispatch");
+        if (empty.AtUtc > captured.AtUtc)
+        {
+            engine.CommitFrame(close.Instance, empty.Orders, empty.AtUtc);
+            engine.Tick(empty.AtUtc); journal.Flush();
+            Check(engine.Ready(empty.AtUtc, 16).Length == 0 &&
+                engine.Routes.All(route => route.Trades[close.TradeKey].FollowerNet == 0 &&
+                    route.Trades[open.TradeKey].FollowerNet == open.Side * open.Quantity),
+                "The recorded later empty frame cannot revive either reversal order");
+        }
         Console.WriteLine("Captured Paper Trader combined reversal replay passed " + checks + ". Follower receipts were synthetic.");
     }
 
@@ -1004,6 +1044,24 @@ internal static partial class Program
         Check(ticket.FollowerOcoWatermarks["SL"] == 2 && ticket.FollowerOcoIds["SL"] == "follower-oco" &&
             ticket.FollowerPhysicalTerms["SL"].Quantity == 2,
             "Recovery retains physical OCO membership, accepted terms and execution watermarks");
+        reduction.GroupKey = "follower-oco";
+        partial.Filled = 4; partial.State = MirrorState.Filled; partial.Sequence = 24;
+        fixture.Engine.ObserveFollower(fixture.Route.Key, target.Key, partial);
+        reduction.Sequence = 25;
+        Check(fixture.Engine.ProvesFollowerReduction(fixture.Route.Key, stop.Key, reduction),
+            "A coalesced full peer fill proves the intermediate one-contract stop reduction seen in the installed paper capture");
+        fixture.Engine.ObserveFollower(fixture.Route.Key, stop.Key, reduction);
+        Check(fixture.Route.Tickets[stop.Key].FollowerOcoWatermarks["SL"] == 3,
+            "An intermediate reduction consumes only its own fill credit and retains credit for a later coalesced reduction");
+        reduction.Terms.Quantity = 0; reduction.State = MirrorState.Cancelled; reduction.Sequence = 26;
+        Check(fixture.Engine.ProvesFollowerReduction(fixture.Route.Key, stop.Key, reduction),
+            "The remaining already-proven peer execution can explain the final zero-size cancellation");
+        fixture.Engine.ObserveFollower(fixture.Route.Key, stop.Key, reduction);
+        Check(fixture.Route.Tickets[stop.Key].FollowerOcoWatermarks["SL"] == 4 && !fixture.Route.Paused,
+            "Coalesced reductions preserve the execution watermark without pausing the follower");
+        var finalRecovery = new MirrorEngine(fixture.Journal, false).Routes.Single().Tickets[stop.Key];
+        Check(finalRecovery.FollowerOcoWatermarks["SL"] == 4 && finalRecovery.FollowerPhysicalTerms["SL"].Quantity == 0,
+            "Recovery preserves the consumed coalesced-fill credit and terminal cancellation terms");
     }
 
     private static void NativeIntentPersistence()
@@ -1910,6 +1968,11 @@ internal static partial class Program
         Check(fixture.Route.Paused && fixture.Route.Trades.Values.Single().FollowerNet == 0 &&
             !fixture.Engine.Routes.Single(value => value.Destination == "Paper|Other").Paused,
             "Reused follower identity cannot allocate another order's fills and isolates only the affected account");
+        int identityPauseRecords = fixture.Journal.Records.Count;
+        for (int snapshot = 0; snapshot < 100; ++snapshot)
+            fixture.Engine.ObserveFollower(command.Route, command.OrderKey, follower);
+        Check(fixture.Journal.Records.Count == identityPauseRecords,
+            "Repeated unresolved follower identity observations do not grow the journal");
         follower.PhysicalFingerprint = identity;
         fixture.Engine.ObserveFollower(command.Route, command.OrderKey, follower);
         Check(fixture.Route.Trades.Values.Single().FollowerNet == 4 && fixture.Route.Paused,
@@ -2594,6 +2657,31 @@ internal static partial class Program
         active.Acknowledge(inFlight, "late-preview-receipt", 4, MirrorState.Filled);
         Check(!active.Engine.Commands.Any() && active.Route.Trades[order.TradeKey].FollowerNet == 4,
             "The actual late receipt still reconciles on the observed follower");
+    }
+
+    private static void GtdCancellationNeedsCause()
+    {
+        var fixture = new Fixture();
+        var order = Order();
+        order.Kind = MirrorKind.Limit;
+        order.LimitTicks = 108081;
+        order.Tif = "GTD";
+        DateTime expiry = Now.AddMinutes(2);
+        order.Expiry = expiry;
+        fixture.Engine.CommitFrame(order.Instance, new[] { order }, Now);
+        fixture.Engine.ObserveLeader(Leader(order));
+        fixture.Acknowledge(fixture.Dispatch().Single(), "working-gtd");
+
+        var cancellation = Leader(order, 0, 2);
+        cancellation.State = MirrorState.Cancelled;
+        cancellation.AtUtc = expiry;
+        fixture.Engine.ObserveLeader(cancellation);
+
+        Check(fixture.Route.Trades[order.TradeKey].External,
+            "An unclassified GTD cancellation at its exact deadline still requires review");
+        Check(fixture.Dispatch(expiry).Length == 0 && !fixture.Engine.Commands.Any() &&
+            fixture.Route.Tickets[order.Key].FollowerState == MirrorState.Working,
+            "A matching expiry timestamp alone cannot cancel or replace the follower's working order");
     }
 
     private static void ManualActions()
@@ -3313,12 +3401,19 @@ internal static partial class Program
         public readonly List<string> Calls = new List<string>();
         public bool ModifySupported, Reject;
         public Action CapabilityCheck;
+        public Func<string, MirrorOrder, bool> SupportsOrder;
         public Action<string, string, MirrorOrder> OnModify;
         public Action<string> OnCancel;
         public object StateGate;
         public string[] OcoResult;
         public bool Supports(string destination, MirrorOrder order, out string reason)
-        { OutsideState(); if (CapabilityCheck != null) CapabilityCheck(); reason = null; return true; }
+        {
+            OutsideState();
+            if (CapabilityCheck != null) CapabilityCheck();
+            bool supported = SupportsOrder == null || SupportsOrder(destination, order);
+            reason = supported ? null : "Fixture capability rejected the terms.";
+            return supported;
+        }
         private void OutsideState()
         { if (StateGate != null && Monitor.IsEntered(StateGate)) throw new Exception("SDK call held shared state lock"); }
         public bool CanModify(string destination, string brokerKey, MirrorOrder order) { return ModifySupported; }
@@ -3381,6 +3476,60 @@ internal static partial class Program
         Check(broker.Calls.SequenceEqual(new[] { "place 4", "place 4" }) &&
             fixture.Engine.Commands.Count() == 2 && !fixture.Route.Trades[order.TradeKey].AwaitingJoin,
             "Completed observation releases the original authored order once");
+    }
+
+    private static void UnsupportedOrderBeforeSubmission()
+    {
+        var fixture = new Fixture();
+        var sameFollower = fixture.Engine.Register("Other", fixture.Route.Destination, new CorrectionPolicy());
+        var healthy = fixture.Engine.Register("VWAP", "Paper|SIM003", new CorrectionPolicy());
+        var resting = Order("resting", "Other", 1, 1);
+        resting.Kind = MirrorKind.Stop; resting.StopTicks = 108100;
+        fixture.Engine.CommitFrame("Other", new[] { resting }, Now);
+        fixture.Engine.ObserveLeader(Leader(resting));
+        fixture.Acknowledge(fixture.Dispatch().Single(), "existing-stop");
+        var dated = Order("dated", "VWAP", 1, 1);
+        dated.Kind = MirrorKind.Limit; dated.LimitTicks = 108081; dated.Tif = "GTD"; dated.Expiry = Now.AddDays(1);
+        fixture.Engine.CommitFrame("VWAP", new[] { dated }, Now);
+        fixture.Engine.ObserveLeader(Leader(dated, 1));
+        var broker = new Broker { SupportsOrder = (destination, order) => destination != fixture.Route.Destination || order.Tif != "GTD" };
+        var dispatcher = new MirrorDispatcher(fixture.Engine, broker);
+        dispatcher.Pump(Now); fixture.Journal.Flush(); dispatcher.Pump(Now);
+        Check(broker.Calls.SequenceEqual(new[] { "place 1" }) && fixture.Engine.Commands.Any(command => command.Route == healthy.Key),
+            "An unsupported dated order sends nothing to the affected follower and the healthy follower continues");
+        Check(fixture.Route.Paused && sameFollower.Paused && !healthy.Paused && fixture.Route.Trades[dated.TradeKey].AwaitingJoin &&
+            fixture.Engine.Commands.All(command => command.Route != fixture.Route.Key),
+            "Known unsent admission isolates the destination and leaves the missed entry subject to an explicit decision");
+        fixture.Engine.ObserveFollower(sameFollower.Key, resting.Key, new MirrorObservation { BrokerKey = "existing-stop",
+            Terms = resting, Filled = 1, State = MirrorState.Filled, AverageTicks = 108100, Sequence = 2, AtUtc = Now.AddSeconds(2) });
+        fixture.Journal.Flush();
+        var replay = new MirrorEngine(fixture.Journal, false);
+        Check(replay.GetRoute(sameFollower.Key).Trades[resting.TradeKey].FollowerNet == 1 &&
+            replay.GetRoute(fixture.Route.Key).Trades[dated.TradeKey].AwaitingJoin && replay.Commands.All(command => command.Route != fixture.Route.Key),
+            "Replay keeps the observed existing fill and the unsupported entry's known-unsent decision");
+        fixture.Engine.Resume(fixture.Route.Key);
+        broker.SupportsOrder = null;
+        dispatcher.Pump(Now); fixture.Journal.Flush(); dispatcher.Pump(Now);
+        Check(broker.Calls.Count == 1 && fixture.Route.Trades[dated.TradeKey].AwaitingJoin,
+            "Resuming a now-capable follower still requires an explicit decision for the missed entry");
+
+        var pair = new Fixture();
+        var entry = Order();
+        pair.Engine.CommitFrame("VWAP", new[] { entry }, Now);
+        pair.Engine.ObserveLeader(Leader(entry, 4));
+        pair.Acknowledge(pair.Dispatch().Single(), "entry", 4, MirrorState.Filled);
+        var stop = Order("paired-stop", "VWAP", -1);
+        var target = Order("paired-limit", "VWAP", -1);
+        stop.Exit = target.Exit = true; stop.Group = target.Group = "exits";
+        stop.Kind = MirrorKind.Stop; stop.StopTicks = 108000;
+        target.Kind = MirrorKind.Limit; target.LimitTicks = 108200; target.Tif = "GTD"; target.Expiry = Now.AddDays(1);
+        pair.Engine.CommitFrame("VWAP", new[] { stop, target }, Now);
+        pair.Engine.ObserveLeader(Leader(stop)); pair.Engine.ObserveLeader(Leader(target));
+        var mixed = new Broker { SupportsOrder = (destination, order) => order.Tif != "GTD" };
+        var dispatchPair = new MirrorDispatcher(pair.Engine, mixed);
+        dispatchPair.Pump(Now); pair.Journal.Flush(); dispatchPair.Pump(Now);
+        Check(!mixed.Calls.Any() && !pair.Engine.Commands.Any() && pair.Route.Paused && pair.Route.Trades[entry.TradeKey].FollowerNet == 4,
+            "One unsupported OCO leg prevents submission of both legs and preserves the existing strategy exposure");
     }
 
     private static void DispatchAndReplacement()

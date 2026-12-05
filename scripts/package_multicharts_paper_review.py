@@ -17,18 +17,22 @@ from prepare_multicharts_mirror_replay import (
     prepare, prepare_fast_target, prepare_bracket, prepare_choice, prepare_manual_limit, prepare_signal,
     prepare_stopped_native, prepare_cancelled_exit_pair, prepare_retained_exit_pair,
 )
-from compare_multicharts_callback_timing import compare_paper_pair, host_load
+from compare_multicharts_callback_timing import assess_release_latency, compare_paper_pair, host_load
 from verify_multicharts_mirror_scenario import (
-    verify, verify_copied_identity, verify_manual_limit, verify_native_bracket, verify_native_session_close, verify_overlapping_brackets,
+    verify, verify_copied_identity, verify_manual_limit, verify_native_bracket, verify_native_session_close,
     verify_shared_order_coverage, verify_signal_orders, verify_registration, verify_running_runtime, verify_two_follower_recovery,
     verify_mapped_intervention, verify_native_review, verify_join_outcome, verify_target_before_stop, verify_market_reversal,
     verify_flat_profile_cycle, verify_working_profile_cycle, verify_no_entry, verify_saved_workspace, router_state, physical,
+    verify_automatic_exit_correction,
 )
+import verify_multicharts_scripted_release as scripted
 from verify_multicharts_resource_measurements import verify as verify_resources
 from verify_multicharts_journal_recovery import verify as verify_recovery
+from verify_multicharts_order_receipts import measure_amendment_window, measure_join_window, measure_overlapping_closes, verify_no_commands
 from verify_multicharts_settlement_soak import verify as verify_soak
 
 ROOT = Path(__file__).resolve().parents[1]
+PAPER_MANIFEST = "routing-qualification/AQMirrorQualificationRouting.manifest.json"
 
 
 def digest(data):
@@ -39,10 +43,46 @@ def encoded(value):
     return (json.dumps(value, indent=2) + "\n").encode()
 
 
+def validate_paper_manifest(data, build):
+    manifest = json.loads(data)
+    source_hashes, artifacts = build["source_sha256"], build["artifact_sha256"]
+    scope = manifest["qualification_constraints"]
+    if (manifest["format"], manifest["kind"], scope["profile"], scope["plugin"]) != (
+            1, "qualification-router", "AQ Mirror Qualification", "Paper Trader"):
+        raise ValueError("Expected the dedicated Paper Trader deployment manifest")
+    if PAPER_MANIFEST in artifacts and artifacts[PAPER_MANIFEST] != digest(data):
+        raise ValueError("Deployment manifest differs from the frozen build")
+
+    generated = "routing-qualification/"
+    runtime = manifest["shared_runtime"]
+    runtime_source = "AQMirrorQualificationRuntime.cs"
+    if (runtime["source"] != runtime_source or runtime["source_sha256"] != artifacts[generated + runtime_source] or
+            runtime["dll"] != f"AQMirrorQualificationRuntime_{runtime['source_sha256'][:12]}.dll" or
+            generated + runtime["dll"] not in artifacts or
+            manifest["bundle_sha256"] != artifacts[generated + "AQMirrorQualificationRouting.cs"]):
+        raise ValueError("Deployment manifest references a different runtime or Function")
+
+    signals = {"AQQual_" + Path(name).name.removeprefix("OFB_"): name for name in source_hashes
+               if name.startswith("multicharts/signals/")}
+    if len(signals) != 5 or set(manifest["signal_copies"]) != signals.keys():
+        raise ValueError("Deployment manifest must describe the five reviewed paper signals")
+    for copy, original in signals.items():
+        if manifest["signal_copies"][copy] != {"source": original, "source_sha256": source_hashes[original],
+                                                   "copy_sha256": artifacts[generated + copy]}:
+            raise ValueError(f"Deployment manifest differs from the reviewed paper signal {copy}")
+
+    runtime_inputs = dict(manifest["sources"])
+    for item in (manifest["qualification_source"], manifest["qualification_monitor"]):
+        runtime_inputs[item["source"]] = item["sha256"]
+    if any(source_hashes.get(name) != checksum for name, checksum in runtime_inputs.items()):
+        raise ValueError("Deployment manifest references different reviewed source inputs")
+
+
 def package(build, cases, destination, dotnet, installed_build=None, windows_crashes=None, resources=None, soaks=(), callback_pairs=(),
             shared_batches=(), stopped_native=(), recovery_cases=(), restart_stages=(), interventions=(), state_copy=None,
             archive_lookup=None, native_review=None, join_outcomes=(), fast_targets=(), market_reversals=(), profile_cycles=(),
-            cancelled_exit_pairs=(), retained_exit_pairs=(), november_incident=None):
+            cancelled_exit_pairs=(), retained_exit_pairs=(), november_incident=None, amendment_windows=(),
+            soak_minutes=480, release_assessment=False, scripted_cases=(), automatic_corrections=(), resource_build=None):
     if destination.exists():
         raise FileExistsError(destination)
     if archive_lookup and not state_copy:
@@ -144,8 +184,11 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             add(fixture_dir + "/" + name, build / name, artifacts[name])
         for name in ("results.json", "MirroringCheck/Check.runtimeconfig.json"):
             add(fixture_dir + "/" + name, build / name)
+    paper_manifest = (deployment / PAPER_MANIFEST).read_bytes()
+    validate_paper_manifest(paper_manifest, deployed)
+    entries["paper-build/" + PAPER_MANIFEST] = paper_manifest
     for name, checksum in deployed["artifact_sha256"].items():
-        if (name.startswith("routing-qualification/") and not name.endswith(".rsp") or
+        if (name.startswith("routing-qualification/") and not name.endswith(".rsp") and name != PAPER_MANIFEST or
                 name in {"InspectRouter.exe", "CoreLoad.exe", "SdkChecks.exe", "QualificationGuards.exe", "MirroringCheck/Check.dll"}):
             add("paper-build/" + name, deployment / name, checksum)
     for name in ("results.json", "MirroringCheck/Check.runtimeconfig.json"):
@@ -158,6 +201,8 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
                  "scripts/verify_multicharts_resource_measurements.py",
                  "scripts/measure_multicharts_callback_host.ps1",
                  "scripts/compare_multicharts_callback_timing.py", "scripts/verify_multicharts_mirror_scenario.py",
+                 "scripts/verify_multicharts_scripted_release.py",
+                 "scripts/verify_multicharts_release_activation.cs",
                  "scripts/verify_multicharts_order_receipts.py",
                  "scripts/prepare_multicharts_mirror_replay.py", "scripts/read_multicharts_capture.py"]:
         add(name, ROOT / name)
@@ -179,6 +224,40 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
         runner = "dotnet " + fixture_dir + "/MirroringCheck/Check.dll"
         commands = [runner]
         windows_commands = []
+        scripted_stages = {
+            "bracket": ("scripted-enabled", "named-brackets-working", "named-target-filled"),
+            "overlap": ("a-long-four", "a-four-b-short-two", "a-flat-b-short-two", "both-strategies-flat"),
+            "reversal": ("native-long-one", "native-reversed-short-two", "native-reversal-flat"),
+            "transfer": ("archive-fixed-working-limit-pair", "new-owner-long-one", "new-owner-roundtrip-flat",
+                         "new-owner-follower-cancelled", "new-owner-all-flat-no-orders"),
+        }
+        for kind, directory in scripted_cases:
+            if kind not in scripted_stages:
+                raise ValueError("Unknown scripted release case")
+            measured = getattr(scripted, kind)(directory)
+            base = "evidence/scripted/" + directory.name + "/" + kind
+            declaration = json.loads((directory / "manifest.json").read_bytes())
+            add(base + "/manifest.json", directory / "manifest.json")
+            add(base + "/AQMirrorQualification.wsp", directory / "AQMirrorQualification.wsp", declaration["workspace_sha256"])
+            shared_observations(directory, scripted_stages[kind], base)
+            if kind == "transfer":
+                for name in ("source-A-disabled-before-new-owner.json", "source-A-disabled-after-cancellation.json"):
+                    add(base + "/" + name, directory / name)
+            entries[base + "/verified.json"] = encoded(measured)
+            results[base] = measured
+            commands.append(f"python3 scripts/verify_multicharts_scripted_release.py {base} {kind}")
+        for directory, first, last in automatic_corrections:
+            measured = verify_automatic_exit_correction(directory, first, last)
+            base = "evidence/automatic-correction/" + directory.name
+            declaration = json.loads((directory / "manifest.json").read_bytes())
+            add(base + "/manifest.json", directory / "manifest.json")
+            add(base + "/AQMirrorQualification.wsp", directory / "AQMirrorQualification.wsp", declaration["workspace_sha256"])
+            shared_observations(directory, (first, last), base)
+            for name in ("withheld-target.tsv", "withheld-target.manifest.json", "opened-paper-workspace.json"):
+                add(base + "/" + name, directory / name)
+            entries[base + "/verified.json"] = encoded(measured)
+            results[base] = measured
+            commands.append(f"python3 scripts/verify_multicharts_mirror_scenario.py {base} --automatic-exit-correction {first} {last}")
         if restart_stages or profile_cycles:
             for filename in ("verify_multicharts_journal_recovery.py", "verify_multicharts_route_audit.py"):
                 add("scripts/" + filename, ROOT / "scripts" / filename)
@@ -217,6 +296,13 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
                 for path in sorted(directory.glob(pattern)):
                     add(base + "/" + path.name, path)
             commands.append(f"python3 scripts/verify_multicharts_mirror_scenario.py {base} --two-follower-recovery")
+            for label, first, last in (("skip", "first-resumed", "first-skipped"),
+                                       ("expired-join", "second-resumed", "after-join-window")):
+                window = verify_no_commands(*(json.loads((directory / (name + ".json")).read_bytes()) for name in (first, last)),
+                                            reducer, dotnet)
+                entries[f"{base}/{label}-command-window.json"] = encoded(window)
+                commands.append(f"python3 scripts/verify_multicharts_order_receipts.py --no-command-window "
+                                f"{base}/{first}.json {base}/{last}.json --reducer {fixture_dir}/MirroringCheck/Check.dll")
             for choice in ("Skip", "Join"):
                 replay_path = base + "/replay-" + choice.lower() + ".json"
                 entries[replay_path] = encoded(prepare_choice(directory, choice))
@@ -300,6 +386,11 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             shared_observations(directory, (first, last), base)
             entries[base + "/verified.json"] = encoded(proof)
             commands.append(f"python3 scripts/verify_multicharts_mirror_scenario.py {base} --join-outcome {first} {choice_file} {last}")
+            if proof["outcome"] == "filled":
+                window = measure_join_window(directory, first, choice_file, last, reducer, dotnet)
+                entries[base + "/command-window.json"] = encoded(window)
+                commands.append(f"python3 scripts/verify_multicharts_order_receipts.py --join-window "
+                                f"{base} {first} {choice_file} {last} --reducer {fixture_dir}/MirroringCheck/Check.dll")
         if native_review:
             proof = verify_native_review(native_review)
             base = "evidence/native-review"
@@ -489,6 +580,8 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             measured = compare_paper_pair(before, after, directory, bindings)
             counters = directory / "timing/host-cpu.jsonl"
             measured["host_load"] = host_load(counters, directory)
+            if release_assessment:
+                measured["release_assessment"] = assess_release_latency(measured)
             if dict(measured, baseline_file=names[0], candidate_file=names[1]) != saved:
                 raise ValueError("Saved callback results differ from the chart samples or host counters")
             declaration = directory / "manifest.json"
@@ -532,28 +625,61 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
             priority = measured["host_load"].get("scheduling_priority")
             if priority:
                 add(f"{base}/host-cpu.priority.json", counters.with_suffix(".priority.json"), priority["restoration_sha256"])
+                for filename in ("scheduled-priority-measurement.json", "host-cpu-schedule.json"):
+                    policy = directory / filename
+                    if policy.is_file():
+                        add(f"{base}/{filename}", policy)
             entries[base + "/verified.json"] = encoded(measured)
             commands.append(f"python3 scripts/compare_multicharts_callback_timing.py {base}/baseline.tsv {base}/candidate.tsv "
-                            f"--paper-pair {base} --installed-bindings {base}/bindings.json --host-counters {base}/host-cpu.jsonl")
+                            f"--paper-pair {base} --installed-bindings {base}/bindings.json --host-counters {base}/host-cpu.jsonl" +
+                            (" --release-assessment" if release_assessment else ""))
         for source_build, directory in soaks:
-            measured = verify_soak(source_build, directory)
+            measured = verify_soak(source_build, directory, minutes=soak_minutes)
             base = "evidence/settlement/" + source_build.name
             add(base + "/CoreLoad.exe", source_build / "CoreLoad.exe", measured["fixture_sha256"])
             add(base + "/results.json", source_build / "results.json")
             for name in ("run.json", "result.json", "samples.jsonl", "errors.txt"):
                 add(base + "/run/" + name, directory / name)
             entries[base + "/verified.json"] = encoded(measured)
-            commands.append(f"python3 scripts/verify_multicharts_settlement_soak.py {base} {base}/run")
+            commands.append(f"python3 scripts/verify_multicharts_settlement_soak.py {base} {base}/run --minutes {soak_minutes}")
+        for window in amendment_windows:
+            measured = measure_amendment_window(json.loads(window.read_bytes()), reducer, dotnet)
+            base = "evidence/amendments/" + window.stem
+            if base + "/verified.json" in entries:
+                raise ValueError(f"Duplicate amendment window {window.stem}")
+            shared_observations(window.parent, (window.stem,), base)
+            entries[base + "/verified.json"] = encoded(measured)
+            commands.append(f"python3 scripts/verify_multicharts_order_receipts.py --amendment-window "
+                            f"{quote(base + '/' + window.name)} --reducer {fixture_dir}/MirroringCheck/Check.dll")
         if resources:
             idle, sustained, burst, gc = resources
-            measured = verify_resources(build, idle, sustained, burst, gc)
+            measured_build = resource_build or build
+            if digest((measured_build / "CoreLoad.exe").read_bytes()) != artifacts["CoreLoad.exe"]:
+                raise ValueError("Resource reuse requires the exact reviewed standalone executable")
+            measured = verify_resources(measured_build, idle, sustained, burst, gc)
             base = "evidence/resources"
+            resource_fixture = fixture_dir
+            if resource_build is not None:
+                resource_fixture = base + "/measured-build"
+                add(resource_fixture + "/CoreLoad.exe", measured_build / "CoreLoad.exe", artifacts["CoreLoad.exe"])
+                add(resource_fixture + "/results.json", measured_build / "results.json")
+                entries[base + "/reuse.json"] = encoded({
+                    "measured_build": measured_build.name, "selected_build": build.name,
+                    "fixture_sha256": artifacts["CoreLoad.exe"],
+                    "scope": "Byte-identical standalone resource executable; installed chart timing is assessed separately",
+                })
             for name, path in (("idle", idle), ("sustained", sustained), ("burst", burst)):
                 add(f"{base}/{name}.json", path)
             for name in ("fixture.etl", "summary.json", "workload.json", "worker-pid.txt"):
                 add(f"{base}/gc/{name}", gc / name)
+            if "active_private_commit" in measured:
+                memory = measured["active_private_commit"]
+                add(f"{base}/gc/private-commit.tsv", gc / "private-commit.tsv", memory["counters_sha256"])
+                if "windows_receipt_sha256" in memory:
+                    add(f"{base}/gc/windows-gc-and-crash-receipt.json", gc / "windows-gc-and-crash-receipt.json",
+                        memory["windows_receipt_sha256"])
             entries[base + "/verified.json"] = encoded(measured)
-            commands.append(f"python3 scripts/verify_multicharts_resource_measurements.py {fixture_dir} "
+            commands.append(f"python3 scripts/verify_multicharts_resource_measurements.py {resource_fixture} "
                             f"{base}/idle.json {base}/sustained.json {base}/burst.json {base}/gc")
         if windows_crashes:
             expected = [f"{action} {point} passed"
@@ -638,10 +764,20 @@ def package(build, cases, destination, dotnet, installed_build=None, windows_cra
                 continue
             elif mode == "overlapping-brackets":
                 phases = ("first-working", "opposing-working", "first-closed", "both-closed")
-                observations = [verify_overlapping_brackets(directory, directory / (phase + ".json"), idx)
-                                for idx, phase in enumerate(phases)]
-                entries[evidence + "/installed-result.json"] = encoded(observations)
-                results[name] = "Verified four installed stages and their independent account order streams."
+                windows = measure_overlapping_closes(directory, reducer, dotnet)
+                for filename in ("manifest.json", "AQMirrorQualification.wsp", "overlapping-bracket-declaration.json"):
+                    add(evidence + "/" + filename, directory / filename)
+                for path in sorted(directory.glob("both-ready-*-runtime.json")):
+                    add(evidence + "/" + path.name, path)
+                for phase in phases:
+                    filename = phase + "-result.json"
+                    add(evidence + "/" + filename, directory / filename)
+                shared_observations(directory, ("both-ready", *phases), evidence)
+                entries[evidence + "/installed-result.json"] = encoded(windows["physical_stages"])
+                entries[evidence + "/close-windows.json"] = encoded(windows["close_windows"])
+                commands.append(f"python3 scripts/verify_multicharts_order_receipts.py --overlapping-close-windows "
+                                f"{quote(evidence)} --reducer {fixture_dir}/MirroringCheck/Check.dll")
+                results[name] = "Verified four installed stages and both exact follower command windows."
                 continue
             elif mode == "manual-limit":
                 proof = verify_manual_limit(directory, "cancel-observation")
@@ -674,7 +810,8 @@ Run the following commands from the extracted directory with .NET 9 to reproduce
 ```
 
 The expected output is in `evidence/replay-results.json`. The stage and Study Editor instructions are in
-`multicharts/README.md`. Select the dedicated Paper Trader profile and verify the pinned primary and followers
+`multicharts/README.md`. Run `./scripts/stage_multicharts_paper_runtime.ps1 -Package ./paper-build` from
+the extracted directory in Windows PowerShell. Select the dedicated Paper Trader profile and verify the pinned primary and followers
 for each chart. Verify the compiled and running module against the staged library before paper activation.
 
 For recovery, preserve the stopped workspace, matching runtime, orders journal and history directory together.
@@ -787,10 +924,18 @@ if __name__ == "__main__":
     parser.add_argument("--november-incident", type=Path, help="Include the verified Windows replay of the supplied November 30 VWAP incident")
     parser.add_argument("--resources", nargs=4, type=Path, metavar=("IDLE", "SUSTAINED", "BURST", "GC_DIR"),
                         help="Verify and include the Windows resource receipts and fixture-scoped GC trace")
+    parser.add_argument("--resource-build", type=Path,
+                        help="Identify the measured build when its standalone executable is byte-identical to the selected build")
     parser.add_argument("--soak", nargs=2, action="append", default=[], type=Path, metavar=("SOURCE_BUILD", "RUN_DIR"),
-                        help="Include a full eight-hour sample stream with the exact build that produced it")
+                        help="Include a complete sample stream with its measured build and explicit --soak-minutes")
+    parser.add_argument("--scripted-case", nargs=2, action="append", default=[], metavar=("KIND", "CASE_DIR"),
+                        help="Include bracket, overlap, reversal or transfer with authenticated account captures")
+    parser.add_argument("--automatic-exit-correction", nargs=3, action="append", default=[],
+                        metavar=("CASE_DIR", "ENTERED", "EXITED"))
     parser.add_argument("--callback-pair", nargs="+", action="append", default=[], type=Path, metavar="PATH",
                         help="Include chart timing from CASE_DIR INSTALLED_BINDINGS [PRE_WINDOW_CAPTURE]")
+    parser.add_argument("--amendment-window", type=Path, action="append", default=[],
+                        help="Include a verified same-ID amendment window with router and independent account receipts")
     parser.add_argument("--shared-orders", nargs=3, action="append", default=[], metavar=("CASE_DIR", "FLAT_BASELINE", "STAGE"),
                         help="Include raw paper journals and reproduce order coverage for multiple strategies on one follower")
     parser.add_argument("--stopped-native", nargs=2, action="append", default=[], type=Path, metavar=("CASE_DIR", "WINDOWS_RECEIPT"),
@@ -818,13 +963,22 @@ if __name__ == "__main__":
     parser.add_argument("--restart-stage", type=Path, action="append", default=[],
                         help="Reopen a retained VPS paper journal with the packaged inspector and compare all state")
     parser.add_argument("--dotnet", default="dotnet")
+    parser.add_argument("--soak-minutes", type=int, default=480,
+                        help="Explicit settlement duration; use 120 for the revised two-hour policy")
+    parser.add_argument("--release-assessment", action="store_true",
+                        help="Include the revised 1,000 ms callback increase assessment")
     args = parser.parse_args()
+    if args.soak_minutes < 1:
+        parser.error("--soak-minutes must be positive")
+    if args.resource_build and not args.resources:
+        parser.error("--resource-build requires --resources")
     if any(len(pair) not in (2, 3) for pair in args.callback_pair):
         parser.error("--callback-pair takes a case directory, installed bindings, and an optional pre-window capture")
     if not any((args.bracket, args.no_entry_window, args.overlap, args.manual_limit, args.overlapping_brackets, args.native_session_close,
                 args.copy_collision, args.copy_repaired, args.shared_orders, args.stopped_native, args.two_follower_recovery,
                 args.restart_stage, args.mapped_intervention, args.native_review, args.join_outcome, args.target_before_stop,
-                args.market_reversal, args.profile_cycle, args.cancelled_exit_pair, args.retained_exit_pair)):
+                args.market_reversal, args.profile_cycle, args.cancelled_exit_pair, args.retained_exit_pair, args.amendment_window,
+                args.scripted_case, args.automatic_exit_correction, args.callback_pair)):
         parser.error("Select an installed paper case for review")
     selected = [("bracket", path) for path in args.bracket] + [("overlap", path) for path in args.overlap]
     selected += [("no-entry-window", path) for path in args.no_entry_window]
@@ -842,4 +996,7 @@ if __name__ == "__main__":
                              [(Path(d), *fields) for d, *fields in args.market_reversal],
                              [(Path(d), start, receipt, end, Path(inspector)) for d, start, receipt, end, inspector in args.profile_cycle],
                              [(Path(d), *fields) for d, *fields in args.cancelled_exit_pair],
-                             [(Path(d), *fields) for d, *fields in args.retained_exit_pair], args.november_incident), indent=2))
+                             [(Path(d), *fields) for d, *fields in args.retained_exit_pair], args.november_incident,
+                             args.amendment_window, args.soak_minutes, args.release_assessment,
+                             [(kind, Path(d)) for kind, d in args.scripted_case],
+                             [(Path(d), first, last) for d, first, last in args.automatic_exit_correction], args.resource_build), indent=2))

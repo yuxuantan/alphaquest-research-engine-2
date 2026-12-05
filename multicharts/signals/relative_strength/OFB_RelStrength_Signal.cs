@@ -17,6 +17,7 @@ namespace PowerLanguage.Strategy
     {
         [Input] public string MultiAccountFollowers { get; set; }
         [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         [Input] public int DecideHHMM { get; set; }
         [Input] public double ZMin { get; set; }

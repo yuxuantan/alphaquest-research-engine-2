@@ -125,8 +125,23 @@ internal static class SdkProgram
             Check(rejected, "A native GTD snapshot without a meaningful expiry cannot become accepted terms");
         }
         var manager = new Manager();
+        int probes = 0;
+        bool advertiseGtd = false;
         var broker = new MirrorSdkBroker(manager, (destination, order) => new MCSymbolInfo { data_feed = order.Contract },
-            (destination, order) => .25);
+            (destination, order) => .25, (profile, category) => {
+                Check(profile == "Paper" && category == MTPA_OrdrCtgry.eMTPA_OC_StopLimit && manager.Profile.CurrentAccount == "A" &&
+                    manager.Profile.CurrentSymbol.data_feed == dated.Contract, "The GTD capability read uses the selected destination and order category");
+                ++probes;
+                return new[] { (int)(advertiseGtd ? MTPA_OrdrTimeInForce.eMTPA_TIF_GTD : MTPA_OrdrTimeInForce.eMTPA_TIF_GTC) };
+            });
+        string reason;
+        Check(broker.Supports("Paper|A", observed, out reason) && probes == 0,
+            "Ordinary supported order paths do not invoke the native GTD reader");
+        Check(!broker.Supports("Paper|A", dated, out reason) && reason.Contains("GTD") && manager.Profile.Calls == 0,
+            "A follower without advertised GTD is refused before the routed SDK call");
+        advertiseGtd = true;
+        Check(broker.Supports("Paper|A", dated, out reason) && reason == null && probes == 2 && manager.Profile.Calls == 0,
+            "A follower advertising GTD for the exact order category passes the routed preflight");
         string physical = broker.Place("Paper|A", dated);
         Check(manager.Profile.Last.tif == MTPA_OrdrTimeInForce.eMTPA_TIF_GTD && manager.Profile.Last.gtd == date &&
             manager.Profile.Last.stop_price == 27000 && manager.Profile.Last.limit_price == 27001,
@@ -324,6 +339,7 @@ internal static class SdkProgram
         CorrectionRechecksAfterNativeSelection();
         FollowerContractSelectionMismatchIsolated();
         HostManualActionIsolation();
+        HostManualCloseWithSharedAccounts();
         HostSourceBatches();
         HostFollowerAndBaseline();
         HostDeselectedAccountActivity();
@@ -334,9 +350,14 @@ internal static class SdkProgram
         HostStoppedSourceLeader();
         HostStoppedSourceNativeExit();
         HostAuthoredInboxAndNative();
+        ColdCombinedSourceHistory();
         HostCombinedReversalNativeTarget();
         HostNativeCancelledBeforeAttribution();
         HostFollowerOcoOrdering();
+        HostFollowerOcoOrdering(true);
+        HostFollowerExpiryMismatch(false);
+        HostFollowerExpiryMismatch(true);
+        HostAmendmentAfterPartialFollowerFill();
         Check(MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_Submitted) == MirrorState.Working &&
             MirrorSdkStates.Convert(ETM_OrderState.eTM_OS_PartiallyFilled) == MirrorState.Working, "Only qualified accepted states are working");
         foreach (var state in new[] { ETM_OrderState.eTM_OS_PreSubmitted, ETM_OrderState.eTM_OS_PreChanged,
@@ -727,6 +748,105 @@ internal static class SdkProgram
                 "A later empty strategy frame cannot indirectly mirror the excluded manual cancellation cascade");
         }
         finally { field.SetValue(null, previous); }
+    }
+
+    private static void HostManualCloseWithSharedAccounts()
+    {
+        var clock = DateTime.UtcNow;
+        var engine = new MirrorEngine(new FixtureJournal());
+        var type = typeof(MirrorHostRegistration);
+        var field = type.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        var instances = (IDictionary<string, MirrorHostRegistration>)type.GetField("Instances", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+        var group = type.GetMethod("GroupSourceUpdates", BindingFlags.Static | BindingFlags.NonPublic);
+        var observe = type.GetMethod("ObserveBatch", BindingFlags.Instance | BindingFlags.NonPublic);
+        Action<MirrorSdkOrder[]> capture = rows => {
+            var batches = (Dictionary<MirrorHostRegistration, List<MirrorSdkOrder>>)group.Invoke(null, new object[] { rows });
+            foreach (var batch in batches) observe.Invoke(batch.Key, new object[] { batch.Value.ToArray() });
+        };
+        var routes = new List<MirrorRoute>();
+        var stops = new List<MirrorOrder>();
+        try
+        {
+            field.SetValue(null, engine);
+            for (int leg = 0; leg < 2; ++leg)
+            {
+                string instance = Guid.NewGuid().ToString("N");
+                var bindings = FixtureBindings();
+                var contract = bindings["Paper"].Identity;
+                var route = engine.Register(instance, "Paper|A", new CorrectionPolicy { Exits = true });
+                routes.Add(route);
+                engine.BindSource(instance, "Paper", "Lead", contract);
+                var entry = new MirrorOrder { Instance = instance, Trade = "1", Name = "entry", Contract = contract.Key,
+                    Kind = MirrorKind.Market, Side = 1, Quantity = leg + 1, Tif = "GTC", Revision = 1 };
+                var stop = new MirrorOrder { Instance = instance, Trade = "1", Name = "stop", Contract = contract.Key,
+                    Kind = MirrorKind.Stop, Exit = true, Side = -1, Quantity = entry.Quantity, StopTicks = 108000, Tif = "GTC", Revision = 1 };
+                stops.Add(stop);
+                var registration = (MirrorHostRegistration)FormatterServices.GetUninitializedObject(type);
+                Set(registration, "instance", instance); Set(registration, "sourceProfile", "Paper");
+                Set(registration, "sourceAccount", "Lead"); Set(registration, "sourceActive", true);
+                Set(registration, "contractBindings", bindings); Set(registration, "<Tick>k__BackingField", .25);
+                Set(registration, "known", new Dictionary<string, MirrorOrder> {
+                    { MirrorWireIdentity.For(entry), entry }, { MirrorWireIdentity.For(stop), stop }
+                });
+                instances.Add(instance, registration);
+
+                engine.CommitFrame(instance, new[] { entry }, clock);
+                var leaderEntry = SourceSnapshot(MirrorWireIdentity.For(entry), false, 10 + leg, ETM_OrderState.eTM_OS_Filled, clock);
+                Set(leaderEntry, "Category", ETM_OrderCategory.eTM_OC_Market); Set(leaderEntry, "StopPrice", null);
+                Set(leaderEntry, "Contracts", entry.Quantity); Set(leaderEntry, "FilledContracts", entry.Quantity);
+                Set(leaderEntry, "ExecPrice", (double?)27001);
+                capture(new[] { leaderEntry });
+                SettleSharedManualCloseFixtureOrder(engine, route, entry, "Paper|A|" + (110 + leg), MirrorState.Filled, clock);
+
+                engine.CommitFrame(instance, new[] { stop }, clock);
+                var leaderStop = SourceSnapshot(MirrorWireIdentity.For(stop), false, 20 + leg, ETM_OrderState.eTM_OS_Submitted, clock);
+                Set(leaderStop, "Action", ETM_OrderAction.eTM_OA_Sell); Set(leaderStop, "Type", ETM_OrderType.eTM_OT_Exit);
+                Set(leaderStop, "Contracts", stop.Quantity);
+                capture(new[] { leaderStop });
+                SettleSharedManualCloseFixtureOrder(engine, route, stop, "Paper|A|" + (120 + leg), MirrorState.Working, clock);
+            }
+
+            var manual = SourceSnapshot("Close Position", true, 99, ETM_OrderState.eTM_OS_Filled, clock.AddSeconds(1));
+            Set(manual, "Category", ETM_OrderCategory.eTM_OC_Market); Set(manual, "StopPrice", null);
+            Set(manual, "Action", ETM_OrderAction.eTM_OA_Sell); Set(manual, "Type", ETM_OrderType.eTM_OT_Exit);
+            Set(manual, "Contracts", 3); Set(manual, "FilledContracts", 3);
+            capture(new[] { manual });
+            Check(routes.All(route => !route.Trades.Values.Single().External) && !engine.Commands.Any(),
+                "A manual close on a shared primary belongs to neither strategy and emits no follower order");
+
+            var first = SourceSnapshot("renamed-manual-cancellation", true, 20, ETM_OrderState.eTM_OS_Cancelled, clock);
+            capture(new[] { first });
+            Check(routes[0].Trades.Values.Single().External && !routes[1].Trades.Values.Single().External,
+                "A relabeled manual cancellation is attributed only to its own strategy on the shared primary");
+            var second = SourceSnapshot("renamed-manual-cancellation", true, 21, ETM_OrderState.eTM_OS_Cancelled, clock);
+            capture(new[] { second, first, manual });
+            foreach (var route in routes) engine.CommitFrame(route.Instance, new MirrorOrder[0], clock.AddSeconds(2));
+            engine.Tick(clock.AddSeconds(2));
+            Check(!engine.Commands.Any() && routes.Zip(stops, (route, stop) => {
+                var trade = route.Trades[stop.TradeKey];
+                var ticket = route.Tickets[stop.Key];
+                return trade.External && trade.LeaderNet == stop.Quantity && trade.FollowerNet == stop.Quantity &&
+                    ticket.FollowerState == MirrorState.Working && ticket.Accepted.SameTerms(stop);
+            }).All(value => value), "The excluded manual cascade and empty source frames preserve both follower trades and working stops");
+        }
+        finally
+        {
+            foreach (var route in routes) instances.Remove(route.Instance);
+            field.SetValue(null, previous);
+        }
+    }
+
+    private static void SettleSharedManualCloseFixtureOrder(MirrorEngine engine, MirrorRoute route, MirrorOrder order,
+        string follower, MirrorState state, DateTime clock)
+    {
+        engine.Tick(clock);
+        var command = engine.Ready(clock, 10).Single();
+        Check(command.Route == route.Key && command.Order.Key == order.Key, "The shared-account command retains its owning strategy");
+        engine.Sent(command.Id, follower);
+        engine.ObserveFollower(route.Key, order.Key, new MirrorObservation { BrokerKey = follower, Terms = order.Copy(),
+            State = state, Filled = state == MirrorState.Filled ? order.Quantity : 0, AverageTicks = 108004,
+            Sequence = engine.NextObservationSequence(), AtUtc = clock });
     }
 
     private static void HostFollowerAndBaseline()
@@ -1551,6 +1671,87 @@ internal static class SdkProgram
       }
     }
 
+    private static void ColdCombinedSourceHistory()
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-combined-archive-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(directory);
+        string path = System.IO.Path.Combine(directory, "orders.journal");
+        var contract = FixtureBindings()["Paper"].Identity;
+        var row = SourceSnapshot("", false, 374, ETM_OrderState.eTM_OS_Filled, DateTime.UtcNow);
+        Set(row, "Category", ETM_OrderCategory.eTM_OC_Market); Set(row, "Action", ETM_OrderAction.eTM_OA_Sell);
+        Set(row, "StopPrice", null); Set(row, "Contracts", 3); Set(row, "FilledContracts", 3); Set(row, "ExecPrice", (double?)27000);
+        string key = "Paper|Lead|374";
+        var close = new MirrorOrder { Instance = "archive-reversal", Trade = "1", Name = "Close", Contract = contract.Key,
+            Kind = MirrorKind.Market, Side = -1, Quantity = 1, Tif = "GTC", Revision = 1, Exit = true, CombinedReversalQuantity = 3 };
+        var opening = close.Copy(); opening.Trade = "2"; opening.Name = "Open"; opening.Quantity = 2; opening.Exit = false;
+        close.ReversalPeer = opening.Key; opening.ReversalPeer = close.Key;
+        Set(row, "Name", MirrorWireIdentity.For(opening));
+        Func<MirrorOrder, string, MirrorRoute> snapshot = (terms, destination) => {
+            var route = new MirrorRoute { Key = terms.Instance + "@" + destination, Instance = terms.Instance, Destination = destination,
+                SourceContext = new MirrorSourceContext { Profile = "Paper", Account = "Lead", Contract = contract }, Policy = new CorrectionPolicy() };
+            route.Trades.Add(terms.TradeKey, new MirrorTrade { Key = terms.TradeKey, Contract = contract.Key, Terminal = true, Policy = new CorrectionPolicy() });
+            var ticket = new MirrorTicket { Desired = terms.Copy(), LeaderAccepted = terms.Copy(), LeaderKey = key,
+                LeaderFilled = terms.Quantity, LeaderState = MirrorState.Filled, LeaderSeen = true, Closed = true,
+                CombinedReversalFilled = terms.Exit ? 0 : 3, CombinedReversalValue = terms.Exit ? (double?)null : 324000 };
+            ticket.LeaderFills.Add(key, terms.Quantity); ticket.LeaderFingerprints.Add(key, row.PhysicalFingerprint);
+            ticket.LeaderPhysicalTerms.Add(key, terms.Copy()); ticket.LeaderValues.Add(key, terms.Quantity * 108000);
+            route.Tickets.Add(terms.Key, ticket);
+            var balance = terms.Copy(); balance.Name = "Balance"; balance.Side = 1; balance.Exit = !terms.Exit;
+            balance.CombinedReversalQuantity = 0; balance.ReversalPeer = null;
+            var opposite = new MirrorTicket { Desired = balance, LeaderAccepted = balance, LeaderKey = key + "-balance-" + terms.Trade,
+                LeaderState = MirrorState.Filled, LeaderFilled = terms.Quantity, LeaderSeen = true, Closed = true };
+            opposite.LeaderFills.Add(opposite.LeaderKey, terms.Quantity); opposite.LeaderFingerprints.Add(opposite.LeaderKey, "balance-proof");
+            route.Tickets.Add(balance.Key, opposite);
+            return route;
+        };
+        var snapshots = new[] { snapshot(close, "Paper|A"), snapshot(opening, "Paper|A"), snapshot(close, "Paper|B"), snapshot(opening, "Paper|B") };
+        Action<MirrorHistoryStore.Work> wait = work => {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!work.Complete && watch.ElapsedMilliseconds < 5000) System.Threading.Thread.Sleep(2);
+            if (!work.Complete || work.Failure != null) throw new Exception("Combined archive: " + work.Failure);
+        };
+        try
+        {
+            using (var journal = new MirrorJournal(path))
+                for (int i = 0; i < snapshots.Length; ++i) wait(journal.History.Retain(snapshots[i], i + 1));
+            using (var journal = new MirrorJournal(path))
+            {
+                var lookup = journal.History.Find(true, key, row.PhysicalFingerprint); wait(lookup);
+                Check(lookup.Matches.Length == 4, "One physical reversal recovers its two authored legs on each selected follower");
+                var engine = new MirrorEngine(new FixtureJournal());
+                foreach (string destination in new[] { "Paper|A", "Paper|B" })
+                { engine.Register(close.Instance, destination, new CorrectionPolicy()); engine.BindSource(close.Instance, "Paper", "Lead", contract); }
+                Action<MirrorSdkOrder, bool> review = (observed, changed) => {
+                    var lane = new MirrorArchivedObservations(true); var accounts = new HashSet<string> { "Paper|Lead" };
+                    Action<string, string> isolate = (account, reason) => { throw new Exception(reason); };
+                    var ready = new List<MirrorSdkOrder>(lane.Review(engine, journal.History, new[] { observed }, accounts, isolate));
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    while (lane.Busy && watch.ElapsedMilliseconds < 5000)
+                    { System.Threading.Thread.Sleep(2); ready.AddRange(lane.Review(engine, journal.History, new MirrorSdkOrder[0], accounts, isolate)); }
+                    Check(!lane.Busy && ready.Count == (changed ? 1 : 0), "Combined archive baseline releases only a changed physical receipt");
+                };
+                review(row, false);
+                Check(engine.Routes.All(route => !route.Paused && route.Trades.Count == 0) && !engine.Commands.Any(),
+                    "Unchanged cumulative three-contract reversal stays archived instead of resurrecting one- and two-contract legs");
+                Set(row, "ExecPrice", (double?)27000.25); review(row, true);
+                Check(engine.Routes.All(route => route.Paused && route.Trades.Count == 2) && !engine.Commands.Any(),
+                    "A changed archived reversal restores both linked episodes for review without issuing commands");
+            }
+            // Two logical owners need mutual authored reversal proof; a coincident physical ID is insufficient.
+            string negative = System.IO.Path.Combine(directory, "negative.journal");
+            snapshots[1].Tickets[opening.Key].LeaderPhysicalTerms[key].ReversalPeer = "unrelated";
+            using (var journal = new MirrorJournal(negative))
+            {
+                wait(journal.History.Retain(snapshots[0], 1)); wait(journal.History.Retain(snapshots[1], 2));
+                var invalid = journal.History.Find(true, key, row.PhysicalFingerprint);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                while (!invalid.Complete && watch.ElapsedMilliseconds < 5000) System.Threading.Thread.Sleep(2);
+                Check(invalid.Complete && invalid.Failure != null, "Unrelated or mismatched source owners still fail closed");
+            }
+        }
+        finally { System.IO.Directory.Delete(directory, true); }
+    }
+
     private static void HostCombinedReversalNativeTarget()
     {
         var now = DateTime.UtcNow;
@@ -1734,9 +1935,9 @@ internal static class SdkProgram
       }
     }
 
-    private static void HostFollowerOcoOrdering()
+    private static void HostFollowerOcoOrdering(bool coalesced = false)
     {
-        var clock = DateTime.UtcNow; var engine = new MirrorEngine(new FixtureJournal());
+        var clock = DateTime.UtcNow; var journal = new FixtureJournal(); var engine = new MirrorEngine(journal);
         string instance = Guid.NewGuid().ToString("N"); var route = engine.Register(instance, "Paper|A", new CorrectionPolicy());
         var shared = engine.Register("same-follower", "Paper|A", new CorrectionPolicy());
         var healthy = engine.Register("other-follower", "Paper|B", new CorrectionPolicy());
@@ -1776,14 +1977,37 @@ internal static class SdkProgram
             capture(new[] { snapshot(102, 1, 0, false) });
             Check(route.Paused && shared.Paused && !healthy.Paused && pending.Count == 1,
                 "A size reduction delivered before its peer fill temporarily isolates that follower account while retaining the immutable event");
-            capture(new[] { snapshot(103, 2, 1, true) });
+            capture(new[] { snapshot(103, 2, coalesced ? 2 : 1, true) });
             Check(!route.Paused && !shared.Paused && !healthy.Paused && pending.Count == 0 &&
-                route.Tickets[stop.Key].Accepted.Quantity == 1 && route.Trades.Values.Single().FollowerNet == 1,
+                route.Tickets[stop.Key].Accepted.Quantity == 1 && route.Trades.Values.Single().FollowerNet == (coalesced ? 0 : 1),
                 "The later peer execution proves the held reduction, updates exposure and clears only the temporary attribution pause");
+            if (coalesced)
+            {
+                Check(route.Tickets[stop.Key].FollowerOcoWatermarks["Paper|A|102"] == 1,
+                    "A coalesced full fill preserves the unused credit behind an intermediate reduced-size observation");
+                var cancelled = snapshot(102, 1, 0, false);
+                Set(cancelled, "State", ETM_OrderState.eTM_OS_Cancelled);
+                capture(new[] { cancelled });
+                Check(!route.Paused && !shared.Paused && !healthy.Paused && pending.Count == 0 &&
+                    route.Tickets[stop.Key].FollowerState == MirrorState.Cancelled,
+                    "The real paper sequence of a reduced stop then cancellation settles without leaving an attribution pause");
+                return;
+            }
             var manual = snapshot(102, 1, 0, false); Set(manual, "StopPrice", (double?)26901);
             capture(new[] { manual });
             Check(route.Paused && shared.Paused && !healthy.Paused,
                 "An unmatched follower price edit isolates every strategy sharing that destination without stopping another follower");
+            var rebuilt = snapshot(102, 1, 0, false);
+            Set(rebuilt, "GeneratedDT", clock.AddSeconds(1)); Set(rebuilt, "StopPrice", (double?)26902);
+            long beforeRebuild = journal.DurableThrough;
+            capture(new[] { rebuilt });
+            Check(journal.DurableThrough == beforeRebuild + 2 && pending.Count == 0 &&
+                route.Reason.StartsWith("Follower physical identity changed") && shared.Reason == route.Reason && !healthy.Paused,
+                "A rebuilt follower order with changed terms records one identity pause per affected route and never enters the OCO wait");
+            long afterRebuild = journal.DurableThrough;
+            for (int snapshotNumber = 0; snapshotNumber < 10; ++snapshotNumber) capture(new[] { rebuilt });
+            Check(journal.DurableThrough == afterRebuild && pending.Count == 0 && route.Trades.Values.Single().FollowerNet == 1,
+                "Repeated rebuilt follower rows neither rewrite pause reasons nor change retained exposure");
             capture(new[] { snapshot(103, 2, 2, true) });
             Check(route.Trades.Values.Single().FollowerNet == 0 && route.Paused,
                 "A follower's existing mapped executions continue reconciling while it remains isolated");
@@ -1792,6 +2016,165 @@ internal static class SdkProgram
             Check(healthy.Paused, "A new unallocated follower execution is isolated immediately before an automatic correction can duplicate its exposure");
         }
         finally { pending.Clear(); paused.Clear(); instances.Remove(instance); field.SetValue(null, previous); }
+    }
+
+    private static void HostFollowerExpiryMismatch(bool changedDate)
+    {
+        var clock = DateTime.UtcNow;
+        var expiry = clock.Date.AddDays(3);
+        var journal = new FixtureJournal();
+        var engine = new MirrorEngine(journal);
+        var contract = FixtureBindings()["Paper"].Identity;
+        var order = new MirrorOrder { Instance = "expiry-source", Trade = "1", Name = "dated-entry", Contract = contract.Key,
+            Kind = MirrorKind.Limit, Side = 1, Quantity = 2, LimitTicks = 108000, Tif = "GTD", Expiry = expiry, Revision = 1 };
+        var affected = engine.Register(order.Instance, "Paper|A", new CorrectionPolicy());
+        var peer = engine.Register("another-strategy", affected.Destination, new CorrectionPolicy());
+        var healthy = engine.Register(order.Instance, "Paper|B", new CorrectionPolicy());
+        engine.BindSource(order.Instance, "Paper", "Lead", contract);
+        Action<MirrorOrder> leaderAccepts = terms => engine.ObserveLeader(new MirrorObservation {
+            Terms = terms, BrokerKey = "Paper|Lead|210", PhysicalFingerprint = "fixture-dated-leader", State = MirrorState.Working,
+            Sequence = engine.NextObservationSequence(), AtUtc = clock });
+        engine.CommitFrame(order.Instance, new[] { order }, clock);
+        leaderAccepts(order);
+        engine.Tick(clock);
+        var byRoute = engine.Ready(clock, 10).ToDictionary(command => command.Route);
+        engine.Sent(byRoute[affected.Key].Id, "Paper|A|211");
+        engine.Sent(byRoute[healthy.Key].Id, "Paper|B|212");
+
+        var type = typeof(MirrorHostRegistration);
+        var field = type.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        var observe = type.GetMethod("ObserveFollowerBatch", BindingFlags.Static | BindingFlags.NonPublic);
+        Action<MirrorSdkOrder[]> capture = values => observe.Invoke(null, new object[] { values });
+        Func<string, int, ETM_OrderTIF, DateTime?, int, MirrorSdkOrder> snapshot = (account, id, tif, date, filled) => {
+            var value = SourceSnapshot("", true, id, filled == 0 ? ETM_OrderState.eTM_OS_Submitted : ETM_OrderState.eTM_OS_PartiallyFilled, clock);
+            Set(value, "Event", "changed"); Set(value, "Account", account); Set(value, "Contracts", 2); Set(value, "FilledContracts", filled);
+            Set(value, "Category", ETM_OrderCategory.eTM_OC_Limit); Set(value, "LimitPrice", (double?)27000);
+            Set(value, "TIF", tif); Set(value, "TIFDate", date); Set(value, "ExecPrice", filled == 0 ? null : (double?)27000);
+            return value;
+        };
+        var fallbackTif = changedDate ? ETM_OrderTIF.eTM_TIF_GTD : ETM_OrderTIF.eTM_TIF_GTC;
+        DateTime? fallbackExpiry = changedDate ? (DateTime?)expiry.AddDays(1) : null;
+        try
+        {
+            field.SetValue(null, engine);
+            capture(new[] { snapshot("A", 211, fallbackTif, fallbackExpiry, 0), snapshot("B", 212, ETM_OrderTIF.eTM_TIF_GTD, expiry, 0) });
+            var a = affected.Tickets[order.Key]; var b = healthy.Tickets[order.Key];
+            Check(affected.Paused && peer.Paused && !healthy.Paused && a.Pending == byRoute[affected.Key].Id && b.Pending == null &&
+                a.Desired.Expiry == expiry && a.Accepted.Expiry == fallbackExpiry && b.Accepted.Expiry == expiry,
+                "A changed follower TIF or expiry isolates just that destination without confirming its authored order");
+            var fill = snapshot("A", 211, fallbackTif, fallbackExpiry, 1);
+            capture(new[] { fill, fill });
+            Check(a.FollowerFilled == 1 && affected.Trades[order.TradeKey].FollowerNet == 1 && affected.Paused && a.Pending != null,
+                "The mismatched follower's mapped physical fill is attributed once while new copying remains paused");
+            var revision = order.Copy(); ++revision.Revision; ++revision.LimitTicks;
+            engine.CommitFrame(order.Instance, new[] { revision }, clock);
+            leaderAccepts(revision);
+            engine.Tick(clock);
+            var ready = engine.Ready(clock, 10).Single();
+            Check(ready.Route == healthy.Key && ready.Action == MirrorAction.Modify && ready.Order.SameTerms(revision),
+                "The healthy follower still receives an exact subsequent strategy amendment");
+            var recovered = new MirrorEngine(journal);
+            var retained = recovered.GetRoute(affected.Key);
+            Check(retained.Paused && retained.Trades[order.TradeKey].FollowerNet == 1 &&
+                recovered.Commands.Any(command => command.Id == a.Pending && command.Failure != null) &&
+                recovered.Ready(clock, 10).Length == 0,
+                "Restart retains the mismatched order and its known exposure without blindly retrying the submission");
+        }
+        finally { field.SetValue(null, previous); }
+    }
+
+    private static void HostAmendmentAfterPartialFollowerFill()
+    {
+        var clock = DateTime.UtcNow;
+        var journal = new FixtureJournal();
+        var engine = new MirrorEngine(journal);
+        var contract = FixtureBindings()["Paper"].Identity;
+        var order = new MirrorOrder { Instance = "partial-amendment-source", Trade = "1", Name = "working-entry",
+            Contract = contract.Key, Kind = MirrorKind.Limit, Side = 1, Quantity = 4, LimitTicks = 108000, Tif = "GTC", Revision = 1 };
+        var first = engine.Register(order.Instance, "Paper|A", new CorrectionPolicy());
+        var second = engine.Register(order.Instance, "Paper|B", new CorrectionPolicy());
+        engine.BindSource(order.Instance, "Paper", "Lead", contract);
+        Action<MirrorOrder, int> leaderAccepts = (terms, filled) => engine.ObserveLeader(new MirrorObservation {
+            Terms = terms, BrokerKey = "Paper|Lead|220", PhysicalFingerprint = "fixture-partial-amendment-leader",
+            State = filled == terms.Quantity ? MirrorState.Filled : MirrorState.Working, Filled = filled, AverageTicks = 108000,
+            Sequence = engine.NextObservationSequence(), AtUtc = clock });
+        engine.CommitFrame(order.Instance, new[] { order }, clock);
+        leaderAccepts(order, 2);
+        engine.Tick(clock);
+        foreach (var placement in engine.Ready(clock, 10))
+            engine.Sent(placement.Id, placement.Route == first.Key ? "Paper|A|221" : "Paper|B|222");
+
+        var type = typeof(MirrorHostRegistration);
+        var field = type.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+        var previous = field.GetValue(null);
+        var observe = type.GetMethod("ObserveFollowerBatch", BindingFlags.Static | BindingFlags.NonPublic);
+        Action<MirrorSdkOrder[]> capture = values => observe.Invoke(null, new object[] { values });
+        Func<string, MirrorOrder, int, ETM_OrderState, MirrorSdkOrder> snapshot = (account, terms, filled, state) => {
+            var value = SourceSnapshot("", true, account == "A" ? 221 : 222, state, clock);
+            Set(value, "Event", "changed"); Set(value, "Account", account); Set(value, "Contracts", terms.Quantity);
+            Set(value, "FilledContracts", filled); Set(value, "Category", ETM_OrderCategory.eTM_OC_Limit);
+            Set(value, "LimitPrice", (double?)(terms.LimitTicks * contract.Tick)); Set(value, "ExecPrice", (double?)27000);
+            return value;
+        };
+        try
+        {
+            field.SetValue(null, engine);
+            capture(new[] { snapshot("A", order, 1, ETM_OrderState.eTM_OS_PartiallyFilled),
+                            snapshot("B", order, 1, ETM_OrderState.eTM_OS_PartiallyFilled) });
+            var firstTicket = first.Tickets[order.Key]; var secondTicket = second.Tickets[order.Key];
+            Check(firstTicket.Pending == null && secondTicket.Pending == null && firstTicket.FollowerFilled == 1 &&
+                secondTicket.FollowerFilled == 1 && firstTicket.Accepted.Quantity == 4 && secondTicket.Accepted.Quantity == 4,
+                "SDK partial fills retain original total order size and cumulative fills separately");
+
+            var revision = order.Copy(); ++revision.Revision; ++revision.LimitTicks; --revision.Quantity;
+            engine.CommitFrame(order.Instance, new[] { revision }, clock);
+            leaderAccepts(revision, 2);
+            engine.Tick(clock);
+            var amendments = engine.Ready(clock, 10).ToDictionary(command => command.Route);
+            Check(amendments.Count == 2 && amendments.Values.All(command => command.Action == MirrorAction.Modify &&
+                command.Order.SameTerms(revision)), "Amendments use the revised lifetime total on each still-working physical order");
+            var direct = amendments[first.Key];
+            engine.Sent(direct.Id, direct.BrokerKey);
+            capture(new[] { snapshot("A", revision, 1, ETM_OrderState.eTM_OS_PreChanged) });
+            Check(firstTicket.Pending == direct.Id && firstTicket.Accepted.Quantity == 4,
+                "A PreChanged row cannot acknowledge the amendment or change accepted order quantity");
+            var accepted = snapshot("A", revision, 1, ETM_OrderState.eTM_OS_PartiallyFilled);
+            capture(new[] { accepted, accepted });
+            Check(firstTicket.FollowerKey == direct.BrokerKey && firstTicket.Pending == null &&
+                firstTicket.FollowerFilled == 1 && firstTicket.Accepted.Quantity - firstTicket.FollowerFilled == 2,
+                "A working acknowledgement retains the physical ID and exactly two remaining contracts");
+
+            engine.ReplaceUnsupportedModification(amendments[second.Key].Id, clock);
+            var cancel = engine.Ready(clock, 10).Single();
+            Check(cancel.Route == second.Key && cancel.Action == MirrorAction.Cancel && cancel.BrokerKey == "Paper|B|222",
+                "Unsupported in-place amendment cancels only that follower's mapped physical order");
+            engine.Sent(cancel.Id, cancel.BrokerKey);
+            capture(new[] { snapshot("B", order, 2, ETM_OrderState.eTM_OS_PartiallyFilled) });
+            engine.Tick(clock);
+            Check(secondTicket.Pending == cancel.Id && engine.Ready(clock, 10).Length == 0,
+                "A fill during cancellation is recorded while replacement still waits for the outcome");
+            capture(new[] { snapshot("B", order, 2, ETM_OrderState.eTM_OS_Cancelled) });
+            engine.Tick(clock);
+            var replacement = engine.Ready(clock, 10).Single();
+            Check(replacement.Route == second.Key && replacement.Action == MirrorAction.Place && replacement.Order.Quantity == 1 &&
+                replacement.Order.LimitTicks == revision.LimitTicks && secondTicket.HistoricalFilled == 2,
+                "After cancellation, replacement quantity excludes both fills on the original order");
+            var late = snapshot("B", order, 3, ETM_OrderState.eTM_OS_Cancelled);
+            capture(new[] { late, late });
+            Check(!engine.Dispatchable(replacement.Id, clock) && secondTicket.HistoricalFilled == 3 &&
+                second.Trades[order.TradeKey].FollowerNet == 3 && first.Trades[order.TradeKey].FollowerNet == 1,
+                "A late cumulative fill on the cancelled physical ID is counted once and blocks an oversized replacement");
+            engine.Defer(replacement.Id);
+            engine.Tick(clock);
+            Check(!engine.Commands.Any() && !first.Paused && !second.Paused && firstTicket.Accepted.SameTerms(revision),
+                "Final reconciliation discards the stale replacement and preserves the healthy follower amendment");
+            var replay = new MirrorEngine(journal);
+            Check(!replay.Commands.Any() && replay.GetRoute(second.Key).Tickets[order.Key].HistoricalFilled == 3 &&
+                replay.GetRoute(first.Key).Tickets[order.Key].FollowerFilled == 1,
+                "Journal replay retains each follower's confirmed fill and never restores a stale replacement");
+        }
+        finally { field.SetValue(null, previous); }
     }
 }
 #endif

@@ -8,6 +8,7 @@ using System.Text;
 using PowerLanguage;
 using PowerLanguage.Function;
 using AlphaQuest.Qualification;
+using Command = AlphaQuest.Qualification.QualificationRoutingCommand;
 
 namespace PowerLanguage.Strategy
 {
@@ -24,8 +25,9 @@ namespace PowerLanguage.Strategy
         private AQMirrorQualificationRouting router;
         private IOrderMarket buy, sell, closeLong, closeShort;
         private IOrderPriced buyStop, sellStop, buyLimit, sellLimit;
+        private IOrderPriced longStop, longTarget, shortStop, shortTarget;
         private IOrderStopLimit buyStopLimit, sellStopLimit;
-        private Command wanted;
+        private Command wanted, bracket;
         private string directory, lastClaim, log;
         private int lastBar, lastTimerClosedBar;
         private string cachedProfile = "", cachedAccount = "";
@@ -33,42 +35,6 @@ namespace PowerLanguage.Strategy
         private bool exitOnClose;
         private static readonly QualificationInboxRegistry inboxes = new QualificationInboxRegistry();
         private string leasedLabel;
-
-        private sealed class Command
-        {
-            internal string Id, Action, Text;
-            internal int Side, Quantity;
-            internal double Stop, Limit, NativeStop, NativeTarget;
-            internal static Command Parse(string text, double tick, bool observationOnly)
-            {
-                string[] fields = text.Trim().Split('|'); Guid identifier;
-                if (fields.Length != 8 || !Guid.TryParseExact(fields[0], "N", out identifier))
-                    throw new ArgumentException("Expected GUID|Action|Side|Qty|Stop|Limit|NativeStopUSD|NativeTargetUSD.");
-                var result = new Command { Id = fields[0], Action = fields[1], Text = text.Trim(),
-                    Side = int.Parse(fields[2], CultureInfo.InvariantCulture), Quantity = int.Parse(fields[3], CultureInfo.InvariantCulture),
-                    Stop = double.Parse(fields[4], CultureInfo.InvariantCulture), Limit = double.Parse(fields[5], CultureInfo.InvariantCulture),
-                    NativeStop = double.Parse(fields[6], CultureInfo.InvariantCulture), NativeTarget = double.Parse(fields[7], CultureInfo.InvariantCulture) };
-                bool priceProbe = result.Action == "ProbeStop" || result.Action == "ProbeLimit" || result.Action == "ProbeStopLimit";
-                if (priceProbe)
-                {
-                    if (!observationOnly || result.Quantity != 1 || result.NativeStop != 0 || result.NativeTarget != 0)
-                        throw new ArgumentException("Price-conversion probes require one paper contract, no native children and follower transmission off.");
-                    result.Action = result.Action.Substring("Probe".Length);
-                }
-                if (Array.IndexOf(new[] { "Report", "Market", "Flat", "Reverse", "Stop", "Limit", "StopLimit", "Withdraw", "Native", "MarketEod", "NativeEod" }, result.Action) < 0 ||
-                    result.Side != 1 && result.Side != -1 || result.Quantity < 1 || result.Quantity > 2 || tick <= 0)
-                    throw new ArgumentException("Unsupported paper qualification action or quantity.");
-                foreach (double value in new[] { result.Stop, result.Limit, result.NativeStop, result.NativeTarget })
-                    if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
-                        throw new ArgumentException("Qualification amounts must be finite, nonnegative and bounded.");
-                if (!priceProbe) foreach (double value in new[] { result.Stop, result.Limit })
-                    if (Math.Abs(value / tick - Math.Round(value / tick)) > .000001) throw new ArgumentException("Use whole contract ticks.");
-                if ((result.Action == "Stop" || result.Action == "StopLimit") && result.Stop <= 0 ||
-                    (result.Action == "Limit" || result.Action == "StopLimit") && result.Limit <= 0)
-                    throw new ArgumentException("A priced order requires its explicit price fields.");
-                return result;
-            }
-        }
 
         public AQMirrorQualificationRoutingSource(object context) : base(context)
         {
@@ -88,6 +54,10 @@ namespace PowerLanguage.Strategy
             sellStop = router.MirrorStop(Contracts.UserSpecified, "Q.StopShort", EOrderAction.SellShort);
             buyLimit = router.MirrorLimit(Contracts.UserSpecified, "Q.LimitLong", EOrderAction.Buy);
             sellLimit = router.MirrorLimit(Contracts.UserSpecified, "Q.LimitShort", EOrderAction.SellShort);
+            longStop = router.MirrorStop(Contracts.UserSpecified, "Long SL", EOrderAction.Sell, OrderExit.Total);
+            longTarget = router.MirrorLimit(Contracts.UserSpecified, "Long TP", EOrderAction.Sell, OrderExit.Total);
+            shortStop = router.MirrorStop(Contracts.UserSpecified, "Short SL", EOrderAction.BuyToCover, OrderExit.Total);
+            shortTarget = router.MirrorLimit(Contracts.UserSpecified, "Short TP", EOrderAction.BuyToCover, OrderExit.Total);
             buyStopLimit = router.MirrorStopLimit(Contracts.UserSpecified, "Q.StopLimitLong", EOrderAction.Buy);
             sellStopLimit = router.MirrorStopLimit(Contracts.UserSpecified, "Q.StopLimitShort", EOrderAction.SellShort);
         }
@@ -102,7 +72,7 @@ namespace PowerLanguage.Strategy
             directory = @"C:\ProgramData\AlphaQuest\MirrorQualification\routing-source";
             Directory.CreateDirectory(directory);
             log = Path.Combine(directory, Label + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".tsv");
-            lastBar = lastTimerClosedBar = 0; wanted = null; lastClaim = null; nativeStop = nativeTarget = 0; exitOnClose = false;
+            lastBar = lastTimerClosedBar = 0; wanted = bracket = null; lastClaim = null; nativeStop = nativeTarget = 0; exitOnClose = false;
             cachedProfile = cachedAccount = "";
             router.StartPicker(this);
             Write("start", null);
@@ -194,6 +164,9 @@ namespace PowerLanguage.Strategy
                 if (command != null && Claim(command))
                 {
                     nativeStop = command.NativeStop; nativeTarget = command.NativeTarget;
+                    if (command.Action == "Bracket") bracket = command;
+                    else if (command.Action == "Withdraw" || command.Action == "Flat" || command.Action == "Reverse" ||
+                             command.Action == "Market" || command.Action == "MarketEod") bracket = null;
                     exitOnClose = command.Action == "MarketEod" || command.Action == "NativeEod";
                     if (command.Action == "Stop" || command.Action == "Limit" || command.Action == "StopLimit") wanted = command;
                     else if (command.Action == "Withdraw" || command.Action == "Market" || command.Action == "MarketEod" || command.Action == "Flat" || command.Action == "Reverse") wanted = null;
@@ -212,6 +185,15 @@ namespace PowerLanguage.Strategy
                     if (command.Action == "Reverse") router.MirrorReverse(close, Math.Abs(position), position > 0 ? sell : buy, command.Quantity);
                     else router.MirrorSend(close, Math.Abs(position));
                 }
+                if (bracket != null && position != 0)
+                {
+                    if (Math.Sign(position) != bracket.Side)
+                        throw new InvalidOperationException("Named bracket side does not match the paper position.");
+                    int quantity = Math.Abs(position);
+                    if (bracket.Limit > 0) router.MirrorSend(position > 0 ? longTarget : shortTarget, bracket.Limit, quantity);
+                    if (bracket.Stop > 0) router.MirrorSend(position > 0 ? longStop : shortStop, bracket.Stop, quantity);
+                }
+                if (position == 0 && command == null) bracket = null;
                 if (wanted != null)
                 {
                     if (position != 0) wanted = null;

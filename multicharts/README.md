@@ -4,21 +4,39 @@ Each C# signal lives in `multicharts/signals/<alphaquest_strategy_id>/`. The ID
 also identifies its Python strategy, and each signal header points to that
 source and its guide. [Shared routing function](AQMultiAccountRouting.cs)
 
+The [deployment and recovery guide](../docs/multicharts_order_mirroring_release.md)
+describes the redesigned shared router, explicit activation inputs, account
+selection, correction policies and recovery. Revised implementation and dedicated
+Paper Trader qualification are complete. The release requires explicit
+`MultiAccountOrderMirroring=true`, `MultiAccountMirrorPreview=false` and a saved
+`MultiAccountInstanceId`. Picker selections restore from the existing journal.
+
 The five production signals default to the legacy routing described below.
 Setting `MultiAccountMirrorPreview=true` on a production chart records
 observations and suppresses legacy follower transmission. The separate
 qualification studies can transmit on the dedicated Paper Trader profile.
 Installed VWAP Pullback ADX and Twin Continuation paper charts have now
 completed overlapping trades on one follower, including resting exits and
-account-local OCO cancellation. Overall qualification remains open.
+account-local OCO cancellation. The current status records the completed paper
+scope and its provider/workload limits.
 [Implementation status and paper evidence](../docs/multicharts_order_mirroring_status.md)
 
-On December 3 the installed VWAP strategy also demonstrated a fast target
-fill. Both paper accounts exited with the same limit price. The primary's
-stop first appeared as working after the target had already filled, and the
-follower had no corresponding stop in that trade. The replay includes each
-physical order and the final flat ledgers.
-[Fast target paper evidence](../build/vps-qualification/morning-shared-primary-20261203/vwap/extracted-fast-target-review.json)
+The December 4 scripted source now demonstrates the required resting-bracket
+sequence on four contracts: leader and both followers have both named exits
+working before their targets fill. Every account ends flat, both follower
+routes remain available, and settled ledgers retire. Unequal overlapping
+strategies and a native combined reversal also have saved physical evidence.
+A reload exposed and fixed a separate combined-reversal archive ambiguity;
+its regression and exact recorded replay pass. Callback, recovery and native
+identity/picker persistence qualification passed; their component identities are
+tracked in the status document.
+[Four-contract target evidence](../build/vps-qualification/revised-oco-retest-20261204/verified-named-target.json) ·
+[Shared follower evidence](../build/vps-qualification/revised-shared-native-20261204/verified-unequal-opposing-overlap.json)
+
+The earlier December 3 actual VWAP fast-target trial is retained separately.
+Both accounts exited at the same limit price, but its stop appeared after the
+target filled. It does not establish the stricter both-exits-working case.
+[Historical fast-target evidence](../build/vps-qualification/morning-shared-primary-20261203/vwap/extracted-fast-target-review.json)
 
 Paper Trader can cancel both legs of a follower OCO when the router asks to
 cancel just one. The router retains the pair while the exit that filled on the
@@ -41,8 +59,8 @@ preserved order can clear that choice when the two strategy quantities match.
 In the corrected ORB paper trial, both accounts closed through their mapped
 stop orders. The router sent both follower exits before the leader stop filled
 and cancelled the unused follower target after the follower stop filled. All
-five signals now have matched paper round trips. The separate case requiring
-both follower exits acknowledged working before the leader exit remains open.
+five signals now have matched paper round trips. The later scripted four-contract case also verifies both follower exits
+acknowledged working before the leader target fills.
 [Corrected ORB round trip](../build/vps-qualification/paper-review-orb-matched-stop-exit-20261203.zip)
 
 For an existing dedicated paper installation, the batch source updater checks
@@ -86,6 +104,16 @@ retained orders and fills. Restart the source study with its existing strategy
 identity to re-establish capture. The follower stays paused through the restart.
 Review its current broker state before choosing **Resume selected follower**.
 
+A shared **Journal queue capacity reached** fault pauses copying for all
+routes using that journal. Preserve the state files and capture current
+orders and positions for the affected accounts. Use the backup and comparison
+steps in **Save and verify router state** before reopening the journal. After
+restart, reconcile each recovered working order against its broker identity
+and cumulative fills. A submitted order without a verified outcome stays
+isolated. Resume only after the broker state and the corresponding strategy
+ledger agree.
+[Windows overload and restart verification](../build/vps-qualification/reconnect-journal-overload-20261204/verified-windows-overload.json)
+
 The source candidate also opens this choice after a withdrawn entry is
 confirmed cancelled with zero fills and the follower entirely missed the
 strategy trade. An exact late fill on the original mapped order can resolve
@@ -97,8 +125,8 @@ connection gap, a complete broker snapshot can restore participation in an
 already mirrored working entry. The router checks the order identities,
 states and fills on both accounts before it applies a pending amendment to
 the mapped follower order. Missing entry evidence keeps the trade pending
-for operator review. Both changes have passed local checks. Installed paper
-qualification is in progress.
+for operator review. Both changes have passed local checks and their installed evidence is recorded
+in the current qualification status.
 
 In a working-order reconnect on the dedicated Paper Trader profile, the
 three orders returned with the same local and broker IDs, new generation
@@ -473,11 +501,16 @@ This recovery control is in the source candidate from December 2 and requires
 its matching shared runtime.
 
 All five signals open a **Follower Accounts** dialog when you hold **Ctrl**
-and left-click the plot area of the chart. Select any number of accounts from
-the connected broker profiles. The account in
+and left-click the plot area of the chart. Select followers from the connected
+broker profiles. The strategy-scoped candidate admits up to ten followers per
+strategy instance. The account in
 **Strategy Properties → Auto Trading** drives the strategy decisions. Each
 follower has its own order and fill tracking through MultiCharts .NET
 `TradeManager`.
+
+The following setup and paper exercise use the default legacy router. Use the
+dedicated qualification studies and the strategy-scoped evidence below to
+review the new router's overlapping-trade behavior.
 
 1. Generate the shared runtime source and thin Function wrapper with
    `python3 scripts/build_multicharts_router.py --shared-runtime --output build/AQMultiAccountRouting.cs`.
@@ -545,9 +578,22 @@ MultiCharts' **Symbol Mapping** for that broker.
 ### Share a follower across strategies
 
 On each chart in the same MultiCharts .NET instance, select the same follower
-under the same connected broker profile. Use the same compiled
-`AQMultiAccountRouting` function for every participating signal. Reserve the
-shared follower for routed orders. [MultiCharts .NET programming guide, compilation and assembly handling](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+under the same connected broker profile. Use the same compiled routing
+Function and shared runtime for every participating signal. Reserve the shared
+follower for routed orders. [MultiCharts .NET programming guide, compilation and assembly handling](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+
+#### Strategy-scoped Paper Trader qualification
+
+The dedicated qualification studies record a separate order and trade ledger
+for each strategy on the shared follower. When both strategies have fills, the
+follower's account position is the sum of their attributed quantities. Compare
+each trade's entries, exits and OCO groups with the independent account history.
+When one strategy exits, verify that its quantity closes and the peer's orders
+and exposure remain associated with the peer. The captured opposing-trade
+reproduction includes both closes and the final flat account.
+[Shared-follower paper evidence](../build/vps-qualification/shared-follower-close-windows-20261204/verified-clean-extraction.json) · [Qualification status](../docs/multicharts_order_mirroring_status.md#required-scenario-evidence)
+
+#### Default legacy routing
 
 The first strategy to submit an entry owns the follower while it has working
 orders or an open position. This applies across symbols. Only that strategy

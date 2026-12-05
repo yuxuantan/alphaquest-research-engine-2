@@ -720,8 +720,9 @@ def verify_recovered_close(directory, broker_key, phases=None):
             "attributed_leader_net": final["LeaderNet"], "attributed_follower_net": final["FollowerNet"]}
 
 
-def verify_observed_bracket(baseline, stage, label, orders, entry_key, target_key=None):
+def verify_observed_bracket(baseline, stage, label, orders, entry_key, target_key=None, *, quantity=1):
     """Find both legs working at once in one account's original ordered SDK feed."""
+    require(type(quantity) is int and quantity > 0, "Expected a positive whole entry quantity")
     initial = physical_rows(baseline, label)
     events = physical_rows(stage, label)
     require(events[:len(initial)] == initial, f"{label} monitor changed since the pre-entry baseline")
@@ -750,7 +751,7 @@ def verify_observed_bracket(baseline, stage, label, orders, entry_key, target_ke
             instant = observed_utc_ms(row)
             require(last_utc is None or instant >= last_utc, f"{label} observer UTC moved backwards")
             last_utc = instant
-        if key == entry_key and row["State"] == "eTM_OS_Filled" and row["Filled"] == 1 and entry_fill is None:
+        if key == entry_key and row["State"] == "eTM_OS_Filled" and row["Filled"] == quantity and entry_fill is None:
             entry_fill = index
         if key == target_key and row["Filled"] > 0 and target_fill_utc is None:
             target_fill_utc = instant
@@ -781,13 +782,21 @@ def verify_observed_bracket(baseline, stage, label, orders, entry_key, target_ke
 
 
 def verify_targets_after_both_brackets(observations):
-    leader, follower = observations.values()
-    first_fill = min(leader["target_fill_observed_utc_ms"], follower["target_fill_observed_utc_ms"])
-    for start, end in leader["working_intervals_utc_ms"]:
-        for follower_start, follower_end in follower["working_intervals_utc_ms"]:
-            overlap_start = max(start, follower_start)
-            if overlap_start < min(end, follower_end, first_fill):
-                return first_fill - overlap_start
+    accounts = list(observations.values())
+    require(len(accounts) >= 2, "A bracket comparison requires a leader and followers")
+    first_fill = min(account["target_fill_observed_utc_ms"] for account in accounts)
+    overlaps = accounts[0]["working_intervals_utc_ms"]
+    for account in accounts[1:]:
+        common = []
+        for start, end in overlaps:
+            for other_start, other_end in account["working_intervals_utc_ms"]:
+                overlap_start = max(start, other_start)
+                overlap_end = min(end, other_end, first_fill)
+                if overlap_start < overlap_end:
+                    common.append((overlap_start, overlap_end))
+        overlaps = common
+    if overlaps:
+        return first_fill - overlaps[0][0]
     raise ValueError("Both paper brackets must be working at the same time before the first observed target fill")
 
 
@@ -2314,11 +2323,14 @@ def verify_join_outcome(directory, first, choice_file, last):
 
 def verify_withheld_native_target(directory, case, origin, target, correction_check):
     """Tie the paper-only missed-target control to the actual corrected episode."""
-    hold = case["withheld_native_target"]
+    named = "withheld_named_target" in case
+    hold = case["withheld_named_target" if named else "withheld_native_target"]
     pin = case["source_pin"]
     folder = PureWindowsPath(r"C:\ProgramData\AlphaQuest\MirrorQualification\withheld-targets")
-    require(hold == {"instance": pin, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
-                     "receipt_directory": folder.as_posix()}, "The withheld target declaration differs")
+    expected_hold = {"instance": pin, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6", "receipt_directory": folder.as_posix()}
+    if named:
+        expected_hold["name"] = "Long TP"
+    require(hold == expected_hold, "The withheld target declaration differs")
     data = (directory / "withheld-target.tsv").read_bytes()
     receipt = read(directory / "withheld-target.manifest.json")
     digest = hashlib.sha256(data).hexdigest()
@@ -2377,11 +2389,14 @@ def verify_automatic_exit_correction(directory, first, last):
                     row["Quantity"] == 1 for row in added[label].values()), "Unexpected exit terms or account")
     target, = added["SdkSource"].values()
     peer, = added["SdkB"].values()
-    require(target["RawName"] == "Profit Target" and not target["Manual"] and target["Role"] == "eTM_OT_Exit" and
+    named_target = "withheld_named_target" in case
+    expected_name = "AQ" + wire_token(pin)[:6] + "_" + wire_token(pin + "/1/Long TP") if named_target else "Profit Target"
+    require(target["RawName"] == expected_name and not target["Manual"] and target["Role"] == "eTM_OT_Exit" and
             target["Category"] == "eTM_OC_Limit" and target["State"] == "eTM_OS_Filled" and target["Filled"] == 1 and
             all(peer[key] == target[key] for key in ("Contract", "State", "Filled", "Category", "Limit", "Tif", "Expiry")),
             "The primary and the correction-disabled follower need the same authored target")
-    owner = native_ownership(directory, last, {**case, "primary": source["primary"]}, added["SdkSource"])
+    owner = ({"scope": "Exact strategy-authored named target wire", "instance": pin, "trade": "1", "name": "Long TP", "wire": expected_name}
+             if named_target else native_ownership(directory, last, {**case, "primary": source["primary"]}, added["SdkSource"]))
     market, = [row for row in added["SdkA"].values() if row["Category"] == "eTM_OC_Market"]
     require(market["Filled"] == 1 and market["State"] == "eTM_OS_Filled", "The automatic correction did not fill")
     market_start = next(i for i, row in enumerate(changes["SdkA"]) if row.get("BrokerKey") == market["BrokerKey"])
@@ -2407,6 +2422,8 @@ def verify_automatic_exit_correction(directory, first, last):
         episode = initial["Key"].rsplit("/", 1)[1]
         tickets = [row["Value"] for row in after["Tickets"] if row["Value"]["Desired"]["Trade"] == episode]
         origin, = [ticket for ticket in tickets if ticket["LeaderKey"] == target["BrokerKey"]]
+        require(not named_target or origin["Desired"]["NativeKind"] is None and origin["Desired"]["Name"] == "Long TP" and
+                origin["Desired"]["Trade"] == "1", "Named target differs from the pinned authored order")
         require(origin["LeaderFilled"] == 1 and origin["Desired"]["Exit"] and
                 dict((row["Key"], row["Value"]) for row in origin["LeaderFingerprints"])[origin["LeaderKey"]] == physical_fingerprint(target),
                 "Unbound target execution")
@@ -2426,14 +2443,16 @@ def verify_automatic_exit_correction(directory, first, last):
             verify_correction_check(check, terminal["Policy"], ticket["Desired"], explicit_join=False,
                                     window_start_ms=int(stamp[1]), reference_ticks=target["Average"] / tick,
                                     fill_ticks=market["Average"] / tick)
-            if "withheld_native_target" in case:
+            if "withheld_native_target" in case or named_target:
                 held_target = verify_withheld_native_target(directory, case, origin, target, check)
         else:
             require(not corrections and ticket is origin, "The correction-disabled follower did not retain the target")
     result = dict(start_sha256=start_hash, end_sha256=digest, native_owner=owner, leader_target=target["BrokerKey"],
                   follower_correction=market["BrokerKey"], follower_target=peer["BrokerKey"], check=check)
+    if named_target:
+        result["named_owner"] = result.pop("native_owner")
     if held_target is not None:
-        result["withheld_native_target"] = held_target
+        result["withheld_named_target" if named_target else "withheld_native_target"] = held_target
     return result
 
 

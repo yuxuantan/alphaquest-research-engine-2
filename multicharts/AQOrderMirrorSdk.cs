@@ -16,13 +16,31 @@ namespace PowerLanguage.Function
         private readonly ITradeManager manager;
         private readonly Func<string, MirrorOrder, MCSymbolInfo> symbols;
         private readonly Func<string, MirrorOrder, double> tickSizes;
+        private readonly Func<string, MTPA_OrdrCtgry, int[]> supportedTifs;
         private static readonly object RegistryGate = new object();
         private static readonly Dictionary<string, object> ProfileGates = new Dictionary<string, object>();
         private readonly Dictionary<string, MirrorOrder> accepted = new Dictionary<string, MirrorOrder>();
 
         public MirrorSdkBroker(ITradeManager manager, Func<string, MirrorOrder, MCSymbolInfo> symbols,
             Func<string, MirrorOrder, double> tickSizes)
-        { this.manager = manager; this.symbols = symbols; this.tickSizes = tickSizes; }
+            : this(manager, symbols, tickSizes, null) { }
+
+        internal MirrorSdkBroker(ITradeManager manager, Func<string, MirrorOrder, MCSymbolInfo> symbols,
+            Func<string, MirrorOrder, double> tickSizes, Func<string, MTPA_OrdrCtgry, int[]> supportedTifs)
+        {
+            this.manager = manager; this.symbols = symbols; this.tickSizes = tickSizes;
+            this.supportedTifs = supportedTifs ?? ReadSupportedTifs;
+        }
+
+        private int[] ReadSupportedTifs(string profile, MTPA_OrdrCtgry category)
+        {
+            var nativeManager = manager as PowerLanguage.TradeManager.TradeManager;
+            if (nativeManager == null) throw new InvalidOperationException("Native follower time-in-force capabilities are unavailable.");
+            var native = ((ITC_TradingProfileS)nativeManager.Com_Profiles).Profiles[0].Cast<ITC_TradingProfile>()
+                .Single(value => value.Name == profile);
+            if (!native.IsConnected) throw new InvalidOperationException("Native follower profile disconnected before the time-in-force check.");
+            return native.ManualTrading.GetSupportedTIFs(category);
+        }
 
         private ITradingProfile Profile(string destination)
         {
@@ -87,7 +105,27 @@ namespace PowerLanguage.Function
 
         public bool Supports(string destination, MirrorOrder order, out string reason)
         {
-            try { order.Validate(); Profile(destination); Parameters(destination, order); reason = null; return true; }
+            try
+            {
+                order.Validate();
+                var profile = Profile(destination);
+                var parameters = Parameters(destination, order);
+                if (parameters.tif == MTPA_OrdrTimeInForce.eMTPA_TIF_GTD)
+                {
+                    lock (ProfileGate(profile.Name))
+                    {
+                        Select(profile, destination, order);
+                        var options = supportedTifs(profile.Name, parameters.category);
+                        if (options == null || !options.Contains((int)parameters.tif))
+                        {
+                            reason = "Follower profile does not advertise GTD for " + order.Kind + " on the selected contract.";
+                            return false;
+                        }
+                    }
+                }
+                reason = null;
+                return true;
+            }
             catch (Exception ex) { reason = ex.Message; return false; }
         }
 

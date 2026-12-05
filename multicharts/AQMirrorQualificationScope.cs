@@ -6,6 +6,42 @@ namespace AlphaQuest.Qualification
     using System.Globalization;
     using System.IO;
 
+    public sealed class QualificationRoutingCommand
+    {
+        public string Id, Action, Text;
+        public int Side, Quantity;
+        public double Stop, Limit, NativeStop, NativeTarget;
+        public static QualificationRoutingCommand Parse(string text, double tick, bool observationOnly)
+        {
+            string[] fields = text.Trim().Split('|'); Guid identifier;
+            if (fields.Length != 8 || !Guid.TryParseExact(fields[0], "N", out identifier))
+                throw new ArgumentException("Expected GUID|Action|Side|Qty|Stop|Limit|NativeStopUSD|NativeTargetUSD.");
+            var result = new QualificationRoutingCommand { Id = fields[0], Action = fields[1], Text = text.Trim(),
+                Side = int.Parse(fields[2], CultureInfo.InvariantCulture), Quantity = int.Parse(fields[3], CultureInfo.InvariantCulture),
+                Stop = double.Parse(fields[4], CultureInfo.InvariantCulture), Limit = double.Parse(fields[5], CultureInfo.InvariantCulture),
+                NativeStop = double.Parse(fields[6], CultureInfo.InvariantCulture), NativeTarget = double.Parse(fields[7], CultureInfo.InvariantCulture) };
+            bool priceProbe = result.Action == "ProbeStop" || result.Action == "ProbeLimit" || result.Action == "ProbeStopLimit";
+            if (priceProbe)
+            {
+                if (!observationOnly || result.Quantity != 1 || result.NativeStop != 0 || result.NativeTarget != 0)
+                    throw new ArgumentException("Price-conversion probes require one paper contract, no native children and follower transmission off.");
+                result.Action = result.Action.Substring("Probe".Length);
+            }
+            if (Array.IndexOf(new[] { "Report", "Market", "Flat", "Reverse", "Stop", "Limit", "StopLimit", "Withdraw", "Native", "MarketEod", "NativeEod", "Bracket" }, result.Action) < 0 ||
+                result.Side != 1 && result.Side != -1 || result.Quantity < 1 || result.Quantity > 4 || tick <= 0)
+                throw new ArgumentException("Unsupported paper qualification action or quantity.");
+            foreach (double value in new[] { result.Stop, result.Limit, result.NativeStop, result.NativeTarget })
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < 0 || value > 1000000)
+                    throw new ArgumentException("Qualification amounts must be finite, nonnegative and bounded.");
+            if (!priceProbe) foreach (double value in new[] { result.Stop, result.Limit })
+                if (Math.Abs(value / tick - Math.Round(value / tick)) > .000001) throw new ArgumentException("Use whole contract ticks.");
+            if ((result.Action == "Stop" || result.Action == "StopLimit") && result.Stop <= 0 ||
+                (result.Action == "Limit" || result.Action == "StopLimit") && result.Limit <= 0)
+                throw new ArgumentException("A priced order requires its explicit price fields.");
+            return result;
+        }
+    }
+
     // Used only by the optional measurement input on generated paper Signals.
     // No file operations, string formatting or resizable arrays on the chart callback.
     public sealed class QualificationCallbackTiming

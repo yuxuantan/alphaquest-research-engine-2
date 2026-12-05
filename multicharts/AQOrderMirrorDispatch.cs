@@ -53,6 +53,21 @@ namespace AlphaQuest.Mirroring
             }
         }
 
+        private string UnsupportedReason(string destination, MirrorCommand[] group)
+        {
+            try
+            {
+                foreach (MirrorCommand member in group)
+                {
+                    string reason;
+                    if (member.Action != MirrorAction.Cancel && !broker.Supports(destination, member.Order, out reason))
+                        return "Unsupported mirror command. " + reason;
+                }
+                return null;
+            }
+            catch (Exception ex) { return "Could not verify mirror command support. " + ex.Message; }
+        }
+
         public int Pump(DateTime atUtc, int maximum = 32)
         {
             MirrorCommand[] commands;
@@ -82,14 +97,17 @@ namespace AlphaQuest.Mirroring
                     value.Order.Group == command.Order.Group && value.PlacementGroup == command.PlacementGroup).ToArray() : new[] { command };
                 foreach (MirrorCommand member in group) consumed.Add(member.Id);
                 if (!Revalidate(group, atUtc)) continue;
+                string unsupported = UnsupportedReason(destination, group);
+                if (unsupported != null)
+                {
+                    lock (stateGate)
+                    {
+                        if (Revalidate(group, atUtc)) engine.RejectUnsent(group, unsupported);
+                    }
+                    continue;
+                }
                 try
                 {
-                    foreach (MirrorCommand member in group)
-                    {
-                        string reason;
-                        if (member.Action != MirrorAction.Cancel && !broker.Supports(destination, member.Order, out reason))
-                            throw new InvalidOperationException("Unsupported mirror command. " + reason);
-                    }
                     // Capability lookup and profile binding can both block in
                     // the native host. Authorize after binding, before the SDK
                     // send, without holding the shared state lock across it.

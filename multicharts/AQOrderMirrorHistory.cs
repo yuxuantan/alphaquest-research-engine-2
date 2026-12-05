@@ -97,7 +97,6 @@ namespace AlphaQuest.Mirroring
             public readonly string PhysicalKey, Fingerprint;
             private Queue<string> files;
             private readonly Dictionary<string, KeyValuePair<long, MirrorRoute>> latest = new Dictionary<string, KeyValuePair<long, MirrorRoute>>();
-            private string logicalOrder;
             internal string CacheKey { get; private set; }
             public MirrorRoute[] Matches { get; private set; }
             internal Lookup(bool source, string physicalKey, string fingerprint, string cacheKey)
@@ -113,7 +112,18 @@ namespace AlphaQuest.Mirroring
                     return false;
                 }
                 if (files.Count == 0)
-                { Matches = latest.Values.Select(value => value.Value).ToArray(); return true; }
+                {
+                    Matches = latest.Values.Select(value => value.Value).ToArray();
+                    var retainedOwners = Matches.Select(retained => retained.Tickets.Values.Single(ticket => HasBinding(ticket, Source, PhysicalKey, Fingerprint))).ToArray();
+                    var logical = retainedOwners.GroupBy(ticket => ticket.Desired.Key).ToArray();
+                    if (logical.Length > 1)
+                    {
+                        if (!Source || logical.Length != 2 || logical[0].Any(first => logical[1].Any(second =>
+                            !CombinedSourcePair(first, second, PhysicalKey))))
+                            throw new IOException("Ambiguous cold physical ownership across logical orders.");
+                    }
+                    return true;
+                }
                 string file = files.Dequeue();
                 if (new FileInfo(file).Length > MaximumFileBytes) throw new IOException("Oversized cold-history record.");
                 string text = File.ReadAllText(file, Encoding.UTF8); int split = text.IndexOf('\n');
@@ -127,18 +137,30 @@ namespace AlphaQuest.Mirroring
                 if (owners.Length != 1 || owners[0].Desired.Instance != snapshot.Instance ||
                     owners[0].Desired.TradeKey != snapshot.Trades.Keys.Single())
                     throw new IOException("Cold-history ownership differs from its physical lookup.");
-                if (logicalOrder != null && logicalOrder != owners[0].Desired.Key)
-                    throw new IOException("Ambiguous cold physical ownership across logical orders.");
-                logicalOrder = owners[0].Desired.Key;
                 string identity = snapshot.Key + "\n" + snapshot.Trades.Values.Single().Key;
                 KeyValuePair<long, MirrorRoute> previous;
                 if (!latest.TryGetValue(identity, out previous) || previous.Key < batch.Sequences[0])
                     latest[identity] = new KeyValuePair<long, MirrorRoute>(batch.Sequences[0], snapshot);
                 if (!Source && latest.Count > 1 || Source && latest.Values.Select(value => value.Value.Instance).Distinct().Count() > 1)
                     throw new IOException("Ambiguous cold physical ownership.");
-                if (latest.Count > MirrorEngine.MaximumFollowersPerInstance) throw new IOException("Cold physical ownership exceeds the qualified follower envelope.");
+                if (latest.Count > MirrorEngine.MaximumFollowersPerInstance * (Source ? 2 : 1)) throw new IOException("Cold physical ownership exceeds the qualified follower envelope.");
                 return false;
             }
+        }
+
+        // A host-combined market reversal is the only qualified source order
+        // with two logical owners. Its immutable accepted terms retain the
+        // mutual authored pair and the full physical quantity on both legs.
+        internal static bool CombinedSourcePair(MirrorTicket first, MirrorTicket second, string key)
+        {
+            MirrorOrder a, b;
+            if (!first.LeaderPhysicalTerms.TryGetValue(key, out a) || !second.LeaderPhysicalTerms.TryGetValue(key, out b) ||
+                !MirrorEngine.IsReversalPair(a, b) || !MirrorEngine.IsReversalPair(first.Desired, second.Desired) ||
+                a.Key != first.Desired.Key || b.Key != second.Desired.Key || a.Quantity <= 0 || b.Quantity <= 0 ||
+                a.CombinedReversalQuantity != (long)a.Quantity + b.Quantity || a.CombinedReversalQuantity != b.CombinedReversalQuantity)
+                return false;
+            var leg = a.Copy(); leg.Quantity = b.Quantity; leg.Exit = b.Exit;
+            return leg.SameTerms(b);
         }
 
         private const int MaximumFileBytes = 64 * 1024, MaximumBindings = 4096, MaximumWork = 32, MaximumLookups = 16;

@@ -2318,12 +2318,7 @@ namespace AlphaQuest.Mirroring
             bool known = ticket.FollowerFills.TryGetValue(observation.BrokerKey, out previousFill);
             if (!current && !known)
                 throw new InvalidOperationException("Follower observation belongs to an unmapped order.");
-            if (ticket.UnprovenFollowerIds.Contains(observation.BrokerKey) || !FingerprintMatches(ticket.FollowerFingerprints, observation))
-            {
-                foreach (var affected in routes.Values.Where(value => value.Destination == route.Destination))
-                { affected.Paused = true; affected.Reason = "Follower physical identity changed; reconcile reused local order ID"; Save(affected, null, null); }
-                return;
-            }
+            if (IsolateUnverifiedFollower(route, ticket, observation)) return;
             if (!known) previousFill = ticket.FollowerFilled;
             if (observation.Filled < previousFill || current && observation.Sequence < ticket.FollowerSequence && observation.Filled <= previousFill) return;
             // Retired physical IDs can report a late execution after their
@@ -2352,7 +2347,7 @@ namespace AlphaQuest.Mirroring
                 observation.Terms.SameTerms(ticket.Accepted) && ticket.Pending == null && GroupMatches(ticket.FollowerOcoIds, observation)) return;
             int fill = observation.Filled - previousFill;
             bool reducedPending = false;
-            MirrorCommand pendingCommand;
+            MirrorCommand pendingCommand = null;
             if (observation.OcoReduction && ticket.Pending != null && commands.TryGetValue(ticket.Pending, out pendingCommand))
                 reducedPending = ProvesFollowerReduction(route, ticket, observation, pendingCommand.Order);
             MirrorTrade trade = Trade(route, ticket.Desired, observation.AtUtc);
@@ -2400,7 +2395,13 @@ namespace AlphaQuest.Mirroring
             CaptureFingerprint(ticket.FollowerFingerprints, observation);
             RememberGroup(ticket.FollowerOcoIds, observation);
             if (observation.OcoReduction)
-                ticket.FollowerOcoWatermarks[observation.BrokerKey] = SiblingFollowerFills(route, ticket, observation.BrokerKey, observation.GroupKey);
+            {
+                int watermark;
+                ticket.FollowerOcoWatermarks.TryGetValue(observation.BrokerKey, out watermark);
+                var basis = reducedPending ? pendingCommand.Order : ticket.Accepted;
+                ticket.FollowerOcoWatermarks[observation.BrokerKey] =
+                    checked(watermark + basis.Quantity - observation.Terms.Quantity);
+            }
             ticket.FollowerSequence = observation.Sequence;
             ticket.FollowerState = observation.State;
             ticket.FollowerSeen = observation.State == MirrorState.Working || observation.State == MirrorState.Filled || observation.State == MirrorState.Cancelled;
@@ -2497,6 +2498,15 @@ namespace AlphaQuest.Mirroring
                 !string.IsNullOrEmpty(observation.PhysicalFingerprint) && expected == observation.PhysicalFingerprint;
         }
 
+        internal bool IsolateUnverifiedFollower(MirrorRoute route, MirrorTicket ticket, MirrorObservation observation)
+        {
+            if (!ticket.UnprovenFollowerIds.Contains(observation.BrokerKey) &&
+                FingerprintMatches(ticket.FollowerFingerprints, observation)) return false;
+            foreach (var affected in routes.Values.Where(value => value.Destination == route.Destination))
+                Pause(affected.Key, "Follower physical identity changed; reconcile reused local order ID");
+            return true;
+        }
+
         private static bool GroupMatches(Dictionary<string, string> groups, MirrorObservation observation)
         {
             string previous;
@@ -2529,7 +2539,8 @@ namespace AlphaQuest.Mirroring
 
         private static bool ReductionShape(MirrorOrder expected, MirrorOrder actual)
         {
-            if (expected == null || actual == null || !expected.Exit || expected.Group == null || actual.Quantity >= expected.Quantity) return false;
+            if (expected == null || actual == null || !expected.Exit || expected.Group == null ||
+                actual.Quantity < 0 || actual.Quantity >= expected.Quantity) return false;
             var comparison = actual.Copy(); comparison.Quantity = expected.Quantity;
             return comparison.SameTerms(expected);
         }
@@ -2553,12 +2564,15 @@ namespace AlphaQuest.Mirroring
                 !ticket.FollowerOcoWatermarks.TryGetValue(observation.BrokerKey, out watermark) ||
                 ticket.FollowerOcoIds.TryGetValue(observation.BrokerKey, out priorGroup) && !string.IsNullOrEmpty(priorGroup) && priorGroup != observation.GroupKey) return false;
             int executed = SiblingFollowerFills(route, ticket, observation.BrokerKey, observation.GroupKey) - watermark;
-            return executed > 0 && expected.Quantity - executed == observation.Terms.Quantity;
+            // The SDK can coalesce several fills into one cumulative update
+            // while retaining an earlier intermediate size on the other leg.
+            // Consume only the reduction actually observed from that fill credit.
+            return executed > 0 && expected.Quantity - observation.Terms.Quantity <= executed;
         }
 
         // A reduced size is not automatically an external edit: the broker can
         // shrink a mapped ReduceSize sibling after its peer executes. Require
-        // exact retained OCO membership and cumulative fill evidence.
+        // exact retained OCO membership and sufficient cumulative fill evidence.
         public bool ProvesFollowerReduction(string routeKey, string orderKey, MirrorObservation observation)
         {
             var route = routes[routeKey]; var ticket = route.Tickets[orderKey]; MirrorCommand pending;
@@ -3488,6 +3502,31 @@ namespace AlphaQuest.Mirroring
                 affected.Paused = true;
                 affected.Reason = reason;
                 Save(affected, affected == route ? command : null, null);
+            }
+        }
+
+        // Dispatch has validated the complete batch and has not called the broker.
+        internal void RejectUnsent(MirrorCommand[] group, string reason)
+        {
+            var route = routes[group[0].Route];
+            foreach (MirrorRoute affected in routes.Values.Where(value => value.Destination == route.Destination))
+                Pause(affected.Key, reason);
+            foreach (MirrorCommand command in group)
+            {
+                var ticket = route.Tickets[command.OrderKey];
+                var trade = Trade(route, ticket.Desired, command.AtUtc);
+                if (command.Correction)
+                {
+                    ticket.Closed = true;
+                    SetCorrecting(trade, false);
+                }
+                else if (command.Action == MirrorAction.Place && ticket.FollowerKey == null && !ticket.Desired.Exit &&
+                    !trade.Terminal && trade.LeaderNet != trade.FollowerNet && !trade.JoinApproved)
+                {
+                    trade.AwaitingJoin = true;
+                    trade.Dirty = true;
+                }
+                Complete(route, ticket);
             }
         }
 

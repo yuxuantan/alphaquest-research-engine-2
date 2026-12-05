@@ -27,6 +27,7 @@ namespace PowerLanguage.Strategy
     {
         [Input] public string MultiAccountFollowers { get; set; }
         [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         private PowerLanguage.Function.ADX _adx;
         private IOrderMarket _longEntry, _shortEntry, _longFlat, _shortFlat;

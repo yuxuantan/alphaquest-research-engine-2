@@ -89,8 +89,8 @@ def verified_native_copy(directory):
     return dict(pasted, copy=activated["copy"])
 
 
-def command_intervals(directory, dotnet, captures, snapshots, intervals):
-    template = directory.parent / "paper-stopped-cancellation-review-20261204" / "inspector"
+def command_intervals(directory, dotnet, captures, snapshots, intervals, inspector_directory=None):
+    template = inspector_directory or directory.parent / "paper-stopped-cancellation-review-20261204" / "inspector"
     inspector = template / "CancellationInspector.dll"
     expected_hashes = read(template / "verified-controls.json")["sources_and_artifacts"]
     for file in (inspector, inspector.with_suffix(".runtimeconfig.json")):

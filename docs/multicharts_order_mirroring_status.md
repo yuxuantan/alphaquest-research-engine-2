@@ -1,5 +1,152 @@
 # MultiCharts order mirroring implementation status
 
+The revised M0–M8 implementation and dedicated Paper Trader qualification are
+complete for the scope below. The production bundle is
+[alphaquest-multicharts-router-release-20261204-v2.zip](../build/vps-qualification/alphaquest-multicharts-router-release-20261204-v2.zip).
+The selected build is `revised-persistent-qualified-release-20261204`.
+Its production runtime is `AQOrderMirrorRuntime_9df5b478f538.dll`,
+SHA-256 `6503a8c95cefe371279cee5717772dd8e21e322b9b007be6d780aa8a7bf25f5d`.
+Production transmission requires explicit opt-in, preview off, a saved nonzero
+`MultiAccountInstanceId`, a qualified contract/profile and reconciled route state.
+No live-account installation or real-broker orders were performed.
+
+The final persistence check recovered the exact assigned copy ID
+`a98f958d6b2a4fcb9f1ba364f4ee415d`. Its native input and the owner's original ID
+survived close/reopen. The owner restored picker selections A+B from the existing
+journal while its input fallback remained A; the copy retained A. All Auto Trading,
+arming and transmission switches stayed off. Independent paper order histories
+were unchanged, exposure and working orders were zero, and the complete reviewed
+journal windows contained no broker commands. The ordinary study source is
+restored and the dedicated workspace is closed. Save, Verify and Restore passed
+for all 149 final stopped journal/history files.
+
+The final build passed 181 routing checks, 847 reducer checks, 307 Windows SDK
+adapter checks, 129 qualification guards and all 15 Windows command crash
+boundaries. Twelve isolated Windows production controls verify default-off
+activation, preview precedence and rejection of missing/mismatched durable IDs
+before native SDK access. The focused Python capture/qualification checks passed
+63 cases. The compilation report's `host_attribution_verified=false` and
+`paper_execution_verified=false` fields describe that standalone compile tool;
+the separate sealed installed evidence establishes the qualification scope.
+
+| Revised release criterion | Saved result |
+| --- | --- |
+| 101 matched completed-bar decisions; p99 increase <=1,000 ms | Candidate 2.1155 ms, baseline 2.5143 ms; increase -0.3988 ms; pass |
+| Sustained 100 changes/s, 1,000 mappings | Reducer p99 1.388 ms, eligible dispatch p99 64.901 ms, CPU 6.58% of one core; pass |
+| Incremental active private commit | Upper bound 27,660,288 bytes; pass |
+| GC suspension | p99/max 6.4458 ms |
+| Two-hour retention | 7,200.030 seconds, 121 samples, stable membership and bounded memory; pass |
+| Burst 1,000 changes/s | All mappings settled; dispatch p99 3,092.114 ms, outside the sustained latency envelope |
+
+The callback interval measured the earlier selected candidate. The final changes
+are limited to startup identity/selection restoration, stopped-picker saving,
+operator instructions and explicit activation. Its active `ServiceMirror` source
+is unchanged; the standalone engine workload is byte-identical. The exact
+[reviewed source policy](../scripts/multicharts_router_release_source_policy.json)
+and [patch](../scripts/multicharts_router_release_changes.patch) document this
+component reuse. Retention also preserves its original measured executable and
+reviewed retirement-path lineage; the final full DLL is not claimed to have run
+the earlier two-hour observation. The installed persistence candidate and final
+build have identical runtime source, SDK inputs and all 1,410 managed methods;
+their differing DLL hashes/MVIDs are retained separately.
+
+The [paper matrix archive](../build/vps-qualification/revised-qualified-paper-review-20261204.zip)
+reproduced all nine commands from clean extraction, including scripted resting
+brackets, unequal overlap, combined reversal, independent observer transfer,
+bounded correction, callback assessment, retention and resource checks.
+The [installed persistence archive](../build/vps-qualification/revised-persistence-review-20261204.zip)
+also replayed successfully from clean extraction. It preserves the initial
+unpinned-reopen failure and the successful explicit native-pin/journal repair.
+Earlier immutable archives supply all-five adapter, priced amendment, manual
+intervention, reconnect, missed-entry and overlapping-close evidence with their
+original identities and verdicts. All are included in the release package.
+
+The declared provider scope is dedicated Paper Trader on MNQZ6. GTD is rejected
+before follower dispatch on this profile; accepted working/natural GTD expiry
+and Lucid/Rithmic live semantics are not certified. Independent accounts can fill
+at different times/prices. Combined reversals can use separate close/open
+physical orders for their logical legs. The measured 1,000-changes/s burst is
+outside the sub-100-ms dispatch envelope. Use one signal per chart for the
+qualified native-exit/reversal path.
+
+[Deployment and recovery guide](multicharts_order_mirroring_release.md) ·
+[Clean paper replay](../build/vps-qualification/revised-qualified-paper-review-20261204.reproduced.json) ·
+[Clean persistence replay](../build/vps-qualification/revised-copy-recovery-retry-20261204/verified-clean-copy-review.json) ·
+[Final stopped-state review](../build/vps-qualification/revised-stopped-state-review-20261204.zip)
+
+## Revised M0–M8 closure
+
+The implementation and dedicated Paper Trader qualification are complete for the declared scope. The release remains an explicit opt-in; no real-account installation or orders are part of this qualification.
+
+| Stage | Completed evidence |
+| --- | --- |
+| M0 | Installed SDK export and compilation, source attribution and manual edit/cancel/close observations, native exits and physical identities. |
+| M1 | Stable persisted strategy/trade/order identities, revision sets and deterministic duplicate/out-of-order handling. |
+| M2 | Shared runtime/coordinator, atomic profile dispatch and independent observer transfer while the original source is disabled. |
+| M3 | Market/limit/stop/supported stop-limit lifecycle, priced amendments/withdrawals, partial execution and account-local OCO; unsupported GTD rejected. |
+| M4 | All five actual strategy adapters completed installed paper round trips; manual leader actions excluded. |
+| M5 | Unequal opposing strategies, independent exits, combined reversal, optional SL/TP and one bounded automatic named-exit correction. |
+| M6 | Journal and physical-history recovery, archived combined reversal, 15 command crash boundaries, explicit missed-entry Join/Skip, affected-follower isolation. |
+| M7 | Installed picker/settings/audit controls and actual duplicate-ID assignment with exact assigned identity retained through its native input across workspace save/reopen, plus journal-restored picker selections; no commands sent. |
+| M8 | 101 matched chart decisions, sustained/idle/burst/GC workload review, completed two-hour retention run, source/SDK/DLL lineage, clean package replay and stopped-state recovery instructions. |
+
+The original A–F checklist is closed for this scope. The declared provider and workload limits below remain part of the release; the older historical open-item tables are preserved rather than retroactively rewritten.
+
+
+## Historical checkpoints before the persistence retest
+
+The checkpoints below retain their original open items and verdicts.
+
+Qualification resumed at the user's request on December 4. The selected installed
+candidate is `build/vps-qualification/revised-mode-final-20261204`. The remaining
+101-decision callback comparison runs from 19:00 through 20:40 UTC, with host
+counters through 20:42 and guarded flat shutdown/collection afterward. The
+production transmitter gate remains disabled pending its result and final release
+packaging. No real-broker orders have been sent by qualification.
+
+The revised functional cases have passed: four-contract resting named brackets,
+partial target execution and OCO settlement, unequal opposing strategy ledgers,
+combined reversal/native exits, archived reversal recovery, stopped-source
+observer transfer and one bounded automatic market correction. The completed
+two-hour retention assessment and measured standalone resource workload have
+verified component/executable reuse for this candidate. Installed SDK checks
+passed 307 assertions, the reducer 847, routing 172 and qualification guards 129;
+all 15 Windows command crash boundaries passed.
+
+The [functional review archive](../build/vps-qualification/revised-functional-review-20261204.zip)
+reproduced all eight included commands from a clean extraction. That archive is
+a functional evidence package, not the final production release verdict. Its
+physical cases retain their original runtime identities. The final comparison
+and explicit production activation are still outstanding. The evidence audit
+also found that the forced duplicate-identity operator action had only been
+staged. That stopped, non-transmitting UI case must run after the comparison;
+the ordinary native-copy result alone does not close it.
+[Clean reproduction](../build/vps-qualification/revised-functional-review-20261204.reproduced.json) ·
+[Deployment and recovery guide](multicharts_order_mirroring_release.md)
+
+The user approved revised release criteria on December 4. Primary chart callback
+p99 may increase by <=1,000 ms over its matched baseline. This latest allowance
+is interpreted as replacing the previous 10 ms total and 2 ms increase limits.
+Retention observation is two hours. The [current remaining-work checklist](multicharts_order_mirroring_plan.md#14-user-approved-latency-and-retention-revision)
+supersedes earlier 5% and eight-hour requirements in this historical status log.
+The new completed two-hour run supersedes the earlier interrupted interval for
+the current retention assessment. The measured executable and compatible
+components are identified separately. Historical verdicts are retained.
+
+Qualification was safely paused on December 4 at the user's request. The
+previously listed waiting controllers and future soak launches were stopped or
+disabled. Dated reservations below are historical and require fresh preflight
+and scheduling before reuse. The [remaining-work reassessment](multicharts_order_mirroring_plan.md#13-december-4-reassessment-of-remaining-qualification)
+consolidates the next tests into one candidate and seven work packets, including
+scripted paper entries for the VWAP order lifecycle. It does not mark pending
+installed cases as passing or change historical results.
+[Verified Windows pause](../build/vps-qualification/paper-fast-verification-20261204/verified-windows-qualification-paused.json)
+
+### Historical checkpoint before the revised scripted retests
+
+The following December 4 checkpoint and stage table retain their original open
+items. The latest dated sections and current header supersede those statuses.
+
 Updated December 4, 2026. The nine-stage implementation is **incomplete**. The
 production transmitter is disabled. All five actual signals have completed
 matched paper round trips. Overnight Bias ORB and its follower both exited the
@@ -12,21 +159,245 @@ outputs. A fresh checkout contains the source and verification scripts. The
 captured journals, binaries and paper workspaces are kept with the local
 qualification package.
 
+## December 4 bounded automatic exit correction
+
+The dedicated named-target correction case passed. With one long contract on
+leader and both followers, the scripted strategy submitted a marketable `Long TP`
+limit at 26,000 and no stop. A qualification-only hook withheld that exact target
+only on follower A before command preparation. The hook is absent from the release
+runtime. Follower B retained the strategy's limit with automatic corrections off.
+
+Leader target 392 and follower B target 393 filled. Follower A exited through one
+automatic market correction, order 394. Both policies were saved and independently
+verified from the journal before entry. A allowed exit corrections with zero grace,
+30,000 ms maximum age, eight-tick maximum adverse deviation, 1,000 ms quote age and
+10,000 ms acknowledgement timeout. B retained both correction switches off.
+The recorded check used a 218.1361 ms-old quote, and recorded slippage was four
+ticks. All three accounts ended flat; no working orders or commands remained.
+The normal engine still required attributable leader execution, fresh quotes,
+correct exposure and its saved bounds. No protection order was invented.
+[Correction receipt](../build/vps-qualification/revised-named-correction-case-20261204/verified-automatic-named-exit-correction.json)
+
+## December 4 independent observer transfer
+
+The installed archive-fix runtime passed the dedicated working-order transfer.
+Source A initially owned one leader limit (383) and its follower copy (384), both
+one-contract buys at 26,000 with no fills. Source B was then enabled as standby.
+Source A was stopped with its leader limit explicitly retained and its study
+was disabled. Source B copied its own one-contract entry and exit on the same
+follower while both original physical limits retained their identities and terms.
+The new observer then recorded the exact cancellation of follower order 384.
+Leader cleanup cancelled only order 383. All three dedicated accounts ended
+flat with no working orders or commands.
+
+Source A's entire callback-log inventory and latest-file checksum stayed
+unchanged from 18:10:06 through 18:25:16 UTC. Its former callback therefore did
+not service the tested fills or cancellation. The source-stop warning's older
+accessibility helper rejected the current row structure; a reviewed exact visual
+selection retained the order with “Remember my decision” off. The rejected
+cleanup filename was corrected before its worker could open an SDK connection.
+[Independent transfer receipt](../build/vps-qualification/revised-pump-transfer-20261204/verified-independent-owner-transfer.json)
+
+## December 4 explicit release activation interface
+
+The production signals now expose `MultiAccountOrderMirroring`, default false.
+It requests the strategy-scoped router without changing existing chart defaults.
+`MultiAccountMirrorPreview=true` always retains observation-only behavior, even
+when the new input is true. Six focused gating checks cover an absent source, defaults, explicit
+opt-in, preview precedence and removal of permission. The production qualification
+gate is still disabled while the remaining installed cases finish.
+
+`revised-mode-final-20261204` compiles against the installed SDK and
+passes 172 routing checks, 847 reducer checks, 307 Windows SDK adapter checks and
+all 15 Windows crash boundaries. Its standalone resource executable is byte
+identical to the measured archive-fix candidate; reuse is recorded separately.
+The final installed comparison will exercise the new input with preview false.
+
+## December 4 archived combined-reversal recovery
+
+A later reload exposed a distinct recovery defect: physical source order 374
+closed one contract and opened two in the opposite direction, but its two
+retired logical owners were rejected as ambiguous. All dedicated accounts were
+flat and no next entry was sent. The original archive bytes and failure remain
+in `revised-archive-reversal-20261204`.
+
+The lookup now permits only a mutually authored market reversal pair with the
+same physical fingerprint and compatible accepted terms and total quantity.
+Follower physical ownership stays singular. The SDK archive reviewer compares
+the cumulative physical fill against both logical legs and the retained aggregate
+fill value. Unchanged terminal pairs stay cold; changed pairs restore opening
+before closing for isolated review, without new orders.
+
+The new SDK regression failed against the preceding code with the original
+ambiguity error and passed with the fix. Exact recorded order 374 and both
+checksummed archive files also replayed successfully: no restored trades,
+isolation or commands. The selected candidate is
+`revised-archive-reversal-release-20261204`; installed Windows fixtures passed
+847 reducer checks, 307 SDK adapter checks and all 15 crash boundaries. Its
+installed reload, owner-transfer case and final callback comparison are pending.
+The installed candidate runtime is `AQMirrorQualificationRuntime_1e250fbc09c8.dll`
+(SHA-256 `657ce76be418e21435aeec67c18f58979330f4cae8236c96810f8957443d5f81`),
+with function/source/all-five compiled module `1971df08-dfc7-4553-81e8-46c1f102058a`.
+The final-build standalone workload passed all resource limits: at 100 changes/s
+and 1,000 mapped orders, reducer p99 was 1.388 ms, dispatch p99 64.901 ms and
+CPU 6.58% of one core. Incremental private commit was bounded by 27,660,288
+bytes; GC p99/max was 6.4458 ms. The 1,000-changes/s burst settled every mapping
+without paused routes or pending commands, with dispatch p99 3,092.114 ms;
+that burst rate is outside the low-latency envelope.
+
+The completed two-hour settlement-retirement measurements are reused only for
+the unchanged workload, retirement write path, queue/cache lifetimes and persisted
+layout. The changed archive-lookup branch has separate regression and recorded
+replay evidence; the new build is not described as having its own measured
+two-hour run. See
+[component lineage](../build/vps-qualification/revised-archive-reversal-release-20261204/verified-retention-component-lineage.json).
+
+## December 4 scripted release retest
+
+The current installed candidate is
+`build/vps-qualification/revised-oco-coalesced-release-20261204`.
+Its dedicated paper runtime is `AQMirrorQualificationRuntime_19779c512c7d.dll`
+(SHA-256 `94e5208e5b2b0eb09bf0eefa41d5ab2280397ade917ac98b28edb7bdcf7c3ff4`).
+Installed binding checks identify the function and all five signals using that
+runtime. No production transmitter has been enabled.
+
+The first scripted four-contract run physically settled the leader and both
+followers through named limit targets, with both exits working before execution.
+However, both routes isolated during coalesced target fills and OCO stop-size
+reductions. That run is an operational failure even though all accounts ended
+flat. The failure capture is retained in
+`revised-release-evidence-20261204/oco-coalesced-failure.json`.
+
+The reducer now consumes confirmed sibling-fill credit by the actual OCO
+quantity reduction. It retains unused credit for subsequent coalesced updates.
+Price, group, ownership and cumulative-fill checks remain in force. A red/green
+regression fails against the exact earlier core and passes against the fix.
+The fixed Windows build passes 847 reducer checks, 301 installed-SDK fixture
+checks, 129 qualification guards and all 15 synthetic broker crash boundaries.
+The installed retest retains the original strategy IDs and durable journal;
+recovery requires explicit operator Resume before further test entries.
+
+The fixed installed retest passed after an explicit recovery of a separate
+primary-identity availability pause. Leader entry 355 and follower entries
+356/357 each filled four. Both named exits were acknowledged working on all
+three accounts for a common 116.842-second interval before the first target
+fill. Leader target 358 and follower targets 361/363 filled four; stops
+359/360/362 cancelled unfilled. The SDK observer recorded an intermediate
+three-contract fill on follower A target 363. Both follower routes remained
+unpaused through target settlement, then retired all hot trades/tickets.
+[Working brackets](../build/vps-qualification/revised-oco-retest-20261204/verified-named-working.json) ·
+[Target settlement](../build/vps-qualification/revised-oco-retest-20261204/verified-named-target.json) ·
+[Retirement](../build/vps-qualification/revised-oco-retest-20261204/verified-target-retirement.json)
+
+The fixed standalone executable also completed its predeclared idle,
+sustained/sustained/burst series at Normal priority. The first sustained result
+had reducer p99 1.040 ms, event-to-dispatch p99 64.034 ms and CPU 6.932% of
+one core. Idle CPU was 0.078%. The separately traced workload had an upper
+bound of 23.59 MiB incremental private commit and maximum/p99 GC pause
+8.2901 ms. All declared idle/sustained/memory targets passed. At 1,000
+source changes per second the burst drained all 1,000 mappings with zero
+pending commands, but dispatch p99 was 3,117.553 ms and CPU 29.531% of one
+core. This is a burst capacity limitation, not a sustained-target pass.
+[Fixed-build resource verification](../build/vps-qualification/revised-oco-coalesced-release-20261204/verified-windows-behavior.json)
+
+The completed retention run covers 7,200.030 seconds and 121 authenticated
+samples, with 1,200 settled ledgers and 990 active tickets. Peak private commit
+above startup was 17,305,600 bytes. First- and last-quarter private-memory
+medians were both 33,181,696 bytes, and final CPU averaged 0.206% of one core.
+The measured executable and reviewed retention-component reuse are separately
+identified in the receipt.
+[Completed two-hour evidence](../build/vps-qualification/revised-release-evidence-20261204/verified-completed-two-hour-retention.json)
+
+The installed unequal opposing-source test also passed on the fixed build.
+Source A held four long and source B held two short on the same follower A.
+The follower progressed +4, +2, -2 and zero as each source entered and exited.
+Each boundary independently checks both strategy ledgers and all three physical
+account inventories, with no pending commands and both active routes unpaused.
+[Unequal opposing-source evidence](../build/vps-qualification/revised-shared-native-20261204/verified-unequal-opposing-overlap.json)
+
+The two-hour standalone run used the first scripted executable and completed
+at 17:14 UTC. Its retention components and settlement workload are byte-identical
+to the fixed build, with the core delta reviewed and pinned in
+`verified-retention-component-lineage.json`. Any reuse will explicitly identify
+the measured executable and compatible components rather than claim that the
+fixed executable itself ran for two hours. The retention verdict is complete; installed timing remains open.
+
 ## Stage boundaries
 
 | Stage | Implementation and observed evidence | Open qualification |
 | --- | --- | --- |
-| M0 | Compiled against the installed SDK. Paper captures cover source attribution, manual Close Position with its cancellation cascade, individual limit edit/cancel/reissue, native SL/TP and session exit. A manual edit to native target 264 left both followers' working orders intact. Stop, limit and stop-limit quantity changes from one to two reached both paper followers | Intermediate partial fills, remaining contract and host-baseline cases |
+| M0 | Compiled against the installed SDK. Paper captures cover source attribution, manual Close Position with its cancellation cascade, individual limit edit/cancel/reissue, native SL/TP and session exit. A manual edit to native target 264 left both followers' working orders intact. Stop, limit and stop-limit quantity changes from one to two reached both paper followers. Independent captures recorded intermediate partial fills on a follower entry and the combined leader reversal. | Remaining contract and host-baseline cases |
 | M1 | Versioned authored sets, reducer and replacement histories. Installed Relative Strength reopened its pinned identity and original episode. A duplicate paper chart ID was rejected with the original route intact. With a distinct ID, the repaired copy and original independently registered the same paper follower | The unpinned copy recovery control is tracked under M7 |
 | M2 | Private host-thread SDK context, complete-scope feed, atomic profile bindings, installed all-stopped reload/baseline and SDK-fixture recovery of a new native exit after the source stops | Installed late-fill and native-child handoff, pump transfer and gap recovery |
-| M3 | Coupled paper market round trip, stop/limit/stop-limit amendments/withdrawals, native pair-to-single replacement and SL/TP exits. The installed GTC limit and both follower copies have matching accepted terms. Direct SDK evidence shows a GTD stop-limit amendment and the retained expiry in its terminal history | Working strategy-authored GTD expiry on both followers, natural expiration, broker TIF replacements, partial acknowledgements and competing fill/cancel/OCO events |
+| M3 | Coupled paper market round trip, stop/limit/stop-limit amendments/withdrawals, native pair-to-single replacement and SL/TP exits. The installed GTC limit and both follower copies have matching accepted terms. Direct SDK evidence shows a GTD stop-limit amendment and the retained expiry in its terminal history. The installed router reconciled a partial follower entry from zero to one to two contracts on one physical order. | Working strategy-authored GTD expiry on both followers, natural expiration, broker TIF replacements, and competing fill/cancel/OCO events |
 | M4 | Five installed Study Editor bindings and matched paper round trips. Twin replaced a native stop with a named stop. VWAP exited through both a stop and a target in separate trades. On the target trade, the follower exited before it placed a stop. Corrected ORB sent the follower exit pair before the leader stop filled and cancelled the unused target after the follower stop filled. Controlled manual leader closes and limit edits and cancellations were excluded. | Both ORB brackets acknowledged working before the first exit, combined market reversal attribution and remaining native manual-intervention cases, and a VWAP TP with both exits resting before the fill. The November 30 four-contract incident has a separate reducer regression. |
 | M5 | Same-side and opposing paper sources shared a follower. Actual VWAP and Twin exits took that follower from two contracts to one to flat. The recovery inspector reproduced all three inventories. Windows fixtures distinguish an unexplained size change from a delayed peer fill. An explicit bounded Join filled on Paper Trader. | Automatic policy-driven market correction on Paper Trader and physical partial/early-fill races. |
 | M6 | Durable command barriers, 15 Windows synthetic-broker process-kill boundaries, installed cleanup-fill allocation/detachment, blocked Resume, explicit Skip, healthy-follower continuity, and two expired Join approvals. A price-bounded Join filled and the flat routes resumed after a native reconnect. A working-order reconnect changed the order fingerprints and isolated both routes. The installed cancellation review recorded both rebuilt zero-fill cancellations and kept both routes paused. A separate fresh SDK session confirmed the exact three terminal orders. | Ownership of rebuilt orders that remain working, installed late-fill and pump handoff |
 | M7 | Installed picker/settings, fill allocation, order/exposure status and route audit. Follower A independently adopted a new native bracket revision. Follower B rejected a superseded confirmation, then accepted the current revision through the installed dialog. Native Copy Window gave the stopped unpinned VWAP copy a distinct observation-only identity and retained the original's route. | Installed duplicate-identity recovery through the operator controls |
-| M8 | Frozen paper packages, independent paper replays, standalone soaks on earlier builds and paired installed chart measurements. The latest standalone build passed all three sustained targets with 1,000 mappings at the trading process's Normal priority. The recovery inspector found both settled native targets in the archived strategy ledgers. | Remaining paper cases, the final build's eight-hour retention evidence, and primary-chart timing. Below Normal sustained runs exceeded the 2 ms reducer limit. Three completed ordinary chart comparisons exceeded the 5% latency limit. |
+| M8 | Frozen paper packages, independent paper replays, standalone soaks on earlier builds and paired installed chart measurements. Both the reconnect and GTD-admission builds passed all three sustained targets with 1,000 mappings at the trading process's Normal priority. The recovery inspector found both settled native targets in the archived strategy ledgers. | Remaining paper cases, the final build's eight-hour retention evidence, and primary-chart timing. Below Normal sustained runs exceeded the 2 ms reducer limit. Three completed ordinary chart comparisons exceeded the 5% latency limit. |
+
+## Required scenario evidence
+
+The [plan's scenario matrix](multicharts_order_mirroring_plan.md#11-required-scenario-matrix)
+maps to the checks below. Paper captures retain their original runtime identity.
+The latest build's Windows fixtures and archived replays cover the behavior
+stated in each result. A reservation identifies an installed case still pending.
+
+| Required case | Evidence and remaining scope |
+| --- | --- |
+| Market entry with no SL/TP | Paper Trader recorded one contract on all three accounts, an authored market close and zero priced exits. [Order and ledger checks](../build/vps-qualification/coupled-lifecycles-20261202-0603/verified.json) |
+| Limit, stop and stop-limit entry terms | Earlier paper runs recorded matched GTC types, quantities and prices on both followers. The exact build's Paper Trader capability probe refused GTD before dispatch. A capable simulator is still needed for an accepted strategy GTD and natural expiry. [Captured lifecycles](../build/vps-qualification/coupled-lifecycles-20261202-0603/verified.json) · [Installed preflight](../build/vps-qualification/gtd-admission-verified-20261204/installed-preflight/verified-installed-gtd-admission.json) |
+| Strategy price and quantity amendment | Paper Trader confirmed both followers' working revisions for each priced order type. The installed SDK fixture covers cancel-and-replace with late fills during a partial amendment. That race still needs a physical occurrence. [Limit amendment](../build/vps-qualification/paper-coupled-amendment-timings-20261204/limit.verified.json) · [Stop amendment](../build/vps-qualification/paper-coupled-amendment-timings-20261204/stop.verified.json) · [Stop-limit amendment](../build/vps-qualification/paper-coupled-amendment-timings-20261204/stop-limit.verified.json) · [Partial amendment fixture](../build/vps-qualification/follower-partial-amendment-20261204/verified-windows-partial-amendment.json) |
+| Manual leader edit or cancel | Recorded manual edits and cancellations retained their original follower orders. The portable review includes the manual limit edit and separate Twin cancellation, and the native review reproduces independent adoption decisions after a manual target edit. [Current package replays](../build/vps-qualification/paper-review-gtd-admission-installed-evidence-20261204.zip) · [Native intervention review](../build/vps-qualification/paper-review-native-interventions-20261203.zip) |
+| Manual leader Close Position | Both follower positions and original brackets remained working. All 14 durable records through the intervention contain zero follower commands or receipts. [Independent command audit](../build/vps-qualification/manual-close-command-window-20261204/verified-clean-extraction.json) |
+| Strategy SL/TP appears later | The Noise capture ties both physical exits to the same authored trade after the entry. The stricter VWAP target and ORB stop checks require both follower exits acknowledged working before the leader fills. [Noise working bracket](../build/vps-qualification/native-noise-primary-afternoon-host-20261202/working-verified.json) · [Noise authored replay](../build/vps-qualification/native-noise-primary-afternoon-host-20261202/native-working-replay.json) |
+| Strategy removes an optional SL/TP | Paper Trader cancelled both native pairs and acknowledged the replacement standalone stops at the original price with no new target. The old journal is missing two ordinals. [Independent physical chronology](../build/vps-qualification/optional-native-peer-withdrawal-20261204/verified-optional-native-peer-withdrawal.json) |
+| Leader stop or target fills | Earlier VWAP and ORB captures cover matched physical fills. The bounded automatic exit correction has fixture evidence and an installed held-target trial pending. A physical partial leader SL/TP fill remains unverified. [Leader-first stop](../build/vps-qualification/orb-exit-pair-retest-20261203/orb/observed-201502665343-verified-leader-first-stop.json) · [Scheduled held-target trial](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-held-target-trial-reservation.json) |
+| Partial entry, cancellation and late fill | A physical follower entry progressed from zero to one to two contracts on the same ID. The Windows adapter fixtures cover intervening and late fills across cancellation and replacement. A combined physical race remains open. [Installed partial fills](../build/vps-qualification/paper-partial-fill-census-20261203/verified-installed-partial-fills.json) · [Partial-cancel reservation](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-partial-cancel-reservation.json) |
+| Follower fills or exits first | Reducer fixtures cover early execution and a fresh divergence window without duplicate entry. The captured leader-first trial confirms the opposite chronology. A verified first-follower case covering the divergence and its eventual settlement remains open. [Reducer fixtures](../tests/multicharts_order_mirroring/Program.cs) |
+| A long four, B short two, then A exits | The reducer fixture verifies +4 and −2 exposure and A's full four-contract close. Paper Trader verified independent closes with one contract on each side. The unequal-size installed case is reserved. [Installed close audit](../build/vps-qualification/shared-follower-close-windows-20261204/verified-clean-extraction.json) · [Unequal-size reservation](../build/vps-qualification/paper-unequal-overlap-20261208/verified-trial-reservation.json) |
+| Both OCO sides fill | Reducer fixtures independently execute both leader legs and both follower legs and check attribution and correction policy. An installed two-leg fill remains unverified. [Both-leg fixture cases](../tests/multicharts_order_mirroring/Program.cs#L828) |
+| Duplicate or reordered observations | Reducer and installed SDK fixtures check repeated callbacks, cumulative fill watermarks, out-of-order OCO evidence and mapped replacement fills. [Latest Windows fixture result](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-gtd-admission.json) |
+| Disconnect with Saved or deleted orders | Installed reconnect audit covers rebuilt working and cancelled copies with unchanged numeric IDs, changed physical fingerprints and zero follower commands. A separate capture kept the Saved leader order unresolved. Installed ownership transfer with working orders remains pending. [Reconnect command audit](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verified-reconnect-command-absence.json) · [Saved order evidence](../build/vps-qualification/paper-stopped-cancellation-review-20261204/verified-saved-leader-after-open.json) |
+| Crash after broker acceptance | The exact Windows build passed all 15 synthetic-broker process-crash points for place, modify and cancel, with durable recovery and no blind retry. [Crash boundary report](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-process-crashes.json) |
+| Missed entry after reconnect | Earlier installed captures prove a bounded Join fill, Skip and expired Join with no commands, plus independent operator review of the affected routes. The reducer persists decisions through restart. [Durable command and recovery review](../build/vps-qualification/paper-review-missed-entry-command-history-20261204.zip) |
+| Rejection or journal/queue failure | Installed intervention and reconnect captures isolate the affected followers. Separate Windows synthetic overload evidence proves blocked dispatch, retention of uncertain submissions and continued fill reconciliation. [Installed reconnect audit](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verified-reconnect-command-absence.json) · [Windows overload receipt](../build/vps-qualification/reconnect-journal-overload-20261204/verified-windows-overload.json) |
+| Native exit replaced by named exit | The installed Twin replay preserves linkage through its native-to-named stop sequence. [Five-signal installed captures and replay](../build/vps-qualification/paper-review-gtd-admission-installed-evidence-20261204.zip) |
+| Session close or reversal | Paper Trader proved the native session close with matching one-contract fills. A prior combined reversal left followers long. The corrected reducer handles the actual leader fill with synthetic follower acknowledgements. The joint reversal and native-exit retest remains scheduled. [Native session close](../build/vps-qualification/controlled-native-session-close-20261202/session-close-result.json) · [Scheduled reversal](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-reversal-reservation.json) |
+| November 30 VWAP regression | Windows reproduced the 23 checks for the supplied log, including exactly four attributable contracts with eligible correction, disabled or out-of-price correction and excluded manual close. [Incident result](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-november-incident.json) |
+
+The Twin closing orders 254 and 255 illustrate the distinction between observer
+timestamps and router behavior. The independent follower observer timestamped
+its fill 1 ms before the leader observer. The durable replay applied the leader
+fill at sequence 1911 and the follower fill at 1914. This capture proves matched
+settlement and leaves the follower-first divergence case open.
+[Archived Twin order attribution](../build/vps-qualification/evening-runtime-observed-signals-20261203/twin/observed-025534077563-signal-orders.json) · [Replay with durable sequence](../build/vps-qualification/paper-review-gtd-admission-installed-evidence-20261204.zip)
 
 ## December 4 evidence
+
+An earlier one-contract VWAP paper workspace passed saved-layout verification.
+Its reserved activation is 12:30–12:48 UTC, with a 12:55 UTC entry boundary and
+13:45 UTC flatten boundary. It uses the same runtime and requires both leader
+and follower brackets to be observed working before the target fill. The VPS
+SSH connection timed out before staging. The original 14:35 UTC controller
+remains in place. Independently, the local SDK build, all 59 capture tests and
+34 archived-evidence commands completed without waiting for either window.
+[Earlier workspace verification](../build/vps-qualification/paper-vwap-early-resting-target-20261204/verified-early-case.json) · [Archived evidence verification](../build/vps-qualification/quick-paper-preflight-20261204/verified-clean-installed-evidence-review.json)
+
+SSH access returned at 13:09 UTC. The stopped VWAP observer's last callback
+preceded the VPS desktop disconnect by less than three seconds. The exact
+workspace and flat paper account inventories remained readable. After Windows
+App reconnected, fresh callbacks returned with the same module, all three
+accounts flat, and zero pending commands. The 14:35 UTC activation reservation
+remains in place.
+[Stale observer and paper inventory](../build/vps-qualification/paper-vwap-resting-target-20261204/handoff/paper-vwap-resting-target-20261204/ssh-restored-preflight-20261204.json) · [Reconnected preflight](../build/vps-qualification/paper-vwap-resting-target-20261204/handoff/paper-vwap-resting-target-20261204/verified-rdp-restored-paper-preflight.json)
+
+The settlement verifier now requires the terminal Windows UTC sample to cover
+the declared duration from the recorded process start. It also rejects
+non-finite elapsed counters. Twelve completed eight-hour captures reproduced
+under this check, as did the latest build's one-minute smoke test. The latest
+build's eight-hour reservation still needs its own terminal capture.
+[Archived duration audit](../build/vps-qualification/retention-clock-validation-20261204/verified-full-utc-duration-20261204.json) · [Exact build reservation](../build/vps-qualification/gtd-admission-verified-20261204/soak-123cbd8116bb/verified-reservation.json)
 
 Both selected **Reconcile cancelled entries** confirmations completed in the
 stopped workspace. Follower B and then follower A each recorded its exact
@@ -89,6 +460,18 @@ is staged stopped with fresh identities and both entry windows closed. The
 5% installed p99 gate still needs a matched result on this build.
 [Local host comparison](../build/vps-qualification/quiet-host-frames-verified-20261204/quiet-host-frame-timing.json) · [Windows fixture receipt](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-windows-reversal-native-price.json) · [Build lineage](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-host-only-build-lineage.json) · [Stopped timing workspace](../build/vps-qualification/paper-quiet-frame-matched-callbacks/staged-workspace.json)
 
+The exact quiet-frame candidate now has a 101-bar installed comparison
+declared for December 7 from 12:00 to 13:40 UTC. Windows verified the dated
+copy of the stopped workspace and its pinned runtime. The local controller
+is waiting for the preceding timing workspace to close flat and for the
+opening window. The paired charts use the same one-minute MNQZ6 data and
+closed entry windows. The candidate has one follower and the baseline has
+an empty selection. Offline controls rejected enabled transmission, an
+opened entry window, a duplicate identity and a changed follower selection.
+The Windows CPU sampler will run at matched priority during the measurement.
+The installed p99 result remains pending.
+[Timing declaration](../build/vps-qualification/paper-quiet-frame-matched-callbacks-20261207/scheduled-priority-measurement.json) · [Windows custody receipt](../build/vps-qualification/paper-quiet-frame-matched-callbacks-20261207/staged-workspace.json) · [Controller readback](../build/vps-qualification/paper-quiet-frame-matched-callbacks-20261207/verified-runner.json) · [CME trading hours](https://www.cmegroup.com/trading-hours)
+
 The automatic exit-correction setup saved and verified both follower policies
 with Auto Trading off. Follower A has exit corrections enabled with an
 eight-tick deviation limit. Follower B has market corrections disabled. The
@@ -133,6 +516,55 @@ execution is pending.
 [Focused fixture](../build/vps-qualification/paper-withheld-target-20261204/verified-held-target-controls.json) · [Build and scope comparison](../build/vps-qualification/paper-withheld-target-20261204/verified-workspace-scope.json) · [Windows workspace receipt](../build/vps-qualification/paper-withheld-target-armed-20261204/staged-workspace.json)
 [Policy save control](../build/vps-qualification/paper-withheld-target-settings-20261204/staged-reviewed-save-controls.json) · [Empty-route resume control](../build/vps-qualification/paper-withheld-target-armed-20261204/staged-empty-resume-controls.json)
 
+The held-target evidence collector now binds the exact Paper Trader source,
+runtime, and one-shot receipt path. Windows verified the staged files and
+confirmed that the receipt does not exist before the trial. The scoring
+step requires the installed source trace at entry, the settled account
+captures, the leader's native target attribution, and an exact hold receipt
+for follower A. It checks A's market correction against the configured
+delay and price-deviation limits and verifies B's own copied limit fill.
+Local controls accepted the earlier witnessed entry, rejected a different
+runtime, and kept the unopened held-target trial out of scoring. The
+physical held-target correction remains pending.
+[Read-only Windows preflight](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-held-target-reader-preflight.json) · [Settled capture controls](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-settled-correction-controls.json)
+
+The settings-only stage is now reserved for December 8, with opening from
+01:15 to 01:40 UTC and a 02:00 UTC configuration cutoff. The waiting
+controller requires the combined-reversal workspace's verified flat
+closure. The installed strategy menus established the available GTC and
+Default options on this profile, so the correction procedure can proceed
+independently of the separate strategy-authored GTD case. The settings
+stage verifies follower A's saved exit-correction policy and follower B's
+existing defaults, then closes the workspace flat. It requires unchanged
+physical order histories and checks the full journal interval for commands.
+The policy verifier reproduced the earlier installed settings-only
+transition and rejected a reversed interval and an expired opening.
+Windows verified both staged correction workspaces and the policy controls.
+[Settings reservation](../build/vps-qualification/paper-withheld-target-settings-20261204/verified-held-target-settings-reservation.json) · [Windows custody](../build/vps-qualification/paper-withheld-target-settings-20261204/verified-current-settings-custody.json) · [Policy transition controls](../build/vps-qualification/paper-withheld-target-settings-20261204/verified-policy-handoff-controls.json)
+
+Windows validated four scoped action forms for the held-target test and
+rejected nine altered requests. The one-time markers and source inbox were
+empty after validation. The entry and target packet builder checks the
+closed settings receipt, unchanged starting order inventory, active policies,
+fresh account captures, and the exact callback binding before release. The
+entry uses one contract, and the target packet requires the independently
+mapped entry fills on all three accounts.
+[Windows action controls](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-held-target-actions.json) · [Packet preparation](../build/vps-qualification/paper-withheld-target-armed-20261204/prepare_held_target_action.py)
+
+The held-target trial controller is waiting for December 8, 02:15–02:40 UTC
+and the verified flat closure of the settings workspace. It allows one
+one-contract market entry and a 50-cent-per-contract native target. It can
+withdraw a timed-out target only when all three accounts are still long one
+contract and every new exit order has verified ownership and zero fills.
+A cleanup close also requires all target orders to be terminal. The
+controller closes the dedicated workspace only after a fresh flat capture
+and unchanged physical histories across the source stop. Nine offline
+checks covered the direct target, permitted cleanup, and rejection paths
+for missing ownership, a fill, a changed target price, or unmatched exposure.
+Windows confirmed the frozen workspace and action worker hashes and the
+empty source inbox. The installed order and correction outcomes are pending.
+[Trial reservation](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-held-target-trial-reservation.json) · [Offline checks](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-held-target-controller-controls.json) · [Windows custody](../build/vps-qualification/paper-withheld-target-armed-20261204/verified-trial-remote-custody.json)
+
 Native Copy Window created one new stopped VWAP chart and retained all six
 existing charts. A separate native activation confirmed the exact new chart
 handle after the first control could only verify the chart inventory. The settings
@@ -143,6 +575,262 @@ and closure. The saved workspace has both VWAP charts and all seven Auto
 Trading switches off. It closed with all three accounts flat. The
 duplicate-identity action did not appear in this native copy.
 [Native copy and activation](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/native-copy-activated-ui.json) · [Copied settings](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/new-identity-on-native-copy-ui.json) · [Verified copy and closure](../build/vps-qualification/paper-unpinned-copy-recovery-20261204/verified-native-distinct-copy-and-closure.json)
+
+A dedicated stopped fixture is staged to reproduce the missing
+duplicate-identity case. A one-time seed puts the original's identity
+into the unpinned copy's in-memory settings. The seed is limited to the
+qualification study and requires an exact approval file. Its claim
+prevents reseeding on reload, so the native save and reopen can establish
+whether the newly assigned identity persists. The fixture compiled against
+the installed SDK export, reuses the current runtime DLL, and has a
+checksummed package to restore the ordinary paper study. Windows passed
+15 isolated seed checks and parsed the two native settings controls.
+Seven local controls checked the conflict and assignment receipts.
+The workspace is still unopened, and the live operator flow and reopen
+outcome remain pending.
+[Staged fixture and Windows seed checks](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-windows-copy-fixture.json) · [Install and restore identities](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-editor-fixture-pair.json) · [Native controls](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-windows-copy-ui-controls.json)
+
+The duplicate-copy controller is waiting for December 8, 06:15–06:40 UTC,
+and the independently verified flat closure of the monitor retest. It
+installs only the scoped paper source variant, claims the original chart's
+unchanged follower while stopped, and records the conflict and assignment
+on the separate copy. It checks the assigned identity after saving and
+reopening, then restores the ordinary source after the dedicated workspace
+closes. The stopped owner claim passed Windows syntax validation. Five
+offline sequence checks covered the full flow, an expired opening, a
+failed seed, and failed assignment. The native assignment and saved
+identity result are still pending.
+[Copy reservation](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-copy-retest-reservation.json) · [Sequence checks](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-copy-schedule-controls.json) · [Stopped owner claim](../build/vps-qualification/paper-copy-conflict-retest-20261208/verified-windows-owner-claim.json)
+
+An independent Paper Trader audit checked 2,445 checksummed capture prefixes
+from 202 observer streams through December 4 at 05:16 UTC. It found nine
+distinct physical OCO pairs whose fill notification preceded the sibling's
+cancellation. It found zero live receipts of an increased fill after an
+observed cancellation or pending cancellation, zero OCO pairs with both legs
+reporting fills, and zero pairs with the sibling cancellation observed first.
+The audit checks journal sequence and complete observer baselines. It matches
+physical order generations within each stream and excludes cached reports.
+Thirteen synthetic controls exercised the detector. Repeating the audit with
+the frozen input list reproduced the findings. The advanced race cases still
+require installed paper evidence. These counts describe SDK notifications in
+the captured sample.
+[Frozen capture inventory and findings](../build/vps-qualification/paper-order-race-census-20261204/frozen-census.json) · [Audit script](../build/vps-qualification/paper-order-race-census-20261204/census.py) · [Synthetic controls](../build/vps-qualification/paper-order-race-census-20261204/frozen-census-controls.json)
+
+The reconnect fix checks an unverified follower identity before attempting
+to explain changed terms through OCO reduction. It records the affected
+account's pause once and continues reconciling executions with verified
+physical identities. On Windows, replaying 100 copies of the recorded rebuilt
+follower A row previously grew the journal by 2,500 records across its 25
+retained routes. The revised candidate added zero records after the initial
+pause. With the original leader identity, follower B remained available.
+When the replay restored the actual rebuilt leader, both routes stayed
+isolated and no broker commands were queued. The build compiled all five
+signals and passed 835 reducer checks and 267 Windows SDK fixture checks.
+The scheduled chart trials retain their pinned builds. Working orders with
+ambiguous rebuilt ownership still require reconciliation.
+[Windows replay and fixture result](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-windows-reconnect-replay.json) · [Build results](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/results.json)
+
+The exact reconnect candidate also reproduced eight archived Paper Trader
+replays and all 23 November 30 incident checks locally. Its standalone
+resource executable has a new checksum. Both Normal-priority sustained runs
+settled 1,000 mappings at 100 source changes per second, using 6.929% and
+7.870% of one core. Reducer p99 was 0.898 and 1.079 ms. Dispatch p99 was
+63.661 and 63.845 ms. Mapped idle used 0.078% of one core and 13.54 MiB
+incremental private memory. The 1,000-change/s burst settled every mapping in
+12.819 seconds with no pending commands. Its dispatch p99 was 3,070.781 ms.
+These broker-free measurements leave installed primary-chart p99 and
+this executable's eight-hour retention result open.
+[Exact candidate archive replays](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-local-paper-replays.json) · [Windows workload receipts](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-normal-priority-reconnect-resources.json)
+
+An independent process-scoped trace on that executable completed the same
+100-change/s workload. Its lifetime peak private commit was 26.63 MiB above
+the pre-load baseline, below the 64 MiB target. The trace recorded 69 GC
+suspensions with a 12.952 ms maximum measured pause. Windows passed all 15
+synthetic crash boundaries and the 23 November 30 incident checks. The
+review archive includes the memory counters, trace, recovery receipts and two
+historical paper cases. Clean extraction verified 177 members and reproduced
+all eight documented offline commands. The active allocation and crash tests
+used the standalone fixture, without broker orders.
+[Windows resource and recovery evidence](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-windows-active-commit-and-gc.json) · [Review archive](../build/vps-qualification/paper-review-reconnect-resources-20261204.zip) · [Clean extraction](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-clean-reconnect-resource-review.json) · [Windows process memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex)
+
+The archived December 2 Paper Trader amendments now have separate claim and
+working-acknowledgement timings. For each stop, limit and stop-limit buy, the
+verifier matched the durable strategy command to both followers' original
+order IDs and generation fingerprints. It required both the original and
+revised terms in the independent working-order event stream before the final
+cancellation. The six amendments took 92–115 ms from preparation to claim and
+695–1,769 ms from claim to observed working acknowledgement. The latter
+includes SDK work, Paper Trader processing and observer delivery. These
+observations belong to the original installed paper build. The updated
+portable review includes the raw captures, exact reconnect resources and
+commands for reproducing all three checks from a clean extraction.
+[Stop](../build/vps-qualification/paper-coupled-amendment-timings-20261204/stop.verified.json) · [Limit](../build/vps-qualification/paper-coupled-amendment-timings-20261204/limit.verified.json) · [Stop-limit](../build/vps-qualification/paper-coupled-amendment-timings-20261204/stop-limit.verified.json) · [Review archive](../build/vps-qualification/paper-review-reconnect-and-amendments-20261204.zip) · [Clean extraction](../build/vps-qualification/paper-coupled-amendment-timings-20261204/verified-clean-package.json)
+
+The exact reconnect production DLL also passed a separate overload test in
+the Windows CLR. A standalone fixture held the journal writer at its queue
+boundary and filled the 4,096-record queue in 8 ms. The next append, an
+observed fill on an existing exit, paused every route sharing that journal.
+The writer drained every accepted record, and dispatch remained blocked.
+Reopening the journal recovered the original working exit and a different
+follower's uncertain submitted order. Applying the leader and follower
+exit observations settled the first trade flat and counted a repeated fill
+once. The other follower's pending order retained its uncertain status and
+was never retried. The test used synthetic observations and the real journal
+writer, with both installed chart processes retaining their start identities
+and priorities.
+[Windows overload receipt](../build/vps-qualification/reconnect-journal-overload-20261204/verified-windows-overload.json) · [Standalone qualification fixture](../build/vps-qualification/reconnect-journal-overload-20261204/JournalOverload.cs)
+
+The current reconnect review archive combines the frozen source and binaries
+with the earlier installed round trips for all five signals. Each round trip
+retains its own observed runtime and Study Editor binding. The archive includes
+two manual intervention checks, six amendment acknowledgements, the November
+30 replay, current standalone resource and crash measurements, and the stopped
+paper journal for recovery. A clean extraction checked 525 files, reran all 33
+offline commands, reproduced the five installed module receipts, and verified
+and restored the 41-file stopped backup. It also reproduced the archived
+callback result that exceeded the 5% gate. The exact reconnect build still
+needs its scheduled chart timing, soak, and open physical paper scenarios.
+[All-five-signal reconnect review](../build/vps-qualification/paper-review-reconnect-all-five-signals-20261204.zip) · [Clean extraction and restored state](../build/vps-qualification/reconnect-all-five-paper-review-20261204/verified-clean-all-five-review.json)
+
+Use the updated deployment archive for staging. The earlier review archive
+omitted the `AQMirrorQualificationRouting.manifest.json` file required by the
+Windows staging and study verification scripts. The packager now includes it
+and checks its runtime, Function and five signal references against the frozen
+build before writing the archive. A clean extraction verified 526 members,
+reproduced 33 offline commands, and restored the 41-file historical backup.
+Windows staged the exact runtime and inspector twice in a disposable directory
+and verified all five source copies. Both MultiCharts process identities
+matched before and after staging. The archive retains the same qualification
+runtime and has a new archive hash.
+[Updated deployment archive](../build/vps-qualification/paper-review-reconnect-all-five-signals-deployment-20261204.zip) · [Clean extraction receipt](../build/vps-qualification/reconnect-paper-deployment-20261204/verified-clean-paper-deployment.json) · [Windows staging receipt](../build/vps-qualification/reconnect-paper-deployment-20261204/verified-windows-archive-staging.json)
+
+The exact reconnect executable settled 120 synthetic ledgers in its
+one-minute Windows soak check and retained 990 working tickets. Windows
+confirmed the eight-hour task for December 6 at 00:10 UTC, after the existing
+retention reservations. The collector is waiting on that task and will
+verify the exported sample stream when it completes.
+[Smoke result](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/soak-30a14e67d8c2/smoke-verified.json) · [Windows task readback](../build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/soak-30a14e67d8c2/verified-retention-waiting.json)
+
+The reconnect build has its own matched MultiCharts chart run reserved for
+December 8, 08:10–09:50 UTC. Windows verified the new stopped workspace and
+versioned runtime. Both charts use the same one-minute MNQZ6 bars and closed
+entry windows. The baseline has an empty follower selection, and the candidate
+has one paper follower. The local controller waits for the stopped chart-copy
+test to close flat, then checks the ordinary source and binds the new runtime.
+The sampler matches the existing trading-process priority and restores the
+paper priority after collection. The 101 paired callback samples and 5% p99
+verdict are pending.
+[Timing declaration](../build/vps-qualification/paper-reconnect-matched-callbacks-20261208/scheduled-priority-measurement.json) · [Windows workspace custody](../build/vps-qualification/paper-reconnect-matched-callbacks-20261208/staged-workspace.json) · [Controller and scope checks](../build/vps-qualification/paper-reconnect-matched-callbacks-20261208/verified-runner.json) · [CME Micro E-mini trading hours](https://www.cmegroup.com/articles/faqs/micro-e-mini-equity-index-futures-frequently-asked-questions.html)
+
+The three completed ordinary comparisons reproduced all 303 matched callbacks.
+The candidate was slower on 55, 55 and 77 of 101 bars, with median paired
+increases of 0.0555, 0.0555 and 0.3140 ms. Each comparison's baseline and
+candidate p99 came from different bars. All three put the selected follower
+on the VWAP chart whose primary was AQ QUAL LEADER, so the comparisons alone
+cannot separate follower overhead from a fixed primary-account or chart effect.
+The crossover workspace moves follower A's selection to the other chart,
+keeps each primary on its original chart, and uses two fresh strategy IDs.
+Verification reproduced the four workspace edits byte for byte, kept all six
+Auto Trading switches off, and rejected changes to the entry window, transmit
+setting, follower and identity. Windows verified the stopped clone and the
+exact reconnect runtime in a separate qualification directory. Opening and
+timing the crossover still require a dedicated window and picker checks for
+the swapped selections. The crossover provides a diagnostic control if the
+exact reconnect build misses its gate.
+[Archived callback pairs](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-archived-tail-pairs.json) · [Stopped crossover verification](../build/vps-qualification/paper-callback-role-crossover-20261204/verified-stopped-crossover.json) · [Windows staging receipt](../build/vps-qualification/paper-callback-role-crossover-20261208/staged-workspace.json)
+
+After both windows finish, the crossover verifier reproduces their timing and
+host-load reports from the raw captures. It checks the pinned installed runtime,
+four distinct study identities, the confirmed follower picker selections and
+the restored process priority. It reports whether the p99 and the per-bar
+median slowdown follow the selection or stay on the same chart. Each window
+retains its original timing verdict. The crossover is diagnostic because the
+windows are separate and chart or host load can vary over time. Synthetic
+controls reproduced both directions and rejected a changed native picker
+receipt and a changed p99 report. The verifier accepted the two staged
+declarations as a valid role swap. Installed measurements are pending.
+[Crossover verifier](../scripts/compare_multicharts_callback_crossover.py) · [Ordinary declaration](../build/vps-qualification/paper-reconnect-matched-callbacks-20261208/manifest.json) · [Crossover declaration](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/manifest.json)
+
+```sh
+python3 scripts/compare_multicharts_callback_crossover.py \
+  build/vps-qualification/paper-reconnect-matched-callbacks-20261208 \
+  build/vps-qualification/paper-crossover-matched-callbacks-20261208 \
+  build/vps-qualification/rebuilt-follower-idempotent-isolation-20261204/verified-compiled-bindings.json
+```
+
+The guarded picker reader now stages with the stopped crossover. A grouped
+WinForms list in a disposable Windows session returned the selected account A
+and then the empty selection after a controlled clear. The reader rejected a
+handle whose process did not match. It pairs native checkbox state with the
+accessibility row label and rejects incomplete or changing readbacks. The
+staged dialog wrapper requires the dedicated MultiCharts process and verified
+foreground study before reading the list. Its live picker check remains
+pending until the crossover opens.
+[Windows checkbox fixture](../build/vps-qualification/paper-callback-role-crossover-20261208/picker/native-picker-fixture.json) · [Staged picker reader](../build/vps-qualification/paper-callback-role-crossover-20261208/picker/verified-staged-reader.json) · [Windows list-view state](https://learn.microsoft.com/en-us/windows/win32/controls/lvm-getitemstate) · [Windows accessibility labels](https://learn.microsoft.com/en-us/windows/win32/winauto/list-view-control)
+
+The crossover now has a conditional December 8 window from 14:10 to 15:50 UTC.
+The waiting controller reproduces the exact ordinary result before opening the
+stopped Windows clone. An ordinary pass leaves that clone stopped. An ordinary
+miss still requires the preceding partial-fill trial's verified flat closure,
+the identical stopped account inventory, and the staged picker checks. Both
+VWAP entry windows remain closed and follower transmission stays off. The
+controller collects 101 paired callbacks at the original trading-process
+priority and verifies priority restoration after sampling. This is a diagnostic
+run for the chart and account effect on the timing comparison.
+[Timed Windows clone](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/staged-workspace.json) · [Window and sampler declaration](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/scheduled-priority-measurement.json) · [Conditional checks](../build/vps-qualification/paper-crossover-matched-callbacks-20261208/verified-conditional-controls.json) · [CME Micro E-mini trading hours](https://www.cmegroup.com/articles/faqs/micro-e-mini-equity-index-futures-frequently-asked-questions.html)
+
+The exact four-long, two-short case now has a staged Windows workspace with
+six stopped charts, two scoped sources and their shared paper follower. The
+paper fixture admits one declared four-contract market entry for strategy A.
+Windows passed 25 parser and scope checks, including changed account, contract,
+strategy identity, quantity and order terms. The source variant leaves the
+ordinary paper study and production runtime in place during staging. The
+checkpoint verifier expects the shared follower to move through +4, +2, −2
+and flat, and checks that A's close leaves both of B's working OCO orders
+unchanged. Nine synthetic checkpoint controls passed. The physical trial has
+yet to run.
+[Stopped workspace and declared order sequence](../build/vps-qualification/paper-unequal-overlap-20261208/manifest.json) · [Windows parser checks](../build/vps-qualification/paper-unequal-overlap-20261208/verified-windows-fixture.json) · [Synthetic checkpoint controls](../build/vps-qualification/paper-unequal-overlap-20261208/verified-overlap-verifier-controls.json)
+
+The unequal-overlap actions are pinned to December 8 after the reconnect
+timing run. The one-shot release path checks both live paper strategy callbacks,
+the preceding command claims, the exact mapped exposure, and fresh independent
+checksummed account captures before permitting a new command. Windows
+recognized the four declared packets, rejected 15 altered packets and confirmed
+that it refused a release outside the declared window. Seven local controls
+covered the packet's strategy callback and time checks. The separate armed
+input workspace is staged with all six native Auto Trading switches off.
+The publisher's two live inboxes are empty. The native activation sequence
+and physical order results remain pending.
+[Pinned actions and window](../build/vps-qualification/paper-unequal-overlap-20261208/release-plan.json) · [Windows publisher controls](../build/vps-qualification/paper-unequal-overlap-20261208/verified-action-guard.json) · [Armed input custody](../build/vps-qualification/paper-unequal-overlap-20261208/verified-armed-input-copy.json) · [Local preparation checks](../build/vps-qualification/paper-unequal-overlap-20261208/verified-overlap-preparation-controls.json)
+
+The unequal-overlap controller is waiting for December 8, 11:00–11:25 UTC,
+and the timing workspace's verified flat closure. It saves a router backup,
+compiles the one scoped paper study, and checks both chart registrations
+before the first release. It advances after each independently verified order
+checkpoint, including the unchanged B bracket after A's close. Windows
+parsed the restricted empty-route Resume control. Nine offline sequence and
+admission checks covered the four-action path and held later releases after an
+unsettled order. After the paper test closes flat, the controller restores the
+ordinary paper study. The physical orders and closure are pending.
+[Controller reservation](../build/vps-qualification/paper-unequal-overlap-20261208/verified-trial-reservation.json) · [Native control readback](../build/vps-qualification/paper-unequal-overlap-20261208/verified-native-overlap-controls.json) · [Offline controller checks](../build/vps-qualification/paper-unequal-overlap-20261208/verified-controller-sequence-controls.json)
+
+The independent close audit can run after the unequal-position trial closes.
+It checks consecutive durable records through both closes and every physical
+observation of B's surviving bracket while A exits. The expected evidence is
+one four-contract close on A's route, followed by B's two bracket cancellations
+and two-contract close on B's route. The verifier rejects a clipped A close and
+a transient change to B's bracket even when its final terms match. The same
+decoder reproduced the earlier installed one-contract close windows. The sealed
+controller and checkpoint verifier still match their reservation hashes.
+[Post-trial close audit](../build/vps-qualification/paper-unequal-overlap-20261208/verify_close_windows.py) · [Shared-follower receipt verifier](../scripts/verify_multicharts_order_receipts.py) · [Focused controls](../tests/test_multicharts_capture.py)
+
+An offline collector is waiting for the unequal-overlap closure and the
+conditional callback crossover decision. It runs the close audit after the
+trial has closed and restored its study, then independently checks the
+crossover's archived callback streams or the verified unopened case. A
+partial receipt remains pending. A missing closure or failed verification
+produces a separate failure receipt. The collector uses local files.
+[Collector](../build/vps-qualification/post-trial-review-20261208/collect.py) · [Offline controls](../build/vps-qualification/post-trial-review-20261208/check.py)
 
 The observer-transfer fixture opened on the installed paper runtime with
 separate strategy, account-observer, and NQ monitor charts. The disarmed
@@ -168,6 +856,56 @@ working-order trial.
 [Active callback and binding](../build/vps-qualification/paper-observer-transfer-armed-20261204/armed-flat-PumpTransferDec04-runtime.json) · [Working limit pair](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-working-pair.json) · [Monitor study status](../build/vps-qualification/paper-observer-transfer-armed-20261204/monitor-study-toggle-ui.json)
 [Matched entry and exit fills](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-filled-pair-flat.json) · [Independent order and ledger reconciliation](../build/vps-qualification/paper-observer-transfer-armed-20261204/verified-matched-limit-and-market-round-trip.json) · [Flat closure](../build/vps-qualification/paper-observer-transfer-armed-20261204/closed-paper-workspace.json)
 
+A new monitor takeover retest is staged on Windows with a fresh source
+identity and the current paper runtime. Both saved copies open with Auto
+Trading off. The test will use one MNQZ6 buy limit 250 points below a fresh
+bid, 100 points farther away than the prior trial. This gives the stop and
+retention checks more room before the limit fills. The original test and
+its order history remain intact. The new SDK workers passed 16 Windows
+request-validation checks, including rejection of a wrong account, native
+order identity, price grid, and expired request. The native retention helper
+passed five label and order-ID checks, and uses a one-time marker before it
+can retain an order. Both workspaces remain unopened. The monitor-only
+cancellation and journal proof still require the installed retest.
+[Frozen retest scope](../build/vps-qualification/paper-monitor-transfer-retest-20261208/manifest.json) · [Windows custody and request checks](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-windows-retest-custody.json) · [Retention helper checks](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-retention-helper.json)
+
+The retest entry now requires a fresh independent quote after the flat
+account capture, an exact installed source callback, and the reviewed
+one-contract limit price. Windows accepted the exact validation packet
+and rejected 14 changed packets, including an expired quote and mismatched
+source or runtime. The source inbox and the one-time release marker were
+absent after validation. Eight local controls also reproduced the earlier
+two accepted working order IDs and rejected a changed limit or source
+receipt. The controller will require both exact broker acknowledgements
+before the monitor handoff.
+[Windows release controls](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-windows-limit-controls.json) · [Quote and working-order controls](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-local-entry-controls.json)
+
+The handoff controls now bind the native retention warning to the exact
+leader order ID and price. Follower cancellation requires the retained
+order generations, a saved workspace showing the source disabled, and a
+fresh capture of the stopped source callbacks. Scoring requires the
+monitor journal to advance through the exact follower cancellation over
+a full minute without source callbacks or router commands. Leader cleanup
+then requires the original leader limit to be the sole working order.
+Fifteen checks covered the earlier physical orders and rejected changed
+generations, an expired capture, repeated cancellation, and premature
+cleanup. Windows parsed all three action templates. The installed test
+still needs to exercise them in sequence.
+[Handoff controls](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-local-handoff-controls.json) · [Windows syntax receipt](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-windows-handoff-templates.json)
+
+The retest controller is waiting for December 8, 04:15–04:40 UTC, and a
+verified flat closure of the held-target test. It will restore the exact
+paper runtime reference and verify the compiled binding before opening
+the new copy. The mutable copy is separate from the staged original. The
+controller checks that the native source status control is accessible
+before it can send the limit. After retention it saves and verifies a
+workspace with only the monitor study enabled. The controller requires the
+monitor proof before leader cleanup and compares final account histories
+before closing. Five offline controls verified the sequence and blocked
+entry after an unverified status control, cleanup after a failed handoff,
+and opening after its cutoff. The installed retest remains pending.
+[Reservation](../build/vps-qualification/paper-monitor-transfer-retest-armed-20261208/verified-retest-reservation.json) · [Sequence controls](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-monitor-reservation-controls.json) · [Windows study status control](../build/vps-qualification/paper-monitor-transfer-retest-20261208/verified-retest-study-controls-v2.json)
+
 ### Market reversal combined by the installed host
 
 The dedicated Paper Trader case reconciled a two-contract limit entry on all
@@ -178,6 +916,22 @@ unmapped. The leader became short one and both followers stayed long two. Auto
 Trading was stopped on the dedicated source and the independent capture
 confirmed those balances, zero working orders and zero router commands.
 [Confirmed entry](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-entered-reversal-stage.json) · [Combined reversal evidence](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/verified-combined-reversal-divergence.json) · [Stopped account capture](../build/vps-qualification/paper-limit-seed-reversal-armed-20261204/stopped-after-combined-reversal.json)
+
+The updated census checked 2,439 saved physical-account captures and found
+two intermediate fills. Follower B's two-contract entry received one
+contract and then the second. The installed router journal records
+cumulative quantities zero, one and two on the same mapped order. The
+leader's earlier combined reversal moved from one of three filled to all
+three filled after 76 ms, going from long one to short one. Both followers
+remained long two in that earlier run. The new replay uses the actual
+partial and full leader events and the original journal timestamps for
+the authored frame and its later withdrawal. It verifies that a working
+reversal releases no follower command, then simulates each follower
+closing before opening the opposite position. The local and Windows
+fixtures passed 13 checks for the partial and complete path and 10 for
+the original captured replay. Only the test harness changed. The installed
+three-account reversal remains open.
+[Updated capture census](../build/vps-qualification/paper-partial-fill-census-20261203/refreshed-through-dec04-20261204.json) · [Installed order and ledger verification](../build/vps-qualification/paper-partial-fill-census-20261203/verified-installed-partial-fills.json) · [Captured partial-reversal replay](../build/vps-qualification/paper-partial-fill-census-20261203/captured-partial-combined-reversal.json) · [Windows replay receipt](../build/vps-qualification/paper-partial-fill-census-20261203/verified-windows-partial-reversal-replay.json)
 
 Three individually scoped native paper closes then brought all three accounts
 flat with no working orders. Independent captures verified each account's
@@ -255,15 +1009,82 @@ and the next native-exit stage when given the captured divergent positions.
 The new workspace awaits its installed Paper Trader run.
 [Stopped runtime receipt](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/staged-workspace.json) · [Archived settlement controls](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-sequence-controls.json)
 
+The staged trial controller requires an independently opened workspace
+before activation. After the reversal and native-exit stages, it checks all
+three paper accounts are flat and their orders are terminal. The closure
+checks require identical physical order histories before and after stopping
+the source, then verify the dedicated window has closed. Local controls
+accepted the earlier settled accounts and rejected the captured divergent
+reversal. The unopened case also stopped before activation or any order
+action.
+[Controller readback](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-opened-trial-controller.json) · [Archived close controls](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-archived-close-controls.json)
+
+The installed reversal controller first checks an opening window from 21:00
+to 21:09 UTC on December 7, with activation due by 21:16 UTC. This follows the
+verified ORB closure and allows settlement time before the 22:00 UTC daily
+break. It uses the original 23:15–23:40 UTC slot if the earlier opening window
+expires while still waiting for a verified closure. An opening attempt or
+uncertain state requires recovery before another attempt.
+[Running controller](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-first-available-controller-running.json) · [Earlier window](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-first-available-reversal.json) · [Original reservation](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-reversal-reservation.json) · [CME session notice](https://www.cmegroup.com/notices/electronic-trading/2021/06/20210621.html)
+
+The test still requires verified flat closures for the strict VWAP case, the
+callback timing pair and the dated ORB case. The handoff takes its backup and
+physical account baseline from the closed ORB workspace. It arms only after
+the compiled runtime and unchanged paper inventories verify. The Windows
+custody check confirmed the workspace, manifest and runtime hashes and an
+empty order inbox.
+[Windows custody readback](../build/vps-qualification/paper-combined-native-single-source-armed-20261204/verified-windows-reserved-reversal-custody.json)
+
+The candidate review archive includes the five signal sources, the staged
+paper runtime, a verified stopped-state backup, and the earlier Paper Trader
+captures and separate fixture results. The combined-reversal replay uses
+the physical leader fill and synthetic follower receipts. A clean extraction
+verified 218 archive members and reproduced all six documented commands.
+The installed reversal, latest chart timing and final retention result
+remain open.
+[Candidate review archive](../build/vps-qualification/paper-review-quiet-host-native-reversal-candidate-20261204.zip) · [Clean extraction receipt](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-clean-reversal-candidate-review.json)
+
+The exact Windows standalone fixture passed all 15 simulated process-crash
+boundaries. Place, Modify and Cancel each passed crashes after preparation,
+command claim, broker acceptance, SDK return and acknowledgement. Windows
+also reproduced all eight archived cases and the 23-check November 30
+four-contract incident regression. The latter uses the supplied orders and
+assumes explicit attribution of the existing follower entry. The exact
+Windows inspector recovered ownership of the archived ORB fill from a
+stopped Paper Trader backup, rejected a different side and fingerprint, and
+verified the same 41 backup members before and after the checks.
+[Windows crash results](../build/vps-qualification/quiet-host-frames-verified-20261204/order-crash-matrix-2772c5bd6c4e42e189a399af11d8a377.json) · [Archived case replays](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-windows-all-five-archived-replays.json) · [November 30 regression](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-november-incident-windows.json) · [Windows stopped-state recovery](../build/vps-qualification/quiet-host-frames-verified-20261204/orb-archive-lookup/orb-archived-close.json)
+
 Two sequential local synthetic runs used 1,000 mappings across ten strategies
 and ten followers. The candidate measured 0.394 ms reducer p99 and 40.038 ms
 event-to-dispatch p99. It used 14.859% of one logical core against the 10% target.
 The earlier candidate used 15.779% in the same local workload. The new
 reversal-price build settled all 1,000 mappings and measured 0.306 ms reducer
 p99, 37.245 ms event-to-dispatch p99 and 15.570% of one logical core in a separate
-local run. The installed chart latency and sustained CPU gates remain open.
+local run.
 [Local sustained comparison](../build/vps-qualification/combined-reversal-ledger-verified-20261204/local-sustained-comparison.json)
 [Latest local sustained fixture](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/local-sustained-workload.json)
+
+The exact quiet-frame fixture passed both Windows sustained runs at Normal
+priority. Each processed 4,000 source changes at 100 per second and settled
+all 1,000 mappings. The first and second runs used 6.35% and 6.58% of one
+logical core. Reducer p99 was 0.885 and 0.889 ms, and dispatch p99 was
+63.225 and 63.261 ms. Idle used 0.182% of one core and 16.78 MiB of
+incremental private memory. The 1,000-change/s burst settled all 1,000
+mappings in 12.91 seconds with no paused routes or pending commands.
+Burst dispatch p99 was 3.12 seconds. The process-scoped trace measured a
+maximum GC pause of 7.793 ms across 69 suspensions. The independent
+verifier recomputed all five numerical thresholds and rejected a receipt
+substituting the second sustained run for the first. These are standalone
+synthetic workloads, and the installed primary-chart callback gate is
+still open.
+[Exact Windows workload series](../build/vps-qualification/quiet-host-frames-verified-20261204/exact-mapped-windows-resources/verified-series.json) · [Independent resource and GC verification](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-windows-behavior.json)
+
+The updated review archive adds the raw Windows load and GC receipts, crash
+matrix, November 30 fixture, stopped-state recovery example, and the exact
+dated timing declaration. Clean extraction verified 235 members by checksum
+and reproduced nine commands.
+[Resource and recovery review archive](../build/vps-qualification/paper-review-quiet-host-resources-and-recovery-20261204.zip) · [Clean extraction result](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-clean-resources-and-recovery-review.json)
 
 The candidate's one-minute Windows retention smoke settled 120 ledgers with
 990 working mappings retained. Windows reserved the eight-hour run for
@@ -272,6 +1093,50 @@ worker was independently observed running with a fresh sample and a scheduled
 completion before that slot. The replacement task is ready and requires the
 earlier worker to finish before starting.
 [Verified smoke](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/smoke-verified.json) · [Windows schedule](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/scheduled-retention.json)
+
+A read-only collector is watching the earlier run and the scheduled candidate
+run. It verified the active fixture process, the scheduled wrapper, and the
+executable checksum shared with the current router candidate. After Windows
+records a completed task, the collector checks all four downloaded file
+hashes, all 481 minute records, and the terminal ledger count. It reports
+hourly private and managed memory alongside the settled-ledger counts.
+Eight controls reproduced the hourly profile from an archived Windows run
+and rejected a mismatched worker, a wrong scheduled wrapper, a missing
+completion export, and a replaced sample file. The current candidate's
+eight-hour result is still pending.
+[Collector controls](../build/vps-qualification/quiet-host-frames-verified-20261204/verified-settlement-watcher-controls.json) · [Earlier worker readback](../build/vps-qualification/pump-cleanup-lease-20261203/soak-b8fd5bd9d2404fd59dd2f9b9aa0ca2b6/verified-retention-running.json) · [Candidate task readback](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/verified-retention-waiting.json)
+
+At 08:16 UTC a read-only Windows check captured all 432 flushed samples from
+the earlier pump-cleanup worker after 7 hours and 11 minutes. The standalone
+fixture had archived 4,320 synthetic trade ledgers, retained 990 working
+tickets, and reached a peak incremental private-memory reading of 16.58 MiB.
+The first and last quarters of this prefix had identical median private
+memory. The saved sample bytes can be matched against the terminal export
+after the scheduled collector verifies completion. The same verifier
+recomputed all 11 previously completed eight-hour results with the tighter
+process-clock and CPU checks. Their peak incremental private memory ranged
+from 13.40 to 16.53 MiB. The pinned reconnect executable still has its
+separate December 6 reservation.
+[Verified live prefix](../build/vps-qualification/retention-clock-validation-20261204/verified-live-prefix.json) · [Rechecked archived runs](../build/vps-qualification/retention-clock-validation-20261204/verified-historical-clocks.json) · [Prefix and terminal verifier](../build/vps-qualification/retention-clock-validation-20261204/verify_live_prefix.py)
+
+Windows completed the preceding pump-cleanup run at 09:05 UTC. An independent
+readback verified all four VPS export hashes and the exact 432-row live prefix
+within the terminal file. All 481 samples passed the one-minute clock checks.
+The run settled 4,800 ledgers, retained 990 working tickets and peaked at 16.59
+MiB of incremental private memory. The first and last sample quartiles had the
+same median private memory. The final sample was 80 KiB above warm-up and used
+0.188% of one logical core. The final samples belong to the pump-cleanup fixture
+with hash `36beae34a716`; the later GTD-admission build keeps its own reservation.
+[Independent terminal receipt](../build/vps-qualification/retention-clock-validation-20261204/verified-terminal-independent.json) · [Retention samples](../build/vps-qualification/retention-clock-validation-20261204/finished-windows-export/samples.jsonl)
+
+Windows started the separate combined-reversal retention fixture at 09:20 UTC
+after the pump-cleanup worker exited. The pinned `eae3449b5d04` executable was
+running at Below Normal under PID 5440. A read-only export verified its first
+two samples and their checksums. At minute one the fixture had settled 20
+ledgers, retained 990 working tickets and used 0.543% of one logical core. The
+full result is due after 17:20 UTC. The GTD-admission fixture has a separate
+December 6 reservation.
+[Verified first live samples](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/verified-first-live-samples.json) · [Raw sample prefix](../build/vps-qualification/combined-reversal-native-retention-verified-20261204/soak-f7d99fd93fc9439d88545858d91b7bd8/first-live-samples.jsonl)
 
 The reserved VWAP resting-bracket workspace reopened with its own pinned
 runtime and Auto Trading off. The chart inspection now reads the saved data
@@ -981,6 +1846,21 @@ Flat closed all three accounts through orders 295–297. The original entry
 and exit mappings remained available in both retired strategy ledgers.
 [Verified installed Join](../build/vps-qualification/bounded-join-and-paper-reconnect-20261203/verified-join-outcome.json) · [Settled round trip and retained ledgers](../build/vps-qualification/bounded-join-and-paper-reconnect-20261203/verified-join-flat-ledgers.json)
 
+An independent audit verified all four durable records of the filled Join,
+2386 through 2389. The operator's approval preceded preparation, and the
+exact submitted correction kept the same order terms, quote check and route
+through completion. The claim followed preparation by 100 ms. Paper Trader
+generated order 294 five milliseconds after the claim, and the independent
+observer recorded the fill 924 ms after generation. These times include the
+observed paper processing and event delivery. The separate installed Skip
+and expired Join captures each contain their complete decision interval and
+zero follower commands. The review archive preserves the original filled-Join
+runtime and raw account histories. Clean extraction verified 320 checksummed
+members and reproduced all ten documented offline commands. The audit also
+rejected four altered inputs including a missing approval, an extra command,
+a substituted quote and a claim after the order was generated.
+[Paper recovery review](../build/vps-qualification/paper-review-missed-entry-command-history-20261204.zip) · [Clean extraction and verified command windows](../build/vps-qualification/missed-entry-command-history-20261204/verified-clean-extraction.json) · [Order receipt verifier](../scripts/verify_multicharts_order_receipts.py)
+
 The staged Resume-guard build reproduced the recorded Join from a copy of the
 original journal and the independent paper fill. It matched the persisted
 correction audit, issued one replay dispatch for follower A and left follower B's
@@ -1044,6 +1924,17 @@ Eight deterministic production DLL rebuilds and the Windows load fixture were
 byte-identical. Hashes verified all eight installed paper study files before
 the unopened 101-bar scenario was pinned to the optimized paper runtime.
 [Paired diagnostic result](../build/vps-qualification/controlled-reversal-and-paired-callback-phases-20261203/timing/matched-callback-result.json) · [Callback phases](../build/vps-qualification/controlled-reversal-and-paired-callback-phases-20261203/timing/paired-phase-differences.json) · [Identical production build](../build/vps-qualification/paper-scope-fast-check-20261203/verified-unchanged-production.json) · [Pinned ordinary comparison](../build/vps-qualification/cancelled-entry-matched-paper-callbacks-20261203/manifest.json)
+
+Reproducing the 25 raw phase pairs gives a diagnostic estimate of which part
+of those callbacks shaped the tail. Capping each candidate scope check at that
+bar's baseline scope time moves the calculated p99 from 1.649 to 1.094 ms.
+Capping all work after scope instead moves it to 1.581 ms. The measured baseline
+was 1.305 ms. The latest guard already reads the full account list only on
+rejection and caches the deterministic follower selection check. Its native
+scope checks still run on each ordinary live callback. The estimates describe
+the older instrumented run. The current build's acceptance uses its installed
+101-bar whole-callback measurement.
+[Reproduced diagnostic sensitivity](../build/vps-qualification/controlled-reversal-and-paired-callback-phases-20261203/timing/verified-phase-sensitivity.json) · [Exact current build](../build/vps-qualification/gtd-admission-verified-20261204/results.json)
 
 The repaired reducer also passed seven archived paper replays covering
 native exits, the ORB cancellation, opposing strategy positions and a manual
@@ -1486,6 +2377,197 @@ submission capability. The strategy settings still need their own readback
 and accepted-order evidence before any routed GTD claim.
 [Unbound profile query](../build/vps-qualification/paper-order-tif-20261204/native-tif-capability/verified-paper-profile-tif-options.json) · [Dated-contract query](../build/vps-qualification/paper-order-tif-20261204/native-tif-capability/verified-native-symbol-binding/verified-paper-profile-tif-options.json)
 
+The installed Strategy Properties readback on the stopped VWAP chart
+confirmed the same paper profile and dated contract. Each of the four
+strategy order menus, Market, Limit, Stop and StopLimit, offered exactly
+Default and GTC, with Default selected. Both dialogs were canceled. Fresh
+independent captures before and after the inspection matched the baseline
+order histories, with all three accounts flat and zero pending commands.
+The direct SDK GTD order remains evidence for that separate API path.
+An installed strategy-authored GTD case needs a paper profile that exposes
+GTD for the strategy order type.
+[Installed menu screenshots and account evidence](../build/vps-qualification/paper-vwap-resting-target-20261204/handoff/paper-vwap-resting-target-20261204/verified-installed-paper-tif-choices.json)
+
+The combined verification checks the raw profile catalogue, eight exact adapter
+preflight pairs, seven chart screenshots and all three before-and-after order
+streams against their receipts. It also independently computes the interval
+from the direct SDK cancellation to the recorded expiry timestamp. That earlier
+driver called `PlaceOrder` through its scoped standalone wrapper. The chart's
+native strategy menu and the router's admission checks use the advertised
+capabilities recorded separately.
+[Reproduced GTD evidence](../build/vps-qualification/paper-expiry-provider-options-20261204/verified-combined-gtd-evidence.json) · [Verifier](../build/vps-qualification/paper-expiry-provider-options-20261204/verify_gtd_evidence.py)
+
+The SDK metadata verifies that the native order exposes the expiry date and
+terminal timestamp, and its order-state enum has a cancellation state without
+a distinct expiry state. The log record exposes a message and a generic ID.
+Correlating a provider expiry event to the exact physical order remains a
+qualification requirement. A focused reducer control presented an unclassified
+cancellation at the exact GTD deadline. The route retained the follower's
+working order, marked the leader action for review, and issued zero commands.
+[SDK metadata audit](../build/vps-qualification/paper-expiry-provider-options-20261204/verified-sdk-expiry-cause-metadata.json) · [Focused reducer control](../tests/multicharts_order_mirroring/Program.cs)
+
+A fresh read-only Windows catalogue found two connected built-in Paper Trader
+profiles, both without advertised GTD in the four order categories. It found
+no configured profiles under the Rithmic Paper Trading or TradeStation Paper
+Trading plug-in names. The dedicated profile still advertises GTC only. The
+older direct SDK GTD order was explicitly withdrawn 46.06 hours before its
+saved expiry. MultiCharts lists DAY, FOK, GTC and IOC for the separate Rithmic
+Paper Trading plug-in. Strategy-authored GTD still needs a simulated profile
+that returns matching accepted GTD orders and an independent expiry receipt.
+[Windows catalogue receipt](../build/vps-qualification/paper-expiry-profile-catalogue-20261204/verified-paper-expiry-catalogue.json) · [Rithmic Paper Trading options](https://www.multicharts.com/trading-software/index.php?title=Rithmic_Paper_Trading_Broker_Plug-in&oldid=18688) · [MultiCharts strategy TIF settings](https://www.multicharts.com/trading-software/index.php?title=Auto_Trading#Set_Time_in_Force_for_Order_Types)
+
+The December 4 08:28 UTC Windows probe again found two connected built-in
+Paper Trader profiles with GTC only. It also found zero configured profiles
+under the checked CQG, Interactive Brokers, Trading Technologies, TradeStation,
+Rithmic Paper Trading and TradeStation Paper Trading plug-in names, and zero
+native playback profiles. It exported only aggregate connector counts and the
+dedicated profile's supported TIFs. Both MultiCharts process start identities
+matched after the readback.
+[Windows provider options](../build/vps-qualification/paper-expiry-provider-options-20261204/verified-provider-options.json) · [Offline receipt reader](../build/vps-qualification/paper-expiry-provider-options-20261204/parse_catalogue.py)
+
+MultiCharts documents GTD in the Trading Technologies plug-in. TT documents
+a simulation environment and an audit-trail **Expired** event distinct from
+**Canceled** and **Done For Day**. MultiCharts also documents a CQG **Sim**
+connection option. CQG documents that expiry can appear as **Canceled** or
+**Expired**, depending on the source, so a CQG cancellation without a separate
+cause would still leave the expiry unverified. These are provider options for
+a future isolated test. An installed pass requires an independently verified
+simulation connection, matching accepted GTD and date on all three scoped
+orders, and an explicit expiry outcome for each physical identity. It also
+requires continuous order and command histories through the expiry boundary
+to check for a local withdrawal or a fresh replacement. No such connector is
+available in the checked VPS catalogue.
+[MultiCharts TT plug-in](https://www.multicharts.com/trading-software/index.php?title=Trading_Technologies_Broker_Plug-in) · [TT simulation environment](https://library.tradingtechnologies.com/wp-content/tt/tt-net-sdk/api/tt_net_sdk.TTAPIOptions.html) · [TT audit event meanings](https://library.tradingtechnologies.com/trade/order-management/audit-trail/task-audit-trail/filtering-the-contents-of-the-audit-trail/) · [MultiCharts CQG profile](https://www.multicharts.com/trading-software/index.php?title=CQG_Broker_Profile) · [CQG expiry reports](https://help.cqg.com/apihelp/Documents/executionreportconfirmationacknowledgement8.htm)
+
+The new candidate checks native GTD support for the follower's selected
+contract and order category before routed submission or amendment. If a
+capability check refuses any leg, the reducer records the whole unsent batch
+as finished and pauses routes on the affected destination. It retains every
+previously acknowledged physical order and continues allocating observed fills.
+A missed entry on that follower still requires an explicit choice after Resume.
+Actual submission failures retain their existing uncertainty and recovery
+behavior. An SDK check with the real installed Paper Trader profile accepted
+the GTC preflight and refused the GTD preflight for both dedicated followers
+in all four order categories. The private probe invoked no order methods.
+The candidate compiled all five signals. Windows passed 840 reducer
+checks, 290 SDK adapter checks and all 15 synthetic process-crash boundaries.
+The prior reducer failed the new explicit-choice regression. The scheduled
+paper workspaces keep their pinned runtimes. Natural expiry still requires an
+independent order record on a GTD-capable simulation connection.
+[Exact candidate build](../build/vps-qualification/gtd-admission-verified-20261204/results.json) · [Installed GTD preflight](../build/vps-qualification/gtd-admission-verified-20261204/installed-preflight/verified-installed-gtd-admission.json) · [Windows fixtures](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-gtd-admission.json) · [Prior reducer failure](../build/vps-qualification/gtd-admission-before-submission-20261204/prior-core-regression/verified-prior-regression.json)
+
+The exact GTD-admission reducer reproduced eight archived paper replays and
+all 23 checks for the November 30 VWAP incident. Both Windows Normal-priority
+synthetic runs settled 1,000 mappings at 100 source changes per second. Reducer
+p99 was 0.842 and 0.809 ms, event-to-dispatch p99 was 63.240 and 63.512 ms,
+and CPU was 6.972% and 5.842% of one logical core. Mapped idle used 0.026%
+of one core and 13.47 MiB of incremental private memory. The separate
+1,000-change/s burst settled every mapping in 12.796 seconds and recorded
+3,092.344 ms dispatch p99. The standalone fixture has a new checksum. Its
+full retention and primary-chart measurements require the exact candidate.
+[Archived replays](../build/vps-qualification/gtd-admission-verified-20261204/verified-local-paper-replays.json) · [Independent resource verification](../build/vps-qualification/gtd-admission-verified-20261204/verified-exact-windows-resource-series.json)
+
+The exact Windows standalone process used at most 26.32 MiB of additional
+private commit above its pre-run baseline during sustained activity. Its
+process-scoped ETW trace recorded 69 CLR suspensions across warm-up, load and
+drain, with a p99 suspension of 8.625 ms. The verified trace covers only the
+synthetic fixture process. The independent crash matrix reproduced all 15
+crash boundaries, and the November 30 incident replay passed all 23 checks.
+[Windows trace and commit receipt](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-active-commit-and-gc.json) · [Windows crash matrix](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-process-crashes.json) · [Incident replay](../build/vps-qualification/gtd-admission-verified-20261204/verified-windows-november-incident.json)
+
+The portable review includes the exact GTD-admission source and deployment
+files alongside earlier Paper Trader captures with their original runtime
+identities. Clean extraction verified 526 members and reproduced 33 offline
+commands, five installed study bindings and a 41-file backup restore. The
+latest candidate's installed callback result and eight-hour soak are pending.
+[Paper review archive](../build/vps-qualification/paper-review-gtd-admission-exact-five-signals-20261204.zip) · [Clean extraction and restore receipt](../build/vps-qualification/gtd-admission-paper-review-20261204/verified-clean-all-five-review.json) · [Installed GTD preflight](../build/vps-qualification/gtd-admission-verified-20261204/installed-preflight/verified-installed-gtd-admission.json)
+
+The expanded archive bundles the raw installed preflight, Windows SDK fixture
+results and the exact candidate's one-minute retention smoke. A clean
+extraction verified 545 members and reproduced all 34 offline commands. The
+smoke completed 120 settled ledgers with 990 working tickets retained. Both
+followers passed GTC preflight and refused GTD in all four order categories.
+The smoke proves the fixture and short run on this build. The full retention
+and natural GTD expiry cases still require their own installed observations.
+[Expanded paper review archive](../build/vps-qualification/paper-review-gtd-admission-installed-evidence-20261204.zip) · [Clean extraction and restore receipt](../build/vps-qualification/gtd-admission-paper-review-20261204/verified-clean-installed-evidence-review.json)
+
+An independent Windows rehearsal extracted the checksum-pinned deployment and
+recovery files from the expanded archive. The bundled stager published the same
+versioned runtime and inspector on both passes in a private directory. All five
+study source hashes matched. The bundled recovery command restored the 41-file
+backup, and the exact inspector recovered the original ORB ownership for
+follower order 290. A different side and a different fingerprint both failed.
+The restored backup passed all hashes after the lookup. Both running MultiCharts
+processes retained their start identities, sessions and priorities. This rehearsal
+used seeded study files and a stopped journal copy.
+[Windows deployment and recovery receipt](../build/vps-qualification/gtd-admission-paper-review-20261204/verified-windows-expanded-archive-deployment.json) · [Rehearsal script](../build/vps-qualification/gtd-admission-paper-review-20261204/verify_windows_deployment.py)
+
+The Windows review addendum pairs the rehearsal and 297-check shared-account
+SDK fixture with the immutable expanded archive. Its verifier checks both file
+manifests, all 13 router sources compiled into the later fixture and the
+restored journal identity. The fixture changes add assertions while keeping
+the staged runtime pinned to the expanded archive.
+[Windows review addendum](../build/vps-qualification/paper-review-gtd-admission-windows-addendum-20261204.zip) · [Independent addendum verification](../build/vps-qualification/shared-primary-manual-cascade-20261204/verified-review-addendum.json)
+
+Windows reserved the exact GTD-admission retention fixture for December 6
+at 09:25 UTC, after the reconnect build's separate run and before the next
+declared chart comparison. The one-minute smoke settled 120 synthetic trade
+ledgers, retained 990 working tickets and used 13.52 MiB peak incremental
+private memory. The collector verified the scheduled action and executable
+hash and is waiting to check the full 481-sample result. The versioned
+Paper Trader DLL and inspector were also staged and verified twice. Both
+MultiCharts processes retained their start identities and priorities.
+[One-minute check](../build/vps-qualification/gtd-admission-verified-20261204/soak-123cbd8116bb/smoke-verified.json) · [Windows reservation and collector](../build/vps-qualification/gtd-admission-verified-20261204/soak-123cbd8116bb/verified-retention-waiting.json) · [Versioned paper build](../build/vps-qualification/gtd-admission-verified-20261204/verified-stage-custody.json)
+
+The exact eight-hour fixture also has an earlier Windows reservation at
+22:20 UTC on December 4. It uses the earlier cold-index fixture slot after
+the Friday chart measurement. Windows confirmed the older waiting task is
+disabled and the December 6 exact-build reservation is available as a
+fallback. The earlier task uses the same executable, SDK build receipt and
+smoke proof. Its independent collector will verify the terminal export.
+[Earlier exact-build reservation](../build/vps-qualification/gtd-admission-earlier-retention-20261204/soak-50b1755d2e5f/verified-reservation.json)
+
+The GTD-admission build has a separate Windows-staged, stopped workspace for
+its guarded 101-bar ordinary comparison on December 8, 17:00–18:40 UTC.
+The saved charts retain the earlier baseline and candidate account assignments,
+use two fresh strategy IDs, and have all six Auto Trading switches and 25
+arming or transmission inputs off. The validator rejected changed follower
+membership, a repeated strategy ID, an entry-window change and enabled
+transmission. The waiting controller can open during 16:20–16:45 UTC after
+verifying the crossover's flat closure or its recorded unopened skip and
+the preceding trial's flat closure. It reproduces the earlier timing verdict
+from the raw callback and CPU streams, verifies the dedicated paper source
+bindings, and compares the three independent paper order inventories before
+enabling chart measurement. Controls reproduced an archived 101-bar result,
+verified both synthetic handoff paths and rejected seven altered handoffs.
+The Windows CPU sampler will register after the paired charts have registered
+with the pinned selections. The controller will verify the sampler's paper
+priority restoration before accepting a timing result.
+[Windows workspace custody](../build/vps-qualification/paper-gtd-admission-matched-callbacks-20261208/staged-workspace.json) · [Handoff checks](../build/vps-qualification/paper-gtd-admission-matched-callbacks-20261208/verified-handoff-controls.json) · [Waiting controller](../build/vps-qualification/paper-gtd-admission-matched-callbacks-20261208/declared-window.log) · [Timing declaration](../build/vps-qualification/paper-gtd-admission-matched-callbacks-20261208/scheduled-priority-measurement.json) · [CME Micro E-mini trading hours](https://www.cmegroup.com/articles/faqs/micro-e-mini-equity-index-futures-frequently-asked-questions.html#8)
+
+The preceding host adapter passed eight new synthetic checks for a follower
+reporting GTC in place of the requested GTD or returning a different GTD date.
+In each case the mismatch paused the affected account and its other strategy
+and left the original request unresolved. A subsequent mapped partial fill
+was counted once, the second follower received the next exact strategy
+amendment, and restarting with the recorded journal retained the affected
+exposure without resubmission. All 275 checks passed in the Windows SDK
+fixture. The inputs test the response to a mismatch after order submission.
+[Windows mismatch fixture receipt](../build/vps-qualification/follower-expiry-mismatch-20261204/verified-windows-expiry-mismatch.json) · [Adapter fixture](../tests/multicharts_order_mirroring/SdkProgram.cs)
+
+The Windows SDK fixture now covers a quantity and price amendment after both
+followers have partially filled the same authored GTC limit. The in-place
+amendment retains the physical ID and leaves two contracts working after the
+first fill. On the other follower, simulated unsupported modification requires
+cancel-and-replace. A fill before the cancellation receipt reduces its
+replacement to one contract. A further late fill on the cancelled physical ID
+is counted once and prevents that replacement from reaching the SDK. Journal
+replay preserves both followers' fill totals and no stale command. All 285
+checks passed on Windows. Production and qualification study sources match
+the frozen reconnect build. Physical amendment during a partial-fill race
+still requires Paper Trader evidence.
+[Windows partial-fill amendment fixture](../build/vps-qualification/follower-partial-amendment-20261204/verified-windows-partial-amendment.json)
+
 A reducer regression reproduced a follower partial fill reopening the automatic
 market correction window while an exit cancellation was settling. The scenario
 starts with four follower contracts and a strategy-attributed leader exit. One
@@ -1650,6 +2732,18 @@ synthetic validation wait for the ordinary timing process to restore priority.
 The diagnostic has no measurement reservation and does not establish the 5%
 release result.
 [Build scope proof](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/verified-diagnostic-scope.json) · [Reader controls](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/verified-cycle-reader-controls.json) · [Diagnostic workspace](../build/vps-qualification/quote-contract-cold-sample-phases-20261204/diagnostic-workspace.json)
+
+The current reconnect candidate now has its own diagnostic build staged on
+Windows. The source comparison reproduced the diagnostic runtime by applying
+only the phase instrumentation to the frozen ordinary runtime. Removing the
+instrumentation from each generated signal reproduced its ordinary source.
+Both production source bundles and the Windows load executable matched exactly.
+Windows passed the 122 synthetic driver checks with the diagnostic workspace
+closed. The diagnostic records elapsed time and raw Windows callback-thread
+cycles for scope and total decision time. This can show whether a slow elapsed
+sample also did more thread work. The separate ordinary 101-bar run remains the
+measurement for the 5% gate.
+[Exact source comparison](../build/vps-qualification/reconnect-scope-cycles-diagnostics-20261204/verified-diagnostic-scope.json) · [Windows diagnostic staging receipt](../build/vps-qualification/reconnect-scope-cycles-diagnostics-20261204/staged-diagnostic-workspace.json) · [Microsoft thread-cycle measurement](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime)
 
 A separate read-only SDK probe tests whether direct profile-name lookup can
 reduce work in the paper scope check. The installed interop compilation exposes
@@ -2383,6 +3477,25 @@ expiry paths, a missed publication receipt, and refusal to close with
 exposure or pending commands. The live trial and closure remain pending.
 [Trial runner](../build/vps-qualification/paper-quote-checked-partial-20261204/run_partial_attempt.py) · [Expiry evidence controls](../build/vps-qualification/paper-quote-checked-partial-20261204/verified-partial-case-outcome-controls.json) · [Runner and close controls](../build/vps-qualification/paper-quote-checked-partial-20261204/verified-partial-attempt-controls.json)
 
+The partial-entry trial has a new stopped clone built against the exact
+reconnect runtime. The clone uses a fresh strategy ID and attribution stream.
+The VPS verified all nine uploaded files and both stopped workspace copies.
+The trial checks independent order and ledger evidence as soon as a fill
+arrives and can then request withdrawal of the remaining quantity. A working
+entry with no fills keeps its original approval window. The withdrawal
+review records incremental fills before cancellation, while cancellation is
+pending, and after an acknowledged cancellation as separate outcomes. Three
+recorded ordinary withdrawals reproduced, and synthetic controls exercised
+all three fill sequences and a repeated late fill. The controller is running
+and waits for the December 8 unequal-overlap case to close flat and restore
+its ordinary paper source. It may open the new clone only with that verified
+handoff before 12:18 UTC, activate before 12:25 UTC, and publish its one entry
+before 12:30 UTC. Before closing, it replays the cancellation evidence and
+checks the terminal account and journal inventories. The physical result is
+pending.
+[Exact runtime and workspace proof](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-stopped-rebind.json) · [VPS staging receipt](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-vps-stopped-clone.json) · [Early withdrawal controls](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-early-withdrawal-controls.json) · [Cancellation sequence controls](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-partial-cleanup-controls.json)
+[Scheduled handoff and file hashes](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-partial-cancel-reservation.json) · [Timed publication and settlement controls](../build/vps-qualification/paper-partial-cancel-reconnect-20261208/verified-scheduled-safety-controls.json)
+
 The portable review of the preceding candidate now includes the physical
 account journals around two operator actions. A one-tick change to primary
 limit 209 left follower limit 210 working at its original price. Cancelling
@@ -2753,6 +3866,21 @@ records and accepted an archived interval that contained none. The new
 installed handoff is pending.
 [Observer-transfer verifier](../scripts/verify_multicharts_observer_transfer.py) · [Recorded order and journal controls](../build/vps-qualification/paper-observer-transfer-20261204/continuous-handoff-controls.json)
 
+The observer-transfer verifier also accepts `--complete-command-history`.
+It requires every durable ordinal in the handoff and cancellation intervals,
+in addition to the inspector's before/after hash and command checks. An archival
+reconnect reproduced all 96 records through the rebuilt working orders and all
+30 subsequent records through separate cleanup, with zero router command
+records. The independent SDK histories showed three unfilled limits with the
+same numeric IDs and changed physical fingerprints after reconnect. Both
+follower routes stayed isolated while the rebuilt orders worked and through
+their zero-fill cancellation. A known placement interval and a synthetic gap
+in a legacy journal both failed the complete check. The upcoming installed
+monitor trial still uses its pinned quiet-frame build. Its pump-election
+source matches the current reconnect build. The current build adds the earlier
+follower identity check and idempotent isolation to the observation path.
+[Complete reconnect audit](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verified-reconnect-command-absence.json) · [Archived input verifier](../build/vps-qualification/working-reconnect-complete-command-audit-20261204/verify.py)
+
 The earlier stop also restarted all three independent account streams. The
 replacement workspace puts the paper source on chart 5, the three account
 observers on chart 1 and the standby router monitor on chart 0. It preserves
@@ -3091,6 +4219,20 @@ Extraction verified 104 file hashes, all 530 reducer checks and four independent
 capture replays. The new Windows adapter fixture passed 122 checks with fixture
 profiles. Remaining host and resource cases are tracked below.
 [Paper review archive](../build/vps-qualification/paper-review-manual-and-overlapping-brackets-20261202.zip) · [Extracted archive checks](../build/vps-qualification/verified-manual-order-replay-20261202/extracted-paper-review-result.json)
+
+The complete close-window audit verified all 36 durable records across both
+closes. Each close prepared and sent two cancellations and one market order,
+with every command and completion scoped to the closing strategy. For each
+close, Paper Trader confirmed both zero-fill cancellations before the router
+prepared the market order. After the first close, the shared account was
+short one with the short strategy's original orders 222 and 223 still working. After the
+second close the account was flat. The updated review includes the five raw
+router snapshots, independent account streams and both installed source
+bindings. A clean extraction verified 164 file checksums and reproduced the
+reducer and the complete close-window audit. Substituting the other strategy's
+route or preparing the market close before the last cancellation both failed.
+The separate four-long/two-short installed case remains scheduled.
+[Shared-follower close review](../build/vps-qualification/paper-review-shared-follower-close-windows-20261204.zip) · [Clean extraction and order receipts](../build/vps-qualification/shared-follower-close-windows-20261204/verified-clean-extraction.json)
 
 ### December 2, 21:48 UTC — individual manual edit and cancellation on the installed build
 
@@ -4246,6 +5388,16 @@ cancelled optional targets, healthy routes and zero commands. This establishes
 that bounded pair-to-single replacement step; it does not qualify its subsequent
 maintenance or the complete native lifecycle.
 
+Independent SDK order histories establish the sequence on each follower.
+Follower A's standalone stop 104 was generated 97 ms after both original legs
+were observed cancelled. Follower B's standalone stop 103 was generated 93 ms
+after both cancellations. Each retained the 27,251 stop, stayed long one and
+had its new stop acknowledged working without a new target. The retained journal
+records corroborate cancellation completion before replacement preparation on
+both routes. The older journal has two missing ordinals, 495 and 496, so this
+receipt is scoped to the observed replacement sequence.
+[Verified physical chronology](../build/vps-qualification/optional-native-peer-withdrawal-20261204/verified-optional-native-peer-withdrawal.json) · [Read-only verifier](../build/vps-qualification/optional-native-peer-withdrawal-20261204/verify.py)
+
 The later native-fill attempt **failed**. The raw callback trace shows bar 404
 closing at 06:34:00.290 UTC on a Timer callback (`Bars.Status=Close`, chart time
 00:34, source lastBar=403). No Default/Close callback exists for that bar in the
@@ -4355,9 +5507,10 @@ USD500 native exits were leader 133/134, A/140/139 and B/137/138. All three
 accounts were long one with the same stop/target prices and working pairs.
 The actual dedicated chart's **Close** control and **Close Position Confirmation**
 created leader-only manual market sell 141 at 07:36:28.886 UTC. The independent
-SDK record has `IsManual=true`, `Name=Close Position`, role Exit, exact dedicated
-profile/account/contract and a fully filled quantity of one. Original leader
-exits 133/134 cancelled. Both follower positions stayed long one and all four
+SDK observer recorded its fill at 07:36:29.100 UTC with `IsManual=true`,
+`Name=Close Position`, role Exit, exact dedicated profile/account/contract and
+a fully filled quantity of one. Original leader exits 133/134 cancelled.
+Both follower positions stayed long one and all four
 original follower exits remained working with their original physical IDs and
 terms. The router retained leader/follower attribution at +1/+1 and marked the
 trade external/isolated after the unexplained source cancellation; no follower
@@ -4389,6 +5542,25 @@ real-broker action was used. The test chart was stopped afterward. Its native
 Auto Trading Warning still referenced stale virtual entry 132; **Do Not Close
 Position** was explicitly selected, since another sell would incorrectly open
 short exposure in the already-flat broker account.
+
+An offline check with the December 4 journal reader confirmed that the before
+capture is an exact prefix of the after capture. All 14 durable records from
+769 through 782 are present. They contain zero follower commands, send receipts
+or completions. Checksummed independent SDK observations preserve the original
+stop at 27,003.25 and target at 27,503.25 on both followers, with one contract
+long on each after the manual close. The archive also verifies the separately
+allocated cleanup and both detached routes. Run `python3 verify.py` after
+extracting the archive with .NET 9 on `PATH`.
+[Portable review](../build/vps-qualification/manual-close-command-window-20261204/paper-manual-close-review.zip) · [Verified result](../build/vps-qualification/manual-close-command-window-20261204/verified-clean-extraction.json)
+
+An installed-SDK fixture extends this check to two strategies that share both
+primary and follower accounts. The manual market close belongs to neither
+strategy. Each relabeled stop cancellation isolates only its owner, and a
+duplicate callback plus empty decisions leave both follower positions and
+working stops intact with zero follower commands. Windows passed all 297 SDK
+assertions with the exact candidate's router sources. This is a transport
+fixture; the paper capture above remains the installed single-strategy case.
+[Windows regression receipt](../build/vps-qualification/shared-primary-manual-cascade-20261204/verified-windows-shared-manual-close.json) · [Shared-primary fixture](../tests/multicharts_order_mirroring/SdkProgram.cs)
 
 The paper recovery also exposes an operational display defect: terminal detached
 orders still contributed a false managed-order mismatch, and the composite

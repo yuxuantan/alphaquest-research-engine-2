@@ -66,10 +66,11 @@ def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, mon
     (tmp_path / "run.json").write_text(json.dumps({"fixture_sha256": fingerprint, "minutes": 2,
                                                   "interval_ms": 60_000, "started_utc": start.isoformat()}))
 
-    def capture(middle_elapsed):
+    def capture(middle_elapsed, *, utc_scale=1, terminal_elapsed=120.25):
         rows = []
         for index, elapsed in enumerate((0.25, middle_elapsed, 120.25)):
-            rows.append({"utc": (start + timedelta(seconds=elapsed + 2)).isoformat(), "elapsed_seconds": elapsed,
+            rows.append({"utc": (start + timedelta(seconds=elapsed * utc_scale + 2)).isoformat(),
+                         "elapsed_seconds": terminal_elapsed if index == 2 else elapsed,
                          "complete": index == 2, "settled_ledgers": min(index + 1, 2) * 10, "hot_tickets": 990,
                          "private_bytes": 1_000, "managed_bytes": 500, "private_delta_after_warmup": 0,
                          "private_delta_from_start": 100, "one_core_cpu_pct": 0.1, "durable_sequence": index})
@@ -80,9 +81,90 @@ def test_soak_cannot_replace_a_missing_minute_with_an_early_sample(tmp_path, mon
 
     capture(60.25)
     assert verify(tmp_path, tmp_path, 2)["samples"] == 3
+    run_path = tmp_path / "run.json"
+    opening_receipt = json.loads(run_path.read_text())
+    run_path.write_text(json.dumps(dict(opening_receipt, started_utc=(start + timedelta(seconds=10)).isoformat())))
+    with pytest.raises(ValueError, match="outside the Windows process receipt"):
+        verify(tmp_path, tmp_path, 2)
+    run_path.write_text(json.dumps(opening_receipt))
+    result_path = tmp_path / "result.json"
+    terminal_receipt = json.loads(result_path.read_text())
+    result_path.write_text(json.dumps(dict(terminal_receipt, ended_utc=(start + timedelta(seconds=6)).isoformat())))
+    with pytest.raises(ValueError, match="outside the Windows process receipt"):
+        verify(tmp_path, tmp_path, 2)
+    capture(60.25)
+    samples = tmp_path / "samples.jsonl"
+    rows = [json.loads(line) for line in samples.read_bytes().splitlines()]
+    rows[1]["one_core_cpu_pct"] = float("nan")
+    samples.write_text("\n".join(map(json.dumps, rows)) + "\n")
+    result_path.write_text(json.dumps(dict(terminal_receipt, samples_sha256=hashlib.sha256(samples.read_bytes()).hexdigest())))
+    with pytest.raises(ValueError, match="Invalid soak CPU sample"):
+        verify(tmp_path, tmp_path, 2)
     capture(59.25)
     with pytest.raises(ValueError, match="Missing scheduled soak sample at minute 1"):
         verify(tmp_path, tmp_path, 2)
+    capture(60.25, utc_scale=0.5)
+    with pytest.raises(ValueError, match="terminal UTC sample predates the required soak duration"):
+        verify(tmp_path, tmp_path, 2)
+    capture(60.25, terminal_elapsed=float("inf"))
+    with pytest.raises(ValueError, match="Invalid soak elapsed time"):
+        verify(tmp_path, tmp_path, 2)
+
+
+def test_revised_latency_boundary_preserves_historical_measurement(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_timing import assess_release_latency
+
+    result = {"baseline_p99_ms": 2, "candidate_p99_ms": 1002, "within_5pct": False}
+    assert assess_release_latency(result)["within_target"]
+    assert result["within_5pct"] is False
+    assert not assess_release_latency(dict(result, candidate_p99_ms=1002.001))["within_target"]
+    for invalid in (float("nan"), float("inf"), -1):
+        with pytest.raises(ValueError, match="finite nonnegative"):
+            assess_release_latency(dict(result, candidate_p99_ms=invalid))
+
+
+def test_interrupted_soak_interval_requires_authenticated_continuous_evidence(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from verify_multicharts_settlement_soak import verify_captured_interval
+
+    fixture = b"captured-fixture"
+    digest = hashlib.sha256(fixture).hexdigest()
+    (tmp_path / "CoreLoad.exe").write_bytes(fixture)
+    (tmp_path / "results.json").write_text(json.dumps({"artifact_sha256": {"CoreLoad.exe": digest}}))
+    start = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    samples = tmp_path / "samples.jsonl"
+    receipt = tmp_path / "capture.json"
+    rows = [dict(utc=(start + timedelta(seconds=i * 60 + 2)).isoformat(), elapsed_seconds=i * 60 + .25,
+                 complete=False, settled_ledgers=(i + 1) * 10, hot_tickets=990, private_bytes=1000,
+                 managed_bytes=500, private_delta_after_warmup=0, private_delta_from_start=100,
+                 one_core_cpu_pct=.2, durable_sequence=i + 1) for i in range(3)]
+
+    def save():
+        samples.write_text("\n".join(map(json.dumps, rows)) + "\n")
+        receipt.write_text(json.dumps({"receipt": dict(
+            run=dict(fixture_sha256=digest, interval_ms=60000, started_utc=start.isoformat()),
+            sha256=hashlib.sha256(samples.read_bytes()).hexdigest(), bytes=samples.stat().st_size,
+            utc=(start + timedelta(seconds=125)).isoformat())}))
+
+    save()
+    assert verify_captured_interval(tmp_path, samples, receipt, 2)["samples"] == 3
+    assert all(row["complete"] is False for row in rows)
+    with pytest.raises(ValueError, match="shorter"):
+        verify_captured_interval(tmp_path, samples, receipt, 3)
+    samples.write_bytes(samples.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="identity"):
+        verify_captured_interval(tmp_path, samples, receipt, 2)
+    rows[1]["elapsed_seconds"] = 59
+    save()
+    with pytest.raises(ValueError, match="missing or invalid minute"):
+        verify_captured_interval(tmp_path, samples, receipt, 2)
+    rows[1]["elapsed_seconds"] = 60.25
+    rows[-1]["utc"] = (start + timedelta(seconds=119)).isoformat()
+    save()
+    with pytest.raises(ValueError, match="UTC duration"):
+        verify_captured_interval(tmp_path, samples, receipt, 2)
 
 
 def test_paper_receipt_report_keeps_first_observed_fill_distinct_from_working(monkeypatch, tmp_path):
@@ -117,6 +199,47 @@ def test_paper_receipt_report_keeps_first_observed_fill_distinct_from_working(mo
         receipts.measure(replay, before, dict(after, rows=[baseline, sent, dict(filled, fingerprint="reused")]))
 
 
+def test_shared_follower_close_checks_strategy_size_and_transient_peer_edits(monkeypatch, tmp_path):
+    from copy import deepcopy
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    route, order_key, follower_id = "A@Paper|Shared", "A/1/Flat", "Paper|Shared|40"
+    terms = dict(Kind=0, Exit=True, Quantity=4)
+    order = dict(Id="cmd", Route=route, OrderKey=order_key, Order=terms, Correction=False, Failure=None,
+                 Action=0, BrokerKey=None, Taken=False, AtUtc="/Date(100)/")
+    completed = dict(Key=route, Tickets=[dict(Key=order_key, Value=dict(Pending=None, FollowerKey=follower_id,
+        FollowerFilled=4, FollowerFingerprints=[dict(Key=follower_id, Value="close-generation")]))])
+    window = [(10, dict(Command=order)),
+              (11, dict(Command=dict(order, Taken=True, AtUtc="/Date(110)/", DurableSequence=10))),
+              (12, dict(CompletedCommand="cmd", Route=completed))]
+    peer = dict(BrokerKey="Paper|Shared|39", State="eTM_OS_Submitted", Stop=27000,
+                Oco="B-oco", fingerprint="peer-generation", Event="changed")
+    filled = dict(BrokerKey=follower_id, State="eTM_OS_Filled", Quantity=4, Filled=4,
+                  fingerprint="close-generation", Utc="/Date(120)/", Event="changed")
+    before, after = {"rows": [peer]}, {"rows": [peer, filled]}
+    monkeypatch.setattr(receipts, "physical_rows", lambda stage, account: stage["rows"])
+    monkeypatch.setattr(receipts, "physical_fingerprint", lambda row: row["fingerprint"])
+    monkeypatch.setattr(receipts, "verified_command_window", lambda *args: (window, {"verified_records": 3}))
+    _, commands = receipts.measure_scoped_close(before, after, route, {follower_id: "close"}, 4, tmp_path, "dotnet")
+    assert [row["order"] for row in commands] == [follower_id]
+    compressed = deepcopy(window)
+    for _, row in compressed[:2]:
+        row["Command"]["Order"]["Quantity"] = 2
+    compressed[-1][1]["Route"]["Tickets"][0]["Value"]["FollowerFilled"] = 2
+    monkeypatch.setattr(receipts, "verified_command_window", lambda *args: (compressed, {"verified_records": 3}))
+    with pytest.raises(ValueError, match="expected physical action"):
+        receipts.measure_scoped_close(before, {"rows": [peer, dict(filled, Quantity=2, Filled=2)]}, route,
+                                      {follower_id: "close"}, 4, tmp_path, "dotnet")
+
+    protected = {"SdkA": {peer["BrokerKey"]: {"State": peer["State"], "Stop": peer["Stop"],
+                                               "Oco": peer["Oco"], "physical_fingerprint": peer["fingerprint"]}}}
+    assert receipts.verify_unchanged_physical_orders(before, {"rows": [peer, filled, peer]}, protected) == {"SdkA": 1}
+    with pytest.raises(ValueError, match="surviving strategy order changed"):
+        receipts.verify_unchanged_physical_orders(before, {"rows": [peer, filled, dict(peer, Stop=27001), peer]}, protected)
+
+
 def test_sdk_driver_timing_requires_the_same_host_operation(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     import verify_multicharts_order_receipts as receipts
@@ -134,6 +257,112 @@ def test_sdk_driver_timing_requires_the_same_host_operation(monkeypatch, tmp_pat
     returned["Thread"] += 1
     with pytest.raises(ValueError, match="different host, account or contract"):
         receipts.measure_sdk_calls(tmp_path)
+
+
+def test_amendment_timing_requires_revised_working_terms_on_the_original_order(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    key = "paper|follower|9"
+    original = {"Kind": 3, "Side": 1, "Exit": False, "Tif": "GTC", "Expiry": None, "Group": None,
+                "Quantity": 1, "StopTicks": 104_000, "LimitTicks": 104_004}
+    revised = dict(original, Quantity=2, StopTicks=104_004, LimitTicks=104_008)
+    working = {"BrokerKey": key, "BrokerSymbol": "MNQZ6", "Role": "eTM_OT_Entry", "Action": "eTM_OA_Buy",
+               "Filled": 0, "Tif": "eTM_TIF_GTC", "Expiry": None, "Manual": False, "Oco": "",
+               "Category": "eTM_OC_StopLimit", "Quantity": 1, "Stop": 26_000, "Limit": 26_001,
+               "State": "eTM_OS_Submitted", "Utc": "/Date(100)/", "fingerprint": "original"}
+    preparing = dict(working, State="eTM_OS_PreSubmitted", Tif="eTM_TIF_UNSPECIFIED", Utc="/Date(90)/")
+    pending = dict(working, State="eTM_OS_PreChanged", Quantity=2, Stop=26_001, Limit=26_002, Utc="/Date(200)/")
+    amended = dict(pending, State="eTM_OS_Submitted", Utc="/Date(500)/")
+    cancelled = dict(amended, State="eTM_OS_Cancelled", Utc="/Date(800)/")
+    monkeypatch.setattr(receipts, "physical_fingerprint", lambda row: row["fingerprint"])
+
+    def measure(last_working):
+        return receipts.amendment_observation([preparing, working, pending, last_working, cancelled],
+                                              key, "original", original, revised, leader=True)
+
+    assert measure(amended) == (100, 500)
+    with pytest.raises(ValueError, match="revised working acknowledgements"):
+        measure(dict(amended, State="eTM_OS_PreChanged"))
+    with pytest.raises(ValueError, match="revised working acknowledgements"):
+        measure(dict(amended, Limit=26_001))
+    with pytest.raises(ValueError, match="physical order identity"):
+        measure(dict(amended, fingerprint="rebuilt"))
+    with pytest.raises(ValueError, match="physical order identity"):
+        measure(dict(amended, Manual=True))
+
+
+def test_no_command_window_checks_the_entire_journal_interval(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    import verify_multicharts_order_receipts as receipts
+
+    def endpoint(name, tail, raw, commands=None):
+        folder = tmp_path / name
+        folder.mkdir(exist_ok=True)
+        (folder / "capture.snapshot.journal").write_bytes(raw)
+        (folder / "audit.json").write_text(json.dumps({"Audit": {"SourceSha256": hashlib.sha256(raw).hexdigest(),
+            "State": {"TailSequence": tail, "Commands": commands or []}}}))
+        return {"router": str(folder), "tail": tail}
+
+    before = endpoint("before", 5, b"first\n")
+    after = endpoint("after", 7, b"first\nnext\nlast\n")
+
+    def verify(rows):
+        monkeypatch.setattr(receipts.subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, "".join(f"{sequence}\t{json.dumps(row)}\n" for sequence, row in rows), ""))
+        return receipts.verify_no_commands(before, after, "reducer.dll", "dotnet")
+
+    assert verify([(6, {}), (7, {})])["verified_records"] == 2
+    with pytest.raises(ValueError, match="lacks consecutive durable records"):
+        verify([(7, {})])
+    for command, completed in [({"Command": {"Id": "amend"}}, {"CompletedCommand": "amend"}),
+                               ({"SentAmendment": "amend"}, {})]:
+        with pytest.raises(ValueError, match="contains a follower command or receipt"):
+            verify([(6, command), (7, completed)])
+    endpoint("after", 7, b"other\nnext\nlast\n")
+    with pytest.raises(ValueError, match="exact prefix"):
+        verify([(6, {}), (7, {})])
+
+
+def test_paper_package_manifest_cannot_describe_different_signal_or_runtime_bytes(monkeypatch):
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from package_multicharts_paper_review import PAPER_MANIFEST, validate_paper_manifest
+
+    names = ("Noise", "OvernightBiasORB", "RelStrength", "TwinContinuation", "VwapPullbackADX")
+    originals = {f"AQQual_{name}_Signal.cs": f"multicharts/signals/{name}/OFB_{name}_Signal.cs" for name in names}
+    sources = {name: "original" for name in originals.values()}
+    sources.update({"multicharts/source.cs": "driver", "multicharts/monitor.cs": "monitor", "multicharts/router.cs": "router"})
+    compiled = {f"routing-qualification/{name}": "generated" for name in originals}
+    runtime = "AQMirrorQualificationRuntime_" + "a" * 12 + ".dll"
+    compiled.update({"routing-qualification/AQMirrorQualificationRouting.cs": "function",
+                     "routing-qualification/AQMirrorQualificationRuntime.cs": "a" * 64,
+                     "routing-qualification/" + runtime: "runtime"})
+    build = {"source_sha256": sources, "artifact_sha256": compiled}
+    manifest = {"format": 1, "kind": "qualification-router", "bundle_sha256": "function",
+                "qualification_constraints": {"profile": "AQ Mirror Qualification", "plugin": "Paper Trader"},
+                "shared_runtime": {"source": "AQMirrorQualificationRuntime.cs", "source_sha256": "a" * 64, "dll": runtime},
+                "signal_copies": {copy: {"source": name, "source_sha256": "original", "copy_sha256": "generated"}
+                                  for copy, name in originals.items()},
+                "sources": {"multicharts/router.cs": "router"},
+                "qualification_source": {"source": "multicharts/source.cs", "sha256": "driver"},
+                "qualification_monitor": {"source": "multicharts/monitor.cs", "sha256": "monitor"}}
+
+    def payload():
+        return json.dumps(manifest).encode()
+
+    validate_paper_manifest(payload(), build)
+    manifest["shared_runtime"]["dll"] = "wrong.dll"
+    with pytest.raises(ValueError, match="different runtime or Function"):
+        validate_paper_manifest(payload(), build)
+    manifest["shared_runtime"]["dll"] = runtime
+    manifest["signal_copies"]["AQQual_Noise_Signal.cs"]["copy_sha256"] = "wrong-source"
+    with pytest.raises(ValueError, match="reviewed paper signal"):
+        validate_paper_manifest(payload(), build)
+    manifest["signal_copies"]["AQQual_Noise_Signal.cs"]["copy_sha256"] = "generated"
+    compiled[PAPER_MANIFEST] = hashlib.sha256(payload()).hexdigest()
+    validate_paper_manifest(payload(), build)
+    with pytest.raises(ValueError, match="differs from the frozen build"):
+        validate_paper_manifest(payload() + b"\n", build)
 
 
 def test_observer_transfer_requires_retained_orders_and_only_the_scoped_cancellation(monkeypatch):
@@ -234,7 +463,8 @@ def test_observer_transfer_resting_limit_uses_fresh_dated_quote(monkeypatch):
         verify_resting_entry_quote(invalid, now)
 
 
-def test_target_fill_requires_both_local_and_cross_account_resting_brackets(monkeypatch):
+@pytest.mark.parametrize("quantity", [1, 4])
+def test_target_fill_requires_both_local_and_cross_account_resting_brackets(monkeypatch, quantity):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     import verify_multicharts_mirror_scenario as scenario
 
@@ -242,29 +472,33 @@ def test_target_fill_requires_both_local_and_cross_account_resting_brackets(monk
         return {"BrokerKey": key, "Category": "eTM_OC_" + category, "State": "eTM_OS_" + state,
                 "Filled": filled, "Utc": f"/Date({instant})/", "Oco": "pair", "Event": "changed"}
 
-    entry = order("entry", "Market", "Filled", 1, 10)
+    entry = order("entry", "Market", "Filled", quantity, 10)
     stop = order("stop", "Stop", "Submitted", 0, 30)
     target = order("target", "Limit", "Submitted", 0, 20)
-    fill = order("target", "Limit", "Filled", 1, 40)
+    fill = order("target", "Limit", "Filled", quantity, 40)
     orders = {item["BrokerKey"]: item for item in (entry, stop, fill)}
     monkeypatch.setattr(scenario, "physical_rows", lambda capture, _: capture)
     monkeypatch.setattr(scenario, "physical_fingerprint", lambda item: item["BrokerKey"])
 
-    leader = scenario.verify_observed_bracket([], [entry, target, stop, fill], "SdkSource", orders, "entry", "target")
+    leader = scenario.verify_observed_bracket([], [entry, target, stop, fill], "SdkSource", orders, "entry", "target", quantity=quantity)
     later_stop = order("stop", "Stop", "Submitted", 0, 35)
-    later_fill = order("target", "Limit", "Filled", 1, 50)
-    follower = scenario.verify_observed_bracket([], [entry, target, later_stop, later_fill], "SdkA", orders, "entry", "target")
+    later_fill = order("target", "Limit", "Filled", quantity, 50)
+    follower = scenario.verify_observed_bracket([], [entry, target, later_stop, later_fill], "SdkA", orders, "entry", "target", quantity=quantity)
     assert scenario.verify_targets_after_both_brackets({"leader": leader, "follower": follower}) == 5
+    assert scenario.verify_targets_after_both_brackets({"leader": leader, "a": follower, "b": follower}) == 5
+    with pytest.raises(ValueError, match="at the same time"):
+        scenario.verify_targets_after_both_brackets({"leader": leader, "a": follower,
+            "b": dict(follower, working_intervals_utc_ms=[(40, 50)])})
     with pytest.raises(ValueError, match="first observed target fill"):
         scenario.verify_targets_after_both_brackets({"leader": leader, "follower": dict(follower, working_intervals_utc_ms=[(40, 50)])})
     early_cancel = order("stop", "Stop", "Cancelled", 0, 33)
-    interrupted = scenario.verify_observed_bracket([], [entry, target, stop, early_cancel, fill], "SdkSource", orders, "entry", "target")
+    interrupted = scenario.verify_observed_bracket([], [entry, target, stop, early_cancel, fill], "SdkSource", orders, "entry", "target", quantity=quantity)
     with pytest.raises(ValueError, match="at the same time"):
         scenario.verify_targets_after_both_brackets({"leader": interrupted, "follower": follower})
     late_stop = order("stop", "Stop", "Submitted", 0, 45)
     stale_target = order("target", "Limit", "Submitted", 0, 46)
     with pytest.raises(ValueError, match="two simultaneously working"):
-        scenario.verify_observed_bracket([], [entry, target, fill, late_stop, stale_target], "SdkA", orders, "entry", "target")
+        scenario.verify_observed_bracket([], [entry, target, fill, late_stop, stale_target], "SdkA", orders, "entry", "target", quantity=quantity)
 
 
 def test_retained_exit_requires_leader_first_with_a_working_follower_oco(monkeypatch):
@@ -830,6 +1064,98 @@ def test_predeclared_paper_pair_rejects_swapped_chart_inputs(tmp_path, monkeypat
         compare_paper_pair(before, after, tmp_path)
 
 
+def test_callback_crossover_distinguishes_selection_from_a_fixed_chart(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    monkeypatch.syspath_prepend(str(MODULE.parent))
+    from compare_multicharts_callback_crossover import compare_crossover
+    from compare_multicharts_callback_timing import compare_paper_pair, host_load
+
+    def write(path, value):
+        path.write_text(json.dumps(value))
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def fixture(name, start, base, selected, original=None):
+        directory = tmp_path / name
+        timing = directory / "timing"
+        timing.mkdir(parents=True, exist_ok=True)
+        workspace = directory / "AQMirrorQualification.wsp"
+        workspace.write_text(name)
+        a, b = (2, 1) if original is None else (1, 2)
+        plan = dict(study="Signal", interval="MNQZ6 1 minute Chicago", contract="MNQZ6", profile="Paper",
+                    plugin="Paper Trader", entry_policy="closed", runtime_sha256="a" * 64,
+                    candidate_manifest_sha256="b" * 64, data_request_sha256="c" * 64, chart_history_days=2,
+                    scope_proof={"auto_trading_off": 6}, minimum_pairs=101, ordinary_callbacks=True,
+                    normal_priority="Normal", workspace_sha256=hashlib.sha256(workspace.read_bytes()).hexdigest(),
+                    first_bar_central=start.isoformat(), last_bar_central=(start + timedelta(minutes=100)).isoformat(),
+                    baseline=dict(chart=a, primary=f"primary-{a}", instance=name + "-base", followers=[]),
+                    candidate=dict(chart=b, primary=f"primary-{b}", instance=name + "-selection", follower="A"))
+        if original:
+            raw = (original / "manifest.json").read_bytes()
+            plan.update(ordinary_manifest_sha256=hashlib.sha256(raw).hexdigest(),
+                        source_sha256=json.loads(raw)["workspace_sha256"], original_stage_manifest_sha256="d" * 64)
+        declaration_sha = write(directory / "manifest.json", plan)
+        elapsed = start - datetime.min
+        zero = (elapsed.days * 86400 + elapsed.seconds) * 10_000_000
+        first_utc = start.replace(tzinfo=timezone.utc) + timedelta(hours=5)
+        observed = (first_utc - timedelta(minutes=1)).isoformat()
+        for role, duration in (("baseline", base), ("candidate", selected)):
+            chart = plan[role]["chart"]
+            selection = ["Paper|A"] if role == "candidate" else []
+            confirmed = dict(selected=selection, captured_utc=observed)
+            if original:
+                confirmed["native_receipt_sha256"] = write(timing / f"readonly-picker-{chart}.json", dict(
+                    Role=role, Chart=chart, PaperProcessId=46, Selected=selection, CapturedUtc=observed,
+                    ManifestSha256=plan["original_stage_manifest_sha256"]))
+            write(timing / f"confirmed-picker-{chart}.json", confirmed)
+            rows = [f"{zero + bar * 600_000_000}\t{101 + bar}\t2\tdecision-default\t{duration}"
+                    for bar in range(-1, 102)]
+            header = f"AQCallbackV2\tSignal\t{plan[role]['instance']}\t1000\t0\t0\tmodule\t103\t103\n"
+            (timing / f"{role}.tsv").write_text(header + "bar_ticks\tbar\tstatus\tcallback\tduration_ticks\n"
+                                                + "\n".join(rows) + "\n")
+
+        counters = timing / "host-cpu.jsonl"
+        counters.write_text("\n".join(json.dumps(dict(
+            utc=(first_utc + timedelta(minutes=slot)).isoformat(), elapsed_ticks=(slot + 1) * 60_000, frequency=1000,
+            logical_processors=4, guest_idle_100ns=i * 300, guest_total_100ns=i * 1200,
+            paper_pid=46, paper_start="paper", paper_cpu_100ns=i * 60, paper_private_bytes=10100,
+            paper_priority="Normal", reference_priority="Normal", reference_pid=87, reference_start="trading"))
+            for i, slot in enumerate((-1, 0, 100, 101))) + "\n")
+        write(timing / "host-cpu.priority.json", dict(utc=(first_utc + timedelta(minutes=102)).isoformat(),
+              paper_pid=46, paper_start="paper", reference_pid=87, reference_start="trading",
+              original_priority="BelowNormal", measured_priority="Normal", restored=True))
+        write(directory / "scheduled-priority-measurement.json", dict(timing_manifest_sha256=declaration_sha,
+              paper_pid=46, paper_start="paper", trading_pid=87, trading_start="trading"))
+        result = compare_paper_pair(timing / "baseline.tsv", timing / "candidate.tsv", directory, bindings)
+        result.update(baseline_file="baseline.tsv", candidate_file="candidate.tsv", host_load=host_load(counters, directory))
+        write(directory / "matched-callback-result.json", result)
+        return directory
+
+    bindings = tmp_path / "bindings.json"
+    write(bindings, {"Compiled": {"RuntimeModule": "module", "RuntimeSha256": "a" * 64,
+                                  "Bindings": [{"Signal": "PowerLanguage.Strategy.Signal"}]}})
+    start = datetime(2026, 8, 3, 3)
+    ordinary = fixture("ordinary", start, 100, 180)
+    swapped = fixture("swapped", start + timedelta(hours=5), 170, 90, ordinary)
+    result = compare_crossover(ordinary, swapped, bindings)
+    assert result["p99_direction"] == result["paired_median_direction"] == "ordinary candidate chart slower in both windows"
+    assert result["ordinary"]["selected_slower_on_bars"] == result["swapped"]["selected_faster_on_bars"] == 101
+    assert result["ordinary_5pct_gate_passed"] is False
+    fixture("swapped", start + timedelta(hours=5), 90, 170, ordinary)
+    assert compare_crossover(ordinary, swapped, bindings)["p99_direction"] == "selected chart slower in both windows"
+
+    picker = swapped / "timing/readonly-picker-2.json"
+    native = json.loads(picker.read_bytes())
+    write(picker, dict(native, Selected=[]))
+    with pytest.raises(ValueError, match="native crossover picker"):
+        compare_crossover(ordinary, swapped, bindings)
+    write(picker, native)
+    report = swapped / "matched-callback-result.json"
+    write(report, dict(json.loads(report.read_bytes()), candidate_p99_ms=1))
+    with pytest.raises(ValueError, match="measurements do not reproduce"):
+        compare_crossover(ordinary, swapped, bindings)
+
+
 def test_paired_host_counters_cover_interval_and_handle_process_restart(monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     from compare_multicharts_callback_timing import host_load
@@ -1232,7 +1558,8 @@ def test_reversal_native_review_checks_working_orders_against_independent_openin
         scenario.verify_market_reversal(tmp_path, "entered", "reversed")
 
 
-def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, monkeypatch):
+@pytest.mark.parametrize("named", [False, True])
+def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, monkeypatch, named):
     monkeypatch.syspath_prepend(str(MODULE.parent))
     from verify_multicharts_mirror_scenario import verify_withheld_native_target
 
@@ -1242,12 +1569,15 @@ def test_withheld_target_receipt_must_match_the_correction_episode(tmp_path, mon
     case = {"source_pin": pin, "profile": profile, "runtime_sha256": "reviewed-runtime",
             "withheld_native_target": {"instance": pin, "account": "AQ QUAL FOLLOWER A", "contract": "MNQZ6",
                                        "receipt_directory": folder}}
+    if named:
+        case["withheld_named_target"] = dict(case.pop("withheld_native_target"), name="Long TP")
     route = f"{pin}@{profile}|AQ QUAL FOLLOWER A"
     order = {"BrokerKey": f"{profile}|AQ QUAL LEADER|42", "Limit": 27625.25}
-    origin = {"Desired": {"Trade": "1", "Name": "native:ProfitTarget#1"}, "FollowerKey": None}
+    target_name = "Long TP" if named else "native:ProfitTarget#1"
+    origin = {"Desired": {"Trade": "1", "Name": target_name}, "FollowerKey": None}
     stamp = "1970-01-01T00:00:02.0000000Z"
     checked = {"CheckedUtcTicks": 621355968030000000}
-    fields = (stamp, route, f"{pin}/1/native:ProfitTarget#1", order["BrokerKey"], "0", "110501")
+    fields = (stamp, route, f"{pin}/1/{target_name}", order["BrokerKey"], "0", "110501")
     (tmp_path / "opened-paper-workspace.json").write_text(json.dumps({"opened_after": "1970-01-01T00:00:01Z"}))
 
     def capture(row, **overrides):
@@ -1286,6 +1616,7 @@ def test_missed_target_control_only_bundles_into_the_isolated_paper_runtime(tmp_
                     "--output", str(paper)], check=True, capture_output=True, text=True)
     manifest = json.loads(paper.with_suffix(".manifest.json").read_text())
     assert manifest["qualification_constraints"]["withheld_native_target"]["instance"] == pin
+    assert manifest["qualification_constraints"]["withheld_named_target"]["name"] == "Long TP"
     runtime = (paper.parent / manifest["shared_runtime"]["source"]).read_text()
     assert ("if (WithholdQualificationTarget(route, ticket, trade, effective, atUtc)) continue;\n"
             "                        Prepare(route, ticket, MirrorAction.Place, effective, false, atUtc);") in runtime

@@ -943,6 +943,7 @@ namespace PowerLanguage.Strategy
     {
         [Input] public string MultiAccountFollowers { get; set; }
         [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         private AlphaQuest.Twin.TwinCore core;
         private AlphaQuest.Twin.ValidationReplay validationReplay;
