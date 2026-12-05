@@ -10,6 +10,15 @@ Production transmission requires explicit opt-in, preview off, a saved nonzero
 `MultiAccountInstanceId`, a qualified contract/profile and reconciled route state.
 No live-account installation or real-broker orders were performed.
 
+Scope clarification recorded December 5, 2026: this release mirrors the leader's
+strategy orders, not independent per-account strategy decisions. A leader-side
+entry restriction can therefore block followers that would otherwise qualify.
+Shared strategy ledgers provide visibility and exposure reconciliation, but the
+redesigned mode has no configurable account-wide entry admission, one-trade rule
+or follower-specific DLL controller. These limits do not change the historical
+mirroring qualification results. See
+[leader dependence and account policy limits](multicharts_order_mirroring_release.md#limits-leader-dependence-and-account-policies).
+
 The final persistence check recovered the exact assigned copy ID
 `a98f958d6b2a4fcb9f1ba364f4ee415d`. Its native input and the owner's original ID
 survived close/reopen. The owner restored picker selections A+B from the existing

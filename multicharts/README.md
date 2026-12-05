@@ -577,6 +577,14 @@ MultiCharts' **Symbol Mapping** for that broker.
 
 ### Share a follower across strategies
 
+The redesigned order-mirroring mode supports overlapping trades with shared
+strategy ledgers. It still depends on the primary strategy's decisions and has
+no configurable account-wide one-trade rule or follower-specific DLL controller.
+It can see participating peer strategies' attributed trades; account exposure
+reconciliation does not provide account-level entry admission. See
+[leader dependence and account policy limits](../docs/multicharts_order_mirroring_release.md#limits-leader-dependence-and-account-policies)
+for the distinction from the legacy exclusive-ownership mode below.
+
 On each chart in the same MultiCharts .NET instance, select the same follower
 under the same connected broker profile. Use the same compiled routing
 Function and shared runtime for every participating signal. Reserve the shared

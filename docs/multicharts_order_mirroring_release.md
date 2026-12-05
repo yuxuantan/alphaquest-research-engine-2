@@ -32,6 +32,67 @@ executions, accepted terms, replacements and remaining quantities continuously.
 Uncertain ownership or a discrepancy isolates the affected follower. Retained
 orders and exposure continue to reconcile, and healthy followers continue.
 
+## Limits: leader dependence and account policies
+
+These are limitations of the current design, recorded on December 5, 2026.
+The completed qualification covers strategy order mirroring, not independent
+strategy execution or portfolio risk management for each account.
+
+**Followers depend on the leader's decisions and accepted orders.** Each strategy
+runs once on its primary chart and reads that chart's managed strategy state.
+The router copies the resulting authored instructions after verifying the
+leader order; it does not rerun the strategy with each follower's position,
+fills, profit/loss, daily loss limit (DLL) or entry allowance. If primary-side
+strategy logic suppresses an entry because its position or limit blocks it,
+there is no entry for followers to copy. If a primary broker/account restriction
+rejects an order, that rejected order does not authorize a follower copy either.
+For example, a leader blocked by its DLL prevents a fresh mirrored entry even
+when a follower still has loss allowance. This example is conditional on a
+strategy or broker actually enforcing that DLL; the router does not itself
+implement a provider DLL. Follower differences are reconciled against the
+leader's strategy ledger, not used to generate independent opportunities.
+
+**The redesigned mode has shared visibility, but no account policy controller.**
+It retains separate trade/order ledgers for participating strategies in the
+same process and shared runtime, aggregates attributed exposure by follower
+account and contract, and compares that total with broker positions. It can
+therefore see peer strategies' attributed trades; the limitation is not a
+complete lack of visibility. That reconciliation detects discrepancies rather
+than deciding whether a new trade is allowed under account-wide business rules.
+There is no configurable one-open-trade-per-account rule across strategies and
+symbols, account-wide entry priority, shared risk budget or follower-specific
+DLL controller. Overlapping trades are intentionally supported. Opposing open
+strategy trades can net to a flat broker position, so net position alone cannot
+implement a one-trade rule. Pending entries also need to count or reserve a slot
+to prevent simultaneous admissions.
+
+This visibility covers participating strategies and retained router state, not
+a complete attributed portfolio across separate runtimes/processes, unrelated
+strategies or manual trading. Outside activity can cause isolation/review; it is
+not incorporated automatically into an account allocation policy.
+
+The **legacy routing mode** described in the README does have exclusive follower
+ownership across strategies and symbols until orders and exposure clear. That
+is a separate mode with competing entries discarded, not a configurable policy
+of the redesigned overlapping-trade router. It also retains leader dependence.
+
+Independent follower eligibility would require strategy opportunities produced
+before primary-account gating, followed by separate account execution state and
+decisions. Account-wide restrictions would require a shared admission controller
+with explicit priorities and reservations for open trades and pending entries,
+including recovery of those reservations. Skipping a leader entry on just one
+account also requires an explicit lifecycle policy for its later amendments and
+exits. These are future design changes, not implemented features or guarantees
+of the current release.
+
+Implementation references: the VWAP signal's `CalcBar()` reads
+`StrategyInfo.MarketPosition` before `MirrorSend()`; `MirrorEngine.Tick()` in
+`AQOrderMirrorCore.cs` requires verified leader acceptance and excludes rejected
+or unknown leader orders; `AccountExposures()` and `ReconcileAccount()` aggregate
+and check follower ledgers; `ReconcilePositions()` in
+`AQOrderMirrorHost.cs` compares those totals with broker positions. Legacy
+ownership is implemented by `SharedFollower` in `AQMultiAccountRouting.cs`.
+
 ## Install one runtime for all participating signals
 
 1. Stop Auto Trading on every participating chart and stop the router monitor.
