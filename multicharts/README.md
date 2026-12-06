@@ -462,6 +462,9 @@ Inputs (including follower accounts), and recalculate before comparing results.
 
 ## One chart with multiple broker accounts
 
+The [architecture diagram](../docs/multicharts_order_mirroring_plan.md#architecture-diagram)
+shows the shared runtime, follower sizing and broker reconciliation flow.
+
 In the strategy-scoped source candidate, resolving an uncertain submission
 leaves the follower isolated. Check its physical orders and account position
 in MultiCharts, then use **Resume selected follower** in **Mirroring settings**.

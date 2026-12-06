@@ -7,6 +7,9 @@ production qualification gate is disabled cannot transmit through the new mode.
 The dedicated `AQQual_*` studies and their paper-only transmitter are separate
 qualification artifacts; install the production `OFB_*` studies for normal use.
 
+See the [architecture diagram](multicharts_order_mirroring_plan.md#architecture-diagram)
+for the capture, sizing, durable submission and reconciliation flow.
+
 ## What follows the strategy
 
 The router captures the selected strategy's authored market, limit, stop and

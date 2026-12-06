@@ -6,6 +6,60 @@ for their declared scope. The current delivery and qualification boundaries
 are recorded in [implementation status](multicharts_order_mirroring_status.md).
 The plan below defines the acceptance requirements; it is not completion evidence.
 
+## Architecture diagram
+
+Current source architecture, recorded December 6, 2026. The boxes inside the
+runtime are logical components of one shared MultiCharts routing assembly, not
+separate services. Quantity projection is implemented in the same reducer as
+the trade ledgers. The December 5 sizing update is locally tested and compiled
+against the exported SDK; installed paper verification remains outstanding.
+
+```mermaid
+flowchart TD
+    Strategies["Strategy signals on primary charts"]
+    Leader["Leader account orders"]
+    Capture["Strategy instruction capture"]
+    Settings["Follower selection and quantity settings"]
+
+    subgraph Runtime["One shared MultiCharts routing runtime"]
+        Core["Attribution, order-state reducer<br/>and per-strategy trade ledgers"]
+        Sizing["Frozen per-trade quantity mapping<br/>Copy / Fixed initial / Multiplier"]
+        Journal["Durable journal<br/>Background disk writer"]
+        Dispatch["Command dispatcher<br/>and SDK adapter"]
+        Events["Broker event pump"]
+    end
+
+    Followers["Selected follower accounts<br/>Can be shared by multiple strategies"]
+
+    Strategies --> Leader
+    Strategies --> Capture
+    Capture --> Core
+    Settings --> Core
+    Leader -->|"Accepted orders and fills"| Events
+    Events -->|"Reconcile actual state"| Core
+    Core --> Sizing
+    Sizing -->|"Follower command intent"| Journal
+    Journal -->|"Persisted before submission"| Dispatch
+    Dispatch -->|"Place / modify / cancel"| Followers
+    Followers -->|"Acknowledgements and fills"| Events
+```
+
+`AQMultiAccountRouting` captures authored instructions and exposes the picker;
+`AQOrderMirrorHost` coordinates the elected event pump, attribution and SDK
+integration. `AQOrderMirrorCore` maintains the ledgers and projects each
+follower's quantities. `AQOrderMirrorJournal` persists state and command intents;
+`AQOrderMirrorDispatch` and the SDK adapter submit eligible durable commands.
+The journal-to-dispatch arrow denotes a durability gate, not SDK calls made by
+the disk writer. Settings, mappings and ledger state are also journalled for
+restart recovery.
+
+The leader still determines which opportunities exist. Shared trade visibility
+does not provide independent follower strategy execution or account-wide entry
+policies. Manual leader actions are excluded from copying, and SL/TP remain
+optional. See [design limits](multicharts_order_mirroring_release.md#limits-leader-dependence-and-account-policies),
+[quantity semantics](multicharts_follower_quantities.md), and
+[qualification status](multicharts_order_mirroring_status.md).
+
 ## 1. Agreed behavior
 
 The selected strategy's authored orders drive the follower. Mirror market, stop,
