@@ -13,7 +13,7 @@ namespace PowerLanguage.Function
         {
             public MirrorTrade Trade;
             public string Correction;
-            public override string ToString() { return Trade.Key + " leader " + Trade.LeaderNet + " follower " + Trade.FollowerNet +
+            public override string ToString() { return Trade.Key + " leader " + Trade.LeaderNet + " expected follower " + Trade.ExpectedFollowerNet + " actual follower " + Trade.FollowerNet +
                 (Trade.Detached ? " detached; followers retained" : Trade.External ? " external intervention" : Trade.AwaitingJoin ? " awaiting choice" : "") + (Correction == null ? "" : " | " + Correction); }
         }
         private sealed class CommandRow
@@ -25,6 +25,11 @@ namespace PowerLanguage.Function
         }
         private readonly Action<MirrorUiRequest> send;
         private readonly ComboBox routes = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly ComboBox quantityMode = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+        private readonly NumericUpDown initialQuantity = Number(1, 100000);
+        private readonly NumericUpDown multiplier = new NumericUpDown { Minimum = 0.001m, Maximum = 1000m,
+            DecimalPlaces = 3, Increment = 0.001m, Value = 1m, Dock = DockStyle.Fill };
+        private readonly Label quantityPreview = new Label { AutoSize = true, Dock = DockStyle.Fill };
         private readonly ListBox trades = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true };
         private readonly ListBox commands = new ListBox { Dock = DockStyle.Fill, HorizontalScrollbar = true };
         private readonly TextBox brokerIdentity = new TextBox { Dock = DockStyle.Fill };
@@ -49,31 +54,39 @@ namespace PowerLanguage.Function
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(800, 800);
             MinimumSize = new Size(720, 720);
-            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 15, Padding = new Padding(12) };
+            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 19, AutoScroll = true, Padding = new Padding(12) };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
             Add(panel, 0, "Follower route", routes);
-            panel.Controls.Add(entries, 0, 1); panel.SetColumnSpan(entries, 2);
-            panel.Controls.Add(exits, 0, 2); panel.SetColumnSpan(exits, 2);
-            Add(panel, 3, "Entry correction grace period (ms)", entryDelay);
-            Add(panel, 4, "Exit correction grace period (ms)", exitDelay);
-            Add(panel, 5, "Maximum correction age (ms)", age);
-            Add(panel, 6, "Maximum adverse deviation (ticks)", deviation);
-            Add(panel, 7, "Maximum quote age (ms)", quoteAge);
-            Add(panel, 8, "Acknowledgement deadline (ms)", timeout);
-            panel.Controls.Add(trades, 0, 9); panel.SetColumnSpan(trades, 2);
-            panel.Controls.Add(commands, 0, 10); panel.SetColumnSpan(commands, 2);
-            Add(panel, 11, "Recovered order: Profile|Account|OrderID", brokerIdentity);
+            quantityMode.Items.AddRange(new object[] { "Copy leader", "Fixed initial quantity", "Multiplier" });
+            Add(panel, 1, "Quantity mode (future trades)", quantityMode);
+            Add(panel, 2, "Initial contracts", initialQuantity);
+            Add(panel, 3, "Quantity multiplier", multiplier);
+            Add(panel, 4, "Sizing preview", quantityPreview);
+            quantityMode.SelectedIndexChanged += delegate { QuantityPreview(); };
+            initialQuantity.ValueChanged += delegate { QuantityPreview(); };
+            multiplier.ValueChanged += delegate { QuantityPreview(); };
+            panel.Controls.Add(entries, 0, 5); panel.SetColumnSpan(entries, 2);
+            panel.Controls.Add(exits, 0, 6); panel.SetColumnSpan(exits, 2);
+            Add(panel, 7, "Entry correction grace period (ms)", entryDelay);
+            Add(panel, 8, "Exit correction grace period (ms)", exitDelay);
+            Add(panel, 9, "Maximum correction age (ms)", age);
+            Add(panel, 10, "Maximum adverse deviation (ticks)", deviation);
+            Add(panel, 11, "Maximum quote age (ms)", quoteAge);
+            Add(panel, 12, "Acknowledgement deadline (ms)", timeout);
+            panel.Controls.Add(trades, 0, 13); panel.SetColumnSpan(trades, 2);
+            panel.Controls.Add(commands, 0, 14); panel.SetColumnSpan(commands, 2);
+            Add(panel, 15, "Recovered order: Profile|Account|OrderID", brokerIdentity);
             panel.RowStyles.Clear();
-            for (int row = 0; row < 9; ++row) panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            for (int row = 0; row < 13; ++row) panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 55));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 45));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panel.Controls.Add(status, 0, 12); panel.SetColumnSpan(status, 2);
-            panel.Controls.Add(actions, 0, 13); panel.SetColumnSpan(actions, 2);
+            panel.Controls.Add(status, 0, 16); panel.SetColumnSpan(status, 2);
+            panel.Controls.Add(actions, 0, 17); panel.SetColumnSpan(actions, 2);
             Button("Refresh", delegate { Request(new MirrorUiRequest()); });
             Button("Copy strategy ID", delegate {
                 MirrorRoute route = Selected();
@@ -134,11 +147,12 @@ namespace PowerLanguage.Function
             var close = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
             actions.Controls.Add(close); CancelButton = close;
             mode.Text = "Observation mode sends no follower orders. Existing trade policies remain captured with their trades.";
-            panel.Controls.Add(mode, 0, 14); panel.SetColumnSpan(mode, 2);
+            panel.Controls.Add(mode, 0, 18); panel.SetColumnSpan(mode, 2);
             Controls.Add(panel);
             Action wrap = delegate {
                 int width = Math.Max(200, ClientSize.Width - 32);
                 mode.MaximumSize = new Size(width, 0); status.MaximumSize = new Size(width, 0);
+                quantityPreview.MaximumSize = new Size(Math.Max(200, width / 2), 0);
             };
             Resize += delegate { wrap(); }; wrap();
             routes.SelectedIndexChanged += delegate { Populate(); };
@@ -158,6 +172,10 @@ namespace PowerLanguage.Function
             MirrorRoute route = Selected();
             if (route == null) return;
             CorrectionPolicy policy = route.Policy;
+            initialQuantity.Value = Math.Max(1, policy.FixedQuantity);
+            multiplier.Value = Math.Max(0.001m, policy.MultiplierThousandths / 1000m);
+            quantityMode.SelectedIndex = (int)policy.QuantityMode;
+            QuantityPreview();
             entries.Checked = policy.Entries; exits.Checked = policy.Exits;
             entryDelay.Value = policy.EntryDelayMs; exitDelay.Value = policy.ExitDelayMs;
             age.Value = policy.MaximumAgeMs; deviation.Value = policy.MaximumDeviationTicks;
@@ -200,10 +218,22 @@ namespace PowerLanguage.Function
             }
         }
 
+        private void QuantityPreview()
+        {
+            int selected = quantityMode.SelectedIndex;
+            initialQuantity.Enabled = selected == (int)MirrorQuantityMode.FixedInitial;
+            multiplier.Enabled = selected == (int)MirrorQuantityMode.Multiplier;
+            decimal result = selected == (int)MirrorQuantityMode.FixedInitial ? initialQuantity.Value :
+                selected == (int)MirrorQuantityMode.Multiplier ? Math.Floor(4m * multiplier.Value) : 4m;
+            quantityPreview.Text = "Example: leader 4 → follower " + result +
+                ". Whole contracts round down cumulatively; zero gets no order. Existing trades keep saved sizing.";
+        }
+
         private void Save()
         {
             MirrorRoute route = Selected(); if (route == null) return;
-            var policy = new CorrectionPolicy { Entries = entries.Checked, Exits = exits.Checked,
+            var policy = new CorrectionPolicy { QuantityMode = (MirrorQuantityMode)quantityMode.SelectedIndex,
+                FixedQuantity = (int)initialQuantity.Value, MultiplierThousandths = (int)(multiplier.Value * 1000m), Entries = entries.Checked, Exits = exits.Checked,
                 EntryDelayMs = (int)entryDelay.Value, ExitDelayMs = (int)exitDelay.Value,
                 MaximumAgeMs = (int)age.Value, MaximumDeviationTicks = (int)deviation.Value,
                 QuoteAgeMs = (int)quoteAge.Value, CommandTimeoutMs = (int)timeout.Value };
