@@ -195,6 +195,7 @@ def main():
             "AQOrderMirrorBinary.cs", "AQOrderMirrorDispatch.cs", "AQOrderMirrorAttribution.cs"]]
         load_sources.append(ROOT / "tests/multicharts_order_mirroring/Program.cs")
         load_sources.append(ROOT / "tests/multicharts_order_mirroring/ProcessRecovery.cs")
+        load_sources.append(ROOT / "tests/multicharts_order_mirroring/QuantitySizing.cs")
         # Preserve the exact executable identity used by load and soak receipts
         # when a new package changes only chart bindings or the paper guards.
         compile_sources(args.dotnet, compiler, sorted((exported / "framework").glob("*.dll")),

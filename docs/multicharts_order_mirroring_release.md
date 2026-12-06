@@ -93,6 +93,16 @@ and check follower ledgers; `ReconcilePositions()` in
 `AQOrderMirrorHost.cs` compares those totals with broker positions. Legacy
 ownership is implemented by `SharedFollower` in `AQMultiAccountRouting.cs`.
 
+## Follower quantities (December 5 source update)
+
+The updated source adds **Copy leader**, **Fixed initial quantity** and
+**Multiplier** to the existing Mirroring settings dialog, independently for
+each strategy–follower route. Existing trades keep their captured policy;
+corrections and status compare actual exposure with the sized follower target.
+See [quantity settings, rounding and state compatibility](multicharts_follower_quantities.md).
+The sealed December 4 release does not contain this update; its installed paper
+qualification does not cover the new sizing behavior.
+
 ## Install one runtime for all participating signals
 
 1. Stop Auto Trading on every participating chart and stop the router monitor.

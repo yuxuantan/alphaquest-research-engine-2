@@ -71,6 +71,9 @@ internal static partial class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--quantity-sizing")
+        { QuantitySizingChecks(); Console.WriteLine("Quantity sizing checks passed " + checks); return; }
+        if (args.Length == 1 && args[0] == "--quantity-benchmark") { QuantityBenchmark(); return; }
         if (args.Length == 1 && args[0] == "--process-crash-matrix") { ProcessCrashMatrix(); return; }
         if (args.Length == 1 && args[0] == "--november-incident")
         {
@@ -124,6 +127,7 @@ internal static partial class Program
             return;
         }
         if (args.Length > 0 && args[0] == "--journal-load") { JournalLoad(args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 10); return; }
+        QuantitySizingChecks();
         CompactWireIdentity();
         CachedOrderIdentity();
         EpisodeCompletionAcrossFollowers();
@@ -4116,13 +4120,14 @@ internal static partial class Program
         return observation;
     }
 
-    private static List<MirrorOrder[]> LoadFrames(MirrorEngine engine, MirrorContractIdentity soakContract = null, int instances = 10, int followers = 10)
+    private static List<MirrorOrder[]> LoadFrames(MirrorEngine engine, MirrorContractIdentity soakContract = null, int instances = 10, int followers = 10,
+        CorrectionPolicy quantityPolicy = null)
     {
         var frames = new List<MirrorOrder[]>();
         for (int strategy = 0; strategy < instances; ++strategy)
         {
             string instance = "Strategy" + strategy;
-            for (int follower = 0; follower < followers; ++follower) engine.Register(instance, "Paper|SIM" + follower, new CorrectionPolicy());
+            for (int follower = 0; follower < followers; ++follower) engine.Register(instance, "Paper|SIM" + follower, quantityPolicy ?? new CorrectionPolicy());
             if (soakContract != null) engine.BindSource(instance, "Paper", "Leader" + strategy, soakContract);
             int count = soakContract != null && strategy == 0 ? 9 : 10;
             MirrorOrder[] frame = Enumerable.Range(0, count).Select(index => {

@@ -1,5 +1,22 @@
 # MultiCharts order mirroring implementation status
 
+## December 5 source update: follower quantities
+
+The current source adds per-strategy/follower Copy leader, Fixed initial quantity
+and Multiplier settings, frozen trade mappings, sized exposure reconciliation
+and corrections, and version-23 journal persistence with historical 1:1 readers.
+See [usage, semantics and reproduction](multicharts_follower_quantities.md).
+This update is locally verified and compiled against the exported Windows SDK;
+it has not been installed or paper-qualified on the VPS. The earlier sealed
+release and its evidence below remain unchanged and do not qualify new sizing.
+The saved local run passed 152 quantity-specific checks, 999 complete reducer
+checks, 181 routing checks, 129 qualification guards and 63 Python checks.
+Its synthetic 1,000-mapping profile settled 10,000 amendments at p99 2.863 ms,
+excluding disk, SDK and broker time. The exact source/build report and profile
+are linked in the quantity guide; this is not an installed latency or soak result.
+
+## Previously qualified December 4 release
+
 The revised M0–M8 implementation and dedicated Paper Trader qualification are
 complete for the scope below. The production bundle is
 [alphaquest-multicharts-router-release-20261204-v2.zip](../build/vps-qualification/alphaquest-multicharts-router-release-20261204-v2.zip).

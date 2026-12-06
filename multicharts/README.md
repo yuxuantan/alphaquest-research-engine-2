@@ -577,6 +577,13 @@ MultiCharts' **Symbol Mapping** for that broker.
 
 ### Share a follower across strategies
 
+The December 5 source update adds per-follower **Copy leader**, **Fixed initial
+quantity** and **Multiplier** controls under **Follower Accounts → Mirroring
+settings → Follower route**. The same account can use different quantities for
+different strategies. See [follower quantities](../docs/multicharts_follower_quantities.md)
+for the UI, cumulative whole-contract rounding, frozen settings and upgrade
+compatibility. This update is separate from the earlier sealed paper release.
+
 The redesigned order-mirroring mode supports overlapping trades with shared
 strategy ledgers. It still depends on the primary strategy's decisions and has
 no configurable account-wide one-trade rule or follower-specific DLL controller.
