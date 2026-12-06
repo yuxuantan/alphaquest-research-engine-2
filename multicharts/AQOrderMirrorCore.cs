@@ -18,6 +18,7 @@ namespace AlphaQuest.Mirroring
     public enum MirrorUiAction { Read, Configure, Recover, Resolve, Resume, Detach, AttributeFollowerClose, NewCopyIdentity, AdoptRevision, ReconcileCancelledEntries }
     public enum MirrorNativeKind { StopLoss, ProfitTarget, SessionExit }
     public enum MirrorNativeMode { PerContract, PerPosition }
+    public enum MirrorQuantityMode { CopyLeader, FixedInitial, Multiplier }
 
     // Installed MC 17 truncates managed order names at 31 characters. Keep the
     // complete logical identity in the journal; use a stable 128-bit digest on
@@ -126,6 +127,8 @@ namespace AlphaQuest.Mirroring
         [DataMember] public long Revision, StopTicks, LimitTicks;
         [DataMember] public int Side, Quantity;
         [DataMember] public bool Exit, Withdrawn;
+        // Projection metadata for a queued revision, not a source broker term.
+        [DataMember(EmitDefaultValue = false)] public bool FullFollowerExit;
         [DataMember] public bool SourceTifPending;
         [DataMember] public MirrorKind Kind;
         [DataMember] public MirrorNativeKind? NativeKind;
@@ -213,9 +216,15 @@ namespace AlphaQuest.Mirroring
         [DataMember] public bool Entries, Exits;
         [DataMember] public int EntryDelayMs, ExitDelayMs, MaximumAgeMs = 30000;
         [DataMember] public int MaximumDeviationTicks = 4, QuoteAgeMs = 1000, CommandTimeoutMs = 10000;
+        [DataMember(EmitDefaultValue = false)] public MirrorQuantityMode QuantityMode;
+        [DataMember(EmitDefaultValue = false)] public int FixedQuantity = 1, MultiplierThousandths = 1000;
         public CorrectionPolicy Copy() { return (CorrectionPolicy)MemberwiseClone(); }
         public void Validate()
         {
+            if (!Enum.IsDefined(typeof(MirrorQuantityMode), QuantityMode) ||
+                QuantityMode == MirrorQuantityMode.FixedInitial && (FixedQuantity < 1 || FixedQuantity > 100000) ||
+                QuantityMode == MirrorQuantityMode.Multiplier && (MultiplierThousandths < 1 || MultiplierThousandths > 1000000))
+                throw new ArgumentException("Choose copy leader, 1–100,000 initial contracts, or a multiplier from 0.001 to 1,000.");
             if (EntryDelayMs < 0 || ExitDelayMs < 0 || MaximumAgeMs < Math.Max(EntryDelayMs, ExitDelayMs) ||
                 MaximumDeviationTicks < 0 || QuoteAgeMs <= 0 || CommandTimeoutMs <= 0)
                 throw new ArgumentException("Invalid correction delay, age, deviation or acknowledgement deadline.");
@@ -296,6 +305,8 @@ namespace AlphaQuest.Mirroring
         [IgnoreDataMember] public HashSet<string> UnprovenLeaderIds = new HashSet<string>();
         [IgnoreDataMember] public HashSet<string> UnprovenFollowerIds = new HashSet<string>();
         [DataMember] public MirrorOrder Desired, Accepted, LeaderAccepted;
+        [DataMember(EmitDefaultValue = false)] public int SizingIndex;
+        [DataMember(EmitDefaultValue = false)] public bool FullPositionExit;
         // Copy on write so journal records handed to the writer keep their exact sequence.
         internal const int MaximumWorkingAmendments = 128;
         [DataMember(Name = "PriceAmendments", EmitDefaultValue = false)] public MirrorOrder[] WorkingAmendments;
@@ -306,12 +317,13 @@ namespace AlphaQuest.Mirroring
         }
         internal void QueueWorkingAmendment()
         {
-            if (WorkingAmendments == null && Desired.SameTerms(Accepted)) return;
+            if (WorkingAmendments == null && Desired.SameTerms(LeaderAccepted)) return;
             int count = WorkingAmendments == null ? 0 : WorkingAmendments.Length;
             if (count >= MaximumWorkingAmendments) throw new InvalidOperationException("Confirmed amendment backlog is full.");
             var next = new MirrorOrder[count + 1];
             if (count != 0) Array.Copy(WorkingAmendments, next, count);
-            next[count] = Desired;
+            next[count] = FullPositionExit ? Desired.Copy() : Desired;
+            if (FullPositionExit) next[count].FullFollowerExit = true;
             WorkingAmendments = next;
         }
         [DataMember] public string LeaderKey, FollowerKey, Pending;
@@ -446,6 +458,40 @@ namespace AlphaQuest.Mirroring
         [IgnoreDataMember] public bool Dirty = true;
         [DataMember] public string Key, Contract;
         [DataMember] public int LeaderNet, FollowerNet;
+        // Zero denominator is the historical 1:1 law. Once bound, these integers
+        // and the policy are immutable for this episode, including after restart.
+        [DataMember(EmitDefaultValue = false)] public int SizeNumerator, SizeDenominator, InitialLeaderQuantity;
+        [DataMember(EmitDefaultValue = false)] public int LeaderEntered, LeaderExited, EntrySide;
+        public int ScaleQuantity(int quantity)
+        {
+            if (quantity < 0) throw new ArgumentOutOfRangeException("quantity");
+            return SizeDenominator == 0 ? quantity : checked((int)((long)quantity * SizeNumerator / SizeDenominator));
+        }
+        public int ExpectedFollowerNet
+        {
+            get { return SizeDenominator == 0 ? LeaderNet : checked(EntrySide * (ScaleQuantity(LeaderEntered) - ScaleQuantity(LeaderExited))); }
+        }
+        internal void BindQuantity(MirrorOrder accepted)
+        {
+            if (accepted.Exit || SizeDenominator != 0 || Policy.QuantityMode == MirrorQuantityMode.CopyLeader) return;
+            InitialLeaderQuantity = accepted.Quantity;
+            SizeNumerator = Policy.QuantityMode == MirrorQuantityMode.FixedInitial ? Policy.FixedQuantity : Policy.MultiplierThousandths;
+            SizeDenominator = Policy.QuantityMode == MirrorQuantityMode.FixedInitial ? accepted.Quantity : 1000;
+            EntrySide = accepted.Side;
+            Dirty = true;
+        }
+        internal void RecordLeaderFill(MirrorOrder order, int delta)
+        {
+            LeaderNet = checked(LeaderNet + order.Side * delta);
+            if (SizeDenominator != 0)
+            {
+                // Opposing resting entry alternatives can be acknowledged in
+                // either order. Direction comes from the first executing leg.
+                if (LeaderEntered == 0 && LeaderExited == 0) EntrySide = order.Side;
+                if (order.Side == EntrySide) LeaderEntered = checked(LeaderEntered + delta);
+                else LeaderExited = checked(LeaderExited + delta);
+            }
+        }
         [DataMember] public bool External, AwaitingJoin, Skipped, Terminal;
         [DataMember] public bool Detached;
         [DataMember] public Dictionary<string, long> InterventionRevisions;
@@ -494,7 +540,7 @@ namespace AlphaQuest.Mirroring
         }
         private bool HasSkippedExposure
         {
-            get { return Trades.Values.Any(trade => trade.Skipped && trade.LeaderNet != trade.FollowerNet); }
+            get { return Trades.Values.Any(trade => trade.Skipped && trade.ExpectedFollowerNet != trade.FollowerNet); }
         }
         public string OrderStatus
         {
@@ -507,8 +553,7 @@ namespace AlphaQuest.Mirroring
                 if (Tickets.Values.Any(ticket => Managed(ticket) && ticket.WorkingAmendments != null)) return "Order amendments pending";
                 if (Tickets.Values.Any(ticket => Managed(ticket) && !ticket.Closed && ticket.FollowerKey != null &&
                     (ticket.FollowerState == MirrorState.Unknown || ticket.FollowerState == MirrorState.Rejected))) return "Unresolved order state";
-                if (Tickets.Values.Any(ticket => Managed(ticket) && !ticket.Closed && (!ticket.FollowerSeen ||
-                    !ticket.Desired.SameTerms(ticket.Accepted)))) return "Orders differ";
+                if (Tickets.Values.Any(ticket => Managed(ticket) && !ticket.Closed && (!MirrorEngine.FollowerTermsMatch(this, ticket) || ticket.FollowerKey != null && !ticket.FollowerSeen))) return "Orders differ";
                 if (HasDetachedOrders) return "Detached orders retained";
                 return "Synchronized";
             }
@@ -521,7 +566,7 @@ namespace AlphaQuest.Mirroring
                 if (Trades.Values.Any(trade => trade.External && !trade.Detached)) return "External intervention; target unresolved";
                 if (Trades.Values.Any(trade => trade.Detached && trade.FollowerNet != 0)) return "Detached exposure retained";
                 if (Trades.Values.Any(trade => trade.AwaitingJoin)) return "Missed trade needs a choice";
-                if (Trades.Values.Any(trade => !trade.Skipped && !trade.Detached && trade.LeaderNet != trade.FollowerNet)) return "Exposure differs";
+                if (Trades.Values.Any(trade => !trade.Skipped && !trade.Detached && trade.ExpectedFollowerNet != trade.FollowerNet)) return "Exposure differs";
                 if (HasSkippedExposure) return "Leader trade skipped";
                 return "Equal";
             }
@@ -535,9 +580,9 @@ namespace AlphaQuest.Mirroring
                 if (Tickets.Values.Any(ticket => Managed(ticket) && ticket.PendingLeaderCancellation)) return "Leader cancellation awaiting attribution";
                 if (Trades.Values.Any(trade => trade.Detached && trade.FollowerNet != 0)) return "Detached exposure retained";
                 if (Trades.Values.Any(trade => trade.AwaitingJoin)) return "Missed trade needs a choice";
-                if (Trades.Values.Any(trade => !trade.Skipped && !trade.Detached && trade.LeaderNet != trade.FollowerNet)) return "Exposure differs";
+                if (Trades.Values.Any(trade => !trade.Skipped && !trade.Detached && trade.ExpectedFollowerNet != trade.FollowerNet)) return "Exposure differs";
                 if (Tickets.Values.Any(ticket => Managed(ticket) && (ticket.Pending != null || ticket.WorkingAmendments != null || !ticket.Closed &&
-                    (!ticket.FollowerSeen || !ticket.Desired.SameTerms(ticket.Accepted))))) return "Orders pending";
+                    (!MirrorEngine.FollowerTermsMatch(this, ticket) || ticket.FollowerKey != null && !ticket.FollowerSeen)))) return "Orders pending";
                 if (HasDetachedOrders) return "Detached orders retained";
                 if (HasSkippedExposure) return "Leader trade skipped";
                 return "Synchronized";
@@ -1386,7 +1431,7 @@ namespace AlphaQuest.Mirroring
                     MirrorTicket ticket;
                     if (!route.Tickets.TryGetValue(order.Key, out ticket))
                     {
-                        ticket = new MirrorTicket { Desired = order, ChangedUtc = atUtc };
+                        ticket = new MirrorTicket { Desired = order, ChangedUtc = atUtc, SizingIndex = NextSizingIndex(route, order.TradeKey) };
                         route.Tickets.Add(order.Key, ticket);
                         Trade(route, order, atUtc);
                     }
@@ -1708,10 +1753,11 @@ namespace AlphaQuest.Mirroring
         private static void ApplyCombinedLeg(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder accepted,
             MirrorObservation physical, int filled, double? value, long seen)
         {
+            BindSizing(ticket, trade, accepted);
             int delta = filled - ticket.LeaderFilled;
             if (delta > 0)
             {
-                trade.LeaderNet += accepted.Side * delta;
+                trade.RecordLeaderFill(accepted, delta);
                 trade.ChangedUtc = physical.AtUtc;
                 trade.ReferenceTicks = value.HasValue ? value / delta : null;
                 if (value.HasValue)
@@ -1806,7 +1852,7 @@ namespace AlphaQuest.Mirroring
                 MirrorTicket ticket;
                 if (!route.Tickets.TryGetValue(matched.Key, out ticket))
                 {
-                    ticket = new MirrorTicket { Desired = matched.Copy(), ChangedUtc = atUtc };
+                    ticket = new MirrorTicket { Desired = matched.Copy(), ChangedUtc = atUtc, SizingIndex = NextSizingIndex(route, matched.TradeKey) };
                     route.Tickets.Add(matched.Key, ticket); Trade(route, matched, atUtc);
                 }
                 else if (matched.Revision > ticket.Desired.Revision)
@@ -1829,6 +1875,14 @@ namespace AlphaQuest.Mirroring
         {
             long episode;
             if (long.TryParse(trade, out episode)) route.LastEpisode = Math.Max(route.LastEpisode, episode);
+        }
+
+        private static int NextSizingIndex(MirrorRoute route, string tradeKey)
+        {
+            int latest = -1;
+            foreach (var ticket in route.Tickets.Values)
+                if (!ticket.Correction && ticket.Desired.TradeKey == tradeKey) latest = Math.Max(latest, ticket.SizingIndex);
+            return checked(latest + 1);
         }
 
         private MirrorTrade Trade(MirrorRoute route, MirrorOrder order, DateTime atUtc)
@@ -1931,7 +1985,7 @@ namespace AlphaQuest.Mirroring
                     ticket.LeaderValues.TryGetValue(observation.BrokerKey, out previousValue);
                     double value = observation.Filled * observation.AverageTicks.Value;
                     trade.ReferenceTicks = (value - previousValue) / late;
-                    trade.LeaderNet += physicalTerms.Side * late;
+                    trade.RecordLeaderFill(physicalTerms, late);
                     trade.ChangedUtc = observation.AtUtc;
                     if (physicalTerms.Exit && trade.LeaderNet == 0) trade.Terminal = true;
                     ticket.LeaderFillValue += value - previousValue;
@@ -1988,13 +2042,15 @@ namespace AlphaQuest.Mirroring
                     External(route, trade.Key, "Leader fill reference is missing");
                     continue;
                 }
+                if (observation.State != MirrorState.Rejected && observation.State != MirrorState.Unknown)
+                    BindSizing(ticket, trade, receivedTerms);
                 if (fill > 0)
                 {
                     double totalValue = observation.Filled * observation.AverageTicks.Value;
                     double previousValue;
                     if (!ticket.LeaderValues.TryGetValue(observation.BrokerKey, out previousValue)) previousValue = 0;
                     trade.ReferenceTicks = (totalValue - previousValue) / fill;
-                    trade.LeaderNet += ticket.Desired.Side * fill;
+                    trade.RecordLeaderFill(ticket.Desired, fill);
                     trade.ChangedUtc = observation.AtUtc;
                     ticket.LeaderFillValue += totalValue - previousValue;
                     ticket.LeaderValues[observation.BrokerKey] = totalValue;
@@ -2069,7 +2125,7 @@ namespace AlphaQuest.Mirroring
         public string AdoptableRevision(MirrorRoute route, MirrorTrade trade)
         {
             if (!trade.External || trade.Detached || trade.Terminal || trade.Skipped || trade.Correcting || trade.JoinApproved ||
-                trade.InterventionRevisions == null || trade.LeaderNet != trade.FollowerNet || route.Disabled || route.Disconnected ||
+                trade.InterventionRevisions == null || trade.ExpectedFollowerNet != trade.FollowerNet || route.Disabled || route.Disconnected ||
                 route.SourceContext == null || route.SourceContext.Contract.Key != trade.Contract ||
                 commands.Values.Any(c => routes[c.Route].Destination == route.Destination)) return null;
             var choices = new List<string>();
@@ -2089,7 +2145,7 @@ namespace AlphaQuest.Mirroring
             foreach (var t in tickets)
             {
                 if (t.External || t.Correction || t.PendingLeaderCancellation || t.ReplaceAfterCancel ||
-                    t.LeaderFilled != t.FollowerFilled || t.UnprovenLeaderIds.Count != 0 || t.UnprovenFollowerIds.Count != 0) return null;
+                    AllocatedQuantity(route, t, trade, t.Desired, t.LeaderFilled) != t.FollowerFilled || t.UnprovenLeaderIds.Count != 0 || t.UnprovenFollowerIds.Count != 0) return null;
                 if (t.LeaderKey == null || !t.LeaderKey.StartsWith(route.SourceContext.Profile + "|" + route.SourceContext.Account + "|", StringComparison.Ordinal) ||
                     !t.LeaderSeen || !t.LeaderFingerprints.ContainsKey(t.LeaderKey)) return null;
                 if (t.FollowerKey != null && (!t.FollowerKey.StartsWith(route.Destination + "|", StringComparison.Ordinal) ||
@@ -2385,8 +2441,8 @@ namespace AlphaQuest.Mirroring
                     observation.State == MirrorState.Filled;
                 resolvedMissedEntry = trade.AwaitingJoin && !route.Paused && !route.Disconnected && !observation.External &&
                     !trade.External && !trade.Detached && !trade.Skipped && !ticket.Correction && !ticket.Desired.Exit &&
-                    (workingEntryFilled || withdrawnEntryFilled) && observation.Filled == ticket.LeaderFilled &&
-                    trade.LeaderNet != 0 && trade.LeaderNet == trade.FollowerNet;
+                    (workingEntryFilled || withdrawnEntryFilled) && observation.Filled == AllocatedQuantity(route, ticket, trade, ticket.Desired, ticket.LeaderFilled) &&
+                    trade.LeaderNet != 0 && trade.ExpectedFollowerNet == trade.FollowerNet;
                 if (resolvedMissedEntry)
                     trade.AwaitingJoin = false;
             }
@@ -2443,7 +2499,7 @@ namespace AlphaQuest.Mirroring
             if (fill > 0 || Final(observation.State) && !replacementCancelled || observation.External) ticket.WorkingAmendments = null;
             if (ticket.ReplaceAfterCancel && (observation.State == MirrorState.Cancelled || observation.State == MirrorState.Filled) && ticket.Pending == null)
                 RetireFollower(ticket, replacementCancelled);
-            if (trade.LeaderNet == trade.FollowerNet && (trade.JoinApproved || trade.Correcting || resolvedMissedEntry))
+            if (trade.ExpectedFollowerNet == trade.FollowerNet && (trade.JoinApproved || trade.Correcting || resolvedMissedEntry))
             {
                 FinishJoin(route, trade);
                 trade.Correcting = false; trade.Dirty = true;
@@ -2470,7 +2526,7 @@ namespace AlphaQuest.Mirroring
                 value.Desired.Side == side && value.Desired.TradeKey == trade.Key)
                 .OrderBy(value => value.Desired.Key, StringComparer.Ordinal))
             {
-                int missed = Math.Max(0, entry.LeaderFilled - entry.HistoricalFilled - entry.FollowerFilled - entry.EntryCorrectionFilled);
+                int missed = Math.Max(0, AllocatedQuantity(route, entry, trade, entry.Desired, entry.LeaderFilled) - entry.HistoricalFilled - entry.FollowerFilled - entry.EntryCorrectionFilled);
                 int allocated = Math.Min(filled, missed);
                 if (allocated == 0) continue;
                 entry.EntryCorrectionFilled += allocated; entry.Dirty = true; filled -= allocated;
@@ -2599,7 +2655,7 @@ namespace AlphaQuest.Mirroring
                 return observation.Terms != null && observation.Terms.SameTerms(expected);
             return observation.Terms != null && (observation.Terms.SameTerms(ticket.Accepted) ||
                 ticket.Pending != null && commands.TryGetValue(ticket.Pending, out pending) && observation.Terms.SameTerms(pending.Order) ||
-                ticket.Accepted == null && observation.Terms.SameTerms(ticket.Desired));
+                ticket.Accepted == null && observation.Terms.SameTerms(ProjectedFollowerOrder(routes[routeKey], ticket)));
         }
 
         // Legacy journals can remain readable without granting permission to
@@ -2668,8 +2724,8 @@ namespace AlphaQuest.Mirroring
             {
                 var trade = route.Trades[group.Key];
                 if (!trade.AwaitingJoin || trade.Skipped || trade.Detached || trade.External || trade.Terminal ||
-                    trade.Correcting || trade.JoinApproved || trade.LeaderNet != trade.FollowerNet ||
-                    !group.Any(ticket => !ticket.Desired.Exit) || !group.All(ticket => ConfirmedParticipation(ticket, observed))) continue;
+                    trade.Correcting || trade.JoinApproved || trade.ExpectedFollowerNet != trade.FollowerNet ||
+                    !group.Any(ticket => !ticket.Desired.Exit) || !group.All(ticket => ConfirmedParticipation(route, trade, ticket, observed))) continue;
                 trade.AwaitingJoin = false;
                 trade.Dirty = true;
                 changed = true;
@@ -2677,14 +2733,14 @@ namespace AlphaQuest.Mirroring
             if (changed) Save(route, null, null);
         }
 
-        private static bool ConfirmedParticipation(MirrorTicket ticket, Func<string, string, MirrorState, int, bool> observed)
+        private static bool ConfirmedParticipation(MirrorRoute route, MirrorTrade trade, MirrorTicket ticket, Func<string, string, MirrorState, int, bool> observed)
         {
             if (ticket.Correction || ticket.External || ticket.Pending != null || ticket.PendingLeaderCancellation ||
                 ticket.ReplaceAfterCancel || ticket.JoinSuppressed || ticket.UnprovenLeaderIds.Count != 0 ||
                 ticket.UnprovenFollowerIds.Count != 0 || !ticket.LeaderSeen || !ticket.FollowerSeen ||
                 ticket.LeaderKey == null || ticket.FollowerKey == null || ticket.LeaderState != ticket.FollowerState ||
                 (ticket.LeaderState != MirrorState.Working && ticket.LeaderState != MirrorState.Filled) ||
-                ticket.LeaderFilled != ticket.FollowerFilled || ticket.HistoricalFilled != 0 || ticket.EntryCorrectionFilled != 0)
+                AllocatedQuantity(route, ticket, trade, ticket.Desired, ticket.LeaderFilled) != ticket.FollowerFilled || ticket.HistoricalFilled != 0 || ticket.EntryCorrectionFilled != 0)
                 return false;
             string source, follower; int sourceFill, followerFill;
             return ticket.LeaderFingerprints.TryGetValue(ticket.LeaderKey, out source) && !string.IsNullOrEmpty(source) &&
@@ -2721,18 +2777,18 @@ namespace AlphaQuest.Mirroring
                 foreach (MirrorTicket ticket in route.Tickets.Values.Where(ticket => !ticket.Desired.Exit &&
                     !ticket.Correction && !Working(ticket) && ticket.Desired.TradeKey == trade.Key))
                 { ticket.JoinSuppressed = true; ticket.Closed = true; ticket.Dirty = true; }
-                if (trade.LeaderNet == trade.FollowerNet) FinishJoin(route, trade);
+                if (trade.ExpectedFollowerNet == trade.FollowerNet) FinishJoin(route, trade);
             }
             Save(route, null, null);
         }
 
         private void ApplyFollowerFill(MirrorRoute route, MirrorTrade trade, int delta, DateTime atUtc)
         {
-            int previousDirection = trade.LeaderNet.CompareTo(trade.FollowerNet);
+            int previousDirection = trade.ExpectedFollowerNet.CompareTo(trade.FollowerNet);
             trade.FollowerNet = checked(trade.FollowerNet + delta);
             // A fill that still leaves the same direction of divergence does
             // not restart its grace period or extend its maximum age.
-            if (trade.LeaderNet.CompareTo(trade.FollowerNet) != previousDirection) trade.ChangedUtc = atUtc;
+            if (trade.ExpectedFollowerNet.CompareTo(trade.FollowerNet) != previousDirection) trade.ChangedUtc = atUtc;
             if (accountExposures != null) accountExposures[Tuple.Create(route.Destination, trade.Contract)].Net += delta;
         }
 
@@ -2856,7 +2912,7 @@ namespace AlphaQuest.Mirroring
                             if (!pending.Correction) ticket.ReplaceAfterCancel = false;
                             Complete(route, ticket);
                         }
-                        else if (!pending.Taken && !QuantityStillValid(pending, ticket, trade))
+                        else if (!pending.Taken && !QuantityStillValid(route, pending, ticket, trade))
                             Complete(route, ticket);
                         else
                         {
@@ -2880,7 +2936,7 @@ namespace AlphaQuest.Mirroring
                     }
                     if (!transmit && !ticket.Desired.Exit && !trade.Terminal && !trade.Detached &&
                         !trade.Skipped && !trade.AwaitingJoin && !trade.JoinApproved && ticket.FollowerKey == null &&
-                        ticket.LeaderFilled > ticket.FollowerFilled && trade.LeaderNet != trade.FollowerNet)
+                        AllocatedQuantity(route, ticket, trade, ticket.Desired, ticket.LeaderFilled) > ticket.FollowerFilled && trade.ExpectedFollowerNet != trade.FollowerNet)
                     {
                         trade.AwaitingJoin = true;
                         trade.Dirty = true;
@@ -2912,7 +2968,7 @@ namespace AlphaQuest.Mirroring
                         Prepare(route, ticket, MirrorAction.Cancel, ticket.Accepted, false, atUtc);
                         continue;
                     }
-                    var effective = NextWorkingOrder(ticket, trade, copiedExecution);
+                    var effective = NextWorkingOrder(route, ticket, trade, copiedExecution);
                     int quantity = effective.Quantity;
                     if (quantity <= ticket.FollowerFilled)
                     {
@@ -2941,7 +2997,7 @@ namespace AlphaQuest.Mirroring
                 // a timeout, deferred cancellation, quote or correction can act.
                 route.AwaitingEvent = startingSequence == sequence &&
                     !route.Tickets.Values.Any(ticket => ticket.Pending != null || ticket.PendingLeaderCancellation) &&
-                    (!transmit || !route.Trades.Values.Any(trade => trade.LeaderNet != trade.FollowerNet || trade.Correcting || trade.JoinApproved));
+                    (!transmit || !route.Trades.Values.Any(trade => trade.ExpectedFollowerNet != trade.FollowerNet || trade.Correcting || trade.JoinApproved));
             }
         }
 
@@ -2966,12 +3022,12 @@ namespace AlphaQuest.Mirroring
         { return state == MirrorState.Filled || state == MirrorState.Cancelled || state == MirrorState.Rejected; }
         private static bool ValidFill(double? price)
         { return price.HasValue && !double.IsNaN(price.Value) && !double.IsInfinity(price.Value) && price.Value > 0; }
-        private static MirrorOrder NextWorkingOrder(MirrorTicket ticket, MirrorTrade trade, bool preserveExecution)
+        private static MirrorOrder NextWorkingOrder(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, bool preserveExecution)
         {
             while (true)
             {
                 var order = ticket.WorkingAmendments == null ? ticket.Desired : ticket.WorkingAmendments[0];
-                int quantity = AuthoredQuantity(ticket, trade, order);
+                int quantity = AuthoredQuantity(route, ticket, trade, order);
                 if (quantity != order.Quantity || preserveExecution && order.Withdrawn)
                 {
                     order = order.Copy(); order.Quantity = quantity;
@@ -2982,22 +3038,87 @@ namespace AlphaQuest.Mirroring
             }
         }
 
-        private static int AuthoredQuantity(MirrorTicket ticket, MirrorTrade trade, MirrorOrder order)
+        private static int AuthoredQuantity(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder order)
         {
             int quantity = ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0 ?
                 Math.Min(order.Quantity, ticket.LeaderFilled) : order.Quantity;
+            if (trade.SizeDenominator != 0 && !ticket.Correction)
+            {
+                if (order.Exit && (order.FullFollowerExit || order.Revision == ticket.Desired.Revision && ticket.FullPositionExit))
+                    quantity = ticket.FollowerFilled + ticket.HistoricalFilled + Math.Abs(trade.FollowerNet);
+                else quantity = AllocatedQuantity(route, ticket, trade, order, quantity);
+            }
             if (!order.Exit) return quantity - ticket.HistoricalFilled - ticket.EntryCorrectionFilled;
             if (trade.FollowerNet == 0 || Math.Sign(trade.FollowerNet) == order.Side) return 0;
             return Math.Min(Math.Max(0, quantity - ticket.HistoricalFilled), ticket.FollowerFilled + Math.Abs(trade.FollowerNet));
         }
 
-        private static bool QuantityStillValid(MirrorCommand command, MirrorTicket ticket, MirrorTrade trade)
+        private static void BindSizing(MirrorTicket ticket, MirrorTrade trade, MirrorOrder accepted)
+        {
+            trade.BindQuantity(accepted);
+            if (trade.SizeDenominator != 0 && accepted.Exit &&
+                (ticket.LeaderAccepted == null || accepted.Quantity != ticket.LeaderAccepted.Quantity))
+                ticket.FullPositionExit = accepted.NativeKind.HasValue ||
+                    accepted.Quantity >= (trade.LeaderNet == 0 ? trade.InitialLeaderQuantity : Math.Abs(trade.LeaderNet));
+        }
+
+        private static int AllocatedQuantity(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder order, int quantity)
+        {
+            if (trade.SizeDenominator == 0 || ticket.Correction) return quantity;
+            // Whole-contract allocations use cumulative boundaries, not
+            // independent rounding of each target or broker partial fill.
+            int offset = 0;
+            if (!order.Exit)
+            {
+                foreach (var peer in route.Tickets.Values)
+                    if (!peer.Correction && peer.SizingIndex < ticket.SizingIndex && !peer.Desired.Exit &&
+                        peer.Desired.TradeKey == order.TradeKey && peer.Desired.Side == order.Side)
+                        offset = checked(offset + Math.Max(peer.LeaderFilled, peer.Desired.Withdrawn ? 0 : peer.Desired.Quantity));
+            }
+            else
+            {
+                // OCO stop/limit alternatives share an allocation. Distinct
+                // groups (and ungrouped exits) consume successive boundaries.
+                // Within a group, multiple targets of the same kind partition
+                // its allocation; the protective alternative does not double it.
+                var peers = route.Tickets.Values.Where(p => !p.Correction && !p.FullPositionExit && p.Desired.Exit &&
+                    p.Desired.TradeKey == order.TradeKey && p.Desired.Side == order.Side).ToArray();
+                string own = order.Group == null ? "order:" + order.Key : "group:" + order.Group;
+                int first = peers.Where(p => (p.Desired.Group == null ? "order:" + p.Desired.Key : "group:" + p.Desired.Group) == own)
+                    .Select(p => p.SizingIndex).DefaultIfEmpty(ticket.SizingIndex).Min();
+                foreach (var group in peers.GroupBy(p => p.Desired.Group == null ? "order:" + p.Desired.Key : "group:" + p.Desired.Group))
+                {
+                    if (group.Key == own)
+                        offset = checked(offset + group.Where(p => p.SizingIndex < ticket.SizingIndex && p.Desired.Kind == order.Kind)
+                            .Sum(p => Math.Max(p.LeaderFilled, p.Desired.Withdrawn ? 0 : p.Desired.Quantity)));
+                    else if (group.Min(p => p.SizingIndex) < first)
+                        offset = checked(offset + group.GroupBy(p => p.Desired.Kind)
+                            .Max(kind => kind.Sum(p => Math.Max(p.LeaderFilled, p.Desired.Withdrawn ? 0 : p.Desired.Quantity))));
+                }
+            }
+            return checked(trade.ScaleQuantity(checked(offset + quantity)) - trade.ScaleQuantity(offset));
+        }
+
+        internal static MirrorOrder ProjectedFollowerOrder(MirrorRoute route, MirrorTicket ticket)
+        {
+            var expected = ticket.Desired.Copy();
+            expected.Quantity = AuthoredQuantity(route, ticket, route.Trades[expected.TradeKey], expected);
+            return expected;
+        }
+
+        internal static bool FollowerTermsMatch(MirrorRoute route, MirrorTicket ticket)
+        {
+            var expected = ProjectedFollowerOrder(route, ticket);
+            return expected.Quantity == 0 && ticket.FollowerKey == null || expected.SameTerms(ticket.Accepted);
+        }
+
+        private static bool QuantityStillValid(MirrorRoute route, MirrorCommand command, MirrorTicket ticket, MirrorTrade trade)
         {
             if (command.Correction || command.Action == MirrorAction.Cancel) return true;
             if (command.Action == MirrorAction.Modify && !Working(ticket)) return false;
             var queued = ticket.WorkingAmendments;
             var authored = queued != null && queued[0].Revision == command.Order.Revision ? queued[0] : ticket.Desired;
-            return command.Order.Quantity > ticket.FollowerFilled && command.Order.Quantity == AuthoredQuantity(ticket, trade, authored);
+            return command.Order.Quantity > ticket.FollowerFilled && command.Order.Quantity == AuthoredQuantity(route, ticket, trade, authored);
         }
 
         private static bool Working(MirrorTicket ticket)
@@ -3164,7 +3285,7 @@ namespace AlphaQuest.Mirroring
         {
             if (route.Paused || route.Disconnected || trade.External || trade.Detached || trade.Skipped) return;
             if (trade.Terminal && trade.JoinApproved) { trade.JoinApproved = false; trade.Dirty = true; }
-            if (!trade.Correcting && trade.LeaderNet == trade.FollowerNet) return;
+            if (!trade.Correcting && trade.ExpectedFollowerNet == trade.FollowerNet) return;
             var tickets = route.Tickets.Values.Where(ticket => ticket.Desired.TradeKey == trade.Key).ToArray();
             if (tickets.Any(ticket => ReversalOpeningBlocked(route, ticket))) return;
             if (tickets.Any(ticket => ticket.PendingLeaderCancellation)) return;
@@ -3173,7 +3294,7 @@ namespace AlphaQuest.Mirroring
             if (tickets.Any(ticket => !ticket.Closed && ticket.Desired.Kind == MirrorKind.Market &&
                 ExecutedAuthoredExit(ticket, trade, atUtc) && (ticket.FollowerKey == null || Working(ticket))))
             { SetCorrecting(trade, false); return; }
-            if (trade.LeaderNet == trade.FollowerNet || !trade.ReferenceTicks.HasValue)
+            if (trade.ExpectedFollowerNet == trade.FollowerNet || !trade.ReferenceTicks.HasValue)
             { SetCorrecting(trade, false); return; }
             int difference = CorrectionDifference(trade);
             bool entry = !ReducesExposure(trade);
@@ -3349,7 +3470,7 @@ namespace AlphaQuest.Mirroring
         private bool CancellationPermitted(MirrorRoute route, MirrorTrade trade, MirrorTicket ticket, MirrorCommand command, DateTime atUtc)
         {
             if (!command.Correction) return !RetainWorkingExit(route, trade, ticket, atUtc);
-            if (trade.Skipped || trade.External || trade.Detached || trade.LeaderNet == trade.FollowerNet ||
+            if (trade.Skipped || trade.External || trade.Detached || trade.ExpectedFollowerNet == trade.FollowerNet ||
                 ticket.FollowerKey != command.BrokerKey || !Working(ticket)) return false;
             return CorrectionPolicyBlocker(route, trade, !ReducesExposure(trade), Math.Sign(CorrectionDifference(trade)), atUtc) == null;
         }
@@ -3357,7 +3478,7 @@ namespace AlphaQuest.Mirroring
         private bool CorrectionPermitted(MirrorRoute route, MirrorTrade trade, MirrorOrder order, DateTime atUtc)
         {
             bool entry = !order.Exit;
-            return !trade.Skipped && !trade.External && trade.LeaderNet != trade.FollowerNet &&
+            return !trade.Skipped && !trade.External && trade.ExpectedFollowerNet != trade.FollowerNet &&
                 order.Contract == trade.Contract && entry != ReducesExposure(trade) &&
                 CorrectionDifference(trade) == order.Side * order.Quantity && CorrectionPolicyBlocker(route, trade, entry, order.Side, atUtc) == null;
         }
@@ -3404,7 +3525,7 @@ namespace AlphaQuest.Mirroring
 
         internal string CorrectionStatus(MirrorRoute route, MirrorTrade trade, DateTime atUtc)
         {
-            if (trade.LeaderNet == trade.FollowerNet) return null;
+            if (trade.ExpectedFollowerNet == trade.FollowerNet) return null;
             if (trade.Skipped) return "Skipped by operator";
             if (trade.Detached || trade.External) return "Trade retained outside automatic correction";
             if (route.Disconnected || route.Paused || route.Disabled) return "Follower unavailable for correction";
@@ -3423,14 +3544,14 @@ namespace AlphaQuest.Mirroring
 
         private static bool ReducesExposure(MirrorTrade trade)
         {
-            return trade.FollowerNet != 0 && (trade.LeaderNet == 0 || Math.Sign(trade.LeaderNet) != Math.Sign(trade.FollowerNet) ||
-                Math.Abs(trade.FollowerNet) > Math.Abs(trade.LeaderNet));
+            return trade.FollowerNet != 0 && (trade.ExpectedFollowerNet == 0 || Math.Sign(trade.ExpectedFollowerNet) != Math.Sign(trade.FollowerNet) ||
+                Math.Abs(trade.FollowerNet) > Math.Abs(trade.ExpectedFollowerNet));
         }
 
         private static int CorrectionDifference(MirrorTrade trade)
         {
-            if (ReducesExposure(trade) && Math.Sign(trade.LeaderNet) != Math.Sign(trade.FollowerNet)) return -trade.FollowerNet;
-            return trade.LeaderNet - trade.FollowerNet;
+            if (ReducesExposure(trade) && Math.Sign(trade.ExpectedFollowerNet) != Math.Sign(trade.FollowerNet)) return -trade.FollowerNet;
+            return trade.ExpectedFollowerNet - trade.FollowerNet;
         }
 
         public void ReplaceUnsupportedModification(string commandId, DateTime atUtc)
@@ -3521,7 +3642,7 @@ namespace AlphaQuest.Mirroring
                     SetCorrecting(trade, false);
                 }
                 else if (command.Action == MirrorAction.Place && ticket.FollowerKey == null && !ticket.Desired.Exit &&
-                    !trade.Terminal && trade.LeaderNet != trade.FollowerNet && !trade.JoinApproved)
+                    !trade.Terminal && trade.ExpectedFollowerNet != trade.FollowerNet && !trade.JoinApproved)
                 {
                     trade.AwaitingJoin = true;
                     trade.Dirty = true;
@@ -3558,7 +3679,7 @@ namespace AlphaQuest.Mirroring
                 }
                 return true;
             }
-            if (!QuantityStillValid(command, ticket, trade)) return false;
+            if (!QuantityStillValid(route, command, ticket, trade)) return false;
             if (command.Action == MirrorAction.Place && !command.Order.Exit && trade.AwaitingJoin) return false;
             bool copiedExit = ExecutedAuthoredExit(ticket, trade, atUtc);
             bool copiedExecution = copiedExit || ExecutedCombinedOpening(ticket, trade, atUtc);
@@ -3590,7 +3711,7 @@ namespace AlphaQuest.Mirroring
                     ticket.FollowerKey = null;
                     ticket.Accepted = null;
                     MirrorTrade trade = Trade(route, ticket.Desired, command.AtUtc);
-                    if (!ticket.Desired.Exit && trade.LeaderNet != trade.FollowerNet)
+                    if (!ticket.Desired.Exit && trade.ExpectedFollowerNet != trade.FollowerNet)
                     { trade.AwaitingJoin = true; trade.Dirty = true; }
                 }
                 else

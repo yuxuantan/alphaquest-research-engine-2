@@ -44,8 +44,8 @@ namespace AlphaQuest.Mirroring
                 stream.SetLength(0);
                 compressed.SetLength(0);
                 var writer = new Writer(new BinaryWriter(stream, Utf8, true));
-                // Version 22 retains the reversal price and linked native instructions.
-                writer.Output.Write(22); writer.Output.Write(records.Length);
+                // Version 23 adds per-route policies and frozen trade quantity mappings.
+                writer.Output.Write(23); writer.Output.Write(records.Length);
                 for (int index = 0; index < records.Length; ++index)
                 {
                     if (records[index] == null || sequences[index] <= 0 || index > 0 && sequences[index] <= sequences[index - 1])
@@ -78,7 +78,7 @@ namespace AlphaQuest.Mirroring
                 gzip.CopyTo(stream); stream.Position = 0;
                 var input = new BinaryReader(stream, Utf8, true);
                 int version = input.ReadInt32();
-                if (version < 1 || version > 22) throw new IOException("Unsupported mirror binary version.");
+                if (version < 1 || version > 23) throw new IOException("Unsupported mirror binary version.");
                 var reader = new Reader(input, version);
                 int count = reader.Count(256);
                 if (count < 1) throw new IOException("Empty mirror binary batch.");
@@ -154,16 +154,19 @@ namespace AlphaQuest.Mirroring
                 Output.Write(order.NativeKind.HasValue); if (order.NativeKind.HasValue) Output.Write((int)order.NativeKind.Value);
                 Text(order.ReversalPeer);
                 if (order.ReversalPeer != null) Output.Write(order.CombinedReversalQuantity);
+                Output.Write(order.FullFollowerExit);
             }
             private void Policy(CorrectionPolicy value)
             {
                 Output.Write(value != null); if (value == null) return;
                 Output.Write(value.Entries); Output.Write(value.Exits); Output.Write(value.EntryDelayMs); Output.Write(value.ExitDelayMs);
                 Output.Write(value.MaximumAgeMs); Output.Write(value.MaximumDeviationTicks); Output.Write(value.QuoteAgeMs); Output.Write(value.CommandTimeoutMs);
+                Output.Write((int)value.QuantityMode); Output.Write(value.FixedQuantity); Output.Write(value.MultiplierThousandths);
             }
             private void Ticket(MirrorTicket value)
             {
                 Order(value.Desired); Order(value.Accepted); Order(value.LeaderAccepted);
+                Output.Write(value.SizingIndex); Output.Write(value.FullPositionExit);
                 if (value.Desired.ReversalPeer != null)
                 {
                     Number(value.CombinedReversalValue); Output.Write(value.CombinedReversalFilled); Output.Write(value.UnpricedLeaderFilled);
@@ -211,6 +214,8 @@ namespace AlphaQuest.Mirroring
                 Output.Write(value.Detached); Output.Write(value.JoinApproved); Output.Write(value.Correcting);
                 Date(value.JoinAtUtc); Policy(value.JoinPolicy); Output.Write(value.ChangedUtc.ToBinary()); Number(value.ReferenceTicks); Policy(value.Policy);
                 Map(value.InterventionRevisions, Output.Write); Output.Write(value.InterventionObservation);
+                Output.Write(value.SizeNumerator); Output.Write(value.SizeDenominator); Output.Write(value.InitialLeaderQuantity);
+                Output.Write(value.LeaderEntered); Output.Write(value.LeaderExited); Output.Write(value.EntrySide);
             }
             private void Route(MirrorRoute value)
             {
@@ -326,17 +331,23 @@ namespace AlphaQuest.Mirroring
                 if (version >= 3 && Input.ReadBoolean()) order.NativeKind = EnumValue<MirrorNativeKind>();
                 if (version >= 20) order.ReversalPeer = Text();
                 if (version >= 21 && order.ReversalPeer != null) order.CombinedReversalQuantity = Input.ReadInt32();
+                if (version >= 23) order.FullFollowerExit = Input.ReadBoolean();
                 orders.Add(order); return order;
             }
             private CorrectionPolicy Policy()
             {
                 if (!Input.ReadBoolean()) return null;
-                return new CorrectionPolicy { Entries = Input.ReadBoolean(), Exits = Input.ReadBoolean(), EntryDelayMs = Input.ReadInt32(), ExitDelayMs = Input.ReadInt32(),
+                var policy = new CorrectionPolicy { Entries = Input.ReadBoolean(), Exits = Input.ReadBoolean(), EntryDelayMs = Input.ReadInt32(), ExitDelayMs = Input.ReadInt32(),
                     MaximumAgeMs = Input.ReadInt32(), MaximumDeviationTicks = Input.ReadInt32(), QuoteAgeMs = Input.ReadInt32(), CommandTimeoutMs = Input.ReadInt32() };
+                if (version >= 23) { policy.QuantityMode = EnumValue<MirrorQuantityMode>(); policy.FixedQuantity = Input.ReadInt32(); policy.MultiplierThousandths = Input.ReadInt32(); }
+                policy.Validate();
+                return policy;
             }
             private MirrorTicket Ticket()
             {
                 MirrorOrder desired = Order(), accepted = Order(), leaderAccepted = Order();
+                int sizingIndex = version >= 23 ? Input.ReadInt32() : 0;
+                bool fullPositionExit = version >= 23 && Input.ReadBoolean();
                 double? combined = null;
                 int combinedFilled = 0, unpriced = 0;
                 DateTime? strategyBrokerBasis = null;
@@ -346,6 +357,7 @@ namespace AlphaQuest.Mirroring
                     if (version >= 22) strategyBrokerBasis = Date();
                 }
                 var ticket = new MirrorTicket { Desired = desired, Accepted = accepted, LeaderAccepted = leaderAccepted,
+                    SizingIndex = sizingIndex, FullPositionExit = fullPositionExit,
                     CombinedReversalValue = combined, CombinedReversalFilled = combinedFilled, UnpricedLeaderFilled = unpriced,
                     StrategyBrokerBasisUtc = strategyBrokerBasis,
                     LeaderKey = Text(), FollowerKey = Text(), Pending = Text(),
@@ -403,6 +415,11 @@ namespace AlphaQuest.Mirroring
                     Detached = Input.ReadBoolean(), JoinApproved = Input.ReadBoolean(), Correcting = Input.ReadBoolean(), JoinAtUtc = Date(), JoinPolicy = Policy(),
                     ChangedUtc = DateTime.FromBinary(Input.ReadInt64()), ReferenceTicks = Number(), Policy = Policy() };
                 if (version >= 10) { trade.InterventionRevisions = Map(Input.ReadInt64); trade.InterventionObservation = Input.ReadInt64(); }
+                if (version >= 23)
+                {
+                    trade.SizeNumerator = Input.ReadInt32(); trade.SizeDenominator = Input.ReadInt32(); trade.InitialLeaderQuantity = Input.ReadInt32();
+                    trade.LeaderEntered = Input.ReadInt32(); trade.LeaderExited = Input.ReadInt32(); trade.EntrySide = Input.ReadInt32();
+                }
                 return trade;
             }
             private MirrorRoute Route()

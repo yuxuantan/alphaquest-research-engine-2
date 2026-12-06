@@ -1225,11 +1225,11 @@ namespace PowerLanguage.Function
                         foreach (var trade in route.Trades.Values)
                         {
                             if (trade.Detached || trade.External || trade.Skipped ||
-                                trade.Terminal && trade.LeaderNet == trade.FollowerNet ||
+                                trade.Terminal && trade.ExpectedFollowerNet == trade.FollowerNet ||
                                 !trade.Policy.Entries && !trade.Policy.Exits && !trade.JoinApproved &&
-                                !(trade.AwaitingJoin && !trade.Terminal && trade.LeaderNet != trade.FollowerNet)) continue;
+                                !(trade.AwaitingJoin && !trade.Terminal && trade.ExpectedFollowerNet != trade.FollowerNet)) continue;
                             subscribe = true;
-                            if (trade.LeaderNet != trade.FollowerNet) { needsCorrection = true; break; }
+                            if (trade.ExpectedFollowerNet != trade.FollowerNet) { needsCorrection = true; break; }
                         }
                         if (!subscribe) continue;
                         MirrorContractBinding binding;
