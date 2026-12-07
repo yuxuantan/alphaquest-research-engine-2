@@ -8,6 +8,18 @@ namespace AlphaQuest.Qualification
 
     public sealed class QualificationRoutingCommand
     {
+        // The requested bracket is a tranche of the position when first armed.
+        // Retire that tranche after its fills; never reissue it against the
+        // remainder. Full-position brackets retain their original behavior.
+        public int RemainingBracketQuantity(int initialOpen, int currentOpen)
+        {
+            if (Action != "Bracket" || initialOpen < 1 || initialOpen > 4 ||
+                currentOpen < 0 || currentOpen > initialOpen || Quantity < 1 || Quantity > 4)
+                throw new ArgumentException("Expected a bounded paper bracket and a non-increasing position.");
+            if (Quantity >= initialOpen) return currentOpen;
+            return Math.Max(0, Quantity - (initialOpen - currentOpen));
+        }
+
         public string Id, Action, Text;
         public int Side, Quantity;
         public double Stop, Limit, NativeStop, NativeTarget;

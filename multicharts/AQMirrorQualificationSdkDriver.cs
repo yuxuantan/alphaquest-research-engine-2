@@ -141,6 +141,15 @@ namespace PowerLanguage.Indicator
             TradeManager.TradingData.Orders.ProfileFltr.CurrentValue = ProfileName;
             TradeManager.TradingData.Orders.AccountFltr.CurrentValue = FollowerAccount;
             feed = new MirrorSdkFeed(TradeManager);
+            // The installed host can call StartCalc before its native symbol
+            // catalogue is ready. Bind on a real-time Default callback, just
+            // as the production router does; timers cannot admit commands.
+            binding = null; broker = null;
+            Output.WriteLine("Dedicated SDK paper qualifier {0}: waiting for live instrument context; armed={1}.", Label, Armed);
+            ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(100));
+        }
+        private void BindInstrument()
+        {
             binding = MirrorSdkContracts.Resolve(TradeManager, ProfileName,
                 new MCSymbolInfo { symbol = Bars.Info.ASymbolInfo2, data_feed = Bars.Info.DataFeed },
                 name => SymbolStorage.GetSymbols(Bars.Info.DataFeed, name));
@@ -149,7 +158,6 @@ namespace PowerLanguage.Indicator
             Write("start", null, binding.Identity.Symbol);
             Output.WriteLine("Dedicated SDK paper qualifier {0}: {1}; armed={2}. Command {3}", Label, FollowerAccount, Armed,
                 Path.Combine(directory, "sdk-command-" + Label + ".txt"));
-            ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(100));
         }
         private void Scope()
         {
@@ -177,7 +185,11 @@ namespace PowerLanguage.Indicator
             if (value.Profile != ProfileName || value.Account != FollowerAccount) return;
             if (!observed.ContainsKey(value.OrderID) && observed.Count >= 8192) throw new IOException("Qualification history reached its bounded capacity.");
             observed[value.OrderID] = value;
-            audit.Append(MirrorCodec.Write(new Record { Event = value.Event, Account = value.Account, Contract = binding.Identity.Key,
+            int hostProcess;
+            using (var process = System.Diagnostics.Process.GetCurrentProcess()) hostProcess = process.Id;
+            audit.Append(MirrorCodec.Write(new Record { HostProcess = hostProcess,
+                Thread = System.Threading.Thread.CurrentThread.ManagedThreadId,
+                Event = value.Event, Account = value.Account, Contract = binding.Identity.Key,
                 BrokerKey = value.Profile + "|" + value.Account + "|" + value.OrderID, RawName = value.Name, Category = value.Category.ToString(),
                 Action = value.Action.ToString(), Role = value.Type.ToString(), Tif = value.TIF.ToString(), Oco = value.OCOGroupID,
                 State = value.State.ToString(), McSymbol = value.MCSymbol, BrokerSymbol = value.BrokerSymbol,
@@ -189,7 +201,14 @@ namespace PowerLanguage.Indicator
         }
         protected override void CalcBar()
         {
-            if (feed == null || !Environment.IsRealTimeCalc && Environment.CalcReason != CalculationReason.Timer) return;
+            if (feed == null) return;
+            if (binding == null)
+            {
+                if (!Environment.IsRealTimeCalc || Environment.CalcReason != CalculationReason.Default)
+                { ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(100)); return; }
+                BindInstrument();
+            }
+            if (!Environment.IsRealTimeCalc && Environment.CalcReason != CalculationReason.Timer) return;
             foreach (var value in feed.Pump()) Capture(value);
             MirrorSdkOrder[] baseline; long token;
             if (feed.NeedsSnapshot && feed.TrySnapshot(out baseline, out token))

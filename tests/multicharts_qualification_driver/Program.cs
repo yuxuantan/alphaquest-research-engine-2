@@ -67,6 +67,22 @@ class Program
         const string prefix = "b84b11aa747b4b2ab73257c8448fadca|";
         var named = QualificationRoutingCommand.Parse(prefix + "Bracket|1|4|27000|27020|0|0", .25, false);
         Check(named.Quantity == 4 && named.Stop == 27000 && named.Limit == 27020);
+        foreach (int remaining in new[] { 4, 3, 2, 1, 0 })
+            Check(named.RemainingBracketQuantity(4, remaining) == remaining);
+        var partialBracket = QualificationRoutingCommand.Parse(prefix + "Bracket|1|2|27000|27020|0|0", .25, false);
+        Check(partialBracket.RemainingBracketQuantity(4, 4) == 2);
+        Check(partialBracket.RemainingBracketQuantity(4, 3) == 1);
+        Check(partialBracket.RemainingBracketQuantity(4, 2) == 0);
+        Check(partialBracket.RemainingBracketQuantity(4, 1) == 0);
+        Check(partialBracket.RemainingBracketQuantity(4, 0) == 0);
+        Check(partialBracket.RemainingBracketQuantity(2, 1) == 1);
+        Check(partialBracket.RemainingBracketQuantity(1, 1) == 1);
+        Reject(() => partialBracket.RemainingBracketQuantity(0, 0));
+        Reject(() => partialBracket.RemainingBracketQuantity(5, 4));
+        Reject(() => partialBracket.RemainingBracketQuantity(4, -1));
+        Reject(() => partialBracket.RemainingBracketQuantity(2, 3));
+        Reject(() => QualificationRoutingCommand.Parse(prefix + "Market|1|2|0|0|0|0", .25, false)
+            .RemainingBracketQuantity(4, 4));
         Check(QualificationRoutingCommand.Parse(prefix + "Bracket|-1|2|27020|0|0|0", .25, false).Limit == 0);
         Check(QualificationRoutingCommand.Parse(prefix + "Market|1|4|0|0|0|0", .25, false).Quantity == 4);
         foreach (string invalid in new[] { "Market|1|5|0|0|0|0", "Bracket|0|4|27000|27020|0|0",

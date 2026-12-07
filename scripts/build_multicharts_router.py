@@ -131,6 +131,15 @@ def timed_paper_signal(code, phases=False):
         }
         protected override void CalcBar()
         {
+            // A synchronous nested host callback must not replace its caller's
+            // decision marker, including callbacks excluded from measurement.
+            bool previousDecision = measuredBarDecision;
+            measuredBarDecision = false;
+            try { MeasurePaperCallback(); }
+            finally { measuredBarDecision = previousDecision; }
+        }
+        private void MeasurePaperCallback()
+        {
             if (!QualificationMeasureCallbacks || !Environment.IsAutoTradingMode)
             { CalculatePaperBar(); return; }
             var reason = Environment.CalcReason;
@@ -140,7 +149,6 @@ def timed_paper_signal(code, phases=False):
             if (callbackTiming == null) callbackTiming = new AlphaQuest.Qualification.QualificationCallbackTiming();
             long barTicks = Bars.Time[0].Ticks;
             int bar = Bars.CurrentBar, status = (int)Bars.Status;
-            measuredBarDecision = false;
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             try { CalculatePaperBar(); }
             finally { callbackTiming.Add(barTicks, bar, status, timer, System.Diagnostics.Stopwatch.GetTimestamp() - start, measuredBarDecision); }

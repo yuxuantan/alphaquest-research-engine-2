@@ -202,6 +202,52 @@ def physical_rows(stage, label):
     return rows
 
 
+LEGACY_SDK_ORDER_HOST_OMISSION_SOURCE = "62e5649466d10f9fdb65db3c3327fa46c4f4ed487cd2146c6f54c1bf749b7886"
+
+
+def verify_sdk_observer_host(rows, process_id, *, legacy_source_sha256=None):
+    """Bind an immutable SDK journal to its start, without rewriting raw rows.
+
+    One installed schema-2 driver stamped Write records but omitted process and
+    thread on Capture records. Accept that exact historical source only when
+    its single start and every context still match; another positive PID, an
+    unstamped control record or a changed account/contract must always reject.
+    The caller separately verifies the journal checksum, sequence and cohort.
+    """
+    require(type(process_id) is int and process_id > 0, "Invalid SDK observer process")
+    require(rows and rows[0].get("Event") == "start"
+            and sum(row.get("Event") == "start" for row in rows) == 1,
+            "SDK observer requires one initial start record")
+    start = rows[0]
+    context = ("Profile", "Account", "Contract")
+    require(all(isinstance(start.get(key), str) and start[key] for key in context)
+            and start["Profile"] == "AQ Mirror Qualification", "Invalid SDK observer binding")
+    require(start.get("HostProcess") == process_id and type(start.get("Thread")) is int
+            and start["Thread"] > 0, "SDK observer start belongs to another process")
+    missing = 0
+    for row in rows:
+        require(row.get("Schema") == 2 and all(row.get(key) == start[key] for key in context),
+                "SDK observer account, profile, contract or schema changed")
+        if row.get("HostProcess") == process_id:
+            require(type(row.get("Thread")) is int and row["Thread"] > 0,
+                    "Stamped SDK record lacks its thread")
+            continue
+        key = row.get("BrokerKey")
+        prefix = start["Profile"] + "|" + start["Account"] + "|"
+        require(legacy_source_sha256 == LEGACY_SDK_ORDER_HOST_OMISSION_SOURCE
+                and row.get("HostProcess") == 0 and row.get("Thread") == 0
+                and row.get("Event") in {"added", "changed", "deleted", "snapshot", "baseline_snapshot"}
+                and isinstance(key, str) and key.startswith(prefix)
+                and key[len(prefix):].isdigit() and int(key[len(prefix):]) > 0,
+                "SDK observer record belongs to another process or lacks proven legacy context")
+        missing += 1
+    require(any(row.get("Event") == "baseline-complete" for row in rows),
+            "SDK observer lacks a completed initial baseline")
+    return {"host_process": process_id, "legacy_order_rows_without_process_metadata": missing,
+            "basis": "single stamped start, immutable journal cohort and matching record context",
+            "legacy_source_sha256": legacy_source_sha256 if missing else None}
+
+
 def physical(stage, label):
     rows = physical_rows(stage, label)
     return rows[-1]["Net"], {row["BrokerKey"]: row for row in rows if row.get("BrokerKey")}

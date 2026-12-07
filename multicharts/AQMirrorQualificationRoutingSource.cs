@@ -29,7 +29,7 @@ namespace PowerLanguage.Strategy
         private IOrderStopLimit buyStopLimit, sellStopLimit;
         private Command wanted, bracket;
         private string directory, lastClaim, log;
-        private int lastBar, lastTimerClosedBar;
+        private int lastBar, lastTimerClosedBar, bracketInitialLots;
         private string cachedProfile = "", cachedAccount = "";
         private double nativeStop, nativeTarget;
         private bool exitOnClose;
@@ -72,7 +72,7 @@ namespace PowerLanguage.Strategy
             directory = @"C:\ProgramData\AlphaQuest\MirrorQualification\routing-source";
             Directory.CreateDirectory(directory);
             log = Path.Combine(directory, Label + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".tsv");
-            lastBar = lastTimerClosedBar = 0; wanted = bracket = null; lastClaim = null; nativeStop = nativeTarget = 0; exitOnClose = false;
+            lastBar = lastTimerClosedBar = bracketInitialLots = 0; wanted = bracket = null; lastClaim = null; nativeStop = nativeTarget = 0; exitOnClose = false;
             cachedProfile = cachedAccount = "";
             router.StartPicker(this);
             Write("start", null);
@@ -118,6 +118,20 @@ namespace PowerLanguage.Strategy
             { byte[] bytes = Encoding.UTF8.GetBytes(command.Text); file.Write(bytes, 0, bytes.Length); file.Flush(true); }
             Write("claimed-before-source-send", command); return true;
         }
+        private string NativePriceBasis()
+        {
+            try
+            {
+                var strategy = StrategyInfo;
+                return ";strategyPosition=" + strategy.MarketPosition.ToString(CultureInfo.InvariantCulture) +
+                    ";strategyAverage=" + strategy.AvgEntryPrice.ToString("R", CultureInfo.InvariantCulture) +
+                    ";brokerStrategyPosition=" + strategy.MarketPositionAtBrokerForTheStrategy.ToString(CultureInfo.InvariantCulture) +
+                    ";brokerStrategyAverage=" + strategy.AvgEntryPriceAtBrokerForTheStrategy.ToString("R", CultureInfo.InvariantCulture) +
+                    ";signalCount=" + (strategy.Signals == null ? "unknown" : strategy.Signals.Length.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (InvalidOperationException) { return ";nativePriceBasis=unavailable"; }
+            catch (System.Runtime.InteropServices.COMException) { return ";nativePriceBasis=unavailable"; }
+        }
         private void Write(string action, Command command, string context = "")
         {
             if (new FileInfo(log).Exists && new FileInfo(log).Length > 64L * 1024 * 1024) throw new IOException("Qualification source log reached capacity.");
@@ -131,7 +145,8 @@ namespace PowerLanguage.Strategy
                 "routerLocation=" + router.GetType().BaseType.Assembly.Location,
                 "virtualNet=" + (action == "start" ? "not-evaluated" : StrategyInfo.MarketPosition.ToString(CultureInfo.InvariantCulture)),
                 "openLots=" + (action == "start" ? "not-evaluated" : CurrentPosition.OpenLots.ToString(CultureInfo.InvariantCulture)),
-                context }) + "\n", new UTF8Encoding(false));
+                "qualificationTransmit=" + QualificationTransmit + ";" + context +
+                    (action == "source-frame-complete" || action == "report" ? NativePriceBasis() : "") }) + "\n", new UTF8Encoding(false));
         }
         protected override void CalcBar()
         {
@@ -145,10 +160,10 @@ namespace PowerLanguage.Strategy
             }
             bool decisionCallback = Environment.CalcReason == CalculationReason.Default;
             int callbackBar = decisionCallback ? Bars.CurrentBar : 0;
-            if (decisionCallback) Write("default-before-service", null, "bar=" + callbackBar + ";status=" + Bars.Status + ";realtime=" + Environment.IsRealTimeCalc + ";lastBar=" + lastBar + ";wanted=" + (wanted == null ? "none" : wanted.Id));
+            if (decisionCallback) Write("default-before-service", null, "bar=" + callbackBar + ";time=" + Bars.Time[0].ToString("o") + ";status=" + Bars.Status + ";realtime=" + Environment.IsRealTimeCalc + ";lastBar=" + lastBar + ";wanted=" + (wanted == null ? "none" : wanted.Id));
             bool timer = router.ServiceMirror(this, MultiAccountFollowers);
             if (timerClose) Write("timer-close-after-service", null, "bar=" + Bars.CurrentBar + ";time=" + Bars.Time[0].ToString("o") + ";status=" + Bars.Status + ";lastBar=" + lastBar + ";timer=" + timer);
-            if (decisionCallback) Write("default-after-service", null, "beforeBar=" + callbackBar + ";bar=" + Bars.CurrentBar + ";status=" + Bars.Status + ";realtime=" + Environment.IsRealTimeCalc + ";lastBar=" + lastBar + ";timer=" + timer);
+            if (decisionCallback) Write("default-after-service", null, "beforeBar=" + callbackBar + ";bar=" + Bars.CurrentBar + ";time=" + Bars.Time[0].ToString("o") + ";status=" + Bars.Status + ";realtime=" + Environment.IsRealTimeCalc + ";lastBar=" + lastBar + ";timer=" + timer);
             if (!Environment.IsRealTimeCalc && !timer) return;
             string text = ReadCommand();
             Command command = text == null ? null : Command.Parse(text, AQMirrorQualificationRouting.ChartTick(Bars.Info.MinMove, Bars.Info.PriceScale), !QualificationTransmit);
@@ -164,7 +179,11 @@ namespace PowerLanguage.Strategy
                 if (command != null && Claim(command))
                 {
                     nativeStop = command.NativeStop; nativeTarget = command.NativeTarget;
-                    if (command.Action == "Bracket") bracket = command;
+                    if (command.Action == "Bracket")
+                    {
+                        bracket = command;
+                        bracketInitialLots = Math.Abs(checked((int)StrategyInfo.MarketPosition));
+                    }
                     else if (command.Action == "Withdraw" || command.Action == "Flat" || command.Action == "Reverse" ||
                              command.Action == "Market" || command.Action == "MarketEod") bracket = null;
                     exitOnClose = command.Action == "MarketEod" || command.Action == "NativeEod";
@@ -189,9 +208,14 @@ namespace PowerLanguage.Strategy
                 {
                     if (Math.Sign(position) != bracket.Side)
                         throw new InvalidOperationException("Named bracket side does not match the paper position.");
-                    int quantity = Math.Abs(position);
-                    if (bracket.Limit > 0) router.MirrorSend(position > 0 ? longTarget : shortTarget, bracket.Limit, quantity);
-                    if (bracket.Stop > 0) router.MirrorSend(position > 0 ? longStop : shortStop, bracket.Stop, quantity);
+                    if (bracketInitialLots == 0) bracketInitialLots = Math.Abs(position);
+                    int quantity = bracket.RemainingBracketQuantity(bracketInitialLots, Math.Abs(position));
+                    if (quantity == 0) bracket = null;
+                    else
+                    {
+                        if (bracket.Limit > 0) router.MirrorSend(position > 0 ? longTarget : shortTarget, bracket.Limit, quantity);
+                        if (bracket.Stop > 0) router.MirrorSend(position > 0 ? longStop : shortStop, bracket.Stop, quantity);
+                    }
                 }
                 if (position == 0 && command == null) bracket = null;
                 if (wanted != null)
