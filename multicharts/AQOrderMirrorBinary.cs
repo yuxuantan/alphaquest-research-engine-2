@@ -44,8 +44,9 @@ namespace AlphaQuest.Mirroring
                 stream.SetLength(0);
                 compressed.SetLength(0);
                 var writer = new Writer(new BinaryWriter(stream, Utf8, true));
-                // Version 23 adds per-route policies and frozen trade quantity mappings.
-                writer.Output.Write(23); writer.Output.Write(records.Length);
+                // Version 24 retains source OCO fill credits and authored terms;
+                // version 23 introduced the independent follower quantity law.
+                writer.Output.Write(24); writer.Output.Write(records.Length);
                 for (int index = 0; index < records.Length; ++index)
                 {
                     if (records[index] == null || sequences[index] <= 0 || index > 0 && sequences[index] <= sequences[index - 1])
@@ -78,7 +79,7 @@ namespace AlphaQuest.Mirroring
                 gzip.CopyTo(stream); stream.Position = 0;
                 var input = new BinaryReader(stream, Utf8, true);
                 int version = input.ReadInt32();
-                if (version < 1 || version > 23) throw new IOException("Unsupported mirror binary version.");
+                if (version < 1 || version > 24) throw new IOException("Unsupported mirror binary version.");
                 var reader = new Reader(input, version);
                 int count = reader.Count(256);
                 if (count < 1) throw new IOException("Empty mirror binary batch.");
@@ -206,6 +207,7 @@ namespace AlphaQuest.Mirroring
                 {
                     Text(value.ReviewedLeaderCancellation); Text(value.ReviewedFollowerCancellation);
                 }
+                Order(value.LeaderAuthored); Map(value.LeaderOcoWatermarks, integerValue);
             }
             private void Trade(MirrorTrade value)
             {
@@ -406,6 +408,7 @@ namespace AlphaQuest.Mirroring
                         ticket.ReviewedLeaderCancellation = Text(); ticket.ReviewedFollowerCancellation = Text();
                     }
                 }
+                if (version >= 24) { ticket.LeaderAuthored = Order(); ticket.LeaderOcoWatermarks = Map(Input.ReadInt32); }
                 return ticket;
             }
             private MirrorTrade Trade()

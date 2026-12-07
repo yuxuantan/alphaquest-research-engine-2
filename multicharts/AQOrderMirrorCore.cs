@@ -352,6 +352,10 @@ namespace AlphaQuest.Mirroring
         [DataMember] public Dictionary<string, string> LeaderFingerprints = new Dictionary<string, string>();
         [DataMember] public Dictionary<string, string> FollowerFingerprints = new Dictionary<string, string>();
         [DataMember] public Dictionary<string, string> LeaderOcoIds = new Dictionary<string, string>();
+        // Broker ReduceSize updates are not new strategy instructions. Retain
+        // the last acknowledged authored terms and consume each peer fill once.
+        [DataMember(EmitDefaultValue = false)] public MirrorOrder LeaderAuthored;
+        [DataMember] public Dictionary<string, int> LeaderOcoWatermarks = new Dictionary<string, int>();
         [DataMember] public Dictionary<string, string> FollowerOcoIds = new Dictionary<string, string>();
         [DataMember] public Dictionary<string, MirrorOrder> FollowerPhysicalTerms = new Dictionary<string, MirrorOrder>();
         [DataMember] public Dictionary<string, int> FollowerOcoWatermarks = new Dictionary<string, int>();
@@ -445,6 +449,8 @@ namespace AlphaQuest.Mirroring
             copy.LeaderFingerprints = FreezeMap(LeaderFingerprints, previous == null ? null : previous.LeaderFingerprints);
             copy.FollowerFingerprints = FreezeMap(FollowerFingerprints, previous == null ? null : previous.FollowerFingerprints);
             copy.LeaderOcoIds = FreezeMap(LeaderOcoIds, previous == null ? null : previous.LeaderOcoIds);
+            copy.LeaderOcoWatermarks = LeaderOcoWatermarks == null ? new Dictionary<string, int>() :
+                FreezeMap(LeaderOcoWatermarks, previous == null ? null : previous.LeaderOcoWatermarks);
             copy.FollowerOcoIds = FreezeMap(FollowerOcoIds, previous == null ? null : previous.FollowerOcoIds);
             copy.FollowerPhysicalTerms = FreezeMap(FollowerPhysicalTerms, previous == null ? null : previous.FollowerPhysicalTerms);
             copy.FollowerOcoWatermarks = FreezeMap(FollowerOcoWatermarks, previous == null ? null : previous.FollowerOcoWatermarks);
@@ -649,6 +655,7 @@ namespace AlphaQuest.Mirroring
             next.QueueWorkingAmendment();
             next.LeaderSequence = AcceptanceSequence;
             next.LeaderAccepted = SourceRevision; next.LeaderEventUtc = RevisionUtc;
+            next.LeaderAuthored = null;
             next.LeaderPhysicalTerms[AcceptedBrokerKey] = SourceRevision;
             return next;
         }
@@ -904,6 +911,7 @@ namespace AlphaQuest.Mirroring
                     if (ticket.LeaderFingerprints == null) ticket.LeaderFingerprints = new Dictionary<string, string>();
                     if (ticket.FollowerFingerprints == null) ticket.FollowerFingerprints = new Dictionary<string, string>();
                     if (ticket.LeaderOcoIds == null) ticket.LeaderOcoIds = new Dictionary<string, string>();
+                    if (ticket.LeaderOcoWatermarks == null) ticket.LeaderOcoWatermarks = new Dictionary<string, int>();
                     if (ticket.FollowerOcoIds == null) ticket.FollowerOcoIds = new Dictionary<string, string>();
                     if (ticket.FollowerPhysicalTerms == null) ticket.FollowerPhysicalTerms = new Dictionary<string, MirrorOrder>();
                     if (ticket.FollowerOcoWatermarks == null) ticket.FollowerOcoWatermarks = new Dictionary<string, int>();
@@ -1181,6 +1189,81 @@ namespace AlphaQuest.Mirroring
                 .Select(route => route.LastEpisode).DefaultIfEmpty(0).Max();
             if (latest == 0) return 1;
             return EpisodeTerminal(instance, latest) ? checked(latest + 1) : latest;
+        }
+
+        private sealed class WithdrawnSourceEpisode
+        {
+            public string Key;
+            public MirrorRoute[] Members;
+            public Dictionary<string, string> Physical;
+        }
+
+        // A source episode ends independently of follower execution/recovery.
+        // Keep every participant and its physical ownership; only the source's
+        // cancelled, never-filled intent is settled here.
+        private IEnumerable<WithdrawnSourceEpisode> WithdrawnSourceEpisodes()
+        {
+            var candidates = routes.Values.SelectMany(route => route.Trades.Values
+                .Where(trade => !trade.Terminal && trade.LeaderNet == 0)
+                .Select(trade => new { route.Instance, trade.Key })).Distinct().ToArray();
+            foreach (var candidate in candidates)
+            {
+                var members = RoutesFor(candidate.Instance).Where(route => route.Trades.ContainsKey(candidate.Key)).ToArray();
+                var tickets = members.SelectMany(route => route.Tickets.Values
+                    .Where(ticket => !ticket.Correction && ticket.Desired.TradeKey == candidate.Key)).ToArray();
+                if (tickets.Length == 0 || !tickets.Any(ticket => !ticket.Desired.Exit) ||
+                    members.Any(route => route.Trades[candidate.Key].LeaderNet != 0) ||
+                    tickets.Any(ticket => ticket.LeaderFilled != 0 || ticket.LeaderFills.Values.Any(fill => fill != 0) ||
+                        ticket.UnprovenLeaderIds.Count != 0 || ticket.Desired.CombinedReversalQuantity != 0)) continue;
+                // Deselected followers can retain an older authored revision.
+                // Require the latest revision of every source slot to be a
+                // withdrawal; do not turn a manual cancellation into intent.
+                var slots = tickets.GroupBy(ticket => ticket.Desired.Key).ToArray();
+                if (slots.Any(slot => slot.Where(ticket => ticket.Desired.Revision == slot.Max(value => value.Desired.Revision))
+                    .Any(ticket => !ticket.Desired.Withdrawn) || !slot.Any(ticket => ticket.LeaderFingerprints.Count != 0))) continue;
+                var physical = new Dictionary<string, string>(StringComparer.Ordinal);
+                bool conflict = false;
+                foreach (var ticket in tickets)
+                    foreach (var pair in ticket.LeaderFingerprints)
+                    {
+                        string prior;
+                        if (string.IsNullOrEmpty(pair.Value) || physical.TryGetValue(pair.Key, out prior) && prior != pair.Value)
+                        { conflict = true; break; }
+                        physical[pair.Key] = pair.Value;
+                    }
+                if (!conflict && physical.Count != 0)
+                    yield return new WithdrawnSourceEpisode { Key = candidate.Key, Members = members, Physical = physical };
+            }
+        }
+
+        internal Dictionary<string, string> WithdrawnUnfilledSourceKeys()
+        {
+            return WithdrawnSourceEpisodes().SelectMany(episode => episode.Physical.Keys
+                .Select(key => new { Key = key, Instance = episode.Members[0].Instance }))
+                .GroupBy(value => value.Key).Where(group => group.Select(value => value.Instance).Distinct().Count() == 1)
+                .ToDictionary(group => group.Key, group => group.First().Instance, StringComparer.Ordinal);
+        }
+
+        internal int ConfirmWithdrawnUnfilledSources(Func<string, string, MirrorState, int, bool> observed, DateTime atUtc)
+        {
+            if (journal.Failure != null || observed == null) return 0;
+            int completed = 0;
+            foreach (var episode in WithdrawnSourceEpisodes())
+            {
+                if (!episode.Physical.All(pair => observed(pair.Key, pair.Value, MirrorState.Cancelled, 0))) continue;
+                foreach (var route in episode.Members)
+                {
+                    var trade = route.Trades[episode.Key];
+                    if (trade.Terminal) continue;
+                    trade.Terminal = trade.Dirty = true;
+                    trade.ChangedUtc = atUtc;
+                    // Do not clear isolation, joins, actual follower exposure or
+                    // working orders. Existing cancellation/recovery owns them.
+                    Save(route, null, null);
+                }
+                ++completed;
+            }
+            return completed;
         }
 
         // The chart explicitly submitted a full close and an opposite entry together.
@@ -1913,6 +1996,7 @@ namespace AlphaQuest.Mirroring
             foreach (var route in subscribers)
             {
                 MirrorTicket ticket; MirrorTrade trade; int filled; string fingerprint;
+                string physicalGroup;
                 if (route.Disabled || route.Paused || route.Disconnected || !route.Tickets.TryGetValue(order.Key, out ticket) ||
                     !route.Trades.TryGetValue(order.TradeKey, out trade) || trade.External || trade.Terminal || trade.Detached ||
                     ticket.Dirty || ticket.Closed || ticket.PendingLeaderCancellation || ticket.LeaderCancellationEligible ||
@@ -1923,6 +2007,7 @@ namespace AlphaQuest.Mirroring
                     !ticket.LeaderFills.TryGetValue(observation.BrokerKey, out filled) || filled != observation.Filled ||
                     !order.SameTerms(ticket.Desired) || order.Revision != ticket.Desired.Revision ||
                     !order.SameNonPriceTerms(ticket.LeaderAccepted) || order.SameTerms(ticket.LeaderAccepted) ||
+                    ticket.LeaderOcoIds.TryGetValue(observation.BrokerKey, out physicalGroup) && !string.IsNullOrEmpty(physicalGroup) ||
                     ticket.WorkingAmendments != null && ticket.WorkingAmendments.Length == MirrorTicket.MaximumWorkingAmendments) return false;
             }
             var record = new MirrorRecord { Version = 4, Sequence = ++sequence, SourceRevision = order,
@@ -1985,6 +2070,7 @@ namespace AlphaQuest.Mirroring
                     ticket.LeaderValues.TryGetValue(observation.BrokerKey, out previousValue);
                     double value = observation.Filled * observation.AverageTicks.Value;
                     trade.ReferenceTicks = (value - previousValue) / late;
+                    FlagLateCancelledEpisodeFill(route, trade, true);
                     trade.RecordLeaderFill(physicalTerms, late);
                     trade.ChangedUtc = observation.AtUtc;
                     if (physicalTerms.Exit && trade.LeaderNet == 0) trade.Terminal = true;
@@ -2001,13 +2087,23 @@ namespace AlphaQuest.Mirroring
                 }
                 if (ticket.LeaderSeen && !observation.External && observation.BrokerKey == ticket.LeaderKey &&
                     observation.Filled == previousFill && observation.State == ticket.LeaderState &&
-                    observation.Terms.SameTerms(ticket.LeaderAccepted) && GroupMatches(ticket.LeaderOcoIds, observation)) continue;
+                    observation.Terms.SameTerms(ticket.LeaderAccepted) && GroupMatches(ticket.LeaderOcoIds, observation) &&
+                    (!ticket.Desired.Exit || string.IsNullOrEmpty(observation.GroupKey) ||
+                     ticket.LeaderOcoWatermarks.ContainsKey(observation.BrokerKey))) continue;
                 if (observation.Sequence <= ticket.LeaderSequence && observation.Filled <= previousFill) continue;
                 if (observation.Filled < previousFill) continue;
                 if (observation.BrokerKey == ticket.LeaderKey && Final(ticket.LeaderState) && !Final(observation.State) && observation.Filled <= previousFill) continue;
                 bool cancellation = observation.State == MirrorState.Cancelled;
                 bool validWithdrawal = cancellation && ticket.Desired.Withdrawn;
                 bool termsMatch = observation.Terms.SameTerms(ticket.Desired);
+                bool ocoReduction = ProvesLeaderReduction(route, ticket, observation);
+                bool reducedAmendment = MatchesReducedSourceAmendment(ticket, observation);
+                int reducedBy = ocoReduction ? ticket.LeaderAccepted.Quantity - receivedTerms.Quantity : 0;
+                bool acceptedQuantityChanged = ticket.LeaderAccepted == null || ticket.LeaderAccepted.Quantity != receivedTerms.Quantity;
+                string priorSourceGroup;
+                bool sourceGroupChanged = !string.IsNullOrEmpty(observation.GroupKey) &&
+                    ticket.LeaderOcoIds.TryGetValue(observation.BrokerKey, out priorSourceGroup) &&
+                    !string.IsNullOrEmpty(priorSourceGroup) && priorSourceGroup != observation.GroupKey;
                 bool priorFill = observation.Filled > previousFill && observation.Terms.SameTerms(ticket.LeaderAccepted);
                 // A first broker acknowledgement/fill may arrive after the
                 // completed strategy frame already withdrew its working slot.
@@ -2025,13 +2121,31 @@ namespace AlphaQuest.Mirroring
                      NativeInstruction(route, MirrorNativeKind.SessionExit, ticket.Desired.Trade) != null));
                 bool acceptedCancellation = cancellation && observation.BrokerKey == ticket.LeaderKey &&
                     observation.Terms.SameTerms(ticket.LeaderAccepted);
+                // A priced amendment can be implemented by MultiCharts as
+                // cancel-old then acknowledge-new, across separate SDK pumps.
+                // Committed changed terms justify waiting, never cancelling a
+                // follower. Only the actual replacement ack releases this wait;
+                // the existing durable cancellation deadline handles no ack.
+                var acknowledgedAuthored = ticket.LeaderAuthored ?? ticket.LeaderAccepted;
+                bool replacementCancellation = acceptedCancellation && !observation.External &&
+                    observation.Filled == previousFill && ticket.LeaderState == MirrorState.Working &&
+                    ticket.Desired.Kind != MirrorKind.Market && !ticket.Desired.Withdrawn &&
+                    ticket.Desired.Revision > acknowledgedAuthored.Revision &&
+                    ticket.Desired.SameWorkingSlot(acknowledgedAuthored) &&
+                    !ticket.Desired.SameTerms(acknowledgedAuthored);
+                // Named exits can have actual platform OCO membership without
+                // an explicit logical Group in the strategy API. A cancellation
+                // waits for its OWN mapped peer's execution; it never borrows
+                // unrelated account fills as proof of an automatic action.
+                groupedCancellation |= cancellation && observation.Filled == previousFill &&
+                    (acceptedCancellation || ocoReduction) && HasPhysicalLeaderPeer(route, ticket, observation);
                 bool terminalPeer = groupedCancellation && observation.Filled == previousFill &&
                     !string.IsNullOrEmpty(observation.GroupKey) && MatchesTerminalPeer(ticket.Desired, observation.Terms);
                 bool changedCancelGroup = cancellation && ticket.LeaderOcoIds.ContainsKey(observation.BrokerKey) &&
                     !GroupMatches(ticket.LeaderOcoIds, observation);
-                if (observation.External || changedCancelGroup ||
-                    !(termsMatch || priorFill || lateAuthored || acceptedCancellation || terminalPeer) ||
-                    cancellation && !validWithdrawal && !groupedCancellation)
+                if (observation.External || changedCancelGroup || sourceGroupChanged && ticket.Desired.Group == null ||
+                    !(termsMatch || priorFill || lateAuthored || acceptedCancellation || terminalPeer || ocoReduction || reducedAmendment) ||
+                    cancellation && !validWithdrawal && !groupedCancellation && !replacementCancellation)
                 {
                     External(route, trade.Key, "Leader changed outside its authored revision");
                     continue;
@@ -2042,7 +2156,14 @@ namespace AlphaQuest.Mirroring
                     External(route, trade.Key, "Leader fill reference is missing");
                     continue;
                 }
-                if (observation.State != MirrorState.Rejected && observation.State != MirrorState.Unknown)
+                if (reducedAmendment) ticket.LeaderAuthored = ticket.Desired.Copy();
+                else if (ocoReduction)
+                {
+                    if (ticket.Desired.SameTerms(ticket.LeaderAccepted)) ticket.LeaderAuthored = ticket.Desired.Copy();
+                    else if (ticket.LeaderAuthored == null) ticket.LeaderAuthored = ticket.LeaderAccepted.Copy();
+                }
+                else if (termsMatch) ticket.LeaderAuthored = null;
+                if (!ocoReduction && !reducedAmendment && observation.State != MirrorState.Rejected && observation.State != MirrorState.Unknown)
                     BindSizing(ticket, trade, receivedTerms);
                 if (fill > 0)
                 {
@@ -2050,6 +2171,7 @@ namespace AlphaQuest.Mirroring
                     double previousValue;
                     if (!ticket.LeaderValues.TryGetValue(observation.BrokerKey, out previousValue)) previousValue = 0;
                     trade.ReferenceTicks = (totalValue - previousValue) / fill;
+                    FlagLateCancelledEpisodeFill(route, trade, true);
                     trade.RecordLeaderFill(ticket.Desired, fill);
                     trade.ChangedUtc = observation.AtUtc;
                     ticket.LeaderFillValue += totalValue - previousValue;
@@ -2065,8 +2187,10 @@ namespace AlphaQuest.Mirroring
                 ticket.LeaderKey = observation.BrokerKey;
                 ticket.LeaderSequence = observation.Sequence;
                 ticket.LeaderEventUtc = observation.AtUtc;
-                bool workingRevision = observation.State == MirrorState.Working && ticket.LeaderState == MirrorState.Working &&
-                    fill == 0 && termsMatch && !ticket.Desired.Withdrawn && !trade.Terminal &&
+                bool workingRevision = !ocoReduction && observation.State == MirrorState.Working &&
+                    (ticket.LeaderState == MirrorState.Working ||
+                     ticket.PendingLeaderCancellation && ticket.LeaderState == MirrorState.Cancelled) &&
+                    fill == 0 && (termsMatch || reducedAmendment) && !ticket.Desired.Withdrawn && !trade.Terminal &&
                     !trade.External && !route.Paused && !route.Disconnected && !route.Disabled &&
                     (HasSubmittedFollower(ticket) || ticket.Replacements > 0 && ticket.WorkingAmendments != null) &&
                     (!ticket.ReplaceAfterCancel || ticket.WorkingAmendments != null) &&
@@ -2078,7 +2202,7 @@ namespace AlphaQuest.Mirroring
                         External(route, trade.Key, "Confirmed amendment backlog exceeded capacity; review working orders");
                     else ticket.QueueWorkingAmendment();
                 }
-                else if (ticket.WorkingAmendments != null &&
+                else if (!replacementCancellation && ticket.WorkingAmendments != null &&
                     (observation.State != MirrorState.Working || fill != 0 || !receivedTerms.SameWorkingSlot(ticket.WorkingAmendments[0])))
                     ticket.WorkingAmendments = null;
                 ticket.LeaderState = observation.State;
@@ -2088,7 +2212,19 @@ namespace AlphaQuest.Mirroring
                 IndexSource(route.Instance, observation.BrokerKey, ticket);
                 CaptureFingerprint(ticket.LeaderFingerprints, observation);
                 RememberGroup(ticket.LeaderOcoIds, observation);
-                ticket.PendingLeaderCancellation = groupedCancellation && !validWithdrawal;
+                if (ticket.Desired.Exit && !string.IsNullOrEmpty(observation.GroupKey))
+                {
+                    int watermark;
+                    if (ocoReduction)
+                    {
+                        ticket.LeaderOcoWatermarks.TryGetValue(observation.BrokerKey, out watermark);
+                        ticket.LeaderOcoWatermarks[observation.BrokerKey] = checked(watermark + reducedBy);
+                    }
+                    else if (termsMatch && observation.State == MirrorState.Working && (acceptedQuantityChanged || sourceGroupChanged) ||
+                        !ticket.LeaderOcoWatermarks.ContainsKey(observation.BrokerKey))
+                        ticket.LeaderOcoWatermarks[observation.BrokerKey] = SiblingLeaderFills(route, ticket, observation.GroupKey);
+                }
+                ticket.PendingLeaderCancellation = (groupedCancellation || replacementCancellation) && !validWithdrawal;
                 if (ticket.PendingLeaderCancellation) ticket.ChangedUtc = observation.AtUtc;
                 ticket.LeaderCancellationEligible = validWithdrawal;
                 ticket.LeaderSeen = observation.State == MirrorState.Working || observation.State == MirrorState.Filled || observation.State == MirrorState.Cancelled;
@@ -2593,6 +2729,97 @@ namespace AlphaQuest.Mirroring
             return result;
         }
 
+        private static int SiblingLeaderFills(MirrorRoute route, MirrorTicket own, string group)
+        {
+            int total = 0;
+            foreach (var peer in route.Tickets.Values)
+            {
+                if (peer == own || !peer.Desired.Exit || peer.Desired.TradeKey != own.Desired.TradeKey ||
+                    peer.Desired.Side != own.Desired.Side) continue;
+                foreach (var fill in peer.LeaderFills)
+                {
+                    string actual;
+                    if (peer.LeaderOcoIds.TryGetValue(fill.Key, out actual) && actual == group)
+                        total = checked(total + fill.Value);
+                }
+            }
+            return total;
+        }
+
+        private static bool HasPhysicalLeaderPeer(MirrorRoute route, MirrorTicket own, MirrorObservation observation)
+        {
+            string group;
+            if (!own.Desired.Exit || !own.LeaderOcoIds.TryGetValue(observation.BrokerKey, out group) ||
+                string.IsNullOrEmpty(group) || !GroupMatches(own.LeaderOcoIds, observation)) return false;
+            return route.Tickets.Values.Any(peer => peer != own && peer.Desired.Exit &&
+                peer.Desired.TradeKey == own.Desired.TradeKey && peer.Desired.Side == own.Desired.Side &&
+                peer.LeaderOcoIds.Values.Any(actual => actual == group));
+        }
+
+        private static bool CouldBeLeaderReduction(MirrorRoute route, MirrorTicket ticket, MirrorObservation observation)
+        {
+            var expected = ticket.LeaderAccepted; var actual = observation.Terms;
+            int watermark; string fingerprint;
+            if (observation.External || expected == null || actual == null || !expected.Exit ||
+                actual.Quantity <= 0 || actual.Quantity >= expected.Quantity ||
+                ticket.LeaderKey != observation.BrokerKey ||
+                !ticket.LeaderOcoWatermarks.TryGetValue(observation.BrokerKey, out watermark) ||
+                !ticket.LeaderFingerprints.TryGetValue(observation.BrokerKey, out fingerprint) ||
+                string.IsNullOrEmpty(fingerprint) || fingerprint != observation.PhysicalFingerprint ||
+                !HasPhysicalLeaderPeer(route, ticket, observation)) return false;
+            var comparable = actual.Copy(); comparable.Quantity = expected.Quantity;
+            return comparable.SameTerms(expected);
+        }
+
+        private static bool ProvesLeaderReduction(MirrorRoute route, MirrorTicket ticket, MirrorObservation observation)
+        {
+            if (!CouldBeLeaderReduction(route, ticket, observation)) return false;
+            string group = ticket.LeaderOcoIds[observation.BrokerKey];
+            int credit = SiblingLeaderFills(route, ticket, group) - ticket.LeaderOcoWatermarks[observation.BrokerKey];
+            return credit > 0 && ticket.LeaderAccepted.Quantity - observation.Terms.Quantity <= credit;
+        }
+
+        // Called only on the SDK owner, before classifying a possible OCO
+        // reduction. Hold it in the existing bounded source inbox while the
+        // peer fill crosses a pump boundary; absence of proof never grants an
+        // order command, and the existing attribution deadline still applies.
+        public bool AwaitingLeaderReduction(MirrorObservation observation)
+        {
+            foreach (var route in RoutesFor(observation.Terms.Instance))
+            {
+                MirrorTicket ticket;
+                if (route.Tickets.TryGetValue(observation.Terms.Key, out ticket) &&
+                    CouldBeLeaderReduction(route, ticket, observation) && !ProvesLeaderReduction(route, ticket, observation))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool LeaderTermsMatch(MirrorTicket ticket, MirrorOrder authored)
+        {
+            return authored.SameTerms(ticket.LeaderAccepted) ||
+                ticket.LeaderAuthored != null && authored.SameTerms(ticket.LeaderAuthored);
+        }
+
+        private static bool MatchesReducedSourceAmendment(MirrorTicket ticket, MirrorObservation observation)
+        {
+            string fingerprint, group;
+            if (observation.External || observation.State != MirrorState.Working ||
+                ticket.LeaderAuthored == null || ticket.LeaderAccepted == null ||
+                ticket.LeaderKey != observation.BrokerKey ||
+                !ticket.Desired.SameWorkingSlot(ticket.LeaderAuthored) ||
+                ticket.Desired.Quantity != ticket.LeaderAuthored.Quantity ||
+                observation.Terms.Quantity != ticket.LeaderAccepted.Quantity ||
+                !ticket.LeaderFingerprints.TryGetValue(observation.BrokerKey, out fingerprint) ||
+                string.IsNullOrEmpty(fingerprint) || fingerprint != observation.PhysicalFingerprint ||
+                !ticket.LeaderOcoIds.TryGetValue(observation.BrokerKey, out group) || string.IsNullOrEmpty(group) ||
+                !GroupMatches(ticket.LeaderOcoIds, observation)) return false;
+            // A new authored price/duration can retain the already-proven
+            // physical reduction. It cannot change size or borrow new credit.
+            var actual = observation.Terms.Copy(); actual.Quantity = ticket.Desired.Quantity;
+            return actual.SameTerms(ticket.Desired);
+        }
+
         private static bool ReductionShape(MirrorOrder expected, MirrorOrder actual)
         {
             if (expected == null || actual == null || !expected.Exit || expected.Group == null ||
@@ -2784,12 +3011,35 @@ namespace AlphaQuest.Mirroring
 
         private void ApplyFollowerFill(MirrorRoute route, MirrorTrade trade, int delta, DateTime atUtc)
         {
+            int nextNet = checked(trade.FollowerNet + delta);
+            if (Math.Abs((long)nextNet) > Math.Abs((long)trade.FollowerNet) ||
+                nextNet != 0 && trade.FollowerNet != 0 && Math.Sign(nextNet) != Math.Sign(trade.FollowerNet))
+                FlagLateCancelledEpisodeFill(route, trade, false);
             int previousDirection = trade.ExpectedFollowerNet.CompareTo(trade.FollowerNet);
-            trade.FollowerNet = checked(trade.FollowerNet + delta);
+            trade.FollowerNet = nextNet;
             // A fill that still leaves the same direction of divergence does
             // not restart its grace period or extend its maximum age.
             if (trade.ExpectedFollowerNet.CompareTo(trade.FollowerNet) != previousDirection) trade.ChangedUtc = atUtc;
             if (accountExposures != null) accountExposures[Tuple.Create(route.Destination, trade.Contract)].Net += delta;
+        }
+
+        private static void FlagLateCancelledEpisodeFill(MirrorRoute route, MirrorTrade trade, bool leader)
+        {
+            if (!trade.Terminal || trade.Detached || trade.LeaderNet != 0) return;
+            var tickets = route.Tickets.Values.Where(ticket => !ticket.Correction && ticket.Desired.TradeKey == trade.Key).ToArray();
+            if (tickets.Length == 0 || !tickets.Any(ticket => !ticket.Desired.Exit) ||
+                tickets.Any(ticket => ticket.LeaderFilled != 0 || ticket.LeaderFills.Values.Any(fill => fill != 0) ||
+                    ticket.Desired.CombinedReversalQuantity != 0)) return;
+            // Retain and count the real execution. A source fill reopens its
+            // source episode; a follower-only fill cannot reopen source intent.
+            if (leader) trade.Terminal = false;
+            trade.External = trade.Dirty = true;
+            if (leader) trade.AwaitingJoin = true;
+            trade.JoinApproved = false;
+            trade.InterventionRevisions = tickets.ToDictionary(ticket => ticket.Desired.Key, ticket => ticket.Desired.Revision);
+            trade.InterventionObservation = tickets.Select(ticket => ticket.LeaderSequence).DefaultIfEmpty().Max();
+            route.Paused = true;
+            route.Reason = "Late " + (leader ? "leader" : "follower") + " fill after a cancelled unfilled episode; reconcile retained ownership before resuming";
         }
 
         internal IEnumerable<AccountExposure> AccountExposures(bool verify)
@@ -2870,7 +3120,7 @@ namespace AlphaQuest.Mirroring
                     // Retain the last valid intent while awaiting the OCO fill
                     // or authored withdrawal, with a bounded attribution wait.
                     if (!cancelled.Desired.Withdrawn && !siblingFilled &&
-                        (atUtc - cancelled.ChangedUtc).TotalMilliseconds < affected.Policy.CommandTimeoutMs) continue;
+                        (atUtc - (cancelled.LeaderEventUtc ?? cancelled.ChangedUtc)).TotalMilliseconds < affected.Policy.CommandTimeoutMs) continue;
                     cancelled.PendingLeaderCancellation = false;
                     cancelled.Dirty = true;
                     if (!cancelled.Desired.Withdrawn && !siblingFilled)
@@ -2958,7 +3208,7 @@ namespace AlphaQuest.Mirroring
                         else if (ticket.FollowerKey == null || Final(ticket.FollowerState)) { ticket.Closed = true; ticket.Dirty = true; }
                         continue;
                     }
-                    if (!transmit || ticket.Desired.SourceTifPending || !ticket.LeaderSeen || !ticket.Desired.SameTerms(ticket.LeaderAccepted) && !copiedExecution || ticket.LeaderState == MirrorState.Rejected ||
+                    if (!transmit || ticket.Desired.SourceTifPending || !ticket.LeaderSeen || !LeaderTermsMatch(ticket, ticket.Desired) && !copiedExecution || ticket.LeaderState == MirrorState.Rejected ||
                         ticket.LeaderState == MirrorState.Unknown) continue;
                     if (ticket.LeaderAccepted != null && ticket.LeaderAccepted.CombinedReversalQuantity != 0 && !Final(ticket.LeaderState)) continue;
                     if (trade.Correcting) continue;
@@ -3083,10 +3333,10 @@ namespace AlphaQuest.Mirroring
                 // its allocation; the protective alternative does not double it.
                 var peers = route.Tickets.Values.Where(p => !p.Correction && !p.FullPositionExit && p.Desired.Exit &&
                     p.Desired.TradeKey == order.TradeKey && p.Desired.Side == order.Side).ToArray();
-                string own = order.Group == null ? "order:" + order.Key : "group:" + order.Group;
-                int first = peers.Where(p => (p.Desired.Group == null ? "order:" + p.Desired.Key : "group:" + p.Desired.Group) == own)
+                string own = ExitAllocationGroup(ticket, order);
+                int first = peers.Where(p => ExitAllocationGroup(p, p.Desired) == own)
                     .Select(p => p.SizingIndex).DefaultIfEmpty(ticket.SizingIndex).Min();
-                foreach (var group in peers.GroupBy(p => p.Desired.Group == null ? "order:" + p.Desired.Key : "group:" + p.Desired.Group))
+                foreach (var group in peers.GroupBy(p => ExitAllocationGroup(p, p.Desired)))
                 {
                     if (group.Key == own)
                         offset = checked(offset + group.Where(p => p.SizingIndex < ticket.SizingIndex && p.Desired.Kind == order.Kind)
@@ -3097,6 +3347,15 @@ namespace AlphaQuest.Mirroring
                 }
             }
             return checked(trade.ScaleQuantity(checked(offset + quantity)) - trade.ScaleQuantity(offset));
+        }
+
+        private static string ExitAllocationGroup(MirrorTicket ticket, MirrorOrder order)
+        {
+            if (order.Group != null) return "group:" + order.Group;
+            string actual;
+            if (ticket.LeaderKey != null && ticket.LeaderOcoIds.TryGetValue(ticket.LeaderKey, out actual) &&
+                !string.IsNullOrEmpty(actual)) return "source-oco:" + actual;
+            return "order:" + order.Key;
         }
 
         internal static MirrorOrder ProjectedFollowerOrder(MirrorRoute route, MirrorTicket ticket)
@@ -3144,7 +3403,7 @@ namespace AlphaQuest.Mirroring
             if (ticket.Correction || !ticket.Desired.Exit || !ticket.LeaderSeen ||
                 ticket.LeaderFilled == 0 || ticket.LeaderAccepted == null || trade.External || trade.Skipped) return false;
             var authored = ticket.Desired.Copy(); authored.Withdrawn = false;
-            if (!authored.SameTerms(ticket.LeaderAccepted)) return false;
+            if (!LeaderTermsMatch(ticket, authored)) return false;
             // Continue an already mapped authored exit at its original terms. A
             // timeout or reconnection must not invent its cancellation.
             if (Working(ticket)) return true;
@@ -3172,6 +3431,16 @@ namespace AlphaQuest.Mirroring
         {
             string group = null;
             bool hasPhysicalGroup = cancelled.LeaderKey != null && cancelled.LeaderOcoIds.TryGetValue(cancelled.LeaderKey, out group);
+            if (cancelled.Desired.Exit && trade.Terminal && trade.LeaderNet == 0 && !string.IsNullOrEmpty(group) &&
+                SiblingLeaderFills(route, cancelled, group) > 0) return true;
+            int watermark;
+            if (cancelled.Desired.Exit && cancelled.LeaderAccepted != null && !string.IsNullOrEmpty(group) &&
+                cancelled.LeaderOcoWatermarks.TryGetValue(cancelled.LeaderKey, out watermark))
+            {
+                int peerFills = SiblingLeaderFills(route, cancelled, group);
+                int remaining = Math.Max(0, cancelled.LeaderAccepted.Quantity - cancelled.LeaderFilled);
+                if (peerFills > 0 && peerFills - watermark >= remaining) return true;
+            }
             int executed = 0, groupQuantity = 0;
             bool peerExecuted = false;
             foreach (var ticket in route.Tickets.Values)

@@ -216,6 +216,9 @@ namespace PowerLanguage.Function
                 if (nativeFrame.TryGetValue(kind, out repeated) && !value.SameTerms(repeated))
                     throw new InvalidOperationException("Conflicting native instructions in one decision require host qualification.");
                 nativeFrame[kind] = value;
+#if !AQ_ROUTING_TEST
+                mirrorRegistration.CaptureNativePriceBasis(value);
+#endif
             }
             catch (Exception ex) { CaptureFault(ex); }
         }
@@ -447,7 +450,11 @@ namespace PowerLanguage.Function
                     else if (!primaryTimer)
                     {
 #if !AQ_ROUTING_TEST
-                        if (timer) mirrorRegistration.CaptureCombinedEntryBasis();
+                        if (timer)
+                        {
+                            mirrorRegistration.CaptureCombinedEntryBasis();
+                            mirrorRegistration.CaptureNativePriceBasis();
+                        }
 #endif
                         mirrorRegistration.Pump();
                     }
@@ -504,6 +511,17 @@ namespace PowerLanguage.Function
         private static long lastRetentionSequence = -1;
         private volatile MirrorCombinedEntryRequest pendingCombinedBasis;
         private DateTime nextCombinedBasisRead;
+        private sealed class NativePriceBasis
+        {
+            internal MirrorNativeDirective Instruction;
+            internal int Position;
+            internal long AverageTicks;
+        }
+        // Only the two current price specials; no per-tick/history collection.
+        private NativePriceBasis nativeStopBasis, nativeTargetBasis;
+        private DateTime nextNativeBasisRead;
+        private DateTime nextWithdrawalReview;
+        private long lastWithdrawalReview = -1;
         private const string OcoWaitReason = "Awaiting a mapped follower OCO execution before accepting its reduced size";
         private sealed class AttributionOverflow : InvalidOperationException
         { public AttributionOverflow() : base("Follower attribution inbox reached capacity; a complete broker baseline is required.") { } }
@@ -967,6 +985,81 @@ namespace PowerLanguage.Function
                     engine.ObserveCombinedEntryBasis(instance, request, request.SignedPosition, averageTicks, DateTime.UtcNow))
                     pendingCombinedBasis = null;
         }
+
+        private static NativePriceBasis NativeBasis(MirrorNativeDirective instruction, int signals, int position, double averageTicks)
+        {
+            if (instruction == null || !instruction.Wanted || instruction.Kind == MirrorNativeKind.SessionExit || signals != 1 ||
+                position == 0 || Math.Abs((long)position) > int.MaxValue || double.IsNaN(averageTicks) ||
+                double.IsInfinity(averageTicks) || averageTicks <= 0 || averageTicks >= long.MaxValue ||
+                Math.Abs(averageTicks - Math.Round(averageTicks)) > .000001) return null;
+            instruction.Validate();
+            return new NativePriceBasis { Instruction = instruction.Copy(), Position = position,
+                AverageTicks = checked((long)Math.Round(averageTicks)) };
+        }
+
+        internal void CaptureNativePriceBasis(MirrorNativeDirective instruction)
+        {
+            if (!HasActiveCapture || instruction.Instance != instance || instruction.Kind == MirrorNativeKind.SessionExit) return;
+            int signals, position;
+            double average;
+            if (!ReadNativeChartBasis(out signals, out position, out average) || position == 0) return;
+            var basis = NativeBasis(instruction, signals, position, average);
+            lock (Gate)
+            {
+                if (!HasActiveCapture) return;
+                if (instruction.Kind == MirrorNativeKind.StopLoss) nativeStopBasis = basis;
+                else nativeTargetBasis = basis;
+            }
+        }
+
+        private bool ReadNativeChartBasis(out int signals, out int position, out double average)
+        {
+            signals = position = 0; average = 0;
+            try
+            {
+                var strategy = owner.StrategyInfo;
+                var members = strategy.Signals;
+                signals = members == null ? 0 : members.Length;
+                position = strategy.MarketPosition;
+                average = strategy.AvgEntryPrice / Tick;
+                return position == strategy.MarketPosition;
+            }
+            catch (InvalidOperationException) { return false; }
+            catch (System.Runtime.InteropServices.COMException) { return false; }
+        }
+
+        internal void CaptureNativePriceBasis(bool decision = false)
+        {
+            var now = DateTime.UtcNow;
+            if (!HasActiveCapture || !decision && now < nextNativeBasisRead) return;
+            nextNativeBasisRead = now.AddMilliseconds(MirrorEngine.NormalPumpIntervalMs);
+            MirrorNativeDirective[] rules;
+            lock (Gate)
+                rules = engine.RoutesFor(instance).Where(route => !route.Disabled)
+                    .SelectMany(route => new[] { MirrorEngine.NativeInstruction(route, MirrorNativeKind.StopLoss),
+                        MirrorEngine.NativeInstruction(route, MirrorNativeKind.ProfitTarget) })
+                    .Where(rule => rule != null).GroupBy(rule => rule.Kind).Select(group => group.First().Copy()).ToArray();
+            if (rules.Length == 0) return;
+            int position, signals;
+            double average;
+            if (!ReadNativeChartBasis(out signals, out position, out average)) return;
+            // Preserve the last authored price through its own late close
+            // acknowledgements. A new trade/revision cannot reuse that proof.
+            if (position == 0) return;
+            lock (Gate)
+            {
+                if (!HasActiveCapture) return;
+                foreach (var rule in rules)
+                {
+                    var current = engine.RoutesFor(instance).Where(route => !route.Disabled)
+                        .Select(route => MirrorEngine.NativeInstruction(route, rule.Kind)).FirstOrDefault(value => value != null);
+                    if (current == null || !current.SameTerms(rule) || current.Revision != rule.Revision) continue;
+                    var basis = NativeBasis(rule, signals, position, average);
+                    if (rule.Kind == MirrorNativeKind.StopLoss) nativeStopBasis = basis;
+                    else nativeTargetBasis = basis;
+                }
+            }
+        }
 #endif
 
         public void Pump()
@@ -1138,6 +1231,7 @@ namespace PowerLanguage.Function
                     dispatcher.Pump(DateTime.UtcNow, 128);
                     ProcessCloseLookup();
                     ProcessResumeLookup();
+                    ReviewWithdrawnSourceEpisodes(connectedProfiles);
                     if (completeScope && !feed.NeedsSnapshot) lock (Gate) RetireObservedTrades(DateTime.UtcNow);
                 }
 #endif
@@ -1417,6 +1511,11 @@ namespace PowerLanguage.Function
                 if (state == MirrorState.Pending) continue;
                 RequireContract(snapshot, sourceProfile);
                 observed = MirrorSdkTerms.Read(snapshot, intent, Tick);
+                if (engine.AwaitingLeaderReduction(new MirrorObservation {
+                    BrokerKey = PhysicalKey(snapshot), PhysicalFingerprint = snapshot.PhysicalFingerprint,
+                    GroupKey = snapshot.OCOGroupID ?? string.Empty, Terms = observed, State = state,
+                    Filled = snapshot.FilledContracts, AtUtc = snapshot.ObservedUtc }))
+                { DeferSource(snapshot, true); continue; }
                 if (ObserveCombinedReversal(snapshot, intent, observed, state, Tick)) continue;
                 if (intent.SourceTifPending && (state == MirrorState.Working || state == MirrorState.Filled))
                 {
@@ -1633,14 +1732,37 @@ namespace PowerLanguage.Function
                 var actual = MirrorSdkTerms.Read(snapshot, previous, Tick);
                 string group = string.IsNullOrEmpty(snapshot.OCOGroupID) ? null : "native-oco:" + snapshot.OCOGroupID;
                 actual.Group = state == MirrorState.Cancelled || state == MirrorState.Rejected ? previous.Group : group;
+                var priorQuantity = actual.Copy(); priorQuantity.Quantity = previous.Quantity;
                 if (state == MirrorState.Cancelled || state == MirrorState.Rejected)
                 {
+                    // A sibling can execute before this already mapped native
+                    // child's authored amendment reaches the SDK. Validate the
+                    // final metadata against that instruction and owned close;
+                    // do not infer intent from an arbitrary changed cancellation.
+                    if (state == MirrorState.Cancelled && !priorQuantity.SameTerms(previous) &&
+                        engine.RoutesFor(instance).Any(route => route.Trades.ContainsKey(previous.TradeKey) &&
+                            ClosedNativeBasis(route, snapshot, previous, route.Trades[previous.TradeKey]) != null))
+                    {
+                        try
+                        {
+                            var finalMatch = MatchNative(snapshot, actual, previous, attributed);
+                            if (finalMatch != null && finalMatch.Revision > previous.Revision)
+                                engine.CommitNativeAcceptance(finalMatch, snapshot.ObservedUtc);
+                        }
+                        catch (InvalidOperationException error)
+                        {
+                            MarkNativeIntervention(previous, "Unmatched final native terms on " + PhysicalKey(snapshot) + ". " + error.Message);
+                            return true;
+                        }
+                    }
                     engine.ObserveLeader(new MirrorObservation { BrokerKey = PhysicalKey(snapshot), PhysicalFingerprint = snapshot.PhysicalFingerprint,
                         GroupKey = snapshot.OCOGroupID ?? string.Empty, Terms = actual, State = state, Filled = snapshot.FilledContracts,
                         AverageTicks = snapshot.ExecPrice / Tick, Sequence = engine.NextObservationSequence(), AtUtc = snapshot.ObservedUtc });
                     return true;
                 }
-                if (actual.SameTerms(previous)) matched = previous;
+                if (actual.SameTerms(previous) || actual.Quantity < previous.Quantity && priorQuantity.SameTerms(previous) &&
+                    engine.RoutesFor(instance).Any(route => route.Trades.ContainsKey(previous.TradeKey) &&
+                        ClosedNativeBasis(route, snapshot, previous, route.Trades[previous.TradeKey]) != null)) matched = previous;
                 else
                 {
                     try { matched = MatchNative(snapshot, actual, previous, attributed); }
@@ -1685,12 +1807,26 @@ namespace PowerLanguage.Function
                 var instruction = MirrorEngine.NativeInstruction(candidate, kind, previous == null ? null : previous.Trade);
                 MirrorTrade trade;
                 if (instruction == null || !candidate.Trades.TryGetValue(instance + "/" + instruction.Trade, out trade) ||
-                    trade.External || trade.Detached || trade.LeaderNet == 0) continue;
+                    trade.External || trade.Detached || trade.LeaderNet == 0 &&
+                    ClosedNativeBasis(candidate, snapshot, previous, trade) == null) continue;
                 route = candidate;
                 break;
             }
             if (route == null) return null;
-            return MatchNative(route, Contract, Tick, snapshot, actual, previous, attributed);
+            var basis = kind == MirrorNativeKind.StopLoss ? nativeStopBasis : nativeTargetBasis;
+            var rule = MirrorEngine.NativeInstruction(route, kind, previous == null ? null : previous.Trade);
+            if (basis != null && (rule == null || !basis.Instruction.SameTerms(rule) || basis.Instruction.Revision != rule.Revision)) basis = null;
+            try { return MatchNativePriceBasis(route, Contract, Tick, snapshot, actual, previous, attributed, basis); }
+            catch (InvalidOperationException error)
+            {
+                // A pending entry can acquire its native children before the
+                // next chart callback exposes a qualified strategy average.
+                // The bounded attribution inbox retains it; mapped edits still
+                // fail immediately and never become a guessed price change.
+                if (previous == null && basis == null && error.Message ==
+                    "Native exit price differs from the source instruction; rounding or an external edit requires review.") return null;
+                throw;
+            }
         }
 
         private static MirrorNativeKind NativeKind(string name)
@@ -1699,8 +1835,44 @@ namespace PowerLanguage.Function
                 name == "Profit Target" ? MirrorNativeKind.ProfitTarget : MirrorNativeKind.SessionExit;
         }
 
+        // Only an existing physical child may finish acknowledging its exact
+        // authored terms after its own strategy's evidenced close. This is a
+        // price-matching basis, never reopened source exposure or a new order.
+        private static MirrorOrder ClosedNativeBasis(MirrorRoute route, MirrorSdkOrder snapshot,
+            MirrorOrder previous, MirrorTrade trade)
+        {
+            var state = MirrorSdkStates.Convert(snapshot.State);
+            if (previous == null || !previous.NativeKind.HasValue || previous.NativeKind == MirrorNativeKind.SessionExit ||
+                !trade.Terminal || trade.External || trade.Detached || trade.LeaderNet != 0 || trade.LeaderEntered <= 0 ||
+                snapshot.IsManual || snapshot.FilledContracts != 0 || snapshot.Contracts <= 0 ||
+                state != MirrorState.Working && state != MirrorState.Cancelled || string.IsNullOrEmpty(snapshot.OCOGroupID)) return null;
+            MirrorTicket ticket; string fingerprint, group;
+            string key = PhysicalKey(snapshot);
+            if (!route.Tickets.TryGetValue(previous.Key, out ticket) || ticket.LeaderKey != key || ticket.LeaderFilled != 0 ||
+                ticket.UnprovenLeaderIds.Count != 0 || !ticket.LeaderFingerprints.TryGetValue(key, out fingerprint) ||
+                fingerprint != snapshot.PhysicalFingerprint || !ticket.LeaderOcoIds.TryGetValue(key, out group) ||
+                group != snapshot.OCOGroupID || previous.Group != "native-oco:" + group) return null;
+            var basis = ticket.LeaderAuthored ?? ticket.Desired;
+            if (!basis.Exit || basis.NativeKind != previous.NativeKind || basis.Side != -trade.EntrySide ||
+                basis.Quantity <= 0 || basis.Quantity > trade.LeaderEntered || snapshot.Contracts > basis.Quantity ||
+                basis.Group != previous.Group || basis.CombinedReversalQuantity != 0) return null;
+            var peers = route.Tickets.Values.Where(peer => peer != ticket && peer.Desired.TradeKey == trade.Key &&
+                peer.LeaderAccepted != null && peer.LeaderAccepted.Exit && peer.LeaderAccepted.Side == basis.Side &&
+                peer.LeaderAccepted.Contract == basis.Contract);
+            long closed = peers.SelectMany(peer => peer.LeaderFills.Where(fill => {
+                string peerGroup;
+                return fill.Value > 0 && (peer.LeaderOcoIds.TryGetValue(fill.Key, out peerGroup) && peerGroup == group ||
+                    peer.LeaderAccepted.Kind == MirrorKind.Market);
+            })).GroupBy(fill => fill.Key).Sum(fills => (long)fills.Max(fill => fill.Value));
+            return closed >= basis.Quantity ? basis : null;
+        }
+
         private static MirrorOrder MatchNative(MirrorRoute route, string contract, double tick, MirrorSdkOrder snapshot,
             MirrorOrder actual, MirrorOrder previous, string attributed)
+        { return MatchNativePriceBasis(route, contract, tick, snapshot, actual, previous, attributed, null); }
+
+        private static MirrorOrder MatchNativePriceBasis(MirrorRoute route, string contract, double tick, MirrorSdkOrder snapshot,
+            MirrorOrder actual, MirrorOrder previous, string attributed, NativePriceBasis basis)
         {
             string instance = route.Instance;
             var kind = NativeKind(snapshot.Name);
@@ -1708,7 +1880,10 @@ namespace PowerLanguage.Function
             if (!NativeName(snapshot.Name) || instruction == null)
                 throw new InvalidOperationException("Attributed native exit has no matching current authored instruction; retain existing follower intent.");
             MirrorTrade trade;
-            if (!route.Trades.TryGetValue(instance + "/" + instruction.Trade, out trade) || trade.LeaderNet == 0) return null;
+            if (!route.Trades.TryGetValue(instance + "/" + instruction.Trade, out trade)) return null;
+            var closedBasis = trade.LeaderNet == 0 ? ClosedNativeBasis(route, snapshot, previous, trade) : null;
+            if (trade.LeaderNet == 0 && closedBasis == null) return null;
+            int position = closedBasis == null ? trade.LeaderNet : checked(-closedBasis.Side * closedBasis.Quantity);
             var entries = route.Tickets.Values.Where(ticket => !ticket.Correction && !ticket.Desired.Exit &&
                 ticket.Desired.Trade == instruction.Trade && ticket.LeaderFilled > 0).ToArray();
             int filled = entries.Sum(ticket => ticket.LeaderFilled);
@@ -1721,7 +1896,11 @@ namespace PowerLanguage.Function
             // A peer partial execution can be delivered after its automatic
             // quantity reduction. Do not classify that size mismatch as an
             // external edit before the bounded attribution inbox sees its fill.
-            if (actual.Quantity != Math.Abs((long)trade.LeaderNet)) return null;
+            if (closedBasis == null && actual.Quantity != Math.Abs((long)position)) return null;
+            if (closedBasis != null)
+            {
+                actual = actual.Copy(); actual.Quantity = closedBasis.Quantity;
+            }
             if (previous == null && instruction.ReversalOpeningKey != null && actual.Side == Math.Sign(trade.LeaderNet))
                 return null;
             bool newPhysical = previous == null;
@@ -1737,7 +1916,33 @@ namespace PowerLanguage.Function
             if (previous != null && (previous.Tif != actual.Tif || previous.Expiry != actual.Expiry))
                 throw new InvalidOperationException("Native order duration changed without an authored instruction.");
             var entryAverage = entries.Sum(ticket => ticket.LeaderFillValue) / filled;
-            var matched = MirrorNativeMatcher.Match(instruction, attributed, snapshot.Name, actual, trade.LeaderNet, entryAverage, previous);
+            var priceInstruction = instruction;
+            if (basis != null && kind != MirrorNativeKind.SessionExit)
+            {
+                if (snapshot.IsManual || !basis.Instruction.SameTerms(instruction) || basis.Instruction.Revision != instruction.Revision ||
+                    Math.Sign(basis.Position) != Math.Sign(position) || Math.Abs((long)basis.Position) < Math.Abs((long)position) ||
+                    Math.Abs((long)basis.Position) > filled)
+                    throw new InvalidOperationException("Native price basis does not match this authored trade revision and owned entry fills.");
+                // MC's chart strategy average and its raw broker fill average
+                // are distinct values. The captured single-signal chart value
+                // belongs to the Generate call. Qualify only whole chart ticks;
+                // never approximate an unsupported fractional chart average.
+                if (instruction.Mode == MirrorNativeMode.PerContract && entries.Length != 1)
+                    throw new InvalidOperationException("Per-entry native prices require one attributed entry; multiple entries need explicit child attribution.");
+                entryAverage = basis.AverageTicks;
+                double distance = instruction.Amount / (instruction.ChartPointValue * instruction.Tick);
+                if (instruction.Mode == MirrorNativeMode.PerPosition) distance /= Math.Abs((long)basis.Position);
+                double nearest = Math.Round(distance);
+                if (nearest > 0 && Math.Abs(distance - nearest) <= .000000001) distance = nearest;
+                long ticks = checked((long)Math.Ceiling(distance));
+                // Installed MC 17 MNQ probes round a positive fractional native
+                // distance away from the entry. Normalize only the price check;
+                // keep the original amount/mode in the authored journal.
+                priceInstruction = instruction.Copy();
+                priceInstruction.Mode = MirrorNativeMode.PerContract;
+                priceInstruction.Amount = ticks * instruction.ChartPointValue * instruction.Tick;
+            }
+            var matched = MirrorNativeMatcher.Match(priceInstruction, attributed, snapshot.Name, actual, position, entryAverage, closedBasis ?? previous);
             if (previous != null && (newPhysical && matched.SameTerms(previous) || previous.Group != matched.Group &&
                 !MirrorNativeTopology.AuthorizesGroupChange(previous, matched, MirrorEngine.NativeInstructionsForTrade(route, matched.Trade))))
                 throw new InvalidOperationException("Native physical/OCO replacement has no new authored terms or topology; explicit attribution required.");
@@ -1890,6 +2095,18 @@ namespace PowerLanguage.Function
                     if (snapshot.IsManual || snapshot.Name != ExpectedSourceName(mapped))
                         throw new InvalidOperationException("Manual intervention on a retained source order");
                     var actual = MirrorSdkTerms.Read(snapshot, mapped, contract.Tick);
+                    if (engine.AwaitingLeaderReduction(new MirrorObservation {
+                        BrokerKey = physicalKey, PhysicalFingerprint = snapshot.PhysicalFingerprint,
+                        GroupKey = snapshot.OCOGroupID ?? string.Empty, Terms = actual, State = state,
+                        Filled = snapshot.FilledContracts, AtUtc = snapshot.ObservedUtc }))
+                    {
+                        int deadline = engine.RoutesFor(instance).Select(route => route.Policy.CommandTimeoutMs).DefaultIfEmpty(10000).Max();
+                        if ((DateTime.UtcNow - snapshot.ObservedUtc).TotalMilliseconds > deadline)
+                            throw new InvalidOperationException("Source OCO reduction lacks mapped peer execution before its attribution deadline.");
+                        if (retainedNativePending.Count >= 256)
+                            throw new InvalidOperationException("Retained source attribution inbox reached its bounded capacity.");
+                        retainedNativePending.Add(snapshot); continue;
+                    }
                     if (ObserveCombinedReversal(snapshot, mapped, actual, state, contract.Tick)) continue;
                     if (mapped.NativeKind.HasValue && state != MirrorState.Cancelled && state != MirrorState.Rejected)
                         actual.Group = string.IsNullOrEmpty(snapshot.OCOGroupID) ? null : "native-oco:" + snapshot.OCOGroupID;
@@ -2467,6 +2684,52 @@ namespace PowerLanguage.Function
             }
             catch (Exception ex) { error = ex.Message; }
             FinishRequest(requester, request, null, error, this, cancellations: cancellations);
+        }
+
+        // Source cancellation settles an unused sizing episode. Read the existing
+        // bounded SDK collection only after relevant journal activity, on the
+        // elected timer, and require every retained source generation explicitly.
+        private void ReviewWithdrawnSourceEpisodes(MirrorSdkProfileSnapshot profiles)
+        {
+            var now = DateTime.UtcNow;
+            if (now < nextWithdrawalReview || feed == null || !feed.CurrentForReview) return;
+            nextWithdrawalReview = now.AddSeconds(1);
+            Dictionary<string, string> keys;
+            HashSet<string> primaries;
+            lock (Gate)
+            {
+                if (engine == null || journal == null || journal.Failure != null ||
+                    lastWithdrawalReview == journal.EnqueuedThrough || retainedNativePending.Count != 0) return;
+                keys = engine.WithdrawnUnfilledSourceKeys();
+                if (keys.Count == 0) { lastWithdrawalReview = journal.EnqueuedThrough; return; }
+                var instances = new HashSet<string>(keys.Values);
+                if (Instances.Values.Any(source => instances.Contains(source.instance) && source.sourcePending.Count != 0)) return;
+                primaries = new HashSet<string>(engine.Routes.Where(route => instances.Contains(route.Instance) && route.SourceContext != null)
+                    .Select(route => route.SourceContext.Profile + "|" + route.SourceContext.Account));
+            }
+            MirrorSdkOrder[] rows;
+            try
+            {
+                // Treat primaries as review accounts to include any outstanding
+                // source order omitted from the retained physical-key set.
+                rows = feed.ReviewOrders(primaries, new HashSet<string>(), new HashSet<string>(keys.Keys));
+            }
+            catch (InvalidOperationException) { return; } // Baseline changed; retry a current observation.
+            var byKey = rows.GroupBy(PhysicalKey).ToDictionary(group => group.Key, group => group.ToArray());
+            var owners = new HashSet<string>(keys.Values);
+            var blocked = new HashSet<string>(owners.Where(instance => rows.Any(row =>
+                MirrorSdkFeed.Outstanding(row.State) && !keys.ContainsKey(PhysicalKey(row)) && MirrorWireIdentity.BelongsTo(row.Name, instance))));
+            lock (Gate)
+            {
+                if (engine == null || !feed.CurrentForReview) return;
+                engine.ConfirmWithdrawnUnfilledSources((key, fingerprint, state, fill) => {
+                    string instance; MirrorSdkOrder[] matches;
+                    return keys.TryGetValue(key, out instance) && !blocked.Contains(instance) &&
+                        byKey.TryGetValue(key, out matches) && matches.Length == 1 &&
+                        profiles.SourceConnected(matches[0].Profile) && matches[0].PhysicalFingerprint == fingerprint &&
+                        MirrorSdkStates.Convert(matches[0].State) == state && matches[0].FilledContracts == fill;
+                }, now);
+            }
         }
 
         private IDictionary<string, MirrorObservation> LookupCancelledEntries(string destination, MirrorSourceContext context,

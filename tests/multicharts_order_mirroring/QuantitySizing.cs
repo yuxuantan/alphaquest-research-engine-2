@@ -128,8 +128,13 @@ internal static partial class Program
         var record = new MirrorRecord { Version = 1, Sequence = 1, Route = route };
         var batch = MirrorBinary.Read(MirrorBinary.Write(new long[] { 1 }, new[] { record }));
         var restored = batch.Records.Single().Route;
-        Check(batch.Version == 23 && restored.Policy.FixedQuantity == 7 && restored.Trades[entry.TradeKey].ExpectedFollowerNet == 2,
+        Check(batch.Version == 24 && restored.Policy.FixedQuantity == 7 && restored.Trades[entry.TradeKey].ExpectedFollowerNet == 2,
             "Typed binary journal persists sizing policy, ratio and cumulative fills");
+        // Immutable pre-source-OCO writer output; it retains its v23 sizing law.
+        var sizingV23 = MirrorBinary.Read("AQM1:H4sIAAAAAAAEE71Ty0rDQBSdUfGBLqIbwVU2Igil0YU7oUEFBVOqgqK7Np0WURuZWldd+BF+mH/g1m/Q+jhnkolTjct44c6dOfd15iazLISQmcKYvfjMhA6KXMRyehY2ao3mrdLDk4MoCDanMnAB1sVxTEWuwh6rOLlX2m/p5Aom0W2l+35LdRKtfK36g5vLXtc2QnwwEIKVXyaF8NZSQjPZmWEelFSqd7rZVhvVw6TXJV3LZhr+1EWE3jnYnWhvGNWPLrZQVeyG5+4NneZwfgtx1siFSeKjtF4TeSNsTK/30nr9vpdpvoT1WmGuupLOsMIBzgLtZAB5MdmS9eKV0KRisYN0LffSAm5gcSuWZnSxl/lsyAiXFMn8nTX6zyk+xttP9ed9MqXIh/XROADQpf5WGjn7hQwPfjYzIre38diF85uHOm/rx3HsHeX/APMo9qLm7MWvNeuAr+hNkx7fuGHGAhBiLGyVmFOGoV/UxgHFsAQAAA==");
+        Check(sizingV23.Version == 23 && sizingV23.Records.Single().Route.Policy.FixedQuantity == 7 &&
+            sizingV23.Records.Single().Route.Trades[entry.TradeKey].ExpectedFollowerNet == 2,
+            "Historical v23 quantity journals remain readable without invented source OCO credits");
         // Immutable fixture emitted by the unchanged pre-sizing (v22) writer.
         var legacy = MirrorBinary.Read("AQM1:H4sIAAAAAAAEExNjYGBghGIgBWYz/IcCkAQIMPIBiZzU9MTkSoeAxILUohpHNrgIO5AFFQSyoABkAEw3UMiglIGBBUi/YGZgEFCHqAFJcwAxxFx9Q2Q2J1Dc2de1xtcvMMoMpBGEEeCAbtfMwPseEMdChNFtADkAoQHMAgkBAN1MOp7vAAAA").Records.Single().Route;
         Check(legacy.Policy.QuantityMode == MirrorQuantityMode.CopyLeader && legacy.Trades["legacy/1"].ExpectedFollowerNet == 4,

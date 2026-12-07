@@ -71,6 +71,12 @@ internal static partial class Program
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--cancelled-episodes")
+        { CancelledEpisodeChecks(); Console.WriteLine("Cancelled episode checks passed " + checks); return; }
+        if (args.Length == 1 && args[0] == "--authored-replacements")
+        { AuthoredReplacementChecks(); Console.WriteLine("Authored replacement checks passed " + checks); return; }
+        if (args.Length == 1 && args[0] == "--source-oco-reductions")
+        { SourceOcoReductionChecks(); Console.WriteLine("Source OCO reduction checks passed " + checks); return; }
         if (args.Length == 1 && args[0] == "--quantity-sizing")
         { QuantitySizingChecks(); Console.WriteLine("Quantity sizing checks passed " + checks); return; }
         if (args.Length == 1 && args[0] == "--quantity-benchmark") { QuantityBenchmark(); return; }
@@ -196,6 +202,9 @@ internal static partial class Program
         ReducedQuantityBelowFollowerFills();
         LateFollowerReplacementFill();
         LateLeaderReplacementFill();
+        AuthoredReplacementChecks();
+        SourceOcoReductionChecks();
+        CancelledEpisodeChecks();
         ExplicitCommandRecovery();
         SharedDestinationRestart();
         ExplicitDetachment();

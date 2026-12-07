@@ -327,6 +327,10 @@ internal static class SdkProgram
 
     private static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--native-chart-basis")
+        { HostNativeChartPriceBasis(); Console.WriteLine("Native chart price basis checks passed " + checks); return; }
+        if (args.Length == 1 && args[0] == "--mapped-native-after-close")
+        { HostMappedNativeAmendmentAfterClose(); Console.WriteLine("Mapped native after-close checks passed " + checks); return; }
         if (args.Length == 2 && args[0] == "--replay-stopped-native")
         { ReplayStoppedNative(args[1]); return; }
         if (args.SequenceEqual(new[] { "--profile-observations" })) { HostSourceBatches(true); return; }
@@ -353,6 +357,8 @@ internal static class SdkProgram
         ColdCombinedSourceHistory();
         HostCombinedReversalNativeTarget();
         HostNativeCancelledBeforeAttribution();
+        HostMappedNativeAmendmentAfterClose();
+        HostNativeChartPriceBasis();
         HostFollowerOcoOrdering();
         HostFollowerOcoOrdering(true);
         HostFollowerExpiryMismatch(false);
@@ -1599,6 +1605,219 @@ internal static class SdkProgram
         var identity = MirrorContractIdentity.Future("MNQZ6", "MNQ", "CME", "USD", new DateTime(2026, 12, 18), 25, .01, 2);
         return new Dictionary<string, MirrorContractBinding> {
             { "Paper", new MirrorContractBinding(identity, new MCSymbolInfo(), "fixture-profile", "MNQZ6") } };
+    }
+
+
+    private static void HostNativeChartPriceBasis()
+    {
+        var host = typeof(MirrorHostRegistration);
+        var create = host.GetMethod("NativeBasis", BindingFlags.Static | BindingFlags.NonPublic);
+        var match = host.GetMethod("MatchNativePriceBasis", BindingFlags.Static | BindingFlags.NonPublic);
+        var legacy = host.GetMethod("MatchNative", BindingFlags.Static | BindingFlags.NonPublic);
+        foreach (int side in new[] {1,-1})
+        foreach (var kind in new[] {MirrorNativeKind.StopLoss, MirrorNativeKind.ProfitTarget})
+        foreach (var mode in new[] {MirrorNativeMode.PerContract, MirrorNativeMode.PerPosition})
+        foreach (int index in new[] {0,1,2,3})
+        foreach (bool partial in new[] {false,true})
+        {
+            var at = DateTime.UtcNow; string instance = Guid.NewGuid().ToString("N");
+            var engine = new MirrorEngine(new FixtureJournal());
+            var route = engine.Register(instance,"Paper|A",new CorrectionPolicy());
+            var entry = new MirrorOrder {Instance=instance,Trade="1",Name="entry",Contract=FixtureBindings()["Paper"].Identity.Key,
+                Kind=MirrorKind.Market,Side=side,Quantity=4,Tif="GTC",Revision=1};
+            var rule = new MirrorNativeDirective {Instance=instance,Trade="1",Kind=kind,Mode=mode,ChartPointValue=2,Tick=.25,
+                Amount=new[] {2000d,2000.1,2000.4,2000.25}[index],Revision=1};
+            engine.CommitFrame(instance,new[] {entry},at,new[] {rule});
+            engine.ObserveLeader(new MirrorObservation {Terms=entry,BrokerKey="Paper|Lead|1",PhysicalFingerprint="entry-1",
+                Sequence=1,State=MirrorState.Filled,Filled=4,AverageTicks=106057.25,AtUtc=at});
+            if(partial)
+            {
+                var exit=entry.Copy();exit.Name="partial";exit.Exit=true;exit.Side=-side;exit.Quantity=3;
+                engine.CommitFrame(instance,new[] {exit},at,new[] {rule});
+                engine.ObserveLeader(new MirrorObservation {Terms=exit,BrokerKey="Paper|Lead|2",PhysicalFingerprint="exit-2",
+                    Sequence=2,State=MirrorState.Filled,Filled=3,AverageTicks=106060,AtUtc=at});
+            }
+            int quantity=partial?1:4;
+            // Independent literals from the installed long/short native amount
+            // probes. The per-position fixture uses its authored position of4.
+            long distance=mode==MirrorNativeMode.PerContract ? (index==0?4000:4001) : (index==0?1000:1001);
+            long price=106058+side*distance*(kind==MirrorNativeKind.ProfitTarget?1:-1);
+            var row=SourceSnapshot(kind==MirrorNativeKind.StopLoss?"Stop Loss":"Profit Target",false,3,ETM_OrderState.eTM_OS_Submitted,at);
+            Set(row,"Contracts",quantity);Set(row,"Type",ETM_OrderType.eTM_OT_Exit);
+            Set(row,"Action",side>0?ETM_OrderAction.eTM_OA_Sell:ETM_OrderAction.eTM_OA_Buy);
+            Set(row,"Category",kind==MirrorNativeKind.StopLoss?ETM_OrderCategory.eTM_OC_Stop:ETM_OrderCategory.eTM_OC_Limit);
+            Set(row,"StopPrice",kind==MirrorNativeKind.StopLoss?(double?)(price*.25):null);
+            Set(row,"LimitPrice",kind==MirrorNativeKind.ProfitTarget?(double?)(price*.25):null);
+            Set(row,"OCOGroupID","native-basis-group");
+            var basis=create.Invoke(null,new object[]{rule,1,side*4,106058d});
+            Func<object,MirrorOrder> validate=b=> (MirrorOrder)match.Invoke(null,new object[]{route,entry.Contract,.25,row,null,null,instance,b});
+            bool rejected=false;
+            try{legacy.Invoke(null,new object[]{route,entry.Contract,.25,row,null,null,instance});}
+            catch(TargetInvocationException error){rejected=error.InnerException is InvalidOperationException;}
+            Check(rejected,"The old raw-broker-average matcher reproduces the fractional entry/rounding rejection");
+            var original=rule.Copy();var accepted=validate(basis);
+            Check(accepted!=null&&accepted.Quantity==quantity&&accepted.Side==-side&&accepted.NativeKind==kind,
+                "A captured single-signal chart basis binds only the correct owned exposure");
+            Check((kind==MirrorNativeKind.StopLoss?accepted.StopTicks:accepted.LimitTicks)==price,
+                "The exact observed primary price is retained, including fractional distance rounding");
+            Check(rule.SameTerms(original)&&rule.Revision==original.Revision&&!engine.Commands.Any(),
+                "Price normalization does not rewrite the original native amount/mode or submit an order");
+            string field=kind==MirrorNativeKind.StopLoss?"StopPrice":"LimitPrice";
+            Set(row,field,(double?)((price+1)*.25));rejected=false;
+            try{validate(basis);}catch(TargetInvocationException error){rejected=error.InnerException is InvalidOperationException;}
+            Check(rejected,"A one-tick unrequested/manual price difference is rejected; there is no price tolerance");
+            Set(row,field,(double?)(price*.25));
+            if(side==1&&kind==MirrorNativeKind.StopLoss&&mode==MirrorNativeMode.PerContract&&index==0&&!partial)
+            {
+                foreach(var values in new[]{new object[]{2,4,106058d},new object[]{1,0,106058d},new object[]{1,4,double.NaN},
+                    new object[]{1,4,double.PositiveInfinity},new object[]{1,4,0d},new object[]{1,4,106057.25}})
+                    Check(create.Invoke(null,new[]{(object)rule,values[0],values[1],values[2]})==null,
+                        "Ambiguous signal count, flat/invalid sample or fractional chart average cannot create a price proof");
+                foreach(string variation in new[]{"instance","trade","revision","generation","amount","mode","tick","point value","opposite side","unfilled quantity","manual"})
+                {
+                    var other=rule.Copy();int signed=4;
+                    if(variation=="instance")other.Instance="other";
+                    if(variation=="trade")other.Trade="other";
+                    if(variation=="revision")other.Revision++;
+                    if(variation=="generation")other.Generation++;
+                    if(variation=="amount")other.Amount++;
+                    if(variation=="mode")other.Mode=MirrorNativeMode.PerPosition;
+                    if(variation=="tick")other.Tick=.5;
+                    if(variation=="point value")other.ChartPointValue=20;
+                    if(variation=="opposite side")signed=-4;
+                    if(variation=="unfilled quantity")signed=5;
+                    if(variation=="manual")Set(row,"IsManual",true);
+                    var wrong=create.Invoke(null,new object[]{other,1,signed,106058d});rejected=false;
+                    try{validate(wrong);}catch(TargetInvocationException error){rejected=error.InnerException is InvalidOperationException;}
+                    Check(rejected,"A native chart price proof cannot authorize "+variation);
+                    Set(row,"IsManual",false);
+                }
+                var session=rule.Copy();session.Kind=MirrorNativeKind.SessionExit;
+                Check(create.Invoke(null,new object[]{session,1,4,106058d})==null,"Session exits do not invent a price basis");
+                var disabled=rule.Copy();disabled.Wanted=false;
+                Check(create.Invoke(null,new object[]{disabled,1,4,106058d})==null,"A withdrawn native instruction cannot produce a new price proof");
+                var addition=entry.Copy();addition.Name="second entry";addition.Quantity=1;
+                engine.CommitFrame(instance,new[]{addition},at,new[]{rule});
+                engine.ObserveLeader(new MirrorObservation{Terms=addition,BrokerKey="Paper|Lead|4",PhysicalFingerprint="entry-4",
+                    Sequence=3,State=MirrorState.Filled,Filled=1,AverageTicks=106058,AtUtc=at});
+                Set(row,"Contracts",5);var multiple=create.Invoke(null,new object[]{rule,1,5,106058d});rejected=false;
+                try{validate(multiple);}catch(TargetInvocationException error){rejected=error.InnerException.Message.Contains("Per-entry native");}
+                Check(rejected,"Multiple per-contract entry children require explicit entry attribution rather than a blended position price");
+            }
+        }
+    }
+
+    private static void HostMappedNativeAmendmentAfterClose()
+    {
+        foreach (int side in new[] { 1, -1 })
+        foreach (var mode in new[] { MirrorNativeMode.PerContract, MirrorNativeMode.PerPosition })
+        foreach (bool stopCloses in new[] { true, false })
+        foreach (bool sameBatch in new[] { true, false })
+        foreach (bool cancellationOnly in new[] { false, true })
+        foreach (bool oldSiblingPrice in new[] { false, true })
+        {
+            var clock = DateTime.UtcNow; var engine = new MirrorEngine(new FixtureJournal());
+            string instance = Guid.NewGuid().ToString("N");
+            var route = engine.Register(instance, "Paper|A", new CorrectionPolicy { QuantityMode = MirrorQuantityMode.FixedInitial, FixedQuantity = 1 });
+            var order = new MirrorOrder { Instance = instance, Trade = "1", Name = "entry", Contract = FixtureBindings()["Paper"].Identity.Key,
+                Kind = MirrorKind.Market, Side = side, Quantity = 4, Tif = "GTC", Revision = 1 };
+            var host = typeof(MirrorHostRegistration); var field = host.GetField("engine", BindingFlags.Static | BindingFlags.NonPublic);
+            var priorEngine = field.GetValue(null); var identities = host.GetField("sourceIdentities", BindingFlags.Static | BindingFlags.NonPublic);
+            var priorIdentities = identities.GetValue(null);
+            var registration = (MirrorHostRegistration)FormatterServices.GetUninitializedObject(host);
+            Set(registration, "instance", instance); Set(registration, "sourceProfile", "Paper"); Set(registration, "sourceAccount", "Lead");
+            Set(registration, "<Tick>k__BackingField", .25); Set(registration, "<Contract>k__BackingField", order.Contract);
+            Set(registration, "known", new Dictionary<string, MirrorOrder>()); Set(registration, "contractBindings", FixtureBindings());
+            var observe = host.GetMethod("ObserveBatch", BindingFlags.Instance | BindingFlags.NonPublic);
+            Action<MirrorSdkOrder[]> capture = rows => observe.Invoke(registration, new object[] { rows });
+            Action<MirrorSdkOrder> metadata = row => { Set(row, "Workspace", "fixture.wsp"); Set(row, "NativeStrategyId", "123"); Set(row, "NativeChartId", (int?)123); };
+            Func<bool, double, int, ETM_OrderState, MirrorSdkOrder> child = (stop, amount, quantity, state) => {
+                var row = SourceSnapshot(stop ? "Stop Loss" : "Profit Target", false, stop ? 2 : 3, state, clock);
+                metadata(row); Set(row, "Contracts", quantity); Set(row, "Type", ETM_OrderType.eTM_OT_Exit);
+                Set(row, "Action", side > 0 ? ETM_OrderAction.eTM_OA_Sell : ETM_OrderAction.eTM_OA_Buy);
+                Set(row, "Category", stop ? ETM_OrderCategory.eTM_OC_Stop : ETM_OrderCategory.eTM_OC_Limit);
+                double distance = amount / 2 / (mode == MirrorNativeMode.PerPosition ? 4 : 1);
+                double price = 27000 + side * distance * (stop ? -1 : 1);
+                Set(row, "StopPrice", stop ? (double?)price : null); Set(row, "LimitPrice", stop ? null : (double?)price);
+                Set(row, "OCOGroupID", "mapped-native-oco");
+                if (state == ETM_OrderState.eTM_OS_Filled) { Set(row, "FilledContracts", quantity); Set(row, "ExecPrice", (double?)price); }
+                return row;
+            };
+            try
+            {
+                field.SetValue(null, engine); identities.SetValue(null, new MirrorSourceIdentityRegistry());
+                var stopRule = new MirrorNativeDirective { Instance = instance, Trade = "1", Kind = MirrorNativeKind.StopLoss,
+                    Amount = 2000, ChartPointValue = 2, Tick = .25, Mode = mode, Revision = 1 };
+                var targetRule = stopRule.Copy(); targetRule.Kind = MirrorNativeKind.ProfitTarget;
+                registration.Commit(new[] { order }, new[] { stopRule, targetRule });
+                var parent = SourceSnapshot(MirrorWireIdentity.For(order), false, 1, ETM_OrderState.eTM_OS_Filled, clock); metadata(parent);
+                Set(parent, "Category", ETM_OrderCategory.eTM_OC_Market); Set(parent, "Contracts", 4);
+                Set(parent, "Action", side > 0 ? ETM_OrderAction.eTM_OA_Buy : ETM_OrderAction.eTM_OA_Sell);
+                Set(parent, "FilledContracts", 4); Set(parent, "ExecPrice", (double?)27000);
+                capture(new[] { parent });
+                capture(new[] { child(true, 2000, 4, ETM_OrderState.eTM_OS_Submitted), child(false, 2000, 4, ETM_OrderState.eTM_OS_Submitted) });
+                Check(route.Tickets.Count == 3 && !route.Trades[order.TradeKey].External, "Both initial native children have exact physical ownership");
+                stopRule.Amount = targetRule.Amount = 2; stopRule.Revision = targetRule.Revision = 2;
+                registration.Commit(new MirrorOrder[0], new[] { stopRule, targetRule });
+                var closed = child(stopCloses, 2, 4, ETM_OrderState.eTM_OS_Filled);
+                double siblingAmount = oldSiblingPrice ? 2000 : 2;
+                var amended = child(!stopCloses, siblingAmount, 4, ETM_OrderState.eTM_OS_Submitted);
+                var reduced = child(!stopCloses, siblingAmount, 1, ETM_OrderState.eTM_OS_Submitted);
+                var cancelled = child(!stopCloses, siblingAmount, 1, ETM_OrderState.eTM_OS_Cancelled);
+                if (sameBatch) capture(cancellationOnly ? new[] { closed, cancelled } : new[] { closed, amended, reduced, cancelled });
+                else { capture(new[] { closed }); if (!cancellationOnly) { capture(new[] { amended }); capture(new[] { reduced }); } capture(new[] { cancelled }); }
+                var trade = route.Trades[order.TradeKey];
+                var pending = (List<MirrorSdkOrder>)host.GetField("sourcePending", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(registration);
+                Check(trade.Terminal && trade.LeaderNet == 0 && trade.FollowerNet == 0 && !trade.External && !route.Paused,
+                    "A mapped native sibling's authored amendment/reduction/cancellation after its owned peer closes must retain healthy attribution");
+                Check(pending.Count == 0 && !engine.Commands.Any(), "Closed native metadata creates no follower order and leaves no stale attribution inbox");
+                var sibling = route.Tickets.Values.Single(ticket => ticket.Desired.NativeKind == (stopCloses ? MirrorNativeKind.ProfitTarget : MirrorNativeKind.StopLoss));
+                Check(sibling.LeaderState == MirrorState.Cancelled && sibling.LeaderAccepted.Quantity == 1,
+                    "Late native cancellation retains the actual reduced physical terms");
+                engine.Tick(clock.AddSeconds(1));
+                Check(!engine.Commands.Any() && !trade.External, "Reconciling closed metadata cannot create a follower order");
+                if (side == 1 && mode == MirrorNativeMode.PerContract && stopCloses && !sameBatch && !cancellationOnly && !oldSiblingPrice)
+                {
+                    var match = host.GetMethod("MatchNative", BindingFlags.Static | BindingFlags.NonPublic);
+                    var mapped = engine.MappedSource(instance, "Paper|Lead|3", cancelled.PhysicalFingerprint);
+                    Func<MirrorSdkOrder, object> validate = row => match.Invoke(null, new object[] {
+                        route, order.Contract, .25, row, MirrorSdkTerms.Read(row, mapped, .25), mapped, instance });
+                    foreach (string variation in new[] { "manual", "missing group", "changed group", "reused ID", "unexpected fill", "increased quantity", "detached" })
+                    {
+                        var probe = child(false, 2, 4, ETM_OrderState.eTM_OS_Submitted);
+                        if (variation == "manual") Set(probe, "IsManual", true);
+                        if (variation == "missing group") Set(probe, "OCOGroupID", "");
+                        if (variation == "changed group") Set(probe, "OCOGroupID", "other-group");
+                        if (variation == "reused ID") Set(probe, "BrokerBasedID", "reused-order-ID");
+                        if (variation == "unexpected fill") { Set(probe, "FilledContracts", 1); Set(probe, "ExecPrice", (double?)27001); }
+                        if (variation == "increased quantity") Set(probe, "Contracts", 5);
+                        bool detached = trade.Detached;
+                        try { if (variation == "detached") trade.Detached = true;
+                            Check(validate(probe) == null, "Closed native basis must not authorize " + variation);
+                        } finally { trade.Detached = detached; }
+                    }
+                    foreach (string variation in new[] { "wrong price", "changed duration" })
+                    {
+                        var probe = child(false, 2, 4, ETM_OrderState.eTM_OS_Submitted);
+                        if (variation == "wrong price") Set(probe, "LimitPrice", (double?)27001.25);
+                        else Set(probe, "TIF", ETM_OrderTIF.eTM_TIF_DAY);
+                        bool rejected = false;
+                        try { validate(probe); }
+                        catch (TargetInvocationException error) { rejected = error.InnerException is InvalidOperationException; }
+                        Check(rejected, "Authored native evidence cannot bless " + variation);
+                    }
+                    var peer = route.Tickets.Values.Single(ticket => ticket.Desired.NativeKind == MirrorNativeKind.StopLoss);
+                    var proof = peer.LeaderFills.ToArray(); peer.LeaderFills.Clear();
+                    try { Check(validate(child(false, 2, 4, ETM_OrderState.eTM_OS_Submitted)) == null,
+                        "Source flatness alone cannot replace an owned peer execution"); }
+                    finally { foreach (var fill in proof) peer.LeaderFills.Add(fill.Key, fill.Value); }
+                    Check(!engine.Commands.Any() && !trade.External && trade.LeaderNet == 0,
+                        "Rejected closed-native metadata does not mutate ownership or issue an order");
+                }
+
+            }
+            finally { field.SetValue(null, priorEngine); identities.SetValue(null, priorIdentities); }
+        }
     }
 
     private static void HostNativeCancelledBeforeAttribution()
