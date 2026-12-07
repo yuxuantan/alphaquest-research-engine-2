@@ -2,18 +2,131 @@
 
 ## December 5 source update: follower quantities
 
-The current source adds per-strategy/follower Copy leader, Fixed initial quantity
+The December 5 source introduced per-strategy/follower Copy leader, Fixed initial quantity
 and Multiplier settings, frozen trade mappings, sized exposure reconciliation
 and corrections, and version-23 journal persistence with historical 1:1 readers.
+The corrected current candidate writes version 24.
 See [usage, semantics and reproduction](multicharts_follower_quantities.md).
-This update is locally verified and compiled against the exported Windows SDK;
-it has not been installed or paper-qualified on the VPS. The earlier sealed
+The initial update was locally verified against the exported Windows SDK.
+The corrected v6 candidate subsequently completed the scoped installed-paper
+qualification described below; ordinary production studies remain unchanged. The earlier sealed
 release and its evidence below remain unchanged and do not qualify new sizing.
 The saved local run passed 152 quantity-specific checks, 999 complete reducer
 checks, 181 routing checks, 129 qualification guards and 63 Python checks.
 Its synthetic 1,000-mapping profile settled 10,000 amendments at p99 2.863 ms,
 excluding disk, SDK and broker time. The exact source/build report and profile
 are linked in the quantity guide; this is not an installed latency or soak result.
+
+## December 6-8 installed sizing qualification
+
+**Scoped installed-paper qualification is complete.** The controlled source
+and five copied strategy adapters were verified against the exact v6 runtime. Its full native
+bracket passed at 4/1/2 with six working exits before execution and healthy flat
+cleanup. The partial-native case passed its actual cancel-replace path, leaving
+1/1/1 with three acknowledged one-contract stops, then closing flat. A stricter
+same-ID quantity-reduction check was not exercised by this platform behavior;
+its failed coverage receipt is retained, separately from the replacement pass.
+
+The earlier v5 fractional broker-average case remains a saved failure. V6 uses
+a bounded captured chart-price context; its SDK tests pass, but that original
+fractional/chart-average difference has not been reproduced with the logger.
+The current exact package passes 978 Windows SDK checks (340 focused on chart
+price context), 147 guards and 12 activation checks. Core checks total 1,158;
+14 focused callback/capture Python checks pass. The 31 listed current-build functional
+boundaries passed on the dedicated qualification accounts. Production
+studies and runtime are unchanged.
+
+The unchanged standalone component completed two hours (0.218% of one CPU core;
+private memory +68 KiB after warmup). A separate two-hour read-only connection
+observation recorded 369 connected rows and no connection-change notifications.
+The v6 installed-host observation completed two hours with 241 samples and
+continuous active-desktop coverage. The six-chart process averaged 50.609%
+of one core; private memory increased from 331.621 to 402.367 MiB while
+additional test contexts were activated. These whole-host figures do not
+isolate router overhead or establish a fixed-workload leak rate. The new
+101-decision matched callback comparison passed under the declared no-entry interval and concurrent functional
+load: baseline p99 1.8590 ms, candidate 1.9854 ms, increase 0.1264 ms against
+the approved 1,000 ms limit. The former 5% diagnostic failed (+6.799%) and is
+retained separately. Both charts stopped and flushed; their identity-renumbering
+close guard and exact completion supplement are retained. Current Windows
+synthetic resource gates pass (sustained reducer p99 0.831 ms, dispatch p99
+64.010 ms, CPU 8.372% of one core, incremental private commit at most 26.6 MiB).
+The separate burst dispatch p99 was 3,068.633 ms. These component results do not
+replace installed callback measurements.
+
+Working-order reconnect preserved the three 4/1/2 resting limits. Paper Trader
+changed physical generation metadata, so the router isolated both followers
+without duplicates. Explicit cancellation and normal-UI zero-fill cancellation
+reconciliation completed, with all physical accounts/orders/commands zero.
+An initial Resume was refused pending archived physical review. Both later
+normal-UI Resume requests succeeded and a fresh all-flat/no-orders/no-commands
+boundary verified explicit recovery. No history was discarded or guard bypassed.
+This qualifies cancellation review and recovery, not automatic rebinding after
+physical generation changes. Copy leader,
+frozen policy, partial targets and reversal also passed on v6. See the current
+checkpoint in the [installed qualification log](multicharts_installed_quantity_qualification.md).
+These scopes do not certify real Rithmic orders or
+forced reconnect recovery on the shared connection.
+
+V6 subsequently passed all nine priced-order boundaries and the fresh 2/1/1
+denominator check. Its named bracket passed with six exits observed working
+before target fills, exact 4/1/2 executions and healthy flat cleanup. Explicit
+missed-entry Skip and Join subsequently passed, with the temporary Join allowance
+restored. Manual primary close left both followers untouched; explicit cleanup
+and attribution also passed, with all physical accounts/orders/commands zero.
+All 31 listed current-build functional boundary receipts pass. The matched
+timing assessment and final safe-close audit also passed. Qualification host
+11220 closed without saving at 05:55 SGT December 8, all physical accounts
+flat and no working orders/commands. Original Live/Paper/StudyServer/TradingServer
+identities and priorities were preserved, the saved test workspace is unchanged,
+and no qualification task remains running or scheduled for a future run.
+Production installation and real-provider orders were not performed. See the
+current installed qualification checkpoint.
+
+The following paragraphs retain earlier qualification checkpoints; they do not
+qualify the current runtime.
+
+All three priced kinds passed the installed
+4/1/2 → 2/0/1 → unfilled withdrawal sequence, including fresh episode sizing.
+Named brackets passed with six working exits before target fills and flat cleanup.
+The native bracket physically closed all accounts, but a late authored target
+acknowledgement after its peer stop filled was misclassified as external. Its
+terminal health gate failed; that evidence is retained as a failure.
+
+The v5 correction requires exact mapped order/OCO identity and recorded owned
+peer fills before accepting such a late native acknowledgement. The regression
+failed before the fix. Windows SDK checks now pass 638, with 1,158 core checks,
+147 qualification guards and 12 activation checks. The qualification-only v5
+runtime/sources were installed at 01:01 SGT December 8 after a verified stopped
+backup. Editor binding and installed native retest are next. The previous host
+is safely closed with paper accounts flat and no working orders. Production
+studies remain unchanged. Current-build installed resource observation, matched
+101-decision callback comparison and the remaining functional cases are pending.
+See the [dated installed qualification log](multicharts_installed_quantity_qualification.md).
+
+The following paragraphs retain earlier qualification checkpoints; their completed
+observations and passes do not qualify a later changed runtime.
+
+The qualification-only runtime is now installed and its binding to the controlled
+source and all five copied adapters was verified against the exact VPS SDK.
+Windows adapter, quantity, reducer, crash, load and GC results are recorded in
+the [installed qualification log](multicharts_installed_quantity_qualification.md).
+The two-hour component, installed-process and read-only provider observations
+completed. The matched comparison is inconclusive: one of the candidate's 101
+declared decisions is missing from its trace. Installed sizing save/reopen
+subsequently passed with independent journal and native-inventory checks.
+Paper order testing resumed after the user reconnected the Windows desktop.
+The Copy-leader case passed with entries/exits 2/2/2. The unequal-size named
+bracket case reached its physical exit boundary: entries 4/1/2, all six exits working before target
+execution, exact target fills, cancelled sibling stops and flat accounts.
+The held-policy/partial-exit case also passed: future edits left the open trade
+unchanged, partial fills left 2/2/1, no tranche repeated, and the remainder closed.
+The new-episode/reversal case also passed: edited settings produced 2/1/3,
+new short episodes reached -1/-1/-1, then all accounts closed flat. Five groups,
+requalification of the affected bracket, the complete matched timing rerun,
+final-build two-hour observation and safe-close audit remain. The ordinary production Function
+and the sealed release are unchanged. See the qualification log for the last
+confirmed test state and the distinction between observation and order testing.
 
 ## Previously qualified December 4 release
 

@@ -2,9 +2,12 @@
 
 December 5, 2026 source update to the redesigned order-mirroring mode. The
 implementation and local verification are separate from the sealed December 4
-Paper Trader release. That archive and the installed VPS runtime have not been
-updated by this change. Installed UI and paper execution of this sizing update
-remain to be qualified; SDK compilation is not evidence of broker execution.
+Paper Trader release. That archive and the ordinary production Function have not been
+updated by this change. The corrected v6 candidate completed scoped installed
+Paper Trader qualification on December 8: 31 functional boundary receipts,
+101 matched primary decisions and the required two-hour observation passed.
+The isolated qualification host is now safely closed; production is unchanged. See the [installed qualification log](multicharts_installed_quantity_qualification.md).
+SDK compilation is not evidence of broker execution.
 
 ## Configure quantities
 
@@ -83,14 +86,16 @@ cap, DLL management or independent follower strategy decisions. See the
 
 Settings, the frozen ratio, cumulative executions, target allocation order and
 queued exit semantics are saved in the existing journal. The new writer uses
-typed batch version 23. The reader retains support for older formats, including
-an immutable fixture emitted by the previous version-22 writer. Historical
+typed batch version 24 in the corrected qualification candidate. Version 23
+introduced quantities; version 24 additionally retains authored-order and OCO
+fill-credit attribution. The reader supports formats 1–24, including immutable
+fixtures emitted by the previous version-22 and version-23 writers. Historical
 routes and trades default to Copy leader; changing future settings does not
 reinterpret their quantities.
 
 All participating charts must use the same rebuilt shared runtime. Preserve the
 stopped workspace and complete state directory before an upgrade. Old binaries
-cannot read new version-23 batches: a rollback needs the corresponding
+cannot read newer state batches: a rollback needs the corresponding
 pre-upgrade stopped backup, followed by reconciliation of actual broker state.
 Do not put a new journal into an old runtime or delete state to bypass recovery.
 The pinned strategy ID and saved follower membership continue unchanged.
@@ -125,7 +130,7 @@ Its JSON reports local p99/max processing and retained managed-memory change;
 it excludes disk persistence, native SDK dispatch and broker latency. It is not
 an installed-chart latency comparison or a replacement for paper qualification.
 
-Saved local results for the current source:
+Initial December 5 local results, preserved as historical evidence:
 
 | Check | Result |
 | --- | --- |
@@ -143,9 +148,13 @@ and [profile JSON](../build/multicharts-quantity-20261205-delivery/quantity-benc
 are saved with the generated `AQOrderMirrorRuntime_8d8073e50853.dll` under
 `build/multicharts-quantity-20261205-delivery/`. These generated artifacts are
 local ignored build outputs, not files supplied by a source-only checkout.
-The report's source hashes were checked against the current source. The
-standalone compilation report explicitly leaves installed host-attribution and
-paper-execution verification false for this update.
+That report's source hashes identify the December 5 snapshot, not the later
+corrected v6 build. Its original standalone report leaves installed qualification
+false; the separate December 8 installed record supplies the later paper evidence.
+The current measured qualification runtime is
+`AQMirrorQualificationRuntime_c829886b708a.dll`; primary callback p99 increased
+from 1.8590 to 1.9854 ms (+0.1264 ms). Real Lucid/Rithmic orders and forced
+shared-connection recovery were not tested.
 
 For the installed paper check, use dedicated accounts and the existing scripted
 qualification study. Configure leader 4 and followers 1, 2 and 3. Verify both
@@ -155,3 +164,20 @@ reconnect and overlapping strategy close. Verify actual order histories and
 positions, not only the dialog's expected numbers. Inspect the frozen settings
 after restart and verify that changing a future setting does not resize the
 open trade. Keep this evidence separate from the earlier 1:1 qualification.
+
+## Installed support boundaries
+
+The current native-protection attribution uses the captured chart position and
+whole-tick strategy average. Per-contract native attribution requires one owned
+entry ticket; fractional chart averages or ambiguous entry children fail closed.
+The installed partial-native test exercised cancel-and-replace. Same-ID reduction
+of native generated protection retains fixture coverage only; authored priced
+stop/stop-limit amendments were exercised separately. The original fractional
+broker/chart-average incident was not reproduced with the new logger.
+
+Paper reconnect changed physical generation metadata, so both routes isolated
+without duplicates. Explicit cancellation, zero-fill review and Resume passed;
+transparent automatic rebinding after a changed generation is not qualified.
+Manual leader close left followers untouched. Their subsequent manual cleanup
+fills were explicitly attributed and detached, preserving the distinction
+between strategy-authored and manual actions. See the installed log for receipts.
