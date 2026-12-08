@@ -2,7 +2,14 @@
 namespace PowerLanguage.Function
 {
     using System;
+    using System.Globalization;
+    using System.IO;
     using System.Linq;
+    using System.Reflection;
+    using System.Runtime.InteropServices;
+    using System.Runtime.Serialization;
+    using System.Runtime.Serialization.Json;
+    using System.Text;
     using AlphaQuest.Mirroring;
     using ATCenterProxy.interop;
     using PowerLanguage.TradeManager;
@@ -18,6 +25,72 @@ namespace PowerLanguage.Function
 
     public static class MirrorSdkContracts
     {
+        [DataContract]
+        private sealed class MappingTable
+        {
+            [DataMember(Name = "mapping", IsRequired = true)] public MappingRow[] Rows;
+        }
+        [DataContract]
+        private sealed class MappingRow
+        {
+            [DataMember(Name = "mc_symbol", IsRequired = true)] public ChartKey Chart;
+            [DataMember(Name = "broker_symbol", IsRequired = true)] public BrokerKey Broker;
+        }
+        [DataContract]
+        private sealed class ChartKey
+        {
+            [DataMember(Name = "mc_name", IsRequired = true)] public string Name;
+            [DataMember(Name = "mc_category", IsRequired = true)] public string Category;
+            [DataMember(Name = "mc_exchange", IsRequired = true)] public string Exchange;
+            [DataMember(Name = "mc_data_feed", IsRequired = true)] public string Feed;
+        }
+        [DataContract]
+        private sealed class BrokerKey
+        {
+            [DataMember(Name = "br_name", IsRequired = true)] public string Name;
+            [DataMember(Name = "br_category", IsRequired = true)] public string Category;
+            [DataMember(Name = "br_exchange", IsRequired = true)] public string Exchange;
+            [DataMember(Name = "br_data_feed", IsRequired = true)] public string Feed;
+        }
+
+        // The vendor mapping viewer exposes the saved rows as JSON. Profiles
+        // must be enumerated before selecting one on a fresh private instance.
+        private static MappingRow[] ReadMapping(string profile)
+        {
+            var type = Type.GetTypeFromProgID("SymbolMapping.SymbolMappingObj", true);
+            var reader = Activator.CreateInstance(type);
+            try
+            {
+                var profiles = (Array)type.InvokeMember("Profiles", BindingFlags.GetProperty, null, reader, null);
+                if (profiles == null || profiles.Cast<object>().Count(name => Equals(name, profile)) != 1)
+                    throw new InvalidOperationException("Saved symbol mapping profile is unavailable or ambiguous.");
+                type.InvokeMember("CurrentProfile", BindingFlags.SetProperty, null, reader, new object[] { profile });
+                if (!Equals(type.InvokeMember("CurrentProfile", BindingFlags.GetProperty, null, reader, null), profile))
+                    throw new InvalidOperationException("Saved symbol mapping profile selection failed.");
+                string json = (string)type.InvokeMember("CurrentMapping", BindingFlags.GetProperty, null, reader, null);
+                if (string.IsNullOrWhiteSpace(json) || json.Length > 4 * 1024 * 1024)
+                    throw new InvalidOperationException("Saved symbol mapping is unavailable or exceeds capacity.");
+                using (var input = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                {
+                    var table = (MappingTable)new DataContractJsonSerializer(typeof(MappingTable)).ReadObject(input);
+                    if (table == null || table.Rows == null || table.Rows.Any(r => r == null || r.Chart == null || r.Broker == null ||
+                        string.IsNullOrWhiteSpace(r.Chart.Name) || string.IsNullOrWhiteSpace(r.Chart.Feed) ||
+                        string.IsNullOrWhiteSpace(r.Chart.Category) || r.Chart.Exchange == null))
+                        throw new InvalidOperationException("Incomplete saved symbol mapping.");
+                    return table.Rows;
+                }
+            }
+            finally { Marshal.FinalReleaseComObject(reader); }
+        }
+
+        private static BrokerKey SavedTarget(MappingRow[] rows, MCSymbolInfo chart)
+        {
+            string category = ((int)chart.symbol.SymbolCategory).ToString(CultureInfo.InvariantCulture);
+            return rows.Where(r => r.Chart.Feed == chart.data_feed && r.Chart.Name == chart.symbol.SymbolName &&
+                r.Chart.Exchange == chart.symbol.SymbolExchange && r.Chart.Category == category)
+                .Select(r => r.Broker).SingleOrDefault();
+        }
+
         internal static bool SameSelectedContract(MCSymbolInfo expected, MCSymbolInfo selected)
         {
             var wanted = expected.symbol;
@@ -45,13 +118,32 @@ namespace PowerLanguage.Function
             if (nativeManager == null) throw new InvalidOperationException("Native symbol mapping is unavailable.");
             var native = ((ITC_TradingProfileS)nativeManager.Com_Profiles).Profiles[0].Cast<ITC_TradingProfile>()
                 .Single(value => value.Name == profileName);
-            MTPA_MCSymbolInfo2 mapped; string broker;
-            native.AutoFitBrokerSymbol(chart.symbol, out mapped, out broker);
-            var catalogue = catalogueLookup(mapped.SymbolName);
+            var rows = ReadMapping(profileName);
+            var target = SavedTarget(rows, chart);
+            string name, exchange;
+            if (target == null)
+            {
+                MTPA_MCSymbolInfo2 automatic; string automaticBroker;
+                native.AutoFitBrokerSymbol(chart.symbol, out automatic, out automaticBroker);
+                if (automatic.SymbolCategory != MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE)
+                    throw new InvalidOperationException("Automatic broker symbol is not a future.");
+                name = automatic.SymbolName; exchange = automatic.SymbolExchange;
+            }
+            else
+            {
+                if (target.Feed != chart.data_feed)
+                    throw new InvalidOperationException("Saved broker mapping needs a different quote catalogue. Cross-feed mapping is unqualified.");
+                if (target.Category != ((int)MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE).ToString(CultureInfo.InvariantCulture))
+                    throw new InvalidOperationException("Saved broker symbol is not a future.");
+                name = target.Name; exchange = target.Exchange;
+            }
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exchange))
+                throw new InvalidOperationException("Missing target name or exchange in broker mapping.");
+            var catalogue = catalogueLookup(name);
             if (catalogue == null || catalogue.Length > 2048) throw new ArgumentException("Contract catalogue is missing or exceeds capacity.");
-            var matches = catalogue.Where(value => value.SymbolName == mapped.SymbolName && value.SymbolExchange == mapped.SymbolExchange &&
-                value.SymbolCategory == mapped.SymbolCategory).ToArray();
-            if (matches.Length != 1 || mapped.SymbolCategory != MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE)
+            var matches = catalogue.Where(value => value.SymbolName == name && value.SymbolExchange == exchange &&
+                value.SymbolCategory == MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE).ToArray();
+            if (matches.Length != 1 || matches[0].SymbolName == matches[0].SymbolRoot)
                 throw new InvalidOperationException("The mapped actual futures contract needs one unambiguous catalogue record.");
             var actual = matches[0];
             var identity = MirrorContractIdentity.Future(actual.SymbolName, actual.SymbolRoot, actual.SymbolExchange,
@@ -59,10 +151,15 @@ namespace PowerLanguage.Function
             // Submit the resolved contract, not its moving chart alias. Verify
             // that doing so does not apply a second, different symbol mapping.
             MTPA_MCSymbolInfo2 direct; string directBroker;
+            var submission = new MCSymbolInfo { symbol = actual, data_feed = chart.data_feed };
+            var finalTarget = SavedTarget(rows, submission);
+            if (finalTarget != null && (finalTarget.Name != name || finalTarget.Exchange != exchange || finalTarget.Feed != submission.data_feed ||
+                finalTarget.Category != ((int)actual.SymbolCategory).ToString(CultureInfo.InvariantCulture)))
+                throw new InvalidOperationException("Resolved contract changes under a second saved profile mapping.");
             native.AutoFitBrokerSymbol(actual, out direct, out directBroker);
             if (direct.SymbolName != actual.SymbolName || direct.SymbolExchange != actual.SymbolExchange || direct.SymbolCategory != actual.SymbolCategory ||
                 string.IsNullOrEmpty(directBroker)) throw new InvalidOperationException("Resolved contract changes under a second profile mapping.");
-            return new MirrorContractBinding(identity, new MCSymbolInfo { symbol = actual, data_feed = chart.data_feed }, native.OuterID, directBroker);
+            return new MirrorContractBinding(identity, submission, native.OuterID, directBroker);
         }
     }
 
