@@ -83,6 +83,15 @@ and no qualification task remains running or scheduled for a future run.
 Production installation and real-provider orders were not performed. See the
 current installed qualification checkpoint.
 
+The [December 8 targeted live-readiness checks](multicharts_live_readiness_checks.md)
+subsequently passed 12 activation and 340 synthetic native-price checks against
+the exact staged production DLL on the installed Windows CLR. All six SDK
+identities matched and ordinary processes were preserved. Cutover assets are
+prepared, but production installation, provider execution/recovery and the
+original installed fractional-average reproduction remain incomplete. These
+standalone checks do not extend the dedicated Paper Trader qualification to
+live Lucid/Rithmic trading.
+
 The following paragraphs retain earlier qualification checkpoints; they do not
 qualify the current runtime.
 
