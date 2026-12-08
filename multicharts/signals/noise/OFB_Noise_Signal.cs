@@ -14,6 +14,8 @@ namespace PowerLanguage.Strategy
     public class OFB_Noise_Signal : SignalObject
     {
         [Input] public string MultiAccountFollowers { get; set; }
+        [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         [Input] public int LookbackDays { get; set; }
         [Input] public double VolatilityMultiplier { get; set; }
@@ -29,6 +31,7 @@ namespace PowerLanguage.Strategy
         [Input] public int LastEntryTime { get; set; }
         [Input] public int FlatSignalTime { get; set; }
         [Input] public bool showValidation { get; set; }
+        [Input] public string MultiAccountInstanceId { get; set; }
 
         private const int SlotCount = 22, SlotCapacity = 100, DrawingLimit = 480;
         private readonly double[,] history = new double[SlotCount, SlotCapacity];
@@ -44,6 +47,7 @@ namespace PowerLanguage.Strategy
         public OFB_Noise_Signal(object ctx) : base(ctx)
         {
             MultiAccountFollowers = string.Empty;
+            MultiAccountInstanceId = string.Empty;
             LookbackDays = 20;
             VolatilityMultiplier = 1;
             EMALength = 20;
@@ -77,12 +81,12 @@ namespace PowerLanguage.Strategy
 
         private IOrderMarket Market(string name, EOrderAction action)
         {
-            return OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, name, action));
+            return multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, name, action);
         }
 
         private IOrderMarket Exit(string name, EOrderAction action)
         {
-            return OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, name, action, OrderExit.Total));
+            return multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, name, action, OrderExit.Total);
         }
 
         protected override void StartCalc()
@@ -131,106 +135,112 @@ namespace PowerLanguage.Strategy
 
         protected override void CalcBar()
         {
-            if (multiAccount.Service(this, MultiAccountFollowers)) return;
+            if (multiAccount.ServiceMirror(this, MultiAccountFollowers)) return;
 
             if (Bars.Status != EBarState.Close || Bars.CurrentBar <= lastBar) return;
-            lastBar = Bars.CurrentBar;
-
-            double perContractStop = StopLossPoints * Bars.Info.BigPointValue;
-            double lossThreshold = -perContractStop * ContractsPerTrade;
-            if (ContractsPerTrade >= 1)
+            using (var mirrorDecision = multiAccount.BeginMirrorDecision())
             {
-                CurSpecOrdersMode = ESpecOrdersMode.PerContract;
-                GenerateStopLoss(perContractStop);
-                GenerateProfitTarget(perContractStop * RewardRisk);
-            }
+                lastBar = Bars.CurrentBar;
 
-            DateTime stamp = Bars.Time[0];
-            int hhmm = 100 * stamp.Hour + stamp.Minute;
-            double opening = Bars.Open[0], close = Bars.Close[0];
-            double totalTrades = TotalTrades;
-            bool dateChanged = stamp.Date != Bars.Time[1].Date;
-            if (Bars.CurrentBar == 1) lastTotalTrades = totalTrades;
-            if (dateChanged)
-            {
-                todayOpen = opening;
-                if (Bars.CurrentBar > 1) prevClose = Bars.Close[1];
-                tradesToday = stopsToday = 0;
-                lastTotalTrades = totalTrades;
-            }
-
-            bool countedLoss = false;
-            double closedProfit = double.NaN;
-            if (totalTrades > lastTotalTrades)
-            {
-                closedProfit = Positions[1].Profit;
-                countedLoss = closedProfit <= lossThreshold;
-                if (countedLoss) ++stopsToday;
-                lastTotalTrades = totalTrades;
-            }
-
-            double emaValue = ema[0], average = double.NaN, move = double.NaN;
-            double upper = double.NaN, lower = double.NaN, longTrail = double.NaN, shortTrail = double.NaN;
-            int slot = -1, priorCount = 0, priorSubmissions = tradesToday;
-            double marketPosition = StrategyInfo.MarketPosition;
-            int side = Math.Sign(marketPosition), quantity = (int)Math.Abs(marketPosition);
-            bool entryTime = hhmm <= LastEntryTime && hhmm < FlatSignalTime;
-            bool mayEnter = ContractsPerTrade >= 1 && tradesToday < MaxTradesPerDay && stopsToday < MaxStopsPerDay;
-            bool longSignal = false, shortSignal = false;
-            string order = "";
-            bool window = hhmm >= FirstEvalTime && hhmm <= FlatSignalTime;
-            if (window && todayOpen > 0 && prevClose > 0)
-            {
-                slot = (Minutes(hhmm) - Minutes(FirstEvalTime)) / 15;
-                if (slot >= 0 && slot < SlotCount)
+                double perContractStop = StopLossPoints * Bars.Info.BigPointValue;
+                double lossThreshold = -perContractStop * ContractsPerTrade;
+                if (ContractsPerTrade >= 1)
                 {
-                    priorCount = samples[slot];
-                    move = Math.Abs(close / todayOpen - 1);
-                    if (priorCount >= LookbackDays)
-                    {
-                        double sum = 0;
-                        for (int i = 0; i < LookbackDays; ++i) sum += history[slot, i];
-                        average = sum / LookbackDays;
-                        upper = Math.Max(todayOpen, prevClose) * (1 + average * VolatilityMultiplier);
-                        lower = Math.Min(todayOpen, prevClose) * (1 - average * VolatilityMultiplier);
-                        longTrail = Math.Max(upper, emaValue);
-                        shortTrail = Math.Min(lower, emaValue);
-                        longSignal = entryTime && LongTrade && close > upper && close > opening;
-                        shortSignal = entryTime && ShortTrade && close < lower && close < opening;
-                        if (hhmm < FlatSignalTime)
-                            order = Submit(side, quantity, close, longTrail, shortTrail, longSignal, shortSignal, mayEnter);
-                    }
-                    for (int i = SlotCapacity - 1; i > 0; --i) history[slot, i] = history[slot, i - 1];
-                    history[slot, 0] = move;
-                    if (priorCount < SlotCapacity) ++samples[slot];
+                    CurSpecOrdersMode = ESpecOrdersMode.PerContract;
+                    multiAccount.RecordNativeStopLoss(perContractStop, ESpecOrdersMode.PerContract);
+                    GenerateStopLoss(perContractStop);
+                    multiAccount.RecordNativeProfitTarget(perContractStop * RewardRisk, ESpecOrdersMode.PerContract);
+                    GenerateProfitTarget(perContractStop * RewardRisk);
                 }
-            }
-            if (hhmm == FlatSignalTime && side != 0)
-            {
-                (side > 0 ? flatLong : flatShort).Send(quantity);
-                order = side > 0 ? "FlatLong1430" : "FlatShort1430";
-            }
-            if (hhmm == FlatSignalTime) multiAccount.Flatten();
-            if (showValidation)
-            {
-                bool observed = marketPosition != observedPosition || totalTrades != observedTotalTrades;
-                string summary = window || order.Length > 0 || observed || side != 0 || Bars.LastBarOnChart
-                    ? string.Format(CultureInfo.InvariantCulture,
-                        "Noise {0:yyyy-MM-dd HH:mm} | slot {1} | prior samples {2}/{3} | average {4:G17} x {5:G17} | new move {6:G17}\n" +
-                        "Date reset={7} | date open {8:G17} | prior close {9:G17} | candle O/C {10:G17}/{11:G17}\n" +
-                        "Upper/lower {12:G17}/{13:G17} | EMA {14:G17} | L/S exit levels {15:G17}/{16:G17}\n" +
-                        "Entry clock={17} | L/S signal {18}/{19} | size/caps pass={20} | submissions {21}->{22}/{23} | losses {24}/{25}\n" +
-                        "Last closed P/L checked {26:G17} <= {27:G17}: {28} | Next-open submission: {29}\n" +
-                        "Long/short enabled={30}/{31} | contracts={32} | Clock flat={33:D4}",
-                        stamp, slot + 1, priorCount, LookbackDays, average, VolatilityMultiplier, move, dateChanged, todayOpen, prevClose,
-                        opening, close, upper, lower, emaValue, longTrail, shortTrail, window && entryTime,
-                        longSignal, shortSignal, mayEnter, priorSubmissions, tradesToday, MaxTradesPerDay,
-                        stopsToday, MaxStopsPerDay, closedProfit, lossThreshold, countedLoss,
-                        order.Length > 0 ? order : "none", LongTrade, ShortTrade, ContractsPerTrade, FlatSignalTime) : "";
-                if (summary.Length > 0)
-                    ShowBar(stamp, summary, marketPosition, totalTrades, upper, lower, emaValue);
-                observedPosition = marketPosition;
-                observedTotalTrades = totalTrades;
+
+                DateTime stamp = Bars.Time[0];
+                int hhmm = 100 * stamp.Hour + stamp.Minute;
+                double opening = Bars.Open[0], close = Bars.Close[0];
+                double totalTrades = TotalTrades;
+                bool dateChanged = stamp.Date != Bars.Time[1].Date;
+                if (Bars.CurrentBar == 1) lastTotalTrades = totalTrades;
+                if (dateChanged)
+                {
+                    todayOpen = opening;
+                    if (Bars.CurrentBar > 1) prevClose = Bars.Close[1];
+                    tradesToday = stopsToday = 0;
+                    lastTotalTrades = totalTrades;
+                }
+
+                bool countedLoss = false;
+                double closedProfit = double.NaN;
+                if (totalTrades > lastTotalTrades)
+                {
+                    closedProfit = Positions[1].Profit;
+                    countedLoss = closedProfit <= lossThreshold;
+                    if (countedLoss) ++stopsToday;
+                    lastTotalTrades = totalTrades;
+                }
+
+                double emaValue = ema[0], average = double.NaN, move = double.NaN;
+                double upper = double.NaN, lower = double.NaN, longTrail = double.NaN, shortTrail = double.NaN;
+                int slot = -1, priorCount = 0, priorSubmissions = tradesToday;
+                double marketPosition = StrategyInfo.MarketPosition;
+                int side = Math.Sign(marketPosition), quantity = (int)Math.Abs(marketPosition);
+                bool entryTime = hhmm <= LastEntryTime && hhmm < FlatSignalTime;
+                bool mayEnter = ContractsPerTrade >= 1 && tradesToday < MaxTradesPerDay && stopsToday < MaxStopsPerDay;
+                bool longSignal = false, shortSignal = false;
+                string order = "";
+                bool window = hhmm >= FirstEvalTime && hhmm <= FlatSignalTime;
+                if (window && todayOpen > 0 && prevClose > 0)
+                {
+                    slot = (Minutes(hhmm) - Minutes(FirstEvalTime)) / 15;
+                    if (slot >= 0 && slot < SlotCount)
+                    {
+                        priorCount = samples[slot];
+                        move = Math.Abs(close / todayOpen - 1);
+                        if (priorCount >= LookbackDays)
+                        {
+                            double sum = 0;
+                            for (int i = 0; i < LookbackDays; ++i) sum += history[slot, i];
+                            average = sum / LookbackDays;
+                            upper = Math.Max(todayOpen, prevClose) * (1 + average * VolatilityMultiplier);
+                            lower = Math.Min(todayOpen, prevClose) * (1 - average * VolatilityMultiplier);
+                            longTrail = Math.Max(upper, emaValue);
+                            shortTrail = Math.Min(lower, emaValue);
+                            longSignal = entryTime && LongTrade && close > upper && close > opening;
+                            shortSignal = entryTime && ShortTrade && close < lower && close < opening;
+                            if (hhmm < FlatSignalTime)
+                                order = Submit(side, quantity, close, longTrail, shortTrail, longSignal, shortSignal, mayEnter);
+                        }
+                        for (int i = SlotCapacity - 1; i > 0; --i) history[slot, i] = history[slot, i - 1];
+                        history[slot, 0] = move;
+                        if (priorCount < SlotCapacity) ++samples[slot];
+                    }
+                }
+                if (hhmm == FlatSignalTime && side != 0)
+                {
+                    multiAccount.MirrorSend((side > 0 ? flatLong : flatShort), quantity);
+                    order = side > 0 ? "FlatLong1430" : "FlatShort1430";
+                }
+                if (hhmm == FlatSignalTime) multiAccount.Flatten();
+                if (showValidation)
+                {
+                    bool observed = marketPosition != observedPosition || totalTrades != observedTotalTrades;
+                    string summary = window || order.Length > 0 || observed || side != 0 || Bars.LastBarOnChart
+                        ? string.Format(CultureInfo.InvariantCulture,
+                            "Noise {0:yyyy-MM-dd HH:mm} | slot {1} | prior samples {2}/{3} | average {4:G17} x {5:G17} | new move {6:G17}\n" +
+                            "Date reset={7} | date open {8:G17} | prior close {9:G17} | candle O/C {10:G17}/{11:G17}\n" +
+                            "Upper/lower {12:G17}/{13:G17} | EMA {14:G17} | L/S exit levels {15:G17}/{16:G17}\n" +
+                            "Entry clock={17} | L/S signal {18}/{19} | size/caps pass={20} | submissions {21}->{22}/{23} | losses {24}/{25}\n" +
+                            "Last closed P/L checked {26:G17} <= {27:G17}: {28} | Next-open submission: {29}\n" +
+                            "Long/short enabled={30}/{31} | contracts={32} | Clock flat={33:D4}",
+                            stamp, slot + 1, priorCount, LookbackDays, average, VolatilityMultiplier, move, dateChanged, todayOpen, prevClose,
+                            opening, close, upper, lower, emaValue, longTrail, shortTrail, window && entryTime,
+                            longSignal, shortSignal, mayEnter, priorSubmissions, tradesToday, MaxTradesPerDay,
+                            stopsToday, MaxStopsPerDay, closedProfit, lossThreshold, countedLoss,
+                            order.Length > 0 ? order : "none", LongTrade, ShortTrade, ContractsPerTrade, FlatSignalTime) : "";
+                    if (summary.Length > 0)
+                        ShowBar(stamp, summary, marketPosition, totalTrades, upper, lower, emaValue);
+                    observedPosition = marketPosition;
+                    observedTotalTrades = totalTrades;
+                }
+                mirrorDecision.Complete();
             }
         }
 
@@ -239,7 +249,7 @@ namespace PowerLanguage.Strategy
         {
             if (side == 0 && mayEnter && (longSignal || shortSignal))
             {
-                (longSignal ? longEntry : shortEntry).Send(ContractsPerTrade);
+                multiAccount.MirrorSend((longSignal ? longEntry : shortEntry), ContractsPerTrade);
                 if (multiAccount.Active) multiAccount.Enter(longSignal ? 1 : -1, ContractsPerTrade, FollowerBracket());
                 ++tradesToday;
                 return longSignal ? "NoiseLong" : "NoiseShort";
@@ -247,26 +257,27 @@ namespace PowerLanguage.Strategy
             bool opposite = side > 0 ? shortSignal : longSignal;
             if (side != 0 && opposite)
             {
-                (side > 0 ? longRevExit : shortRevExit).Send(quantity);
+                var exit = side > 0 ? longRevExit : shortRevExit;
                 if (mayEnter)
                 {
-                    (side > 0 ? reverseShort : reverseLong).Send(ContractsPerTrade);
+                    multiAccount.MirrorReverse(exit, quantity, side > 0 ? reverseShort : reverseLong, ContractsPerTrade);
                     if (multiAccount.Active) multiAccount.Reverse(-side, ContractsPerTrade, FollowerBracket());
                     ++tradesToday;
                     return side > 0 ? "LongRevExit + RevToShort" : "ShortRevExit + RevToLong";
                 }
+                multiAccount.MirrorSend(exit, quantity);
                 multiAccount.Flatten(side);
                 return side > 0 ? "LongRevExit" : "ShortRevExit";
             }
             if (side > 0 && close < longTrail)
             {
-                longEmaExit.Send(quantity);
+                multiAccount.MirrorSend(longEmaExit, quantity);
                 multiAccount.Flatten(1);
                 return "LongEMAExit";
             }
             if (side < 0 && close > shortTrail)
             {
-                shortEmaExit.Send(quantity);
+                multiAccount.MirrorSend(shortEmaExit, quantity);
                 multiAccount.Flatten(-1);
                 return "ShortEMAExit";
             }
@@ -287,7 +298,7 @@ namespace PowerLanguage.Strategy
             if (marketPosition != 0 && ContractsPerTrade >= 1)
             {
                 int side = Math.Sign(marketPosition);
-                double tick = Bars.Info.MinMove * Bars.Info.PriceScale;
+                double tick = AQMultiAccountRouting.ChartTick(Bars.Info.MinMove, Bars.Info.PriceScale);
                 double stopTicks = (entryPrice - side * StopLossPoints) / tick;
                 double targetTicks = (entryPrice + side * StopLossPoints * RewardRisk) / tick;
                 stop = tick * (side > 0 ? Math.Floor(stopTicks) : Math.Ceiling(stopTicks));

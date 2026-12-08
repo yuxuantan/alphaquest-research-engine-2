@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../inspect_multicharts_router.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorCore.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorJournal.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorHistory.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorBinary.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorAttribution.cs" />
+  </ItemGroup>
+</Project>

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ATCenterProxy.interop;
+using AlphaQuest.Mirroring;
 using PowerLanguage;
 using PowerLanguage.Function;
 using PowerLanguage.Strategy;
@@ -41,7 +42,656 @@ internal static class Program
         PickerWorkspaceSelection();
         PickerBeforeHostReportsPrimary();
         PickerReconfiguration();
+        ManagedStopLimitForwarding();
+        MonitorSchedulesStartupTimer();
+        MirroringTransmissionOptIn();
+        MirrorInspectionCallbacks();
+        MirrorDecisionContextIsolation();
+        RestoreNativeInstructionsAcrossFollowers();
+        SourceCaptureFaultRequiresRestart();
+        StandbyCallbackAndHandoff();
+        MirrorCompletedBarOnTimer();
+        MirrorMarketReversal();
+        PersistedMirrorIdentity();
+        RecoverCopiedChartIdentity();
+        DurableTransmissionIdentity();
+        DurableFollowerSelection();
         Console.WriteLine("MultiCharts routing checks passed: " + checks);
+    }
+
+    private static void MonitorSchedulesStartupTimer()
+    {
+        var broker = new TestBroker();
+        var monitor = new PowerLanguage.Strategy.AQOrderMirrorMonitor(null);
+        monitor.TradeManager = broker;
+        monitor.NativeIdentityRead = name => { throw new InvalidOperationException("Monitor startup must not read a primary identity"); };
+        monitor.Initialize();
+        Check(monitor.ExecControl.Timers == 1 && monitor.ExecControl.LastInterval == TimeSpan.FromMilliseconds(50) && broker.EventPumps == 0,
+            "The actual monitor study schedules its first supported timer while Auto Trading is off, before any SDK work");
+        monitor.Restart();
+        Check(monitor.ExecControl.Timers == 2, "A restarted monitor also schedules a first timer without waiting for a live strategy bar");
+    }
+
+    private static void StandbyCallbackAndHandoff()
+    {
+        var first = new Study { Profile = "Paper", Account = "Leader", TradeManager = new TestBroker() };
+        var secondBroker = new TestBroker();
+        var second = new Study { Profile = "Paper", Account = "OtherLeader", TradeManager = secondBroker };
+        first.Bars.Info.Name = second.Bars.Info.Name = "MNQ";
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-standby-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        try
+        {
+            using (var primary = MirrorHostRegistration.Register(first, Guid.NewGuid().ToString("N"), new MCSymbolInfo(), "Paper|Follower"))
+            using (var standby = MirrorHostRegistration.Register(second, Guid.NewGuid().ToString("N"), new MCSymbolInfo(), "Paper|Follower"))
+            {
+                first.Environment.CalcReason = second.Environment.CalcReason = CalculationReason.Timer;
+                primary.Pump();
+                standby.Pump();
+                Check(primary.PumpIntervalMs == 50 && standby.PumpIntervalMs == 100 && secondBroker.EventPumps == 0,
+                    "Only the elected callback requests the normal SDK service cadence");
+
+                // Simulate another callback holding the reducer during reconciliation.
+                var gate = typeof(MirrorHostRegistration).GetField("Gate",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                Task<string> idle;
+                bool finished;
+                lock (gate)
+                {
+                    idle = Task.Factory.StartNew(() => {
+                        MirrorHostRegistration.ProcessRequests(second);
+                        standby.Pump();
+                        return standby.Description;
+                    }, System.Threading.CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    finished = idle.Wait(2000);
+                }
+                string publishedStatus = idle.GetAwaiter().GetResult();
+                Check(finished && publishedStatus.Contains("Paper|Follower") && secondBroker.EventPumps == 0,
+                    "An idle standby can read published status, check settings and service its timer while the reducer is occupied");
+                primary.SuspendPump();
+                standby.Pump();
+                Check(standby.PumpIntervalMs == 50 && secondBroker.EventPumps == 1,
+                    "After explicit retirement the next standby timer acquires the SDK lease and restores the normal cadence");
+            }
+        }
+        finally
+        {
+            MirrorHostRegistration.TestStateDirectory = null;
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void MirroringTransmissionOptIn()
+    {
+        Check(!AQMultiAccountRouting.TransmissionRequested(null), "An absent source cannot authorize transmission");
+        var study = new Study();
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Existing chart defaults do not opt into the new transmitter");
+        study.MultiAccountMirrorPreview = true;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Existing preview charts remain observation-only");
+        study.MultiAccountOrderMirroring = true;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Explicit preview takes precedence over transmission opt-in");
+        study.MultiAccountMirrorPreview = false;
+        Check(AQMultiAccountRouting.TransmissionRequested(study), "The distinct mirroring input requests the strategy-scoped transmitter");
+        study.MultiAccountOrderMirroring = false;
+        Check(!AQMultiAccountRouting.TransmissionRequested(study), "Removing the opt-in removes transmission permission");
+    }
+
+    private static void MirrorInspectionCallbacks()
+    {
+        foreach (var reason in new[] { CalculationReason.LeftMouseClick, CalculationReason.RightMouseClick })
+        {
+            var study = new Study();
+            study.Environment.IsAutoTradingMode = study.Environment.IsRealTimeCalc = true;
+            study.Environment.CalcReason = reason;
+            var routing = new AQMultiAccountRouting(study);
+            Check(!routing.ServiceMirror(study, "Paper|A") && !routing.Active && study.ExecControl.Timers == 0 && study.PersistData == null,
+                "Chart inspection leaves commentary available without touching missing primary/account SDK context or routing identity");
+        }
+    }
+
+    private static void RestoreNativeInstructionsAcrossFollowers()
+    {
+        var study = new Study { Profile = "Paper", Account = "Leader", TradeManager = new TestBroker() };
+        study.Bars.Info.Name = "MNQ";
+        string instance = Guid.NewGuid().ToString("N");
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-native-refresh-" + instance);
+        MirrorHostRegistration.TestStateDirectory = directory;
+        try
+        {
+            using (var registration = MirrorHostRegistration.Register(study, instance, new MCSymbolInfo(), "Paper|Follower;Paper|Other"))
+            {
+                var engine = (MirrorEngine)typeof(MirrorHostRegistration).GetField("engine",
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                var routes = engine.RoutesFor(instance).ToArray();
+                var noOrders = new MirrorOrder[0];
+                var noNative = new MirrorNativeDirective[0];
+                Check(!registration.Commit(noOrders, noNative), "A quiet chart with no retained state has no frame to publish or restore");
+                var stop = new MirrorNativeDirective { Instance = instance, Trade = "9", Revision = 5,
+                    Kind = MirrorNativeKind.StopLoss, Amount = 20, Tick = 0.25, ChartPointValue = 2 };
+                var target = stop.Copy(); target.Kind = MirrorNativeKind.ProfitTarget; target.Trade = "10";
+                var laterStop = stop.Copy(); laterStop.Trade = "10"; laterStop.Revision = 1;
+                var laterTarget = target.Copy(); ++laterTarget.Revision; laterTarget.Wanted = false;
+                routes[0].NativeInstructions.Add("StopLoss", stop);
+                routes[0].NativeInstructions.Add("ProfitTarget", target);
+                routes[1].NativeInstructions.Add("StopLoss", laterStop);
+                routes[1].NativeInstructions.Add("ProfitTarget", laterTarget);
+                routes[1].Disabled = true;
+
+                var restored = new Dictionary<MirrorNativeKind, MirrorNativeDirective>();
+                registration.RefreshNativeInstructions(restored);
+                Check(restored.Count == 2 && restored[MirrorNativeKind.StopLoss].SameTerms(laterStop) &&
+                    restored[MirrorNativeKind.StopLoss].Revision == 1 && !restored[MirrorNativeKind.ProfitTarget].Wanted &&
+                    restored[MirrorNativeKind.ProfitTarget].Revision == 6,
+                    "Native refresh selects the newest numeric episode before revision and retains withdrawals on inactive routes");
+                restored[MirrorNativeKind.StopLoss].Amount = 99;
+                Check(laterStop.Amount == 20, "Refreshing the chart does not expose mutable reducer state");
+                Check(registration.Commit(noOrders, noNative) && !routes[0].NativeInstructions["StopLoss"].Wanted &&
+                    !routes[0].NativeInstructions["ProfitTarget"].Wanted && routes[1].NativeInstructions["StopLoss"].Wanted,
+                    "An empty frame still withdraws selected native orders and preserves deselected history");
+                foreach (var route in routes) route.NativeInstructions.Clear();
+                registration.RefreshNativeInstructions(restored);
+                Check(restored.Count == 0, "A source with no retained native state clears the reused chart dictionary");
+                var entry = new MirrorOrder { Instance = instance, Trade = "11", Contract = "MNQ", Name = "Entry",
+                    Kind = MirrorKind.Stop, StopTicks = 108000, Quantity = 1, Side = 1, Revision = 1, Tif = "GTC" };
+                registration.Commit(new[] { entry }, null);
+                Check(registration.Commit(noOrders, noNative) && routes[0].Tickets[entry.Key].Desired.Withdrawn,
+                    "An empty frame still withdraws a retained managed order");
+            }
+        }
+        finally
+        {
+            MirrorHostRegistration.TestStateDirectory = null;
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void SourceCaptureFaultRequiresRestart()
+    {
+        var broker = new TestBroker();
+        var study = new Study { Profile = "Paper", Account = "Leader", TradeManager = broker, MultiAccountMirrorPreview = true };
+        study.PersistData = FollowerSelection.EnsureMirrorIdentity(null, "Paper|Follower");
+        study.Environment.IsAutoTradingMode = study.Environment.IsRealTimeCalc = true;
+        study.Bars.Info.Name = "MNQ";
+        string instance = study.PersistData.Split('\n')[1];
+        string route = instance + "@Paper|Follower";
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-source-fault-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        MirrorHostRegistration registration = null;
+        try
+        {
+            registration = MirrorHostRegistration.Register(study, instance, new MCSymbolInfo(), "Paper|Follower");
+            var routing = new AQMultiAccountRouting(study);
+            var entry = routing.MirrorMarketNextBar(Contracts.UserSpecified, "BeforeFault", EOrderAction.Buy);
+            study.Environment.CalcReason = CalculationReason.Default;
+            routing.ServiceMirror(study, "Paper|Follower");
+            using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(entry, 1); frame.Complete(); }
+            using (routing.BeginMirrorDecision()) { }
+            Check(routing.MirrorDiagnosticStatus.Contains("did not complete"), "Incomplete decisions fault the source capture");
+            study.Environment.CalcReason = CalculationReason.Timer;
+            routing.ServiceMirror(study, "Paper|Follower");
+            Check(broker.EventPumps == 1 && registration.AuthoredOrders().Single().Name == "BeforeFault",
+                "The faulted source still pumps its retained orders");
+
+            study.Environment.CalcReason = CalculationReason.Default;
+            MirrorUiState result = null;
+            Action<MirrorUiAction> request = action => {
+                MirrorHostRegistration.QueueRequest(study, new MirrorUiRequest { Action = action, Route = route, Reply = value => result = value });
+                MirrorHostRegistration.ProcessRequests(study);
+            };
+            request(MirrorUiAction.Resume);
+            Check(result.Message != null && result.Message.Contains("Restart the source study"),
+                "Resume must reject a route while its strategy capture remains faulted");
+            Check(registration.SourceActive && !registration.HasActiveCapture, "The dispatcher cannot use the retained source registration for transmission");
+            request(MirrorUiAction.Read);
+            Check(result.Routes.Length == 1 && result.Routes[0].Paused, "Rejected Resume leaves the durable follower route paused");
+
+            routing.StartPicker(study);
+            routing.ServiceMirror(study, "Paper|Follower");
+            var previous = registration;
+            registration = MirrorHostRegistration.Register(study, instance, new MCSymbolInfo(), "Paper|Follower");
+            Check(!ReferenceEquals(previous, registration) && registration.AuthoredOrders().Single().Name == "BeforeFault",
+                "Restart rebinds the same identity without dropping its prior authored orders");
+            Check(registration.HasActiveCapture, "A freshly rebound source can publish after completing its normal identity checks");
+            request(MirrorUiAction.Read);
+            Check(result.Routes.Length == 1 && result.Routes[0].Paused, "Rebinding alone does not resume the follower");
+            var engine = (MirrorEngine)typeof(MirrorHostRegistration).GetField("engine", System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.NonPublic).GetValue(null);
+            engine.Connection("Paper|Follower", true);
+            request(MirrorUiAction.Resume);
+            Check(result.Routes.Length == 1 && !result.Routes[0].Paused,
+                "Explicit Resume can proceed after healthy capture and broker coverage are restored");
+            var next = routing.MirrorMarketNextBar(Contracts.UserSpecified, "AfterRestart", EOrderAction.Buy);
+            using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(next, 1); frame.Complete(); }
+            Check(registration.AuthoredOrders().Any(order => order.Name == "AfterRestart"),
+                "The restarted source captures fresh authored orders under its original identity");
+        }
+        finally
+        {
+            if (registration != null) registration.Dispose();
+            MirrorHostRegistration.TestStateDirectory = null;
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void DurableFollowerSelection()
+    {
+        string instance = Guid.NewGuid().ToString("N");
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-selection-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        var source = new Study { MultiAccountMirrorPreview = true, MultiAccountInstanceId = instance, Routes = "Paper|OldInput" };
+        try
+        {
+            using (var observer = MirrorHostRegistration.ObserveRetained(source, instance, "Paper|Chosen"))
+                Check(observer != null, "First picker save creates durable membership even without an existing route");
+            var reopened = new Study { MultiAccountMirrorPreview = true, MultiAccountInstanceId = instance, Routes = "Paper|OldInput" };
+            Check(AQMultiAccountRouting.ReadMirrorIdentity(reopened, null) == instance &&
+                reopened.PersistData.EndsWith("\nPaper|Chosen"), "Restart restores journal membership rather than the old input fallback");
+            using (var observer = MirrorHostRegistration.ObserveRetained(reopened, instance, "")) { }
+            reopened.PersistData = null;
+            Check(AQMultiAccountRouting.ReadMirrorIdentity(reopened, null) == instance && reopened.PersistData.EndsWith("\n"),
+                "Explicit empty selection survives restart instead of re-enabling input followers");
+        }
+        finally { MirrorHostRegistration.TestStateDirectory = null; if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true); }
+    }
+
+    private static void DurableTransmissionIdentity()
+    {
+        string instance = Guid.NewGuid().ToString("N");
+        var source = new Study { MultiAccountOrderMirroring = true, Profile = "Paper", Account = "Leader",
+            TradeManager = new TestBroker() };
+        foreach (string pin in new[] { (string)null, "", "invalid", Guid.Empty.ToString("N"), Guid.NewGuid().ToString("N") })
+        {
+            source.MultiAccountInstanceId = pin;
+            bool rejected = false;
+            try { MirrorHostRegistration.Register(source, instance, new MCSymbolInfo(), "Paper|Follower"); }
+            catch (InvalidOperationException error) { rejected = error.Message.StartsWith("Save this strategy ID"); }
+            Check(rejected && source.PersistData == null,
+                "A transmitting source rejects missing, malformed or mismatched durable identity before registration");
+        }
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-durable-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        try
+        {
+            source.MultiAccountInstanceId = instance.ToUpperInvariant();
+            using (var registration = MirrorHostRegistration.Register(source, instance, new MCSymbolInfo(), "Paper|Follower"))
+                Check(registration != null, "A matching saved identity admits registration without submitting orders");
+        }
+        finally { MirrorHostRegistration.TestStateDirectory = null; if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true); }
+    }
+
+    private static void PersistedMirrorIdentity()
+    {
+        string first = FollowerSelection.EnsureMirrorIdentity(null, "Paper|A;Paper|B");
+        string selected; Guid identity;
+        Check(Guid.TryParseExact(first.Split('\n')[1], "N", out identity) &&
+            FollowerSelection.TryRead(first, out selected) && selected == "Paper|A;Paper|B",
+            "A new mirror identity is persisted with its current follower selection before trading");
+        Check(FollowerSelection.EnsureMirrorIdentity(first, "Paper|Other") == first,
+            "Reloading an existing mirror identity preserves its exact GUID and saved followers");
+        string migrated = FollowerSelection.EnsureMirrorIdentity(FollowerSelection.Encode("Paper|Saved"), "Paper|Fallback");
+        Check(FollowerSelection.TryRead(migrated, out selected) && selected == "Paper|Saved" && migrated.StartsWith("AlphaQuest.Followers.v2\n"),
+            "Legacy selections migrate without reverting to the input fallback");
+        foreach (string invalid in new[] { "Other study workspace data", "AlphaQuest.Followers.v2\ninvalid\nPaper|A", "AlphaQuest.Followers.v2\n" })
+        {
+            bool rejected = false;
+            try { FollowerSelection.EnsureMirrorIdentity(invalid, "Paper|A"); }
+            catch (Exception ex) { rejected = ex is ArgumentException || ex is InvalidOperationException; }
+            Check(rejected, "Unrelated or corrupt workspace storage cannot be overwritten with a new mirror identity");
+        }
+        Check(FollowerSelection.EnsureMirrorIdentity(FollowerSelection.Encode(""), "Paper|Fallback").EndsWith("\n"),
+            "An explicitly empty saved follower selection remains empty when its identity is assigned");
+        const string pinned = "99b3d363915d4ce19cff88737023110a";
+        var reopened = new Study { MultiAccountInstanceId = pinned.ToUpperInvariant() };
+        Check(AQMultiAccountRouting.ReadMirrorIdentity(reopened, null) == pinned &&
+            reopened.PersistData.Split('\n')[1] == pinned, "A saved signal input restores its exact instance when the host discards PersistData");
+        string saved = reopened.PersistData;
+        foreach (string incorrect in new[] { "invalid", Guid.Empty.ToString("N"), Guid.NewGuid().ToString("N") })
+        {
+            reopened.MultiAccountInstanceId = incorrect;
+            bool rejected = false;
+            try { AQMultiAccountRouting.ReadMirrorIdentity(reopened, null); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected && reopened.PersistData == saved, "An invalid or conflicting pin cannot replace the saved source identity");
+        }
+    }
+
+    private static void RecoverCopiedChartIdentity()
+    {
+        var broker = new TestBroker();
+        var source = new Study { MultiAccountMirrorPreview = true, TradeManager = broker, Profile = "Paper", Account = "Leader",
+            PersistData = FollowerSelection.EnsureMirrorIdentity(null, "Paper|Follower") };
+        source.Environment.IsAutoTradingMode = source.Environment.IsRealTimeCalc = true;
+        source.Bars.Info.Name = "MNQ";
+        string original = source.PersistData.Split('\n')[1];
+        var copy = new Study { MultiAccountMirrorPreview = true, TradeManager = broker,
+            PersistData = FollowerSelection.Encode("Paper|CopyFollower", source.PersistData) };
+        var router = new AQMultiAccountRouting(copy);
+        var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-duplicate-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        try
+        {
+            using (var registration = MirrorHostRegistration.Register(source, original, new MCSymbolInfo(), "Paper|Follower"))
+            {
+                MirrorUiState result = null;
+                Action<MirrorUiRequest> send = request => {
+                    request.Reply = value => result = value; MirrorHostRegistration.QueueRequest(copy, request);
+                    router.ServiceMirror(copy, "Paper|CopyFollower");
+                };
+                send(new MirrorUiRequest());
+                Check(result.DuplicateInstance == original && result.Routes.Length == 0, "A copied chart cannot read or reconfigure the original owner's routes");
+                copy.MultiAccountInstanceId = original;
+                send(new MirrorUiRequest { Action = MirrorUiAction.NewCopyIdentity, DuplicateInstance = original, OperatorConfirmed = true });
+                Check(result.Routes.Length == 0 && copy.PersistData.Split('\n')[1] == original && result.Message.Contains("distinct"),
+                    "A pinned duplicate cannot replace the other chart or silently generate an ID that its saved input would overwrite");
+                copy.MultiAccountInstanceId = "";
+                send(new MirrorUiRequest { Action = MirrorUiAction.NewCopyIdentity, DuplicateInstance = "stale", OperatorConfirmed = true });
+                Check(copy.PersistData.Split('\n')[1] == original, "A stale selection cannot change the copied chart identity");
+                send(new MirrorUiRequest { Action = MirrorUiAction.NewCopyIdentity, DuplicateInstance = original, OperatorConfirmed = true });
+                string assigned = copy.PersistData.Split('\n')[1];
+                Check(assigned != original && source.PersistData.Split('\n')[1] == original && result.Routes.Single().Instance == assigned &&
+                    result.Message.Contains("MultiAccountInstanceId") &&
+                    result.Routes.Single().Destination == "Paper|CopyFollower" && !result.Routes.Single().Trades.Any() &&
+                    result.Commands.Length == 0 && broker.Placed.Count == 0, "Only the copy receives a new identity and a fresh ledger with its selected follower");
+                MirrorUiState owned = null;
+                MirrorHostRegistration.QueueRequest(source, new MirrorUiRequest { Reply = value => owned = value });
+                MirrorHostRegistration.ProcessRequests(source);
+                Check(owned.Routes.Single().Instance == original && !owned.Routes.Single().Disabled &&
+                    owned.Routes.Single().Destination == "Paper|Follower", "Reading the duplicate's settings preserves the active chart's follower selection");
+            }
+        }
+        finally { MirrorHostRegistration.TestStateDirectory = null; if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true); }
+    }
+
+    private static void MirrorDecisionContextIsolation()
+    {
+        var broker = new TestBroker();
+        var early = new Study { MultiAccountMirrorPreview = true, TradeManager = broker };
+        early.Environment.IsAutoTradingMode = early.Environment.IsRealTimeCalc = true;
+        early.Environment.CalcReason = CalculationReason.Timer;
+        int unsafeReads = 0;
+        early.NativeIdentityRead = name => { ++unsafeReads; throw new InvalidOperationException("Unsafe Timer identity read: " + name); };
+        var earlyRouting = new AQMultiAccountRouting(early);
+        Check(earlyRouting.ServiceMirror(early, "Paper|Follower") && unsafeReads == 0 && broker.EventPumps == 0 && early.PersistData == null,
+            "A Timer before the first ordinary source calculation neither reads unstable identity nor creates a registration or SDK context");
+        var study = new Study { Profile = "Paper", Account = "Leader", TradeManager = broker, MultiAccountMirrorPreview = true };
+        study.PersistData = FollowerSelection.EnsureMirrorIdentity(null, "Paper|Follower");
+        study.Environment.IsAutoTradingMode = study.Environment.IsRealTimeCalc = true;
+        study.Bars.Info.Name = "MNQ";
+        broker.OnProcessEvents = () => study.Environment.CalcReason = CalculationReason.Timer;
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-host-context-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        MirrorHostRegistration registration = null;
+        try
+        {
+            registration = MirrorHostRegistration.Register(study, study.PersistData.Split('\n')[1], new MCSymbolInfo(), "Paper|Follower");
+            var routing = new AQMultiAccountRouting(study);
+            study.Environment.CalcReason = CalculationReason.Default;
+            int accountReads = 0, profileReads = 0;
+            study.NativeIdentityRead = property => {
+                if (property == "Account") ++accountReads;
+                if (property == "Profile") ++profileReads;
+            };
+            routing.ServiceMirror(study, "Paper|Follower");
+            study.NativeIdentityRead = null;
+            Check(accountReads == 1 && profileReads == 1,
+                "The admission, follower exclusion and primary check use the same ordinary-callback identity sample");
+            Check(broker.EventPumps == 0 && study.Environment.CalcReason == CalculationReason.Default,
+                "A primary decision keeps its native calculation context even when the SDK pump would change that context");
+            var entry = routing.MirrorMarketNextBar(Contracts.UserSpecified, "ContextEntry", EOrderAction.Buy);
+            using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(entry, 1); frame.Complete(); }
+            Check(registration.AuthoredOrders().Single().Name == "ContextEntry" && broker.EventPumps == 0 && broker.Placed.Count == 0,
+                "The first primary order is durably authored before a timer baseline without pumping or transmitting through the SDK");
+            var rejectedOrder = registration.AuthoredOrders().Single().Copy();
+            rejectedOrder.Name = "InvalidOrder"; rejectedOrder.SourceTifPending = false; rejectedOrder.Tif = "GTC";
+            rejectedOrder.Quantity = 0;
+            bool invalidFrame = false;
+            try { registration.Commit(new[] { rejectedOrder }, null); }
+            catch (ArgumentException) { invalidFrame = true; }
+            var probe = rejectedOrder.Copy(); probe.SourceTifPending = true; probe.Tif = "PLATFORM";
+            registration.ApplySourceDefaults(MirrorWireIdentity.For(rejectedOrder), probe);
+            Check(invalidFrame && probe.SourceTifPending && probe.Tif == "PLATFORM",
+                "Rejected source terms cannot supply a wire identity or time in force to a future broker observation");
+            var active = registration.AuthoredOrders().Single().Copy();
+            ++active.Revision; active.SourceTifPending = false; active.Tif = "GTC";
+            registration.Commit(new[] { active }, null);
+            var stale = active.Copy(); --stale.Revision; stale.Tif = "DAY";
+            registration.Commit(new[] { stale }, null);
+            registration.ApplySourceDefaults(MirrorWireIdentity.For(stale), probe);
+            Check(probe.Tif == "GTC", "An older observed decision cannot replace the accepted revision in the wire lookup");
+            study.Environment.CalcReason = CalculationReason.Timer;
+            study.NativeIdentityRead = name => {
+                if (study.Environment.CalcReason == CalculationReason.Timer) { ++unsafeReads; throw new InvalidOperationException("Unsafe Timer identity read: " + name); }
+            };
+            routing.ServiceMirror(study, "Paper|Follower");
+            Check(broker.EventPumps == 1 && unsafeReads == 0, "The timer drains SDK events using captured source identity without reading unstable signal strings");
+            Check(routing.MirrorDiagnosticStatus.Contains("Paper|Follower") && !routing.MirrorDiagnosticStatus.Contains("Awaiting complete broker coverage"),
+                "An empty SDK event batch still refreshes status from the current selected route");
+            bool timerRegistrationRejected = false;
+            try { MirrorHostRegistration.Register(study, Guid.NewGuid().ToString("N"), new MCSymbolInfo(), "Paper|Follower"); }
+            catch (InvalidOperationException) { timerRegistrationRejected = true; }
+            Check(timerRegistrationRejected && unsafeReads == 0,
+                "A direct Timer registration is rejected before touching native source identity or publishing another route");
+            study.Environment.CalcReason = CalculationReason.Default;
+            registration.Pump();
+            Check(broker.EventPumps == 1 && study.Environment.CalcReason == CalculationReason.Default,
+                "Primary decisions remain isolated after the coordinator has established its event pump");
+            study.Account = "Other";
+            bool rejected = false;
+            try { registration.Pump(); } catch (InvalidOperationException) { rejected = true; }
+            Check(rejected && broker.EventPumps == 1,
+                "A primary account change still rejects on a decision callback without draining SDK events");
+            study.Account = "Leader";
+            study.Environment.IsAutoTradingMode = false;
+            study.Profile = study.Account = "";
+            routing.ServiceMirror(study, "Paper|Follower");
+            Check(!registration.SourceActive && registration.AuthoredOrders().Single().Name == "ContextEntry",
+                "Turning off Auto Trading suspends source publication while retaining its authored order intent");
+            typeof(MirrorHostRegistration).GetField("lastPump", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(registration, DateTime.MinValue);
+            study.Environment.CalcReason = CalculationReason.Timer;
+            routing.ServiceMirror(study, "Paper|Follower");
+            using (var frame = routing.BeginMirrorDecision()) { frame.Complete(); }
+            Check(broker.EventPumps == 2 && unsafeReads == 0 && registration.AuthoredOrders().Single().Name == "ContextEntry" && broker.Placed.Count == 0,
+                "An inactive source continues its supported timer observation without unstable account reads, authored withdrawals or follower submissions");
+            var saveSelection = typeof(AQMultiAccountRouting).GetMethod("SaveFollowers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            saveSelection.Invoke(routing, new object[] { study, "" });
+            string selected;
+            var engine = (MirrorEngine)typeof(MirrorHostRegistration).GetField("engine", System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.NonPublic).GetValue(null);
+            Check(FollowerSelection.TryRead(study.PersistData, out selected) && selected == "" && engine.Routes.Single().Disabled &&
+                unsafeReads == 0, "Clearing the last follower on a stopped chart disables its durable route without reading Timer account getters");
+            study.Environment.IsAutoTradingMode = true;
+            typeof(MirrorHostRegistration).GetField("lastPump", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(registration, DateTime.MinValue);
+            routing.ServiceMirror(study, "Paper|Follower");
+            Check(broker.EventPumps == 3 && !registration.SourceActive && broker.Placed.Count == 0,
+                "An empty saved selection still services retained orders and the elected observer when chart trading resumes");
+            study.Environment.IsAutoTradingMode = false;
+            saveSelection.Invoke(routing, new object[] { study, "Paper|Follower" });
+            engine.ObserveLeader(new MirrorObservation { BrokerKey = "Paper|Leader|42", PhysicalFingerprint = "entry-42",
+                Sequence = engine.NextObservationSequence(), Terms = active, State = MirrorState.Filled, Filled = 1,
+                AverageTicks = 400, AtUtc = DateTime.UtcNow });
+            bool removalRejected = false;
+            try { saveSelection.Invoke(routing, new object[] { study, "" }); }
+            catch (System.Reflection.TargetInvocationException error)
+            { removalRejected = error.InnerException is InvalidOperationException && error.InnerException.Message.Contains("Reconcile"); }
+            Check(removalRejected && FollowerSelection.TryRead(study.PersistData, out selected) && selected == "Paper|Follower" &&
+                !engine.Routes.Single().Disabled && engine.Routes.Single().Trades.Values.Single().LeaderNet == 1,
+                "An unresolved entry prevents removal through the picker and preserves both saved membership and the ledger");
+            registration.Dispose();
+            registration = MirrorHostRegistration.ObserveRetained(study, study.PersistData.Split('\n')[1]);
+            Check(registration != null && !registration.SourceActive && registration.AuthoredOrders().Single().Name == "ContextEntry",
+                "A stopped chart can reopen its retained coordinator for observation after module or workspace recovery");
+            registration.Dispose(); registration = null;
+            var monitorStudy = new Study { TradeManager = broker };
+            monitorStudy.Environment.IsRealTimeCalc = true;
+            monitorStudy.Environment.CalcReason = CalculationReason.Timer;
+            monitorStudy.NativeIdentityRead = name => { throw new InvalidOperationException("Monitor must not read a primary identity"); };
+            var monitor = new AQMultiAccountRouting(monitorStudy);
+            monitor.ServiceMirrorMonitor(monitorStudy);
+            registration = MirrorHostRegistration.ObserveCoordinator(monitorStudy);
+            Check(!registration.SourceActive && broker.EventPumps == 4 && broker.Placed.Count == 0,
+                "A dedicated monitor pumps retained history after the final source registration is removed without publishing or submitting orders");
+            monitorStudy.Environment.IsAutoTradingMode = true;
+            bool monitorRejected = false;
+            try { monitor.ServiceMirrorMonitor(monitorStudy); } catch (InvalidOperationException) { monitorRejected = true; }
+            Check(monitorRejected && broker.EventPumps == 4,
+                "The monitor refuses Auto Trading before SDK work or source registration");
+        }
+        finally
+        {
+            if (registration != null) registration.Dispose();
+            MirrorHostRegistration.TestStateDirectory = null;
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void MirrorCompletedBarOnTimer()
+    {
+        var broker = new TestBroker();
+        var study = new Study { Profile = "Paper", Account = "Leader", TradeManager = broker, MultiAccountMirrorPreview = true };
+        study.PersistData = FollowerSelection.EnsureMirrorIdentity(null, "Paper|Follower");
+        study.Environment.IsAutoTradingMode = study.Environment.IsRealTimeCalc = true;
+        study.Bars.Info.Name = "MNQ"; study.Bars.CurrentBar = 1; study.Bars.Status = EBarState.Close;
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-host-timer-close-" + Guid.NewGuid().ToString("N"));
+        MirrorHostRegistration.TestStateDirectory = directory;
+        MirrorHostRegistration registration = null;
+        try
+        {
+            registration = MirrorHostRegistration.Register(study, study.PersistData.Split('\n')[1], new MCSymbolInfo(), "Paper|Follower");
+            var routing = new AQMultiAccountRouting(study);
+            study.Environment.CalcReason = CalculationReason.Default;
+            Check(!routing.ServiceMirror(study, "Paper|Follower"), "An ordinary completed source bar stays a strategy decision");
+            var stop = routing.MirrorStop(Contracts.UserSpecified, "RetainedStop", EOrderAction.Buy);
+            using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(stop, 28600, 1); frame.Complete(); }
+            study.Environment.CalcReason = CalculationReason.Timer;
+            study.NativeIdentityRead = name => { throw new InvalidOperationException("Unstable timer identity read: " + name); };
+            // The preceding bar already ran. A repeated close is inspection.
+            Check(routing.ServiceMirror(study, "Paper|Follower") && broker.EventPumps == 1,
+                "A repeated timer close drains the SDK without replaying an already processed strategy bar");
+            study.Bars.CurrentBar = 2;
+            int pumps = broker.EventPumps;
+            Check(!routing.ServiceMirror(study, "Paper|Follower") && broker.EventPumps == pumps,
+                "The first actual completed bar on Timer is preserved without SDK calls or unsafe identity reads");
+            using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(stop, 28600, 1); frame.Complete(); }
+            Check(registration.AuthoredOrders().Single().Revision == 1 && !registration.AuthoredOrders().Single().Withdrawn,
+                "A timer-delivered primary close renews the same authored working order instead of withdrawing or duplicating it");
+            Check(routing.ServiceMirror(study, "Paper|Follower") && broker.Placed.Count == 0,
+                "Subsequent timers on that completed bar do not generate a second strategy decision or SDK order");
+            study.Environment.CalcReason = CalculationReason.Default;
+            study.NativeIdentityRead = null; study.Bars.CurrentBar = 3; study.Bars.Status = EBarState.Open;
+            Check(!routing.ServiceMirror(study, "Paper|Follower"), "Ordinary intrabar callbacks retain their existing signal guards");
+            study.Environment.CalcReason = CalculationReason.Timer;
+            Check(routing.ServiceMirror(study, "Paper|Follower"), "An intrabar timer remains inspection-only");
+            study.Environment.CalcReason = CalculationReason.Default;
+            study.Bars.CurrentBar = 4; study.Bars.Status = EBarState.Close;
+            routing.ServiceMirror(study, "Paper|Follower");
+            var stopLimit = routing.MirrorStopLimit(Contracts.UserSpecified, "Fractional", EOrderAction.Buy);
+            using (var frame = routing.BeginMirrorDecision())
+            {
+                routing.MirrorSend(stopLimit, 27870.21, 27870.57, 1);
+                frame.Complete();
+            }
+            var authored = registration.AuthoredOrders().Single(order => order.BaseName == "Fractional");
+            Check(authored.StopTicks == 111481 && authored.LimitTicks == 111483 &&
+                study.OrderCreator.Sent.Last().EndsWith(" stop 27870.21 limit 27870.57 1"),
+                "A tagged stop-limit keeps both raw primary prices and captures a separate on-grid candidate for each leg");
+            var buyCap = routing.MirrorLimit(Contracts.UserSpecified, "ShortTarget", EOrderAction.BuyToCover, OrderExit.Total);
+            var sellPair = routing.MirrorStopLimit(Contracts.UserSpecified, "SellPair", EOrderAction.SellShort);
+            var buyTrigger = routing.MirrorStop(Contracts.UserSpecified, "BuyTrigger", EOrderAction.Buy);
+            using (var frame = routing.BeginMirrorDecision())
+            {
+                routing.MirrorSend(buyCap, 26658.94, 1);
+                routing.MirrorSend(sellPair, 100.19, 99.29, 1);
+                routing.MirrorSend(buyTrigger, 100.04, 1);
+                frame.Complete();
+            }
+            var candidates = registration.AuthoredOrders().Where(item => !item.Withdrawn).ToDictionary(item => item.BaseName);
+            Check(candidates["ShortTarget"].LimitTicks == 106635 && candidates["BuyTrigger"].StopTicks == 401 &&
+                candidates["SellPair"].StopTicks == 400 && candidates["SellPair"].LimitTicks == 397,
+                "Standalone limits round in the limit direction and both stop-limit fields round in the stop direction");
+            Check(broker.Placed.Count == 0,
+                "Normalizing a fractional authored price cannot submit a follower without a matching physical acceptance");
+        }
+        finally
+        {
+            if (registration != null) registration.Dispose();
+            MirrorHostRegistration.TestStateDirectory = null;
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    private static void MirrorMarketReversal()
+    {
+        foreach (int side in new[] { 1, -1 })
+        {
+            var study = new Study { Profile = "Paper", Account = "Lead", TradeManager = new TestBroker(), MultiAccountMirrorPreview = true };
+            study.PersistData = FollowerSelection.EnsureMirrorIdentity(null, "Paper|Follower");
+            study.Environment.IsAutoTradingMode = study.Environment.IsRealTimeCalc = true;
+            study.Environment.CalcReason = CalculationReason.Default;
+            study.Bars.Info.Name = "MNQ"; study.Bars.Status = EBarState.Close;
+            string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "aq-reversal-" + Guid.NewGuid().ToString("N"));
+            MirrorHostRegistration.TestStateDirectory = directory;
+            try
+            {
+                string instance = study.PersistData.Split('\n')[1];
+                using (var registration = MirrorHostRegistration.Register(study, instance, new MCSymbolInfo(), "Paper|Follower"))
+                {
+                    var routing = new AQMultiAccountRouting(study);
+                    routing.ServiceMirror(study, "Paper|Follower");
+                    var entry = routing.MirrorMarketNextBar(Contracts.UserSpecified, "Entry", side > 0 ? EOrderAction.Buy : EOrderAction.SellShort);
+                    var close = routing.MirrorMarketNextBar(Contracts.UserSpecified, "RevExit", side > 0 ? EOrderAction.Sell : EOrderAction.BuyToCover, OrderExit.Total);
+                    var reverse = routing.MirrorMarketNextBar(Contracts.UserSpecified, "RevEntry", side > 0 ? EOrderAction.SellShort : EOrderAction.Buy);
+                    using (var frame = routing.BeginMirrorDecision()) { routing.MirrorSend(entry, 2); frame.Complete(); }
+                    var engine = (MirrorEngine)typeof(MirrorHostRegistration).GetField("engine",
+                        System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
+                    var first = registration.AuthoredOrders().Single();
+                    var utc = DateTime.UtcNow;
+                    engine.ObserveLeader(new MirrorObservation { BrokerKey = "lead-entry", Terms = first, Filled = 2,
+                        AverageTicks = 10000, State = MirrorState.Filled, Sequence = 1, AtUtc = utc });
+                    using (var frame = routing.BeginMirrorDecision())
+                    {
+                        routing.MirrorReverse(close, 2, reverse, 1);
+                        frame.Complete();
+                    }
+                    var orders = registration.AuthoredOrders().Where(order => !order.Withdrawn).ToDictionary(order => order.BaseName);
+                    Check(orders.Count == 2 && orders["RevExit"].Trade == first.Trade && orders["RevEntry"].Trade == "2" &&
+                        orders["RevExit"].Side == -side && orders["RevEntry"].Side == -side &&
+                        orders["RevExit"].Quantity == 2 && orders["RevEntry"].Quantity == 1,
+                        "A market reversal must close the existing episode and open a separately attributable episode");
+                    var reopened = new AQMultiAccountRouting(study);
+                    reopened.ServiceMirror(study, "Paper|Follower");
+                    var resumedClose = reopened.MirrorMarketNextBar(Contracts.UserSpecified, "RevExit", side > 0 ? EOrderAction.Sell : EOrderAction.BuyToCover, OrderExit.Total);
+                    var resumedEntry = reopened.MirrorMarketNextBar(Contracts.UserSpecified, "RevEntry", side > 0 ? EOrderAction.SellShort : EOrderAction.Buy);
+                    using (var frame = reopened.BeginMirrorDecision())
+                    {
+                        reopened.MirrorReverse(resumedClose, 2, resumedEntry, 1);
+                        frame.Complete();
+                    }
+                    var renewed = registration.AuthoredOrders().Where(order => !order.Withdrawn).ToDictionary(order => order.BaseName);
+                    Check(renewed.Count == 2 && renewed["RevExit"].Key == orders["RevExit"].Key &&
+                        renewed["RevEntry"].Key == orders["RevEntry"].Key &&
+                        study.OrderCreator.Sent.Skip(study.OrderCreator.Sent.Count - 2).SequenceEqual(new[] {
+                            MirrorWireIdentity.For(orders["RevExit"]) + " market 2", MirrorWireIdentity.For(orders["RevEntry"]) + " market 1" }),
+                        "Reloading a pending reversal must preserve both physical order tags on renewal");
+                }
+            }
+            finally
+            {
+                MirrorHostRegistration.TestStateDirectory = null;
+                if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+            }
+        }
+    }
+
+    private static void ManagedStopLimitForwarding()
+    {
+        var study = new Study();
+        var routing = new AQMultiAccountRouting(study);
+        var order = routing.MirrorStopLimit(Contracts.UserSpecified, "qualified-stop-limit", EOrderAction.Buy);
+        routing.MirrorSend(order, 27000.25, 27001.75, 2);
+        Check(study.OrderCreator.Sent.Single() == "qualified-stop-limit stop 27000.25 limit 27001.75 2",
+            "The managed stop-limit wrapper preserves both leader prices and the exact quantity when mirroring is inactive");
     }
 
     private static void EntryAndPartialFills()
@@ -360,6 +1010,10 @@ internal static class Program
     private sealed class Study : SignalObject
     {
         private AQMultiAccountRouting routing;
+        public bool MultiAccountMirrorPreview { get; set; }
+        public bool MultiAccountOrderMirroring { get; set; }
+        public string MultiAccountInstanceId { get; set; }
+        public string MultiAccountFollowers { get { return Routes; } set { Routes = value; } }
         public string Routes;
         public bool EmitEntry;
         public int Decisions;

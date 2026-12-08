@@ -4,6 +4,449 @@ Each C# signal lives in `multicharts/signals/<alphaquest_strategy_id>/`. The ID
 also identifies its Python strategy, and each signal header points to that
 source and its guide. [Shared routing function](AQMultiAccountRouting.cs)
 
+The [deployment and recovery guide](../docs/multicharts_order_mirroring_release.md)
+describes the redesigned shared router, explicit activation inputs, account
+selection, correction policies and recovery. Revised implementation and dedicated
+Paper Trader qualification are complete. The release requires explicit
+`MultiAccountOrderMirroring=true`, `MultiAccountMirrorPreview=false` and a saved
+`MultiAccountInstanceId`. Picker selections restore from the existing journal.
+
+The five production signals default to the legacy routing described below.
+Setting `MultiAccountMirrorPreview=true` on a production chart records
+observations and suppresses legacy follower transmission. The separate
+qualification studies can transmit on the dedicated Paper Trader profile.
+Installed VWAP Pullback ADX and Twin Continuation paper charts have now
+completed overlapping trades on one follower, including resting exits and
+account-local OCO cancellation. The current status records the completed paper
+scope and its provider/workload limits.
+[Implementation status and paper evidence](../docs/multicharts_order_mirroring_status.md)
+
+The December 4 scripted source now demonstrates the required resting-bracket
+sequence on four contracts: leader and both followers have both named exits
+working before their targets fill. Every account ends flat, both follower
+routes remain available, and settled ledgers retire. Unequal overlapping
+strategies and a native combined reversal also have saved physical evidence.
+A reload exposed and fixed a separate combined-reversal archive ambiguity;
+its regression and exact recorded replay pass. Callback, recovery and native
+identity/picker persistence qualification passed; their component identities are
+tracked in the status document.
+[Four-contract target evidence](../build/vps-qualification/revised-oco-retest-20261204/verified-named-target.json) ·
+[Shared follower evidence](../build/vps-qualification/revised-shared-native-20261204/verified-unequal-opposing-overlap.json)
+
+The earlier December 3 actual VWAP fast-target trial is retained separately.
+Both accounts exited at the same limit price, but its stop appeared after the
+target filled. It does not establish the stricter both-exits-working case.
+[Historical fast-target evidence](../build/vps-qualification/morning-shared-primary-20261203/vwap/extracted-fast-target-review.json)
+
+Paper Trader can cancel both legs of a follower OCO when the router asks to
+cancel just one. The router retains the pair while the exit that filled on the
+primary can still close the remaining follower exposure. A configured market
+correction can cancel the pair after passing its delay and price checks. The
+router rechecks eligibility before sending the cancellations and checks the
+remaining quantity before sending a market order. The order and exposure
+statuses remain separate, including when the follower is still waiting for a
+fill. The recorded ORB failure and its recovery are included in the review.
+[ORB paper evidence and replay](../build/vps-qualification/paper-review-orb-exit-revalidation-20261203.zip)
+
+A correction that needs to cancel a working follower order checks authorization
+again immediately before sending the cancellation. If the correction expires,
+the quote moves outside the configured limit or the ledger comes back into
+sync, the router keeps the order working. A subsequent strategy-authored
+withdrawal follows normal cancellation rules. An expired Join requires a new
+operator choice while the entry is still missed. An attributable fill on the
+preserved order can clear that choice when the two strategy quantities match.
+
+In the corrected ORB paper trial, both accounts closed through their mapped
+stop orders. The router sent both follower exits before the leader stop filled
+and cancelled the unused follower target after the follower stop filled. All
+five signals now have matched paper round trips. The later scripted four-contract case also verifies both follower exits
+acknowledged working before the leader target fills.
+[Corrected ORB round trip](../build/vps-qualification/paper-review-orb-matched-stop-exit-20261203.zip)
+
+For an existing dedicated paper installation, the batch source updater checks
+the eight named paper studies against two reviewed build directories. With
+the dedicated workspace stopped, select the new shared DLL reference in
+Study Editor. Run the script with the previous build, the replacement build,
+and a backup directory outside the study folder. The default action previews
+the affected files. `Apply` saves their original bytes and updates the changed
+studies. `Restore` restores those bytes; select the previous Function DLL
+reference when rolling back. Check the compiled module identities before
+reopening the paper workspace. A Windows disposable-directory test exercised
+all three actions. The dedicated VPS Study Editor then loaded five changed
+source files through this updater. A readback verified all eight installed
+files, and the compiled module check identified the same runtime for the five
+signals and controlled paper source.
+[Batch updater](../scripts/update_multicharts_paper_sources.ps1) · [Installed update receipt](../build/vps-qualification/cancelled-market-entry-recovery-20261203/batch-source-update.json) · [Installed module receipt](../build/vps-qualification/cancelled-market-entry-recovery-20261203/verified-compiled-bindings.json) · [MultiCharts external-editor and assembly-reference behavior](https://www.multicharts.com/trading-software/index.php?title=Integration_with_Microsoft_Visual_Studio)
+
+The redesign's **Mirroring settings** also includes **Attribute filled follower
+close** for explicit recovery. Select the retained trade, enter the actual
+`Profile|Account|OrderID` of a fully filled external follower close, and invoke
+that action. It verifies the account, dated contract, physical identity,
+quantity, direction and execution reference before recording the fill in that
+trade's ledger. It sends no orders, changes no leader target and does not resume
+copying. Resolve remaining discrepancies, then explicitly detach or resume as
+appropriate. This control is implemented in the unfinished preview; its installed
+host qualification is recorded separately in the status document.
+
+**Resume selected follower** checks the current broker working orders against
+their recorded physical identities, accepted terms, OCO membership and
+cumulative fills. Reconnect and Resume also verify each
+working leader order for the strategy against its original identity, terms,
+fills and order name. An unallocated, missing or unverified order keeps the
+affected route isolated. Resolve the discrepancy and refresh the route. When a
+trade shows a pending missed entry, select that trade and
+choose **Join selected trade** or **Skip selected trade**. The router checks that
+the decision is still pending when it receives the click. An ordinary working
+order keeps its original terms if a stale dialog submits a recovery request.
+
+If the strategy reports a capture fault, the watcher continues reconciling its
+retained orders and fills. Restart the source study with its existing strategy
+identity to re-establish capture. The follower stays paused through the restart.
+Review its current broker state before choosing **Resume selected follower**.
+
+A shared **Journal queue capacity reached** fault pauses copying for all
+routes using that journal. Preserve the state files and capture current
+orders and positions for the affected accounts. Use the backup and comparison
+steps in **Save and verify router state** before reopening the journal. After
+restart, reconcile each recovered working order against its broker identity
+and cumulative fills. A submitted order without a verified outcome stays
+isolated. Resume only after the broker state and the corresponding strategy
+ledger agree.
+[Windows overload and restart verification](../build/vps-qualification/reconnect-journal-overload-20261204/verified-windows-overload.json)
+
+The source candidate also opens this choice after a withdrawn entry is
+confirmed cancelled with zero fills and the follower entirely missed the
+strategy trade. An exact late fill on the original mapped order can resolve
+the choice by bringing the strategy and follower quantities back into sync.
+
+In the preview, Noise's same-bar reversal assigns the closing order to its
+current strategy trade and the opposite entry to the next trade. After a
+connection gap, a complete broker snapshot can restore participation in an
+already mirrored working entry. The router checks the order identities,
+states and fills on both accounts before it applies a pending amendment to
+the mapped follower order. Missing entry evidence keeps the trade pending
+for operator review. Both changes have passed local checks and their installed evidence is recorded
+in the current qualification status.
+
+In a working-order reconnect on the dedicated Paper Trader profile, the
+three orders returned with the same local and broker IDs, new generation
+times, and a manual label without a strategy tag on the restored leader order.
+The router kept both followers isolated and submitted no replacement orders.
+The original journal and the confirmed paper cancellations preserve what was
+known before and after the interruption.
+[Working-order reconnect evidence](../build/vps-qualification/working-order-profile-cycle-20261203/verified-working-profile-working-reconnect-verified-0.json) · [Independent settlement](../build/vps-qualification/working-order-profile-cycle-20261203/verified-restored-limits-settled.json)
+
+Use **Reconcile cancelled entries** after both accounts are flat on the dated
+contract and the mapped entry orders are confirmed cancelled with zero fills.
+Stop Auto Trading on the source chart, keep an SDK observer running, and refresh
+**Mirroring settings**. Select the isolated follower and trade, then review and
+confirm the listed leader and follower order IDs. The router verifies the current
+broker rows and records the cancellation evidence alongside the original
+mappings. It sends no orders and leaves the route paused. Use **Resume selected
+follower** as a separate decision after reviewing current orders and exposure.
+The control covers terminal unfilled entry orders. A rebuilt order that is still
+working requires separate ownership review. The captured reconnect and both
+cancellations passed replay against a copy of the VPS journal.
+[Recorded cancellation replay](../build/vps-qualification/paper-activation-and-terminal-recovery-20261203/recorded-terminal-recovery-verified/verified-result.json)
+
+The archive preserves a reviewed cancellation identity after the trade leaves
+the active ledger. An exact repeat can stay archived. Changed broker evidence
+brings the affected trade back into review and blocks Resume. The reviewed
+identity can establish a cancellation without authorizing copies or allocating
+an execution.
+[Recorded archive lookup](../build/vps-qualification/reviewed-cancellation-retention-20261203/recorded-terminal-and-archive-recovery/verified-result.json)
+
+The cancellation review writes journal version 19. Keep the complete stopped
+state backup taken before upgrading if you may roll back to a build that reads
+through version 18. Restore that backup into a separate directory first and
+verify the broker's current orders and positions before reattaching charts.
+
+In the source candidate, **Refresh** shows the latest attributed leader fill
+price and the correction reference time for a missed entry. The
+trade row includes the follower bid, ask, observation time and quote age at
+refresh. An unavailable or stale price displays the permitted quote age.
+You can review these prices while automatic corrections are off. **Join
+selected trade** authorizes the router to check the price again before sending.
+
+In the source candidate, an approved Join can expire before a market order
+is submitted. The trade returns to **Missed trade needs a choice**. Refresh
+the dialog to see the current trade, then choose Join or Skip. A new Join
+starts its own delay and maximum-age window and still uses the attributed
+leader execution price for the deviation check. A correction already working
+at the broker continues to count toward the follower's outstanding quantity.
+If the leader closes or changes quantity during a working correction, the
+router withdraws a remainder that exceeds or differs from the new quantity.
+It accounts for fills received during cancellation before submitting another
+order for that trade. A follower fill that leaves the discrepancy in the same
+direction preserves the original automatic correction deadline. A fresh leader
+execution can supply a new price and time reference. A follower fill that
+creates or reverses a discrepancy starts a new grace window.
+
+The candidate checks the executable bid or ask on the follower's broker
+profile and dated contract. Two accounts on the same profile can use the
+same quote subscription. Each additional profile needs its own price. Up to
+ten subscriptions can run together, with priority given to unequal positions.
+When a price is unavailable, the settings dialog shows the correction waiting.
+The SDK quote event supplies bid and ask with a local receipt time. The
+router discards a batch after a callback gap or an SDK call longer than
+250 ms. Paper Trader can also expose changing native bid/ask values without
+delivering that event. While a trade's exposure differs, the candidate reads
+the selected contract twice and checks that the pair agrees. Each side must
+have changed since a previous read. The older of those two observation bounds
+sets the quote age. Repeated cached prices expire. Balanced routes perform
+zero native price reads.
+
+The router checks a correction's bounds after the adapter binds the follower
+account and contract, immediately before the SDK submission. If the choice
+to join expires during that setup, the missed-trade decision becomes available
+again. If a correction expires before it can withdraw a working mapped exit
+that can still reduce that strategy's follower exposure, the exit stays working.
+
+After a market correction, refresh **Mirroring settings** and select its
+follower. The trade row shows the executable bid or ask used at submission
+and the average fill when the broker supplies it. Slippage is in ticks,
+positive for an adverse fill on either side. **Export route audit** retains
+the checked time, quote time, decision window, leader reference and limits
+with the ticket. Earlier journal versions have no recorded submission quote.
+The new reader accepts earlier batches. An older runtime cannot read version
+18 batches, so preserve the journal and use a compatible reader for recovery.
+
+To remove a follower in the preview, turn off Auto Trading, open **Follower
+Accounts**, clear its checkbox and save. A pending command, unresolved
+recovery choice, open exposure or working follower order can prevent the
+change. The picker displays the reason and retains the previous selection.
+After the last follower is cleared, the chart can still observe retained
+physical orders. It can also continue the shared event pump for other strategies.
+
+In the redesigned settings dialog, select a follower route, click **Refresh**,
+then **Export route audit** and choose a new filename. The JSON Lines header
+identifies the route and durable journal boundary at refresh. Later rows carry
+the retained revisions, mapped physical orders, execution totals, command IDs
+and acknowledgements for that strategy and follower. The first retained
+sequence marks the start of available journal history after any checkpoint.
+MultiCharts Order and Position Tracker supplies the independent broker-order
+export for comparison.
+
+For the dedicated Paper Trader qualification package, run
+`scripts/stage_multicharts_paper_runtime.ps1 -Package <verified-build-directory>`
+on Windows. It checks the frozen source and binary hashes and prints the
+versioned runtime and inspector paths. Select that runtime in the qualification
+Function's study references when installing it in the isolated workspace.
+Create the five generated `AQQual_*` studies as Signals in Study Editor, save
+each reviewed source and compile its own tab with F7. Run
+`scripts/verify_multicharts_paper_signals.ps1 -Manifest <path-to-AQMirrorQualificationRouting.manifest.json>`
+on the VPS to check all five installed source files against the reviewed package.
+On Windows PowerShell, the same script accepts `-CompiledAssembly` for the
+Study Editor's generated `*_CS.dll`, `-RuntimeDirectory` for the staged paper
+DLL, `-SdkDirectory` for the installed SDK dependencies and `-BuildResults`
+for the reviewed `results.json`. With those four arguments it also verifies
+the controlled source and all five compiled signals bind to the same Function
+and reviewed runtime. After a targeted rebuild, compare the compiled module ID
+with the module reported by the running paper study.
+In **Format Signals → Add**, search for the exact `AQQual_` study and verify
+**Ready Status** is **Yes**. The chart's **QualificationTransmit** input and
+**Strategy Properties → Auto Trading** broker profile apply to that paper copy.
+With Auto Trading off, select the dedicated paper profile under **Select Broker
+Plug-in**. Open the adjacent gear, then **Default Order Settings → Account**
+and select this strategy's primary. Save and reopen both settings to verify
+them. Chart Trader has a separate account selector. In a qualification run it
+displayed B while the strategy actually registered on LEADER. The Auto Trading
+confirmation named only the broker profile. Before a scheduled paper signal,
+check the router's recorded primary and dated contract as well.
+[MultiCharts strategy account selection](https://www.multicharts.com/trading-software/index.php?title=How_to_Select_a_Broker_Account_For_Trading)
+
+To select a chart in the dedicated paper workspace from its Windows session, run
+`scripts/select_multicharts_paper_chart.ps1 -PaperProcessId <pid> -ProcessStartUtc <utc> -WorkspacePath <staged-wsp> -WorkspaceSha256 <sha256> -ChartWindow <index>`.
+The receipt identifies the chart whose native caption and geometry match the saved
+workspace. Add `-Activate` to make that chart active. The returned `active`
+handle should then match `handle`. If the layout has changed or a dialog is open,
+inspect the chart in MultiCharts before proceeding. Account and runtime checks
+still apply before enabling a strategy.
+
+### Save and verify router state
+
+After the router's studies and monitor have stopped, use Windows PowerShell
+to save the journal, previous checkpoint if present, and settled-order history
+together. The source directory for the dedicated paper build is shown below.
+Keep the printed manifest hash with the workspace and exact runtime DLL.
+
+```powershell
+$state = Join-Path $env:LOCALAPPDATA 'AlphaQuest\MirrorRoutingQualification'
+$copy = '.\scripts\copy_multicharts_router_state.ps1'
+$saved = & $copy Save $state 'C:\AQBackup\paper-01' | ConvertFrom-Json
+& $copy Verify -Source $saved.directory -ExpectedManifestSha256 $saved.manifest_sha256
+& $copy Restore $saved.directory 'C:\AQBackup\recovered-01' $saved.manifest_sha256
+```
+
+Choose an existing parent directory and a new folder name for each Save or
+Restore. Save takes the same exclusive file lease as the router. Restore checks
+file membership and every SHA-256 digest and publishes the recovered directory
+only when those checks succeed. Inspect its `orders.journal` with the matching
+`InspectRouter.exe` and compare the open orders and fills with each selected
+paper account before resuming. The workspace, DLL and broker account records
+should be preserved separately. This copy can establish what state was saved
+on disk at that time.
+
+To find a settled order in a verified backup, the updated inspector accepts
+the broker key and the full fingerprint from the captured order event. Use
+`leader` for the primary order and `follower` for its copy. The result includes
+the owning strategy instance, trade, order terms and fill quantities. Run
+this command against the backup with its adjacent `orders.journal.history` directory.
+
+```powershell
+& $inspector 'C:\AQBackup\paper-01\orders.journal' --archived follower $brokerKey $fingerprint
+```
+
+The verified December 3 recovery example resolves follower A's paper order
+258 to VWAP Pullback ADX, trade 1, **Long TP**. The inspector exits with an
+error for an unmatched fingerprint or a trade still present in the active journal.
+[Windows inspector and recovery receipt](../build/vps-qualification/read-only-archived-ownership-20261203)
+
+To review a profile disconnect and reconnect between two immutable captures,
+run the inspector against the later journal and pass the earlier one as the
+baseline. Each change includes its sequence number, route and connection state.
+
+```powershell
+.\InspectRouter.exe after\capture.snapshot.journal --connections-since before\capture.snapshot.journal
+```
+
+The captures must share a continuous journal prefix. For the dedicated flat
+profile case, save the result as `<after>.connections.json` in the scenario
+directory. Check it together with the native profile receipt and three paper
+account histories using `python3 scripts/verify_multicharts_mirror_scenario.py
+<scenario-directory> --flat-profile-cycle <before> <receipt-filename> <after>
+--connection-inspector <reviewed-inspector-build>`. The inspector verifies
+that the two original journals contain the recorded transitions.
+
+For a scheduled qualification run, verify the saved workspace, loaded build,
+registered route and three account baselines together. From the repository root run
+`python3 scripts/verify_multicharts_mirror_scenario.py <scenario-directory> --preflight <callback-trace.json>`.
+The output identifies the actual study module, selected accounts, contract,
+journal boundary and any other flat, isolated trades awaiting a choice.
+For a one-contract authored bracket, run the same script with
+`--native-bracket entered`, `--native-bracket working` and `--native-bracket exited`
+on the corresponding captures. The exit check accepts a matched stop or target
+fill with its sibling cancelled, or a matched scheduled market exit with both
+resting legs cancelled. It compares each account's full sequence of accepted
+physical order terms, including any intermediate price, quantity or duration
+changes. For an entry window that ends flat without orders, `--no-entry`
+checks the unchanged account journals and records the scenario as inconclusive.
+Pass `--no-entry-window <scenario-directory>` to
+`scripts/package_multicharts_paper_review.py` to include the workspace, runtime
+binding and independent account and router journals in a paper review archive.
+The extracted archive includes the command to reproduce the window result.
+
+For broker-free resource measurements on Windows, run the verified package's
+`CoreLoad.exe --idle-load 60`, `CoreLoad.exe --dispatch-load 40`,
+`CoreLoad.exe --mixed-sustained` and `CoreLoad.exe --mixed-burst` in sequence. Each starts with 1,000 acknowledged
+physical mappings in a standalone fixture. To measure primary chart impact,
+set `QualificationMeasureCallbacks` on the dedicated baseline and candidate
+paper study copies and predeclare the same bar interval. Stop the studies to
+save the traces, then run `scripts/compare_multicharts_callback_timing.py`
+with the two trace files and the first and last bar ticks. The comparator
+matches the actual strategy decisions by completed bar, including decisions
+delivered on timer callbacks. It reports other timer work separately. Allow
+at least one measured decision before and after the chosen interval.
+For a predeclared paired workspace, pass `--paper-pair <directory>` in
+place of the tick bounds. It checks the workspace hash, study, two pinned
+chart identities, runtime module and minimum number of matched decisions.
+Pass `--installed-bindings <verified-compiled-bindings.json>` to compare the
+module recorded on both charts with the reviewed Study Editor runtime.
+When the declaration pins a runtime SHA-256, this receipt is required and
+must match the pinned binary.
+To record CPU contention, run `scripts/measure_multicharts_callback_host.ps1`
+on the VPS with the dedicated MultiCharts process ID, a new output path and
+a UTC end time. Start before the measured interval and finish after it. Add
+`--host-counters <output.jsonl>` to the paired comparison. The result reports
+whole-guest CPU use across all cores and the paper process's CPU use as a
+percentage of one core, with the actual sample times. Process memory includes
+the chart application and all loaded studies.
+When the declaration specifies a priority-matched run, keep the priority
+fields in the counter export and the accompanying restoration receipt.
+
+To audit several strategies sharing one paper account, run
+`python3 scripts/verify_multicharts_mirror_scenario.py <case> --shared-orders <flat-baseline> <stage>`.
+The result lists the primary and follower physical order IDs for each strategy
+and compares their revisions, fills and OCO groups with the account totals.
+For a partial-fill case, use `--signal-orders <signal> <flat-baseline> <stage>
+--require-partial-fill`. The report identifies the account and physical order,
+its intermediate cumulative fill, and its state and fill at the final capture.
+Take the baseline before submitting the strategy order and preserve the
+continuously running account observers through that capture.
+
+To measure follower order observations, use the same initial and final
+captures used to prepare the replay on the first command below. The second
+command measures a saved, direct SDK driver capture independently.
+
+```sh
+python3 scripts/verify_multicharts_order_receipts.py --replay <replay.json> <ready.json> <final-capture.json>
+python3 scripts/verify_multicharts_order_receipts.py --sdk-capture <follower-a-capture-directory>
+```
+
+The replay report separates command preparation, router claim, physical order
+generation, and the first observed working state, fill, or cancellation. Its
+claim-to-observation interval includes the independent observer's callback
+delay. The SDK driver figure measures claim to return, including its local
+guards and preparation. A failed driver call retains its outcome without a
+return time.
+
+To replay a stopped-source handoff from a recorded native bracket, use
+`scripts/prepare_multicharts_mirror_replay.py <case> --stopped-native <MirroringCheck/Check.dll> --output <new-input.json>`.
+Run `SdkChecks.exe --replay-stopped-native <new-input.json>` beside the reviewed
+Windows SDK assemblies. This fixture copies the captured ledger through the
+parent fill and delivers the recorded native orders to the monitor. A running
+chart handoff requires its own Paper Trader observation.
+
+The preview now persists the admitted primary account and dated contract with
+its follower routes. With Auto Trading off, a retained chart can continue
+observing mapped follower orders on its timer while source publication and
+transmission remain suspended. A stopped or removed source can also be observed
+through another remaining callback owner. The observation path does not infer
+ownership from an account's net position or create SL/TP orders. Keep a
+reconciliation chart present: removing the last supported callback is still an
+unqualified lifecycle boundary. Source account/contract changes with retained
+order history require explicit identity recovery rather than rebinding that
+history. See the status document for fixture versus installed-host evidence.
+
+### Release cutover and rollback
+
+Use the completed M0–M8 qualification record to choose the release build.
+Match its source and DLL hashes, installed SDK version, broker profile,
+qualified order features and workload limits. The current candidate is for
+Paper Trader qualification. [Release requirements](../docs/multicharts_order_mirroring_plan.md#12-completion-and-rollout) · [Current evidence](../docs/multicharts_order_mirroring_status.md)
+
+1. Identify every chart and route that sends to the accounts being migrated.
+   Record the study instance, primary and follower profiles/accounts, dated
+   contract, loaded module, and follower and correction settings. Export working
+   orders and executions for the primary and every affected follower. Compare
+   each order and trade with the old router's records. Account net position alone
+   can hide opposing positions held by two strategies.
+2. Suspend new entries for the affected routes and reconcile outstanding
+   commands, working orders and exposure. Allow the existing owner to finish
+   reconciliation. A cutover with open orders requires an explicitly verified
+   transfer of their ownership, including linked exit orders. Otherwise use a
+   settled boundary with zero pending commands and verified flat trade ledgers.
+3. Stop the affected studies and save the workspace, old compiled studies and
+   runtime, settings, and verified router-state backup together. With Auto
+   Trading off, install the reviewed references and compile the affected studies.
+   Verify their actual module bindings before reopening the workspace. Recheck the
+   saved strategy identity and broker account/contract mapping on each chart.
+4. Verify that only one router can send to each migrated destination. Review
+   each route against current broker records before resuming. Corrections start
+   disabled and require an explicit delay and price policy. Review any missed
+   trade separately through Join or Skip.
+
+For rollback, suspend new entries and keep the active runtime and journal
+available for reconciliation. Record current broker orders and executions
+before switching builds. At a verified settled boundary, restore the prior
+workspace, compiled study references and settings, and check their actual
+bindings with Auto Trading off. A saved journal records the broker evidence
+known at the time of the backup. Compare it with current broker records before
+resuming. If working orders, exposure or unresolved commands remain, keep the
+owning runtime available until the orders settle or their ownership is explicitly
+verified and transferred. Preserve the newer journal and order exports for
+recovery review.
+
 | Strategy | AlphaQuest Python | MultiCharts .NET | Guide |
 | --- | --- | --- | --- |
 | Noise | [`noise.py`](../alphaquest/strategies/noise.py) | [`OFB_Noise_Signal.cs`](signals/noise/OFB_Noise_Signal.cs) | [Noise](../docs/strategies/noise.md) |
@@ -19,20 +462,82 @@ Inputs (including follower accounts), and recalculate before comparing results.
 
 ## One chart with multiple broker accounts
 
+The [architecture diagram](../docs/multicharts_order_mirroring_plan.md#architecture-diagram)
+shows the shared runtime, follower sizing and broker reconciliation flow.
+
+In the strategy-scoped source candidate, resolving an uncertain submission
+leaves the follower isolated. Check its physical orders and account position
+in MultiCharts, then use **Resume selected follower** in **Mirroring settings**.
+An entry missed while isolated still requires its own join or skip decision.
+
+After a manual primary edit, select the affected trade and choose **Review
+strategy revision**. The candidate offers adoption when all mapped working
+orders have fresh strategy-authored terms confirmed by the primary broker
+records. The review shows revisions, prices in ticks, quantities and physical
+order IDs. Confirming records the choice and keeps the route isolated until
+resume. A changed proposal, an unmatched fill or an unresolved OCO leg blocks
+adoption. **Detach trade; retain followers** preserves the follower's existing
+orders and exposure. The installed paper build and the qualification status
+of each recovery action are recorded in the status document above.
+
+For the strategy-scoped preview, the router identifies a chart by a 32-digit
+hexadecimal strategy instance ID. The December 2 paper workspace reopened
+with a newly generated ID even though the original trade remained in the
+journal. The source candidate adds `MultiAccountInstanceId` to each signal's
+Inputs. To preserve an established binding, copy the exact **Strategy instance
+ID** from the original chart's **Mirroring settings**, enter it in that same
+signal's Inputs while Auto Trading is off, then save the workspace. If recovery
+is already necessary, use the original instance from its verified route audit.
+On reopening, check that Mirroring settings shows the same ID, follower, trade
+and orders. Conflicting saved and entered identities stop capture. A blank
+input retains the earlier host-managed behavior.
+
+A copied chart can inherit the original identity. With the
+original registered and Auto Trading off on the copy, open **Follower Accounts
+→ Mirroring settings → Refresh** on the copy. If a copied input pins the
+original ID, assign the intended separate ID on a fresh stopped copy. For an
+unpinned copy, if MultiCharts reports another
+chart owns the identity, choose **Assign new identity to this chart copy**,
+verify the saved followers, and save the workspace. The new identity starts
+with an empty ledger. The original chart continues to own its orders.
+This recovery control is in the source candidate from December 2 and requires
+its matching shared runtime.
+
 All five signals open a **Follower Accounts** dialog when you hold **Ctrl**
-and left-click the plot area of the chart. Select any number of accounts from
-the connected broker profiles. The account in
+and left-click the plot area of the chart. Select followers from the connected
+broker profiles. The strategy-scoped candidate admits up to ten followers per
+strategy instance. The account in
 **Strategy Properties → Auto Trading** drives the strategy decisions. Each
 follower has its own order and fill tracking through MultiCharts .NET
 `TradeManager`.
 
-1. In PowerLanguage .NET Editor, create a C# **Function** named
-   `AQMultiAccountRouting`, replace its source with
-   [AQMultiAccountRouting.cs](AQMultiAccountRouting.cs), and compile. Then
-   compile the updated signal you want to run. Re-add it to the chart so it
-   loads the updated function. If MultiCharts disabled the study after a
+The following setup and paper exercise use the default legacy router. Use the
+dedicated qualification studies and the strategy-scoped evidence below to
+review the new router's overlapping-trade behavior.
+
+1. Generate the shared runtime source and thin Function wrapper with
+   `python3 scripts/build_multicharts_router.py --shared-runtime --output build/AQMultiAccountRouting.cs`.
+   For an exported installed SDK, `scripts/check_multicharts_mirroring.py`
+   builds the release DLL, wrapper and five signals together and records their
+   source and SDK identities. Use the exact versioned runtime DLL from the
+   verified package. Keep one runtime version for all cooperating studies in
+   the process. Never overwrite a loaded DLL.
+   In PowerLanguage .NET Editor, create a C# **Function** named
+   `AQMultiAccountRouting` and insert the generated thin wrapper. Use
+   **Add Reference** for this study to select the shared runtime DLL. Add
+   per-study framework references to
+   `System.Runtime.Serialization.dll` and `System.IO.Compression.dll`, and compile.
+   Keep the current trading studies in place while the redesign is being qualified.
+   In the isolated paper workspace, compile only the intended qualification
+   Function and signals. Preserve each chart's saved mirror identity during
+   reload. An independently recompiled study must still reference the same
+   runtime DLL as its peers. Embedded coordinator copies can split static state
+   when MultiCharts recompiles only modified studies. **Recompile All** recreates
+   unrelated studies and can stop their Auto Trading; it is unsuitable for
+   updating an isolated qualification workspace alongside live charts.
+   If MultiCharts disabled the study after a
    toolbar error, set its **Status** to **On** in **Format Signals** with
-   Auto Trading off. [MultiCharts .NET function references and reloads](https://www.multicharts.com/discussion/viewtopic.php?f=19&t=45848)
+   Auto Trading off. [MultiCharts .NET assembly lifecycle, page 87](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.1.pdf#page=87)
 2. For a paper check, connect a Paper Trader profile with three flat accounts,
    for example a profile named `Paper Trader Test` with accounts `SIM-A`,
    `SIM-B` and `SIM-C`. Use the chart's data source in the paper profile and a
@@ -75,10 +580,38 @@ MultiCharts' **Symbol Mapping** for that broker.
 
 ### Share a follower across strategies
 
+The December 5 source update adds per-follower **Copy leader**, **Fixed initial
+quantity** and **Multiplier** controls under **Follower Accounts → Mirroring
+settings → Follower route**. The same account can use different quantities for
+different strategies. See [follower quantities](../docs/multicharts_follower_quantities.md)
+for the UI, cumulative whole-contract rounding, frozen settings and upgrade
+compatibility. This update is separate from the earlier sealed paper release.
+
+The redesigned order-mirroring mode supports overlapping trades with shared
+strategy ledgers. It still depends on the primary strategy's decisions and has
+no configurable account-wide one-trade rule or follower-specific DLL controller.
+It can see participating peer strategies' attributed trades; account exposure
+reconciliation does not provide account-level entry admission. See
+[leader dependence and account policy limits](../docs/multicharts_order_mirroring_release.md#limits-leader-dependence-and-account-policies)
+for the distinction from the legacy exclusive-ownership mode below.
+
 On each chart in the same MultiCharts .NET instance, select the same follower
-under the same connected broker profile. Use the same compiled
-`AQMultiAccountRouting` function for every participating signal. Reserve the
-shared follower for routed orders. [MultiCharts .NET programming guide, compilation and assembly handling](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+under the same connected broker profile. Use the same compiled routing
+Function and shared runtime for every participating signal. Reserve the shared
+follower for routed orders. [MultiCharts .NET programming guide, compilation and assembly handling](https://download.multicharts.com/downloads/MultiCharts.NET-ProgrammingGuide-v1.0.pdf)
+
+#### Strategy-scoped Paper Trader qualification
+
+The dedicated qualification studies record a separate order and trade ledger
+for each strategy on the shared follower. When both strategies have fills, the
+follower's account position is the sum of their attributed quantities. Compare
+each trade's entries, exits and OCO groups with the independent account history.
+When one strategy exits, verify that its quantity closes and the peer's orders
+and exposure remain associated with the peer. The captured opposing-trade
+reproduction includes both closes and the final flat account.
+[Shared-follower paper evidence](../build/vps-qualification/shared-follower-close-windows-20261204/verified-clean-extraction.json) · [Qualification status](../docs/multicharts_order_mirroring_status.md#required-scenario-evidence)
+
+#### Default legacy routing
 
 The first strategy to submit an entry owns the follower while it has working
 orders or an open position. This applies across symbols. Only that strategy

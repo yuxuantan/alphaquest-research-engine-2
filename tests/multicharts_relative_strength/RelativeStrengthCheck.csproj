@@ -11,6 +11,13 @@
     <Compile Include="../multicharts_orb_validation/HostDoubles.cs" Link="HostDoubles.cs" />
     <Compile Include="../../multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs" Link="Signal.cs" />
     <Compile Include="../../multicharts/AQMultiAccountRouting.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorCore.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorAttribution.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorPump.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorJournal.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorHistory.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorBinary.cs" />
+    <Compile Include="../../multicharts/AQOrderMirrorHost.cs" />
     <Compile Include="../multicharts_account_routing/TradingDoubles.cs" />
   </ItemGroup>
 </Project>

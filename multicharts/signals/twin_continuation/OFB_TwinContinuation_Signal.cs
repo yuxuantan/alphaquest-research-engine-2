@@ -942,6 +942,8 @@ namespace PowerLanguage.Strategy
     public class OFB_TwinContinuation_Signal : SignalObject
     {
         [Input] public string MultiAccountFollowers { get; set; }
+        [Input] public bool MultiAccountMirrorPreview { get; set; }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         private AQMultiAccountRouting multiAccount;
         private AlphaQuest.Twin.TwinCore core;
         private AlphaQuest.Twin.ValidationReplay validationReplay;
@@ -959,6 +961,7 @@ namespace PowerLanguage.Strategy
         public OFB_TwinContinuation_Signal(object ctx) : base(ctx)
         {
             MultiAccountFollowers = string.Empty;
+            MultiAccountInstanceId = string.Empty;
             UseBreakout = true;
             UseMomentum = true;
             Qty = 1;
@@ -1020,32 +1023,33 @@ namespace PowerLanguage.Strategy
         [Input] public bool ImmediateProtection { get; set; }
         [Input] public bool ShowTradeValidation { get; set; }
         [Input] public int ValidationHistoryLimit { get; set; }
+        [Input] public string MultiAccountInstanceId { get; set; }
 
         protected override void Create()
         {
             multiAccount = new AQMultiAccountRouting(this);
-            markets["MO-L"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "MO-L", EOrderAction.Buy));
+            markets["MO-L"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "MO-L", EOrderAction.Buy);
             entries["MO-L"] = markets["MO-L"];
-            markets["MO-S"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "MO-S", EOrderAction.SellShort));
+            markets["MO-S"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "MO-S", EOrderAction.SellShort);
             entries["MO-S"] = markets["MO-S"];
-            prices["BO-L"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "BO-L", EOrderAction.Buy));
+            prices["BO-L"] = multiAccount.MirrorStop(Contracts.UserSpecified, "BO-L", EOrderAction.Buy);
             entries["BO-L"] = prices["BO-L"];
-            prices["BO-S"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "BO-S", EOrderAction.SellShort));
+            prices["BO-S"] = multiAccount.MirrorStop(Contracts.UserSpecified, "BO-S", EOrderAction.SellShort);
             entries["BO-S"] = prices["BO-S"];
-            markets["MO-LX2"] = OrderCreator.MarketThisBar(new SOrderParameters(Contracts.UserSpecified, "MO-LX2", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"])));
-            markets["MO-SX2"] = OrderCreator.MarketThisBar(new SOrderParameters(Contracts.UserSpecified, "MO-SX2", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"])));
-            prices["MO-LS"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "MO-LS", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"])));
-            prices["MO-SS"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "MO-SS", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"])));
-            markets["MO-LX"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "MO-LX", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"])));
-            markets["MO-SX"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "MO-SX", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"])));
-            markets["BO-L0"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "BO-L0", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"])));
-            prices["BO-LS"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "BO-LS", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"])));
-            prices["BO-LT"] = OrderCreator.Limit(new SOrderParameters(Contracts.UserSpecified, "BO-LT", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"])));
-            markets["BO-S0"] = OrderCreator.MarketNextBar(new SOrderParameters(Contracts.UserSpecified, "BO-S0", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"])));
-            prices["BO-SS"] = OrderCreator.Stop(new SOrderParameters(Contracts.UserSpecified, "BO-SS", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"])));
-            prices["BO-ST"] = OrderCreator.Limit(new SOrderParameters(Contracts.UserSpecified, "BO-ST", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"])));
-            markets["BO-LX"] = OrderCreator.MarketThisBar(new SOrderParameters(Contracts.UserSpecified, "BO-LX", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"])));
-            markets["BO-SX"] = OrderCreator.MarketThisBar(new SOrderParameters(Contracts.UserSpecified, "BO-SX", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"])));
+            markets["MO-LX2"] = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "MO-LX2", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"]));
+            markets["MO-SX2"] = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "MO-SX2", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"]));
+            prices["MO-LS"] = multiAccount.MirrorStop(Contracts.UserSpecified, "MO-LS", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"]));
+            prices["MO-SS"] = multiAccount.MirrorStop(Contracts.UserSpecified, "MO-SS", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"]));
+            markets["MO-LX"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "MO-LX", EOrderAction.Sell, OrderExit.FromEntry(entries["MO-L"]));
+            markets["MO-SX"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "MO-SX", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["MO-S"]));
+            markets["BO-L0"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "BO-L0", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"]));
+            prices["BO-LS"] = multiAccount.MirrorStop(Contracts.UserSpecified, "BO-LS", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"]));
+            prices["BO-LT"] = multiAccount.MirrorLimit(Contracts.UserSpecified, "BO-LT", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"]));
+            markets["BO-S0"] = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "BO-S0", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"]));
+            prices["BO-SS"] = multiAccount.MirrorStop(Contracts.UserSpecified, "BO-SS", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"]));
+            prices["BO-ST"] = multiAccount.MirrorLimit(Contracts.UserSpecified, "BO-ST", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"]));
+            markets["BO-LX"] = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "BO-LX", EOrderAction.Sell, OrderExit.FromEntry(entries["BO-L"]));
+            markets["BO-SX"] = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "BO-SX", EOrderAction.BuyToCover, OrderExit.FromEntry(entries["BO-S"]));
         }
 
         private static bool ValidTime(int value)
@@ -1165,10 +1169,20 @@ namespace PowerLanguage.Strategy
                 throw new InvalidOperationException("Immediate protection requires a positive symbol BigPointValue.");
             // The native specials cover the entry bar. Once the fill is observable,
             // the named price orders cover subsequent bars.
-            if(plan.TargetDistance.HasValue) GenerateProfitTarget(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.TargetDistance.Value,tick)*pointValue);
-            if(plan.StopDistance.HasValue) GenerateStopLoss(AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.StopDistance.Value,tick)*pointValue);
+            if(plan.TargetDistance.HasValue)
+            {
+                double amount = AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.TargetDistance.Value,tick)*pointValue;
+                multiAccount.RecordNativeProfitTarget(amount, ESpecOrdersMode.PerContract);
+                GenerateProfitTarget(amount);
+            }
+            if(plan.StopDistance.HasValue)
+            {
+                double amount = AlphaQuest.Twin.TwinProtectionPlan.DistancePoints(plan.StopDistance.Value,tick)*pointValue;
+                multiAccount.RecordNativeStopLoss(amount, ESpecOrdersMode.PerContract);
+                GenerateStopLoss(amount);
+            }
             foreach(var stop in plan.SwingStops)
-                prices[stop.Name].Send(AlphaQuest.Twin.TwinProtectionPlan.StopPrice(stop.Price,tick,stop.Action=="Sell"),Qty);
+                multiAccount.MirrorSend(prices[stop.Name], AlphaQuest.Twin.TwinProtectionPlan.StopPrice(stop.Price,tick,stop.Action=="Sell"),Qty);
         }
 
         private static void FinishSwingLine(ITrendLineObject line, DateTime stamp)
@@ -1209,7 +1223,7 @@ namespace PowerLanguage.Strategy
 
         protected override void CalcBar()
         {
-            if (multiAccount.Service(this, MultiAccountFollowers)) return;
+            if (multiAccount.ServiceMirror(this, MultiAccountFollowers)) return;
 
             if(ShowTradeValidation)
             {
@@ -1227,51 +1241,56 @@ namespace PowerLanguage.Strategy
                 }
             }
             if(Bars.CurrentBar<=lastProcessedBar || Bars.Status!=EBarState.Close) return;
-            DateTime stamp = Bars.Time[0];
-            double position = Math.Sign(StrategyInfo.MarketPosition);
-            if (ShowTradeValidation)
+            using (var mirrorDecision = multiAccount.BeginMirrorDecision())
             {
-                validationReplay.Record(Bars.CurrentBar,core,stamp,Bars.High[0],Bars.Low[0],Bars.Close[0],
-                    StrategyInfo.MarketPosition,StrategyInfo.AvgEntryPrice,TotalTrades,lastMomentum,lastEntrySignature);
-                momentumCrossings.Clear();
-            }
-            var orders = core.Step(stamp, Bars.High[0], Bars.Low[0], Bars.Close[0],
-                                   position, StrategyInfo.AvgEntryPrice, TotalTrades);
-            lastProcessedBar=Bars.CurrentBar;
-            if(position==0)
-            {
-                protectionSetup=null;
-                foreach(var order in orders)
-                    if(order.Entry==null) protectionSetup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
-            }
-            orders=AlphaQuest.Twin.TwinOrderRouting.Active(orders,position,protectionSetup);
-            double tick=ImmediateProtection ? AlphaQuest.Twin.TwinProtectionPlan.TickSize(Bars.Info.MinMove,Bars.Info.PriceScale) : 0;
-            if(ImmediateProtection && position==0 && protectionSetup!=null) PrepareImmediateProtection(orders,tick);
-            if (multiAccount.Active) RouteFollowerOrders(orders);
-            foreach (var order in orders)
-            {
-                int quantity = order.Entry == null ? Qty : (int)Math.Abs(StrategyInfo.MarketPosition);
-                if (quantity < 1) continue;
-                if (order.Kind == "market" || order.Kind == "close") markets[order.Name].Send(quantity);
-                else
+                DateTime stamp = Bars.Time[0];
+                double position = Math.Sign(StrategyInfo.MarketPosition);
+                if (ShowTradeValidation)
                 {
-                    double price=order.Price;
-                    if(ImmediateProtection && order.Entry!=null)
-                        price=order.Kind=="limit"
-                            ? AlphaQuest.Twin.TwinProtectionPlan.LimitPrice(price,tick,order.Action=="Sell")
-                            : AlphaQuest.Twin.TwinProtectionPlan.StopPrice(price,tick,order.Action=="Sell");
-                    prices[order.Name].Send(price, quantity);
+                    validationReplay.Record(Bars.CurrentBar,core,stamp,Bars.High[0],Bars.Low[0],Bars.Close[0],
+                        StrategyInfo.MarketPosition,StrategyInfo.AvgEntryPrice,TotalTrades,lastMomentum,lastEntrySignature);
+                    momentumCrossings.Clear();
                 }
-            }
-            if (DebugLog && (core.Armed || core.SFire != 0))
-                Output.WriteLine("{0:yyyy-MM-dd HH:mm} BO armed={1} L={2} S={3} ATR={4} vol={5}; MO osc={6} fire={7}",
-                    stamp, core.Armed, core.LvlL, core.LvlS, core.AtrU, core.VolRatio, core.SOscV, core.SFire);
-            GenerateExitOnClose();
-            if (ShowTradeValidation)
-            {
-                if (ExpertCommentary.AtCommentaryBar)
-                    ExpertCommentary.WriteLine("{0}", BuildTradeValidationCommentary(stamp, position, orders));
-                DrawTradeValidation(stamp, position, orders);
+                var orders = core.Step(stamp, Bars.High[0], Bars.Low[0], Bars.Close[0],
+                                       position, StrategyInfo.AvgEntryPrice, TotalTrades);
+                lastProcessedBar=Bars.CurrentBar;
+                if(position==0)
+                {
+                    protectionSetup=null;
+                    foreach(var order in orders)
+                        if(order.Entry==null) protectionSetup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
+                }
+                orders=AlphaQuest.Twin.TwinOrderRouting.Active(orders,position,protectionSetup);
+                double tick=ImmediateProtection ? AlphaQuest.Twin.TwinProtectionPlan.TickSize(Bars.Info.MinMove,Bars.Info.PriceScale) : 0;
+                if(ImmediateProtection && position==0 && protectionSetup!=null) PrepareImmediateProtection(orders,tick);
+                if (multiAccount.Active) RouteFollowerOrders(orders);
+                foreach (var order in orders)
+                {
+                    int quantity = order.Entry == null ? Qty : (int)Math.Abs(StrategyInfo.MarketPosition);
+                    if (quantity < 1) continue;
+                    if (order.Kind == "market" || order.Kind == "close") multiAccount.MirrorSend(markets[order.Name], quantity);
+                    else
+                    {
+                        double price=order.Price;
+                        if(ImmediateProtection && order.Entry!=null)
+                            price=order.Kind=="limit"
+                                ? AlphaQuest.Twin.TwinProtectionPlan.LimitPrice(price,tick,order.Action=="Sell")
+                                : AlphaQuest.Twin.TwinProtectionPlan.StopPrice(price,tick,order.Action=="Sell");
+                        multiAccount.MirrorSend(prices[order.Name], price, quantity);
+                    }
+                }
+                if (DebugLog && (core.Armed || core.SFire != 0))
+                    Output.WriteLine("{0:yyyy-MM-dd HH:mm} BO armed={1} L={2} S={3} ATR={4} vol={5}; MO osc={6} fire={7}",
+                        stamp, core.Armed, core.LvlL, core.LvlS, core.AtrU, core.VolRatio, core.SOscV, core.SFire);
+                multiAccount.RecordNativeExitOnClose();
+                GenerateExitOnClose();
+                if (ShowTradeValidation)
+                {
+                    if (ExpertCommentary.AtCommentaryBar)
+                        ExpertCommentary.WriteLine("{0}", BuildTradeValidationCommentary(stamp, position, orders));
+                    DrawTradeValidation(stamp, position, orders);
+                }
+                mirrorDecision.Complete();
             }
         }
 

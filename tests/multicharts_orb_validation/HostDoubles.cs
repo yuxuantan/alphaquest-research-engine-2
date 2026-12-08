@@ -32,18 +32,25 @@ namespace PowerLanguage
         public SOrderParameters(Contracts contracts, string name, EOrderAction action) { Name=name; }
         public SOrderParameters(Contracts contracts, string name, EOrderAction action, OrderExit exit) { Name=name; Exit=exit; }
     }
-    public interface IOrderMarket { void Send(int quantity); }
-    public interface IOrderPriced { void Send(double price, int quantity); }
+    public interface IOrderMarket { void Send(int quantity); void Send(string name, int quantity); }
+    public interface IOrderPriced { void Send(double price, int quantity); void Send(string name, double price, int quantity); }
+    public interface IOrderStopLimit { void Send(double stopPrice, double limitPrice, int quantity); void Send(string name, double stopPrice, double limitPrice, int quantity); }
     public sealed class Orders
     {
         public readonly List<string> Sent = new List<string>();
         public readonly Dictionary<string, IOrderMarket> Parent = new Dictionary<string, IOrderMarket>();
-        private sealed class Order : IOrderMarket, IOrderPriced
+        private sealed class Order : IOrderMarket, IOrderPriced, IOrderStopLimit
         {
             public Orders Owner; public string Name; public string MarketTiming = " market ";
             public void Send(int quantity) { Owner.Sent.Add(Name + MarketTiming + quantity); }
+            public void Send(string name, int quantity) { Owner.Sent.Add(name + MarketTiming + quantity); }
             public void Send(double price, int quantity)
             { Owner.Sent.Add(Name + " " + price.ToString("F2",CultureInfo.InvariantCulture) + " " + quantity); }
+            public void Send(string name, double price, int quantity)
+            { Owner.Sent.Add(name + " " + price.ToString("F2",CultureInfo.InvariantCulture) + " " + quantity); }
+            public void Send(double stopPrice, double limitPrice, int quantity) { Send(Name, stopPrice, limitPrice, quantity); }
+            public void Send(string name, double stopPrice, double limitPrice, int quantity)
+            { Owner.Sent.Add(name + " stop " + stopPrice.ToString("F2",CultureInfo.InvariantCulture) + " limit " + limitPrice.ToString("F2",CultureInfo.InvariantCulture) + " " + quantity); }
         }
         public IOrderMarket MarketNextBar(SOrderParameters p) { return new Order { Owner=this, Name=p.Name }; }
         public IOrderMarket MarketThisBar(SOrderParameters p) { return new Order { Owner=this, Name=p.Name, MarketTiming=" this close " }; }
@@ -54,6 +61,7 @@ namespace PowerLanguage
         }
         public IOrderPriced Stop(SOrderParameters p) { return Priced(p); }
         public IOrderPriced Limit(SOrderParameters p) { return Priced(p); }
+        public IOrderStopLimit StopLimit(SOrderParameters p) { return new Order { Owner=this, Name=p.Name }; }
     }
     public struct ChartPoint
     {
@@ -110,7 +118,7 @@ namespace PowerLanguage
     {
         public string Name="NQ", DataFeed="Test";
         public object ASymbolInfo2;
-        public double MinMove=25, PriceScale=0.01, BigPointValue=20;
+        public double MinMove=25, PriceScale=100, BigPointValue=20;
         public readonly ResolutionInfo Resolution=new ResolutionInfo();
     }
     public sealed class BarData
@@ -146,7 +154,8 @@ namespace PowerLanguage
     public sealed class CalculationControl
     {
         public int Timers;
-        public void RecalcLastBarAfter(TimeSpan interval) { ++Timers; }
+        public TimeSpan LastInterval;
+        public void RecalcLastBarAfter(TimeSpan interval) { ++Timers; LastInterval = interval; }
     }
 }
 namespace PowerLanguage.Strategy
@@ -154,7 +163,10 @@ namespace PowerLanguage.Strategy
     public abstract class SignalObject : CStudyControl
     {
         protected SignalObject(object ctx) {}
-        public string Profile, Account;
+        private string profile, account;
+        public System.Action<string> NativeIdentityRead;
+        public string Profile { get { if (NativeIdentityRead != null) NativeIdentityRead("Profile"); return profile; } set { profile = value; } }
+        public string Account { get { if (NativeIdentityRead != null) NativeIdentityRead("Account"); return account; } set { account = value; } }
         public string PersistData;
         internal PowerLanguage.Function.FollowerAccountsWindow FollowerWindow;
         public PowerLanguage.TradeManager.ITradeManager TradeManager;
