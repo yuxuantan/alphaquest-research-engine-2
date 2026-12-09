@@ -1,0 +1,242 @@
+"""Reconcile retained MultiCharts order fills with issued signal and route evidence."""
+import csv
+import io
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictInt
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+Text = Annotated[str, Field(min_length=1, max_length=2048)]
+
+
+class Binding(Record):
+    role: Literal["leader", "follower"]
+    instance: Text
+    signal: Text
+    logical_order: Text
+    quantity: StrictInt | None
+    side: Literal["Buy", "Sell"] | None
+    symbol: str | None
+    kind: str | None
+    limit: float | None
+    intervention: StrictBool
+    destination: Text
+    episode: Text
+    expected_buys: StrictInt
+    expected_sells: StrictInt
+    follower_buys: StrictInt
+    follower_sells: StrictInt
+    route_review: StrictBool
+
+
+class Declaration(Record):
+    side: Literal["Buy", "Sell"]
+    role: Literal["Entry", "Exit"]
+    kind: str
+    source_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+
+class Order(Record):
+    id: StrictInt
+    profile: Text
+    account: Text
+    strategy: str | None
+    workspace: str | None
+    name: str | None
+    manual: StrictBool
+    broker_id: str | None
+    symbol: str | None
+    chart_symbol: str | None
+    side: str
+    kind: str
+    state: str
+    role: str
+    quantity: StrictInt
+    filled: Annotated[StrictInt, Field(ge=0)]
+    price: float | None
+    limit: float | None
+    generated: AwareDatetime
+    final: AwareDatetime | None
+    bindings: list[Binding]
+    declaration: Declaration | None = None
+
+
+class Profile(Record):
+    name: Text
+    accounts: list[Text]
+    connection: str
+
+
+class Capture(Record):
+    format: Literal["alphaquest-multicharts-orders-v1"]
+    start: AwareDatetime
+    end: AwareDatetime
+    captured: AwareDatetime
+    profiles: Annotated[list[Profile], Field(min_length=1)]
+    warnings: list[str]
+    rows: list[Order]
+
+
+def stamp(t):
+    return t.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if t else None
+
+
+def review_order(o, start, end):
+    problems, gaps = [], []
+    signal = strategy = None
+    basis = "Unattributed"
+    if o.bindings:
+        identities = {(b.logical_order, b.signal, b.instance, b.role) for b in o.bindings}
+        if len(identities) != 1:
+            gaps.append("Multiple logical owners for this physical order")
+        else:
+            _, signal, strategy, role = next(iter(identities))
+            basis = "Router " + role
+            for b in o.bindings:
+                if b.intervention:
+                    gaps.append("Router recorded a correction or external intervention")
+                for label, expected, actual in [
+                    ("Side", b.side, o.side), ("Quantity", b.quantity, o.quantity),
+                    ("Contract", b.symbol, o.symbol), ("Order type", b.kind, o.kind)
+                ]:
+                    if expected is None:
+                        gaps.append(f"Missing accepted {label.lower()}")
+                    elif expected != actual:
+                        problems.append(f"{label} differs from accepted terms ({expected} expected, {actual} recorded)")
+                if b.limit is not None and b.limit != o.limit:
+                    problems.append(f"Limit differs from accepted price {b.limit}")
+    elif not o.manual and o.strategy and o.strategy != "Manual Trading" and o.name:
+        signal, strategy, basis = o.name, o.strategy, "MultiCharts strategy order"
+        if o.declaration:
+            for field in ("side", "role", "kind"):
+                wanted, observed = getattr(o.declaration, field), getattr(o, field)
+                if wanted != observed:
+                    problems.append(f"Signal declares {field} {wanted}, recorded {observed}")
+        else:
+            gaps.append("Named order has no reference declaration")
+    else:
+        gaps.append("No exact issued-signal link")
+    if o.quantity < 1 or o.filled > o.quantity or o.state == "Filled" and o.filled != o.quantity:
+        problems.append("Inconsistent order and fill quantities")
+    elif 0 < o.filled < o.quantity:
+        (problems if o.final else gaps).append(f"Partial fill ({o.filled} of {o.quantity})")
+    if not o.filled:
+        problems.append(f"Issued order ended {o.state.lower()} without a fill")
+    if not o.broker_id or not o.symbol or o.side not in {"Buy", "Sell"}:
+        gaps.append("Incomplete broker identity, instrument or side")
+    if o.filled and o.price is None:
+        gaps.append("No execution price")
+    if o.kind in {"Limit", "StopLimit"} and o.filled:
+        if o.limit is None:
+            gaps.append("Missing submitted limit")
+        elif o.price is not None and (o.side == "Buy" and o.price > o.limit or o.side == "Sell" and o.price < o.limit):
+            problems.append("Average execution price violates the submitted limit")
+    inside = o.generated >= start and o.final is not None and o.final < end
+    if not inside:
+        gaps.append("Order lifetime crosses the window or is open; cumulative quantity has no per-fill clock")
+    return dict(order_id=o.id, broker_id=o.broker_id, profile=o.profile, account=o.account,
+                strategy=strategy, signal=signal, workspace=o.workspace, basis=basis, symbol=o.symbol,
+                side=o.side, quantity=o.quantity, filled=o.filled, price=o.price, state=o.state, role=o.role,
+                generated=stamp(o.generated), final=stamp(o.final), in_window=inside,
+                discrepancies=problems, evidence_gaps=gaps)
+
+
+PLAN_FIELDS = ("profile", "account", "strategy", "signal", "symbol", "side", "quantity", "from_utc", "until_utc")
+
+
+def compare_plan(rows, source, start, end):
+    """One expected execution per account and order. Never assign nearest-time fills."""
+    reader = csv.DictReader(io.StringIO(source.lstrip("\ufeff"), newline=""), strict=True)
+    if tuple(reader.fieldnames or ()) != PLAN_FIELDS:
+        raise ValueError("Expected CSV header: " + ",".join(PLAN_FIELDS))
+    expected = []
+    grouped = defaultdict(list)
+    for i, row in enumerate(rows):
+        grouped[(row["profile"], row["account"], row["strategy"], row["signal"])].append(i)
+    uses = Counter()
+    for n, line in enumerate(reader, 2):
+        if set(line) != set(PLAN_FIELDS) or any(not v or not v.strip() for v in line.values()):
+            raise ValueError(f"Incomplete expected execution on CSV line {n}")
+        line = {k: v.strip() for k, v in line.items()}
+        try:
+            lo, hi = (datetime.fromisoformat(line[k].replace("Z", "+00:00")) for k in ("from_utc", "until_utc"))
+            qty = int(line["quantity"])
+            if lo.tzinfo is None or hi.tzinfo is None or not start <= lo < hi <= end or qty < 1 or line["side"] not in ("Buy", "Sell"):
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"Invalid expected window, side or quantity on CSV line {n}") from None
+        key = tuple(line[k] for k in ("profile", "account", "strategy", "signal"))
+        candidates = [i for i in grouped[key] if lo <= datetime.fromisoformat(rows[i]["generated"]) < hi]
+        uses.update(candidates)
+        expected.append((line, candidates, qty))
+    findings = []
+    for line, candidates, qty in expected:
+        if not candidates:
+            findings.append({**line, "finding": "Missing expected order for this account and signal"})
+        elif len(candidates) > 1 or uses[candidates[0]] > 1:
+            findings.append({**line, "finding": "Ambiguous expected execution"})
+            for i in candidates:
+                rows[i]["evidence_gaps"].append("Ambiguous expected execution")
+        else:
+            row = rows[candidates[0]]
+            if "Named order has no reference declaration" in row["evidence_gaps"]:
+                row["evidence_gaps"].remove("Named order has no reference declaration")
+            for field, wanted in (("side", line["side"]), ("symbol", line["symbol"]), ("filled", qty)):
+                if row[field] != wanted:
+                    row["discrepancies"].append(f"Expected {field} {wanted}, recorded {row[field]}")
+    for i, row in enumerate(rows):
+        if i not in uses and row["filled"]:
+            row["discrepancies"].append("Execution absent from supplied account/signal plan")
+    return findings
+
+
+def reconcile(capture: Capture, expected_csv=""):
+    start, end = capture.start, capture.end
+    if end - start != timedelta(hours=24) or capture.captured < end:
+        raise ValueError("Capture must cover 24 elapsed hours ending by its capture time")
+    seen, rows, duplicates = {}, [], 0
+    routes = {}
+    accounts = {(p.name, a) for p in capture.profiles for a in p.accounts}
+    for order in capture.rows:
+        if order.final and order.final < order.generated:
+            raise ValueError("Order completion precedes generation")
+        if order.generated >= end or order.final and order.final < start:
+            continue
+        accounts.add((order.profile, order.account))
+        key = (order.profile, order.account, order.id, order.generated, order.broker_id)
+        if key in seen:
+            if seen[key] != order:
+                raise ValueError(f"Conflicting copies of MultiCharts order {order.id} in {order.profile}/{order.account}")
+            duplicates += 1
+            continue
+        seen[key] = order
+        if not order.filled and (order.manual or order.state not in {"Rejected", "Ignored"} and
+                not (order.kind == "Market" and order.state == "Cancelled")):
+            continue
+        rows.append(review_order(order, start, end))
+        for b in order.bindings:
+            if (b.expected_buys, b.expected_sells) != (b.follower_buys, b.follower_sells):
+                key = (b.destination, b.episode)
+                routes[key] = dict(destination=b.destination, episode=b.episode,
+                    expected_buys=b.expected_buys, expected_sells=b.expected_sells,
+                    actual_buys=b.follower_buys, actual_sells=b.follower_sells,
+                    status="Review route intervention" if b.route_review else "Follower quantity discrepancy")
+    rows.sort(key=lambda r: (r["final"] or r["generated"], r["profile"], r["account"], r["order_id"]))
+    findings = compare_plan(rows, expected_csv, start, end) if expected_csv else []
+    for row in rows:
+        for name in ("evidence_gaps", "discrepancies"):
+            row[name] = list(dict.fromkeys(row[name]))
+        row["status"] = "Discrepancy" if row["discrepancies"] else "Needs review" if row["evidence_gaps"] else "Matched"
+    totals = Counter(r["status"] for r in rows)
+    return dict(start=stamp(start), end=stamp(end), captured=stamp(capture.captured),
+                accounts=[dict(profile=p, account=a) for p, a in sorted(accounts)],
+                warnings=capture.warnings, duplicates=duplicates, rows=rows, expected_findings=findings,
+                route_findings=list(routes.values()),
+                matched=totals["Matched"], review=totals["Needs review"], discrepancies=totals["Discrepancy"],
+                filled_orders=sum(bool(r["filled"] and r["in_window"]) for r in rows))

@@ -242,6 +242,9 @@ class DatasetStore:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as conn:
+            conn.execute("""CREATE TABLE IF NOT EXISTS multicharts_audits (
+                id TEXT PRIMARY KEY, window_end TEXT NOT NULL, report TEXT NOT NULL, evidence TEXT NOT NULL
+            )""")
             conn.execute("""CREATE TABLE IF NOT EXISTS datasets (
                 id TEXT PRIMARY KEY, sha256 TEXT NOT NULL, source_timezone TEXT NOT NULL,
                 metadata TEXT NOT NULL, csv BLOB NOT NULL,

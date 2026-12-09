@@ -74,12 +74,21 @@ internal static class ReadMultiChartsAudit
                 MirrorOrder terms;
                 (source ? ticket.LeaderPhysicalTerms : ticket.FollowerPhysicalTerms).TryGetValue(key, out terms);
                 var contract = route.SourceContext == null ? null : route.SourceContext.Contract;
+                var trade = route.Trades[ticket.Desired.TradeKey];
+                var tickets = route.Tickets.Values.Where(t => t.Desired.TradeKey == trade.Key).ToArray();
+                // Compare both sides, including a completely missed round trip that ends flat.
+                int expectedBuys = trade.SizeDenominator == 0 ? tickets.Where(t => t.Desired.Side > 0).Sum(t => t.LeaderFilled) :
+                    trade.ScaleQuantity(trade.EntrySide > 0 ? trade.LeaderEntered : trade.LeaderExited);
+                int expectedSells = trade.SizeDenominator == 0 ? tickets.Where(t => t.Desired.Side < 0).Sum(t => t.LeaderFilled) :
+                    trade.ScaleQuantity(trade.EntrySide > 0 ? trade.LeaderExited : trade.LeaderEntered);
                 yield return new {
                     role = source ? "leader" : "follower", instance = route.Instance, signal = ticket.Desired.BaseName ?? ticket.Desired.Name,
                     logical_order = ticket.Desired.Key, quantity = terms == null ? (int?)null : terms.Quantity,
                     intervention = ticket.External || ticket.Correction,
-                    destination = route.Destination, target_net = route.Trades[ticket.Desired.TradeKey].ExpectedFollowerNet,
-                    follower_net = route.Trades[ticket.Desired.TradeKey].FollowerNet,
+                    destination = route.Destination, episode = trade.Key, expected_buys = expectedBuys, expected_sells = expectedSells,
+                    follower_buys = tickets.Where(t => t.Desired.Side > 0).Sum(t => t.FollowerFilled),
+                    follower_sells = tickets.Where(t => t.Desired.Side < 0).Sum(t => t.FollowerFilled),
+                    route_review = trade.Detached || trade.External || trade.Skipped || trade.AwaitingJoin || trade.JoinApproved || trade.Correcting,
                     side = terms == null ? null : terms.Side == 1 ? "Buy" : "Sell",
                     symbol = contract == null ? null : contract.Symbol, kind = terms == null ? null : terms.Kind.ToString(),
                     limit = terms == null || contract == null || terms.Kind != MirrorKind.Limit && terms.Kind != MirrorKind.StopLimit
@@ -140,7 +149,8 @@ internal static class ReadMultiChartsAudit
                         kind = o.Category.ToString().Replace("eTM_OC_", ""), state = o.State.ToString().Replace("eTM_OS_", ""),
                         role = o.Type.ToString().Replace("eTM_OT_", ""), quantity = o.Contracts, filled = o.FilledContracts,
                         price = o.ExecPrice, limit = o.LimitPrice, generated = Stamp(generated),
-                        final = final.HasValue ? Stamp(final.Value) : null, bindings = Bindings(ledgers, o).Distinct().ToArray() });
+                        final = final.HasValue ? Stamp(final.Value) : null, bindings = Bindings(ledgers, o).Distinct().ToArray(),
+                        declaration = o.IsManual ? null : SignalDeclarations.Find(o.StrategyName, o.Name) });
                 }
                 if (count != native.Count) throw new InvalidOperationException("Order history changed during capture. Retry.");
                 return new { format = "alphaquest-multicharts-orders-v1", start = Stamp(start), end = Stamp(end),
