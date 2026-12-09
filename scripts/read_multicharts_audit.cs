@@ -1,0 +1,152 @@
+// Standalone, private SDK history reader. No trading controllers or order commands.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Web.Script.Serialization;
+using AlphaQuest.Mirroring;
+using ATCenterProxy.interop;
+using PowerLanguage.TradeManager;
+
+internal static class ReadMultiChartsAudit
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        var sdk = Environment.GetEnvironmentVariable("ALPHAQUEST_MC_SDK") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"TS Support\MultiCharts .NET64");
+        AppDomain.CurrentDomain.AssemblyResolve += (sender, e) => {
+            string file = Path.Combine(sdk, new AssemblyName(e.Name).Name + ".dll");
+            return File.Exists(file) ? Assembly.LoadFrom(file) : null;
+        };
+        try
+        {
+            if (args.Length > 1) throw new ArgumentException("Optional argument: ISO 8601 UTC window end (Z).");
+            DateTime end = DateTime.UtcNow;
+            if (args.Length == 1 && (!args[0].EndsWith("Z", StringComparison.Ordinal) ||
+                !DateTime.TryParse(args[0], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out end) ||
+                end > DateTime.UtcNow)) throw new ArgumentException("Choose a UTC window ending in the past.");
+            if (!Process.GetProcessesByName("MultiCharts64").Any(p => p.SessionId == Process.GetCurrentProcess().SessionId))
+                throw new InvalidOperationException("Open MultiCharts in the same Windows desktop session as the reader.");
+            Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+            Console.WriteLine(new JavaScriptSerializer { MaxJsonLength = 67108864 }.Serialize(Capture(end)));
+            return 0;
+        }
+        catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+    }
+
+    static string Stamp(DateTime t) { return t.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture); }
+
+    sealed class Ledger
+    {
+        public MirrorRoute[] Routes;
+        public MirrorHistoryStore History;
+    }
+
+    static IEnumerable<object> Bindings(IEnumerable<Ledger> ledgers, Order order)
+    {
+        string key = order.Profile + "|" + order.Account + "|" + order.OrderID;
+        string fingerprint;
+        try { fingerprint = MirrorPhysicalIdentity.Fingerprint(order.Profile, order.Account, order.MCBasedID,
+            order.BrokerBasedID, order.BrokerSymbol, order.GeneratedDT); }
+        catch (InvalidOperationException) { yield break; }
+        foreach (var ledger in ledgers)
+        foreach (bool source in new[] { true, false })
+        {
+            var routes = ledger.Routes.AsEnumerable();
+            if (ledger.History != null)
+            {
+                var lookup = ledger.History.Find(source, key, fingerprint);
+                while (!lookup.Complete && ledger.History.ProcessOne()) { }
+                if (!lookup.Complete || lookup.Failure != null) throw new IOException(lookup.Failure ?? "Incomplete archived ownership lookup.");
+                routes = routes.Concat(lookup.Matches);
+            }
+            foreach (var route in routes)
+            foreach (var ticket in route.Tickets.Values)
+            {
+                var ids = source ? ticket.LeaderFingerprints : ticket.FollowerFingerprints;
+                string exact;
+                if (!ids.TryGetValue(key, out exact) || exact != fingerprint) continue;
+                MirrorOrder terms;
+                (source ? ticket.LeaderPhysicalTerms : ticket.FollowerPhysicalTerms).TryGetValue(key, out terms);
+                var contract = route.SourceContext == null ? null : route.SourceContext.Contract;
+                yield return new {
+                    role = source ? "leader" : "follower", instance = route.Instance, signal = ticket.Desired.BaseName ?? ticket.Desired.Name,
+                    logical_order = ticket.Desired.Key, quantity = terms == null ? (int?)null : terms.Quantity,
+                    intervention = ticket.External || ticket.Correction,
+                    destination = route.Destination, target_net = route.Trades[ticket.Desired.TradeKey].ExpectedFollowerNet,
+                    follower_net = route.Trades[ticket.Desired.TradeKey].FollowerNet,
+                    side = terms == null ? null : terms.Side == 1 ? "Buy" : "Sell",
+                    symbol = contract == null ? null : contract.Symbol, kind = terms == null ? null : terms.Kind.ToString(),
+                    limit = terms == null || contract == null || terms.Kind != MirrorKind.Limit && terms.Kind != MirrorKind.StopLimit
+                        ? (double?)null : terms.LimitTicks * contract.Tick
+                };
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static object Capture(DateTime end)
+    {
+        DateTime start = end.AddHours(-24);
+        var ledgers = new List<Ledger>();
+        var warnings = new List<string>();
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        try
+        {
+            foreach (string scope in new[] { "Mirroring", "MirrorRoutingQualification" })
+            {
+                var path = Path.Combine(local, "AlphaQuest", scope, "orders.journal");
+                if (!File.Exists(path)) { warnings.Add(scope + " journal unavailable."); continue; }
+                var snapshot = MirrorJournal.ReadSnapshot(path);
+                ledgers.Add(new Ledger { Routes = snapshot.Routes, History = Directory.Exists(path + ".history") ?
+                    new MirrorHistoryStore(path + ".history", null) : null });
+            }
+            using (var manager = new TradeManager(true))
+            {
+                var orders = manager.TradingData.Orders;
+                // The SDK filters by order history. Include orders created before the window.
+                orders.IntervalFltr.Set(new DateTime(2000, 1, 1), DateTime.Today.AddYears(1));
+                orders.StrategyIDFltr.CurrentValue = -1;
+                var native = manager.Com_StrategyOrders;
+                var filters = (ITC_OrderListFilter)native;
+                filters.ApplySync(1);
+                if (!orders.AccountFltr.CurrentIsAll || !orders.ProfileFltr.CurrentIsAll || !orders.SymbolFltr.CurrentIsAll ||
+                    !orders.StatesFilter.CurrentIsAll || !filters.SourceFilter.CurrentIsDefault || filters.OnlyActive ||
+                    filters.NoATMOrders || orders.StrategyIDFltr.CurrentValue != -1 || native.Count >= native.MaxCount)
+                    throw new InvalidOperationException("MultiCharts returned a restricted order history.");
+                var profiles = manager.TradingProfiles.Select(p => new { name = p.Name, accounts = p.Accounts ?? new string[0],
+                    connection = p.ConnectionState.ToString() }).ToArray();
+                if (profiles.Length == 0) throw new InvalidOperationException("No MultiCharts profiles in this Windows session.");
+                var rows = new List<object>();
+                int count = native.Count;
+                for (int index = 0; index < count; index++)
+                {
+                    var item = native.Item[index];
+                    var o = new Order(item);
+                    if (item.BirthdayGMT == null || o.FinalDT.HasValue && item.DeathdayGMT == null)
+                        throw new InvalidOperationException("MultiCharts returned an order without its UTC lifecycle time.");
+                    var generated = DateTime.SpecifyKind(Convert.ToDateTime(item.BirthdayGMT), DateTimeKind.Utc);
+                    var final = o.FinalDT.HasValue ? (DateTime?)DateTime.SpecifyKind(Convert.ToDateTime(item.DeathdayGMT), DateTimeKind.Utc) : null;
+                    if (generated >= end || final < start || o.FilledContracts == 0 &&
+                        (o.IsManual || !o.IsDead || final == null || final >= end)) continue;
+                    rows.Add(new { id = o.OrderID, profile = o.Profile, account = o.Account, strategy = o.StrategyName,
+                        workspace = o.Workspace, name = o.Name, manual = o.IsManual, broker_id = o.BrokerBasedID,
+                        symbol = o.BrokerSymbol, chart_symbol = o.MCSymbol, side = o.Action.ToString().Replace("eTM_OA_", ""),
+                        kind = o.Category.ToString().Replace("eTM_OC_", ""), state = o.State.ToString().Replace("eTM_OS_", ""),
+                        role = o.Type.ToString().Replace("eTM_OT_", ""), quantity = o.Contracts, filled = o.FilledContracts,
+                        price = o.ExecPrice, limit = o.LimitPrice, generated = Stamp(generated),
+                        final = final.HasValue ? Stamp(final.Value) : null, bindings = Bindings(ledgers, o).Distinct().ToArray() });
+                }
+                if (count != native.Count) throw new InvalidOperationException("Order history changed during capture. Retry.");
+                return new { format = "alphaquest-multicharts-orders-v1", start = Stamp(start), end = Stamp(end),
+                    captured = Stamp(DateTime.UtcNow), profiles, warnings, rows };
+            }
+        }
+        finally { foreach (var ledger in ledgers) if (ledger.History != null) ledger.History.Close(); }
+    }
+}
