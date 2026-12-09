@@ -222,7 +222,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         digest = hashlib.sha256()
         for asset in sorted([*WEB.glob("*.js"), *WEB.glob("*.css")]):
             digest.update(asset.name.encode() + asset.read_bytes())
-        markup = (WEB / "index.html").read_text().replace("ASSET_VERSION", digest.hexdigest()[:16])
+        markup = (WEB / "index.html").read_text(encoding="utf-8").replace("ASSET_VERSION", digest.hexdigest()[:16])
         return HTMLResponse(markup, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/datasets")

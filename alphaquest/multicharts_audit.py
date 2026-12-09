@@ -1,6 +1,7 @@
 """Reconcile retained MultiCharts order fills with issued signal and route evidence."""
 import csv
 import io
+import math
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
@@ -25,6 +26,8 @@ class Binding(Record):
     symbol: str | None
     kind: str | None
     limit: float | None
+    stop: float | None = None
+    order_role: str | None = None
     intervention: StrictBool
     destination: Text
     episode: Text
@@ -65,11 +68,13 @@ class Order(Record):
     final: AwareDatetime | None
     bindings: list[Binding]
     declaration: Declaration | None = None
+    stop: float | None = None
 
 
 class Profile(Record):
     name: Text
     accounts: list[Text]
+    retained_accounts: list[Text] = Field(default_factory=list)
     connection: str
 
 
@@ -109,8 +114,13 @@ def review_order(o, start, end):
                         gaps.append(f"Missing accepted {label.lower()}")
                     elif expected != actual:
                         problems.append(f"{label} differs from accepted terms ({expected} expected, {actual} recorded)")
-                if b.limit is not None and b.limit != o.limit:
-                    problems.append(f"Limit differs from accepted price {b.limit}")
+                # Unmanaged follower exits appear as manual entries in the SDK.
+                if role == "leader" and b.order_role and b.order_role != o.role:
+                    problems.append(f"Expected {b.order_role} order, recorded {o.role}")
+                for name in ("limit", "stop"):
+                    price, observed = getattr(b, name), getattr(o, name)
+                    if price is not None and (observed is None or not math.isclose(price, observed, rel_tol=1e-14)):
+                        problems.append(f"{name.title()} differs from accepted price {price}")
     elif not o.manual and o.strategy and o.strategy != "Manual Trading" and o.name:
         signal, strategy, basis = o.name, o.strategy, "MultiCharts strategy order"
         if o.declaration:
@@ -142,7 +152,8 @@ def review_order(o, start, end):
         gaps.append("Order lifetime crosses the window or is open; cumulative quantity has no per-fill clock")
     return dict(order_id=o.id, broker_id=o.broker_id, profile=o.profile, account=o.account,
                 strategy=strategy, signal=signal, workspace=o.workspace, basis=basis, symbol=o.symbol,
-                side=o.side, quantity=o.quantity, filled=o.filled, price=o.price, state=o.state, role=o.role,
+                side=o.side, quantity=o.quantity, filled=o.filled, price=o.price, state=o.state,
+                role=o.bindings[0].order_role if basis == "Router follower" and o.bindings[0].order_role else o.role,
                 generated=stamp(o.generated), final=stamp(o.final), in_window=inside,
                 discrepancies=problems, evidence_gaps=gaps)
 
@@ -201,22 +212,29 @@ def reconcile(capture: Capture, expected_csv=""):
     if end - start != timedelta(hours=24) or capture.captured < end:
         raise ValueError("Capture must cover 24 elapsed hours ending by its capture time")
     seen, rows, duplicates = {}, [], 0
+    conflicts = set()
     routes = {}
-    accounts = {(p.name, a) for p in capture.profiles for a in p.accounts}
+    accounts = {(p.name, a) for p in capture.profiles for a in (*p.accounts, *p.retained_accounts)}
     for order in capture.rows:
         if order.final and order.final < order.generated:
             raise ValueError("Order completion precedes generation")
         if order.generated >= end or order.final and order.final < start:
             continue
         accounts.add((order.profile, order.account))
-        key = (order.profile, order.account, order.id, order.generated, order.broker_id)
+        key = (order.profile, order.account, order.id, order.generated)
         if key in seen:
-            if seen[key] != order:
-                raise ValueError(f"Conflicting copies of MultiCharts order {order.id} in {order.profile}/{order.account}")
-            duplicates += 1
+            # The SDK exposes the same mapped order in both chart-symbol views.
+            # Preserve both source rows. Only the display alias may differ.
+            if seen[key].model_dump(exclude={"chart_symbol"}) == order.model_dump(exclude={"chart_symbol"}):
+                duplicates += 1
+            else:
+                conflicts.add(key)
             continue
         seen[key] = order
-        if not order.filled and (order.manual or order.state not in {"Rejected", "Ignored"} and
+    for key, order in seen.items():
+        if key in conflicts:
+            continue
+        if not order.filled and (order.manual and not order.bindings or order.state not in {"Rejected", "Ignored"} and
                 not (order.kind == "Market" and order.state == "Cancelled")):
             continue
         rows.append(review_order(order, start, end))
@@ -236,7 +254,9 @@ def reconcile(capture: Capture, expected_csv=""):
     totals = Counter(r["status"] for r in rows)
     return dict(start=stamp(start), end=stamp(end), captured=stamp(capture.captured),
                 accounts=[dict(profile=p, account=a) for p, a in sorted(accounts)],
+                profiles=[p.model_dump() for p in capture.profiles],
                 warnings=capture.warnings, duplicates=duplicates, rows=rows, expected_findings=findings,
-                route_findings=list(routes.values()),
+                route_findings=list(routes.values()), conflicts=[
+                    dict(profile=p, account=a, order_id=i, generated=stamp(t)) for p,a,i,t in sorted(conflicts)],
                 matched=totals["Matched"], review=totals["Needs review"], discrepancies=totals["Discrepancy"],
                 filled_orders=sum(bool(r["filled"] and r["in_window"]) for r in rows))

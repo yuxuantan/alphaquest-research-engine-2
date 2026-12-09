@@ -91,6 +91,9 @@ internal static class ReadMultiChartsAudit
                     route_review = trade.Detached || trade.External || trade.Skipped || trade.AwaitingJoin || trade.JoinApproved || trade.Correcting,
                     side = terms == null ? null : terms.Side == 1 ? "Buy" : "Sell",
                     symbol = contract == null ? null : contract.Symbol, kind = terms == null ? null : terms.Kind.ToString(),
+                    order_role = terms == null ? null : terms.Exit ? "Exit" : "Entry",
+                    stop = terms == null || contract == null || terms.Kind != MirrorKind.Stop && terms.Kind != MirrorKind.StopLimit
+                        ? (double?)null : terms.StopTicks * contract.Tick,
                     limit = terms == null || contract == null || terms.Kind != MirrorKind.Limit && terms.Kind != MirrorKind.StopLimit
                         ? (double?)null : terms.LimitTicks * contract.Tick
                 };
@@ -129,7 +132,8 @@ internal static class ReadMultiChartsAudit
                     filters.NoATMOrders || orders.StrategyIDFltr.CurrentValue != -1 || native.Count >= native.MaxCount)
                     throw new InvalidOperationException("MultiCharts returned a restricted order history.");
                 var profiles = manager.TradingProfiles.Select(p => new { name = p.Name, accounts = p.Accounts ?? new string[0],
-                    connection = p.ConnectionState.ToString() }).ToArray();
+                    retained_accounts = new SortedSet<string>(StringComparer.Ordinal), connection = p.ConnectionState.ToString() }).ToArray();
+                var inventory = profiles.ToDictionary(p => p.name);
                 if (profiles.Length == 0) throw new InvalidOperationException("No MultiCharts profiles in this Windows session.");
                 var rows = new List<object>();
                 int count = native.Count;
@@ -137,18 +141,20 @@ internal static class ReadMultiChartsAudit
                 {
                     var item = native.Item[index];
                     var o = new Order(item);
+                    if (inventory.ContainsKey(o.Profile) && !string.IsNullOrEmpty(o.Account))
+                        inventory[o.Profile].retained_accounts.Add(o.Account);
                     if (item.BirthdayGMT == null || o.FinalDT.HasValue && item.DeathdayGMT == null)
                         throw new InvalidOperationException("MultiCharts returned an order without its UTC lifecycle time.");
                     var generated = DateTime.SpecifyKind(Convert.ToDateTime(item.BirthdayGMT), DateTimeKind.Utc);
                     var final = o.FinalDT.HasValue ? (DateTime?)DateTime.SpecifyKind(Convert.ToDateTime(item.DeathdayGMT), DateTimeKind.Utc) : null;
                     if (generated >= end || final < start || o.FilledContracts == 0 &&
-                        (o.IsManual || !o.IsDead || final == null || final >= end)) continue;
+                        (!o.IsDead || final == null || final >= end)) continue;
                     rows.Add(new { id = o.OrderID, profile = o.Profile, account = o.Account, strategy = o.StrategyName,
                         workspace = o.Workspace, name = o.Name, manual = o.IsManual, broker_id = o.BrokerBasedID,
                         symbol = o.BrokerSymbol, chart_symbol = o.MCSymbol, side = o.Action.ToString().Replace("eTM_OA_", ""),
                         kind = o.Category.ToString().Replace("eTM_OC_", ""), state = o.State.ToString().Replace("eTM_OS_", ""),
                         role = o.Type.ToString().Replace("eTM_OT_", ""), quantity = o.Contracts, filled = o.FilledContracts,
-                        price = o.ExecPrice, limit = o.LimitPrice, generated = Stamp(generated),
+                        price = o.ExecPrice, limit = o.LimitPrice, stop = o.StopPrice, generated = Stamp(generated),
                         final = final.HasValue ? Stamp(final.Value) : null, bindings = Bindings(ledgers, o).Distinct().ToArray(),
                         declaration = o.IsManual ? null : SignalDeclarations.Find(o.StrategyName, o.Name) });
                 }

@@ -35,6 +35,7 @@
     <script src="/static/research_reservations.js?v=ASSET_VERSION" defer></script>
     <script src="/static/backtests.js?v=ASSET_VERSION" defer></script>
     <script src="/static/trade_import.js?v=ASSET_VERSION" defer></script>
+    <script src="/static/multicharts-audit.js?v=ASSET_VERSION" defer></script>
     <script src="/static/market-benchmark.js?v=ASSET_VERSION" defer></script>
     <script src="/static/reports.js?v=ASSET_VERSION" defer></script>
     <script src="/static/campaigns.js?v=ASSET_VERSION" defer></script>
@@ -79,7 +80,7 @@
     <div class="main-shell">
       <header class="topbar">
         <strong id="current-screen">Dataset library</strong>
-        <div class="topbar-actions"><span id="portal-network-loading" class="portal-network-loading" role="status" aria-live="polite" hidden><span class="portal-spinner" aria-hidden="true"></span>Loading…</span><a class="job-history-link" href="#jobs">Job history</a></div>
+        <div class="topbar-actions"><span id="portal-network-loading" class="portal-network-loading" role="status" aria-live="polite" hidden><span class="portal-spinner" aria-hidden="true"></span>Loading…</span><a href="#trade-audit">Trade audit</a><a class="job-history-link" href="#jobs">Job history</a></div>
         <nav class="mobile-nav" aria-label="Mobile navigation">
           <a href="#datasets" data-screen="datasets" aria-current="page">Dataset</a>
           <a href="#research" data-screen="research">Research</a>
@@ -88,6 +89,25 @@
         </nav>
       </header>
       <main id="main-content" tabindex="-1">
+        <section id="trade-audit-screen" aria-labelledby="audit-heading" hidden>
+          <div class="page-heading"><div><h1 id="audit-heading">MultiCharts trade audit</h1>
+            <p>Compare the last 24 hours of recorded order fills across accounts with their issued signals.</p></div></div>
+          <section class="panel">
+            <div class="report-downloads"><button class="button primary" id="audit-capture" type="button">Import past 24 hours</button>
+              <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label></div>
+            <details><summary>Import a file or check expected executions</summary>
+              <div class="backtest-fields">
+                <label>VPS capture or downloaded audit (JSON)<input type="file" id="audit-file" accept=".json"></label>
+                <label>Expected executions (optional CSV)<input type="file" id="audit-plan" accept=".csv"></label>
+                <p>Supply one row per expected execution for the audited accounts. Use the exact profile, account, strategy and signal. The UTC range applies to order submission.</p>
+                <code>profile,account,strategy,signal,symbol,side,quantity,from_utc,until_utc</code>
+                <button class="button secondary" id="audit-import" type="button" disabled>Import saved capture</button>
+              </div>
+            </details>
+            <p id="audit-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="panel" id="audit-report" aria-label="Audit results" hidden></section>
+        </section>
         <section id="datasets-screen" aria-label="Dataset library">
         <div class="page-heading">
           <div>

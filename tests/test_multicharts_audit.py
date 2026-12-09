@@ -52,8 +52,9 @@ def test_all_accounts_exact_dedup_boundary_and_unknowns():
     assert (result["filled_orders"], result["matched"], result["review"], result["duplicates"]) == (2, 1, 3, 1)
     assert len(result["accounts"]) == 3
     assert {r["order_id"] for r in result["rows"]} == {17, 18, 19}
-    with pytest.raises(ValueError, match="Conflicting"):
-        audit(normal, order(filled=1))
+    assert audit(normal, order(chart_symbol="MNQZ6"))["duplicates"] == 1
+    conflicted = audit(normal, order(filled=1))
+    assert conflicted["filled_orders"] == 0 and conflicted["conflicts"][0]["order_id"] == 17
 
 
 def test_declared_side_role_type_partial_rejection_and_price():
@@ -86,6 +87,14 @@ def test_independent_expectations_require_unique_account_signal_and_time():
     assert audit(order(), csv=plan(EXPECTED, EXPECTED))["review"] == 1
     with pytest.raises(ValueError, match="window"):
         audit(order(), csv=plan(EXPECTED.replace("T11:00:00Z", "T11:00:00")))
+
+
+def test_mirrored_protective_exit_uses_bound_role_and_stop():
+    b = binding(kind="Stop", side="Sell", stop=121, order_role="Exit")
+    row = order(bindings=[b], manual=True, role="Entry", side="Sell", kind="Stop", stop=122)
+    r = audit(row)["rows"][0]
+    assert r["role"] == "Exit"
+    assert r["discrepancies"] == ["Stop differs from accepted price 121.0"]
 
 
 def test_api_save_reopen_reimport_and_capture_failure(tmp_path, monkeypatch):
