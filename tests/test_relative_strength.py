@@ -44,7 +44,11 @@ def product_fixture(direction=1, outcome='target', late_check=False):
                     open_ = close = 20000 + direction * 100
                     high, low = close + 1, close - 1
                 if slot == 31 + late_check:
-                    high, low = close + 30, close - 30  # Both levels touched before either is active.
+                    # The nearer extreme determines the immediate entry-bar exit.
+                    if outcome == 'target':
+                        high, low = (close + 30, close - 31) if direction == 1 else (close + 31, close - 30)
+                    elif outcome == 'stop':
+                        high, low = (close + 31, close - 30) if direction == 1 else (close + 30, close - 31)
                 if slot == 32 + late_check:
                     if outcome == 'target':
                         high, low = (close + 20, close - 1) if direction == 1 else (close + 1, close - 20)
@@ -78,13 +82,13 @@ def test_embedded_calendars_match_supplied_source():
 
 
 @pytest.mark.parametrize('direction,outcome,minutes,expected,reason', [
-    (1, 'target', 2, 20120, 'take_profit'), (-1, 'target', 2, 19880, 'take_profit'),
-    (1, 'stop', 2, 20088, 'stop_loss'), (-1, 'stop', 2, 19912, 'stop_loss'),
+    (1, 'target', 1, 20120, 'take_profit'), (-1, 'target', 1, 19880, 'take_profit'),
+    (1, 'stop', 1, 20088, 'stop_loss'), (-1, 'stop', 1, 19912, 'stop_loss'),
     (1, 'flat', None, 20105, 'RS.LF'), (-1, 'flat', None, 19895, 'RS.SF'),
-    (1, 'target_only', 2, 20120, 'take_profit'), (1, 'stop_only', 2, 20088, 'stop_loss'),
-    (1, 'late', 3, 20120, 'take_profit'),
+    (1, 'target_only', 1, 20120, 'take_profit'), (1, 'stop_only', 1, 20088, 'stop_loss'),
+    (1, 'late', 2, 20120, 'take_profit'),
 ])
-def test_execution_from_exact_fill_with_delayed_protection(tmp_path, direction, outcome, minutes, expected, reason):
+def test_execution_from_exact_fill_with_immediate_protection(tmp_path, direction, outcome, minutes, expected, reason):
     late = outcome == 'late'
     raw, start, end, _ = product_fixture(direction, 'target' if late else outcome.split('_')[0], late)
     store = DatasetStore(tmp_path / 'datasets.sqlite3')
@@ -92,7 +96,7 @@ def test_execution_from_exact_fill_with_delayed_protection(tmp_path, direction, 
     params = replace(Parameters(), stop_frac=D(0)) if outcome == 'target_only' else (
         replace(Parameters(), tgt_frac=D(0)) if outcome == 'stop_only' else Parameters())
     dates = DateRange.parse(start, end)
-    strategy = RelativeStrength(params)
+    strategy = RelativeStrength(params, execution_config=CONFIG)
     with read_selected_bars(store, source['id'], dates) as selected:
         trades = [t for t in execute(selected.bars, strategy, CONFIG) if type(t) is Trade]
     trade, = trades
@@ -111,7 +115,7 @@ def test_moments_include_decision_bar_and_compare_to_independent_weighted_sum(tm
     store = DatasetStore(tmp_path / 'datasets.sqlite3')
     source = save(store, raw)
     prepared = prepare_data(store, source['id'], DateRange.parse(start, end), tmp_path / 'bars')
-    strategy = RelativeStrength(Parameters(trade_dir=-1))
+    strategy = RelativeStrength(Parameters(trade_dir=-1), execution_config=CONFIG)
     returns = []
     previous = None
     with prepared.selected() as selected:

@@ -103,7 +103,7 @@ class ExecutionConfig:
 class EntryProtection:
     """Conditional exits prepared before entry; distances resolve from actual fill.
 
-    Exactly one stop basis is required. No completed entry-bar prices are used
+    At most one basis per leg and at least one exit leg are required. No completed entry-bar prices are used
     to construct this plan. An absolute target preserves a signal-price anchor.
     With neither target basis, the profit-taking leg is disabled. The
     default policy follows only the post-fill MultiCharts modeled OHLC path.
@@ -119,8 +119,12 @@ class EntryProtection:
     def __post_init__(self):
         if self.ambiguity_policy not in ("multicharts", "reject", "adverse_first", "favorable_first"):
             raise ValueError("Unknown entry protection ambiguity policy.")
-        if (self.stop_price is None) == (self.stop_distance is None):
-            raise ValueError("Entry protection requires exactly one stop basis.")
+        if self.stop_price is not None and self.stop_distance is not None:
+            raise ValueError("Entry protection permits only one stop basis.")
+        if all(value is None for value in (self.stop_price, self.stop_distance, self.target_price, self.target_distance)):
+            raise ValueError("Entry protection requires at least one exit leg.")
+        if self.max_stop_distance is not None and self.stop_price is None and self.stop_distance is None:
+            raise ValueError("A stop cap requires a stop leg.")
         if self.stop_price is not None:
             _decimal("stop_price", self.stop_price)
         if self.target_price is not None:

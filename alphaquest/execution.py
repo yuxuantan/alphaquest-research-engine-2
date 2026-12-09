@@ -165,14 +165,15 @@ class _Account:
                                trade_number=None, reason=reason)
             self.pending_decision = None
 
-    def record_bracket(self, intent, bar):
+    def record_bracket(self, intent, bar, *, on_fill=False, reference=None):
         if self.capture_decisions:
             if self.active_decision is None or self.position is None:
                 raise ExecutionError('Bracket evidence requires a captured filled entry decision.')
             self.emit_decision('bracket_submission', self.active_decision.decision_id, bar,
                 self.position.side, self.position.contracts, trade_number=self.trade_count + 1,
-                reference_price=bar.close, stop_price=intent.stop_price, target_price=intent.target_price,
-                reason='strategy_bracket_next_observed_bar')
+                reference_price=reference if reference is not None else bar.close,
+                stop_price=intent.stop_price, target_price=intent.target_price,
+                reason='entry_fill_protection' if on_fill else 'strategy_bracket_next_observed_bar')
 
     def drain_decisions(self):
         events, self.decision_events = self.decision_events, []
@@ -603,15 +604,18 @@ def protection_bracket(plan, position, tick_size):
     fill = position.entry_fill_price
     with localcontext() as ctx:
         ctx.prec = 50
-        stop = plan.stop_price if plan.stop_price is not None else fill + (-plan.stop_distance if long else plan.stop_distance)
+        stop = plan.stop_price
+        if plan.stop_distance is not None:
+            stop = fill + (-plan.stop_distance if long else plan.stop_distance)
         if plan.max_stop_distance is not None:
             cap = fill + (-plan.max_stop_distance if long else plan.max_stop_distance)
             stop = max(stop, cap) if long else min(stop, cap)
         # MC special stop amounts normalize to an adverse tick; special targets
         # normalize to a favourable tick. Absolute swing prices already lie on
         # the instrument's tick grid.
-        stop = (stop / tick_size).to_integral_value(
-            rounding=ROUND_FLOOR if long else ROUND_CEILING) * tick_size
+        if stop is not None:
+            stop = (stop / tick_size).to_integral_value(
+                rounding=ROUND_FLOOR if long else ROUND_CEILING) * tick_size
         target = plan.target_price
         if plan.target_distance is not None:
             target = fill + (plan.target_distance if long else -plan.target_distance)
@@ -629,8 +633,6 @@ def _protect_entry(account, entry, bar, strategy, reference, phase, *, adverse_a
             trade,control.entry_trigger=_controlled_fill(account,None,bar,control,reference=reference,phase=phase)
             return trade
         return None
-    if account.capture_decisions and control is None:
-        raise ExecutionError("Attached entry protection is not supported by native decision capture.")
     filled = getattr(strategy, "on_entry_fill", None)
     if filled is not None:
         filled(entry, account.position)
@@ -638,6 +640,10 @@ def _protect_entry(account, entry, bar, strategy, reference, phase, *, adverse_a
     long = position.side == "long"
     fill = position.entry_fill_price
     bracket = protection_bracket(plan, position, account.config.tick_size)
+    # Tick fills carry their recorded instant, rather than the minute's close
+    # label. Activation belongs to that same instant in the decision evidence.
+    activation_bar = replace(bar, timestamp_utc=position.entry_time_utc)
+    account.record_bracket(bracket, activation_bar, on_fill=True, reference=reference)
     stop, target = bracket.stop_price, bracket.target_price
     if control is not None:
         if plan.ambiguity_policy != 'multicharts':
@@ -651,7 +657,7 @@ def _protect_entry(account, entry, bar, strategy, reference, phase, *, adverse_a
         if account.capture_entry_protection and phase != 'open':
             # Count uncertain OHLC entry bars for audit even when the modeled
             # path shows that the apparent adverse touch preceded entry.
-            stop_in_range = bar.low <= stop if long else bar.high >= stop
+            stop_in_range = stop is not None and (bar.low <= stop if long else bar.high >= stop)
             if stop_in_range:
                 account.protection_events.append(ProtectionAmbiguity(
                     account.trade_count if trade else account.trade_count + 1,
@@ -665,18 +671,18 @@ def _protect_entry(account, entry, bar, strategy, reference, phase, *, adverse_a
     # A very tight cap can already be breached at the known entry reference
     # after adverse entry slippage. Close at that known price, not at the Open
     # which preceded this stop entry.
-    if (reference <= stop if long else reference >= stop):
+    if stop is not None and (reference <= stop if long else reference >= stop):
         return account.apply(CloseIntent("stop_loss"), bar, reference=reference, phase="stop", stop_exit=True, entry_fill_exit=True)
     trigger = target
     if trigger is not None and account.fill_assumptions.limit_penetration_ticks:
         penetration = _mul(account.config.tick_size, Decimal(account.fill_assumptions.limit_penetration_ticks))
         trigger = (_add if long else _sub)(trigger, penetration)
     target_hit = trigger is not None and (bar.high >= trigger if long else bar.low <= trigger)
-    stop_in_range = bar.low <= stop if long else bar.high >= stop
+    stop_in_range = stop is not None and (bar.low <= stop if long else bar.high >= stop)
     # Under a declared two-sided entry priority, the opposite entry threshold
     # cannot have been crossed before the chosen parent. Its adverse extreme
     # must follow entry; a stop-only touch cannot be discarded as pre-entry.
-    stop_after_entry = adverse_after_entry or (bar.close <= stop if long else bar.close >= stop)
+    stop_after_entry = stop is not None and (adverse_after_entry or (bar.close <= stop if long else bar.close >= stop))
     ambiguous = stop_in_range and (target_hit or not stop_after_entry)
     if ambiguous and plan.ambiguity_policy == 'reject':
         raise ExecutionError(
@@ -882,8 +888,6 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
         decision_bar=replace(bar,tick_window=None) if bar.tick_window is not None else bar
         intent = control.strategy_bar(strategy,decision_bar) if control is not None else strategy.on_bar(decision_bar, account.position)
         if type(intent) is EntryIntent:
-            if intent.protection is not None and capture_decisions and control is None:
-                raise ExecutionError("Attached entry protection is unsupported by decision capture and controlled native replay.")
             account.record_decision(intent, bar)
             yield from account.drain_decisions()
         next_order = None

@@ -354,7 +354,7 @@ def generate_report(
         if decision_summary is not None:
             manifest['artifacts']['execution_decisions_jsonl'] = DECISION_FILE
             manifest['execution_decisions'] = dict(decision_summary, sha256=sha256((staging / DECISION_FILE).read_bytes()).hexdigest(),
-                policy='Causal submitted entry decisions, actual outcomes and subsequent bracket submissions. Initial stop metadata does not assert an active protective order at entry.')
+                policy='Causal submitted entry decisions, actual outcomes and bracket submissions. An entry_fill_protection event activates on fill; ordinary strategy brackets activate on the next observed bar. Initial stop metadata alone does not assert an active order.')
         if decision_summary is not None:
             from .risk_metrics import from_artifacts
             diagnostic_record=json.loads(json.dumps(manifest,default=json_value,allow_nan=False))

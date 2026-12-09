@@ -767,8 +767,10 @@ by local checks.
 | Summary below latest bar | Color key, observed position and instructions for inspecting individual bars. |
 
 Horizontal segments start at the completed bar where the level is known and
-extend one minute. The entry bar's SL/TP show the intended levels; this signal
-still sends brackets only when it observes an open position. No pivot is drawn
+extend one minute. The signal now pre-submits both SL/TP linked to the pending
+entry with `OrderExit.FromEntry`, preserving their absolute prices across gaps.
+They activate with that entry, including its fill bar. Held-position calculations
+renew the same order objects and use the remaining open quantity. No pivot is drawn
 back on its earlier candidate candle. Flatten-submission bars do not display
 a newly submitted bracket. Chart labels deliberately omit routine bracket
 refreshes, which remain visible in the per-bar readout.
@@ -797,7 +799,8 @@ To use and validate:
    submission. `reclaim signal=True` alone is insufficient. Compare the listed
    distance/reward with the close and candidate SL/TP. Inspect a successful
    setup and verify the red/green prices match the submitted bracket readout
-   on the next bar where a position is observed.
+   on the decision bar and later held-position bars. Confirm entry-bar activation
+   separately in native order/fill records; drawings alone do not establish it.
 5. Inspect a cutoff bar with an open position: expect `EOD.L` or `EOD.S`
    flatten submission, `flatten submitted=True`, `bracket submitted=False`.
    A later observed transition to zero is labeled separately. Use native MC

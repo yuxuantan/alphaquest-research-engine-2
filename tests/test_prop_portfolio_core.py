@@ -242,6 +242,8 @@ def test_portfolio_uses_next_observed_open_when_stop_is_crossed_after_gap():
 
 def test_final_closed_day_counts_inactivity_without_buying_future_replacement():
     c=context(days=25,payout=True,profile='lucidflex-50k',kind='fixed_contracts')
+    # This test exercises the optional inactivity policy, which defaults off.
+    c['funded_profile']=replace(c['funded_profile'],lucid_inactivity_enforced=True)
     end=date(2026,2,8) # Sunday, 30 civil days after Friday 9 January funding.
     c['last']=str(end);c['calendar']=PhaseCalendar((c['first'],),str(end+timedelta(days=2)),())
     c['funded_sizing']=SizingConfiguration(dict(kind='percentage_risk',risk_percent='.000001',reference='initial_configured_capital',maximum_contracts=40),'50000',c['funded_sizing'].planning_execution)
