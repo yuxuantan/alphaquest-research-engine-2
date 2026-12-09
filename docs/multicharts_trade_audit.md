@@ -1,6 +1,6 @@
 # Daily MultiCharts trade audit
 
-Open **Trade audit** in the AlphaQuest top bar and choose **Import past 24 hours**. The audit uses the retained MultiCharts Order and Position Tracker history across profiles and accounts. The window is 24 elapsed hours ending when the reader starts. Times in the report are UTC. Each row represents one physical order with its cumulative contracts and average execution price.
+Choose **Trade audit** in the desktop sidebar or mobile navigation bar, then **Import past 24 hours**. The audit uses the retained MultiCharts Order and Position Tracker history across profiles and accounts. The window is 24 elapsed hours ending when the reader starts. Times in the report are UTC. Each row represents one physical order with its cumulative contracts and average execution price.
 
 ## On the MultiCharts VPS
 
