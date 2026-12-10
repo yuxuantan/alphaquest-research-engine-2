@@ -1,0 +1,318 @@
+{
+  "format_version": 2,
+  "status": "complete",
+  "created_at_utc": "2026-12-08T13:36:55.465857Z",
+  "period_start_utc": "2026-01-05T13:00:00Z",
+  "period_end_utc": "2026-01-05T15:03:00Z",
+  "timestamp_convention": "bar_close",
+  "execution_assumption": "next_open_market_fill_activated_bracket_multicharts_ohlc_eod_session_cutoff_v4",
+  "execution_settings": {
+    "initial_capital": "10000",
+    "tick_size": "0.25",
+    "point_value": "20",
+    "slippage_ticks": 1,
+    "commission_per_contract_per_side": "1"
+  },
+  "run_metadata": {
+    "dataset": {
+      "id": "169bdc0d81804d00af8e567740f096c4",
+      "name": "SYNTHETIC vwap-long-target",
+      "sha256": "82520fcc8403d522af7a259e26d1921d7f3bfed53bf8e2d202c181b5d8316bb7",
+      "source_timezone": "UTC",
+      "row_count": 125,
+      "instrument_settings": {
+        "tick_size": ".25",
+        "point_value": "20"
+      }
+    },
+    "instrument": {
+      "symbol": "NQ",
+      "interval_seconds": null,
+      "interval_kind": "irregular"
+    },
+    "strategy": {
+      "id": "vwap_pullback_adx",
+      "description": "PowerLanguage VWAP pullback: close-latched opening-range break, VWAP retest/reclaim, confirmed pivot target, pivot or pullback stop, ADX elevation/decay gates, fixed or risk sizing. Chicago time; full-session 1-minute close-labelled bars. Next-bar Open market fills; frozen stop/target brackets activate on entry fill and follow the MultiCharts nearest-extreme-first OHLC path (Low first on ties). With EOD flatten on, use the instrument's reviewed calendar or assume a regular 16:00 Chicago close. Submit flatten the configured minutes earlier (default five, bounded by the EOD cutoff), fill next observed Open; no entries at/after the cutoff.",
+      "source_sha256": "e32828991c8a73bd565371c3749e653b11c3df0c882b2b6354f519f76dda408f",
+      "execution_assumption": "next_open_market_fill_activated_bracket_multicharts_ohlc_eod_session_cutoff_v4",
+      "session_calendar": {
+        "id": "cme_nq",
+        "file": "calendars/cme_nq_closures.csv",
+        "instrument": "NQ / MNQ futures",
+        "timezone": "America/Chicago",
+        "symbol_pattern": "(?:@?NQ(?:[!#12]*|[FGHJKMNQUVXZ][0-9]{1,4})(?:[. ]CME)?|@?MNQ(?:[!#12]*|[FGHJKMNQUVXZ][0-9]{1,4})(?:[. ]CME)?)"
+      },
+      "parameters": {
+        "use_order_flow": false,
+        "minimum_delta_pct": "10",
+        "maximum_unknown_volume_pct": "10",
+        "minimum_trade_records": 1,
+        "use_vol_sizing": false,
+        "position_size": 1,
+        "mm_capital_usd": "500000",
+        "mm_risk_pct": "2.0",
+        "max_contracts": 1,
+        "trade_longs": true,
+        "trade_shorts": false,
+        "min_rr": "0",
+        "max_stop_points": "0",
+        "use_adx_elev": false,
+        "adx_elev_thr": "20",
+        "use_adx_decay": false,
+        "adx_decay_lb": 1,
+        "adx_len": 14,
+        "retest_mode": 1,
+        "stop_mode": 1,
+        "max_trades_per_day": 1,
+        "stop_swing_len": 1,
+        "target_swing_len": 1,
+        "buffer_mode": 2,
+        "buffer_amount": "0",
+        "or_start_time": 830,
+        "or_end_time": 900,
+        "vwap_start_time": 830,
+        "vwap_end_time": 1700,
+        "entry_start_time": 900,
+        "entry_end_time": 1700,
+        "day_reset_time": 2300,
+        "use_eod_flat": false,
+        "eod_flat_time": 1555,
+        "plot_trade_levels": false,
+        "max_bars_back": 42,
+        "close_buffer_minutes": 5,
+        "use_external_calendar": true
+      },
+      "session_flattening": {
+        "enabled": false,
+        "lookahead": false,
+        "mode": "csv_session_calendar_v1",
+        "calendar": null,
+        "calendar_selection": "instrument_symbol",
+        "calendar_id": null,
+        "instrument_symbol": "NQ",
+        "timezone": "America/Chicago",
+        "session_boundary": "17:00 to 16:00, labelled by local ending date",
+        "minutes_before_close": 5,
+        "cutoff_rule": "min(eod_flat_time, scheduled session close minus close_buffer_minutes)",
+        "missing_cutoff_bar": "submit at the first observed close at/after cutoff; require a subsequent Open by scheduled session close",
+        "truncated_session": "never changes scheduled cutoff; ordinary end_of_data policy remains explicit",
+        "outside_coverage": "reject; never infer regular hours or an early close from price bars",
+        "full_close": "block entries in the session; evening reopening is the following session",
+        "order_timing": "next_open",
+        "fill": "next observed bar Open after the cutoff with adverse slippage and commissions; brackets through the cutoff bar retain priority",
+        "fill_timestamp": "containing bar close label; not a measured tick timestamp",
+        "sessions": 0,
+        "closed_sessions": 0,
+        "early_close_sessions": 0,
+        "examples": [],
+        "plans_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "instrument_overrides": {},
+    "full_dataset": {
+      "id": "169bdc0d81804d00af8e567740f096c4",
+      "name": "SYNTHETIC vwap-long-target",
+      "sha256": "82520fcc8403d522af7a259e26d1921d7f3bfed53bf8e2d202c181b5d8316bb7",
+      "source_timezone": "UTC",
+      "row_count": 125,
+      "start": "2026-01-05T13:00:00Z",
+      "end": "2026-01-06T15:03:00Z",
+      "symbol": "NQ"
+    },
+    "research": {
+      "phase": "is",
+      "plan": {
+        "strategy_id": "vwap_pullback_adx",
+        "source_sha256": "82520fcc8403d522af7a259e26d1921d7f3bfed53bf8e2d202c181b5d8316bb7",
+        "source_timezone": "UTC",
+        "is_start": "2026-01-05",
+        "is_end": "2026-01-05",
+        "oos_start": "2026-01-06",
+        "oos_end": "2026-01-06",
+        "is_bars": 124,
+        "oos_bars": 1,
+        "percentage_basis": "chronological whole trading dates; floor(IS% \u00d7 date count)",
+        "version": 1
+      }
+    },
+    "automatic_prop_analysis": {
+      "version": "automatic-apex50k-eod-native-v6-acquisition-bounds",
+      "model_version": "alphaquest-apex50k-eod-v6-acquisition-bounds",
+      "label": "Apex 50K EOD",
+      "settings": {
+        "PROP_FIRM": "Apex",
+        "ACCOUNT_TYPE": "Apex EOD",
+        "ACCOUNT_SIZE": "50K",
+        "DAILY_LOSS_LIMIT": "on",
+        "LUCID_EVAL_DAYS": "no limit",
+        "SIZE_FOR": "most net per year per slot",
+        "OUT_OF_SAMPLE_FROM": "",
+        "NET_OPPOSITE": false,
+        "EVAL_PRICE": "49",
+        "ACTIVATION_FEE": "129",
+        "SLOTS": "20",
+        "MAX_TOTAL_NQ": "4",
+        "PAYOUT_REQUEST": "the full payout cap each time",
+        "APPROVAL_DAY_COUNTS": true,
+        "SIMULATION_SIZE": "standard",
+        "BLOCK_DAYS": "5",
+        "COMMISSION_MODE": "auto",
+        "COMMISSION_BROKER": "Rithmic",
+        "SOURCE_INSTRUMENT": "auto",
+        "COMMISSION_PER_SIDE": ""
+      },
+      "source_mode": "native_held_ohlc_bounds",
+      "id": "b105d2ebf0f74ee793bf7965bc63ba15",
+      "companions": [
+        {
+          "version": "automatic-lucidflex50k-eod-v4-acquisition-bounds",
+          "model_version": "alphaquest-lucidflex50k-eod-v5-maintained-activity",
+          "label": "LucidFlex 50K",
+          "settings": {
+            "PROP_FIRM": "Lucid",
+            "ACCOUNT_TYPE": "LucidFlex",
+            "ACCOUNT_SIZE": "50K",
+            "DAILY_LOSS_LIMIT": "on",
+            "LUCID_EVAL_DAYS": "no limit",
+            "SIZE_FOR": "most net per year per slot",
+            "OUT_OF_SAMPLE_FROM": "",
+            "NET_OPPOSITE": false,
+            "EVAL_PRICE": "80.5",
+            "ACTIVATION_FEE": "0",
+            "SLOTS": "5",
+            "MAX_TOTAL_NQ": "4",
+            "PAYOUT_REQUEST": "the full payout cap each time",
+            "APPROVAL_DAY_COUNTS": true,
+            "SIMULATION_SIZE": "standard",
+            "BLOCK_DAYS": "5",
+            "COMMISSION_MODE": "auto",
+            "COMMISSION_BROKER": "Lucid",
+            "SOURCE_INSTRUMENT": "auto",
+            "COMMISSION_PER_SIDE": ""
+          },
+          "source_mode": "native_held_ohlc_bounds",
+          "id": "9d423219ca0142aa9b87831eb39b9a49"
+        }
+      ]
+    },
+    "selection": {
+      "from_date": "2026-01-05",
+      "to_date": "2026-01-05",
+      "source_timezone": "UTC",
+      "warmup": "none",
+      "start_utc": "2026-01-05T13:00:00Z",
+      "first_source_bar_number": 1,
+      "end_utc": "2026-01-05T15:03:00Z",
+      "last_source_bar_number": 124,
+      "row_count": 124
+    }
+  },
+  "summary": {
+    "initial_capital": "10000",
+    "final_equity": "10293.00",
+    "trades_taken": 1,
+    "winning_trades": 1,
+    "losing_trades": 0,
+    "breakeven_trades": 0,
+    "win_rate_pct": "100",
+    "total_gross_pnl": "295.00",
+    "total_slippage_cost": "5.00",
+    "total_commissions": "2",
+    "total_net_pnl": "293.00",
+    "ending_position_contracts": 0,
+    "max_drawdown_amount": "0",
+    "max_drawdown_pct": "0",
+    "max_drawdown_duration_seconds": "0"
+  },
+  "reconciliation": {
+    "total_net_equals_sum_trade_net": true,
+    "gross_minus_commissions_equals_net": true,
+    "final_equity_equals_initial_plus_net": true,
+    "equity_equals_cash_plus_unrealized_at_every_point": true,
+    "realized_net_equals_cash_minus_initial_at_every_point": true,
+    "final_position_flat": true,
+    "observed_bar_count": 124,
+    "expected_bar_count": 124
+  },
+  "artifacts": {
+    "report": "report.json",
+    "trades_csv": "trades.csv",
+    "equity_csv": "equity.csv",
+    "intratrade_risk_csv": "intratrade_risk.csv",
+    "execution_decisions_jsonl": "execution_decisions.jsonl",
+    "risk_metrics_json": "risk_metrics.json",
+    "market_benchmark_json": "market_benchmark.json",
+    "strategy_equity_day_csv": "strategy_equity_day.csv"
+  },
+  "price_path": {
+    "version": "multicharts-ohlc-nearest-extreme-v1",
+    "mode": "modeled_ohlc",
+    "policy": "nearest_extreme_first_low_on_tie",
+    "magnifier": false,
+    "order_activation": "next_bar; attached exits start at parent fill; no pre-entry extrema",
+    "documentation": "docs/multicharts_execution.md"
+  },
+  "intratrade_risk": {
+    "version": "held-price-path-equity-v2",
+    "sha256": "adb791a4d46b85744fe8d92f0d7b80e3b0a3ef4504fe16b9e4d917ca2881b2f7",
+    "trades": 1,
+    "ambiguous_trades": 0,
+    "cross_session_trades": 0,
+    "policy": "Held MultiCharts modeled OHLC path excursions, restricted to entry-through-exit, including entry and final costs. Model estimates, not measured tick MAE/MFE."
+  },
+  "execution_decisions": {
+    "version": "native-entry-decisions-v2",
+    "events": 4,
+    "decisions": 1,
+    "filled_trades": 1,
+    "cancelled_decisions": 0,
+    "bracket_submissions": 1,
+    "quantity_path_policy": "native_rerun_required",
+    "sha256": "192847380c026fa4b27232d46bbe0ddfb92a89cf8ba5c8703bd5e9ac78a33bfe",
+    "policy": "Causal submitted entry decisions, actual outcomes and bracket submissions. An entry_fill_protection event activates on fill; ordinary strategy brackets activate on the next observed bar. Initial stop metadata alone does not assert an active order."
+  },
+  "risk_diagnostics": {
+    "version": "planned-net-r-v1",
+    "sha256": "683437408fde79d32e6d67cd9e36d5d94823116b42a4153a065d81b6983ba064",
+    "status": "complete",
+    "coverage": {
+      "valid_trades": 1,
+      "total_trades": 1,
+      "complete": true,
+      "missing_reasons": {}
+    },
+    "summary": {
+      "mean_planned_net_r": "0.78763440860215053763440860215053763440860215053763440860215053763440860215053763",
+      "median_planned_net_r": "0.78763440860215053763440860215053763440860215053763440860215053763440860215053763",
+      "total_planned_net_r": "0.78763440860215053763440860215053763440860215053763440860215053763440860215053763",
+      "worst_planned_net_r": "0.78763440860215053763440860215053763440860215053763440860215053763440860215053763",
+      "best_planned_net_r": "0.78763440860215053763440860215053763440860215053763440860215053763440860215053763"
+    }
+  },
+  "market_benchmark": {
+    "version": "price-series-holding-v1",
+    "settings": {
+      "contracts": 1
+    },
+    "observed_bar_count": 124,
+    "sha256": "f98c003fedaa1957254c9e1d1bc8dfa3cd464513ae0f5203f0fcd68a551aa2cb",
+    "equity_sha256": "e3459e5ccbceb57f9b4d1d781e5c6bbc08477a5e74891454e8898a729f5890be",
+    "storage": {
+      "version": "daily-shared-v1",
+      "granularity": "DAY",
+      "timezone": "UTC",
+      "day_boundary": "last_selected_bar_of_source_calendar_date",
+      "observed_day_count": 1,
+      "strategy_sha256": "2187a657ec90c72a15f004d4fe2ec5679e82fd969d127ef14d51c58be457434d",
+      "holding_key": "4cf30f9224d85365cd84ca1357d4aa85f5ceaeee2af3fda3162104f0925e3df7",
+      "holding_sha256": "25029c8c4a349d9fb00b51b3cddc092fe1c8c17ad7632a08c6e28fbe0155f8ed"
+    }
+  },
+  "report_storage": {
+    "detail": "compact",
+    "compression": "none",
+    "per_bar_equity_retained": false,
+    "trades": "all",
+    "equity_csv": "initial_and_trade_close"
+  }
+}

@@ -69,7 +69,7 @@ def test_causal_initial_stop_and_decision_price_separate_from_actual_gap_fill(tm
     assert report['execution_decisions']['quantity_path_policy']=='native_rerun_required'
     records=[json.loads(line) for line in data.splitlines()]
     assert records[0]['initial_stop_activation'].startswith('metadata_only')
-    assert records[0]['bracket_activation']=='next_observed_bar_only'
+    assert records[0]['bracket_activation']=='entry_fill_protection_on_fill; strategy_bracket_next_observed_bar'
     assert records[1]['reference_price']=='100' and records[2]['fill_price']=='105.25'
     assert records[-1]['kind']=='completion' and records[-1]['status']=='complete'
 

@@ -21,7 +21,7 @@ def test_all_actual_quantities_fills_cash_dates_and_controller_events_match_full
 
 
 @pytest.mark.parametrize('phase',['evaluation','funded'])
-def test_gap_through_provider_floor_uses_actual_engine_fill_and_caps(phase):
+def test_gap_beyond_frozen_target_exits_at_entry_before_later_provider_floor(phase):
  from dataclasses import replace
  from decimal import Decimal
  from alphaquest.session_calendar import CT
@@ -39,6 +39,6 @@ def test_gap_through_provider_floor_uses_actual_engine_fill_and_caps(phase):
  actual=run_prepared_path(c,s,owner(t,phase=phase,percentage='5'),factory,CONFIG,t,preparation=prepared)['result']
  assert actual==expected
  close,=[e for e in actual['control_events'] if e['event']=='trade_close']
- assert close['quantity']==(20 if phase=='funded' else 40) and close['account_hit']>0 and close['triggering_floor'] is not None
- assert Decimal(close['entry_fill_price'])==180 and Decimal(close['exit_fill_price'])==120
- assert Decimal(close['net_pnl'])==Decimal('-120')*close['quantity']
+ assert close['quantity']==(20 if phase=='funded' else 40) and close['account_hit']==0 and close['triggering_floor'] is None
+ assert Decimal(close['entry_fill_price'])==180 and Decimal(close['exit_fill_price'])==180
+ assert Decimal(close['net_pnl'])==0

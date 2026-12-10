@@ -29,6 +29,8 @@ def retime(row, day):
 
 def session_rows(*, close=(12, 0), short=False, month=1, missing_cutoff=False, evening=False):
     rows = scenario(month=month)[:123]
+    # Keep both attached levels untouched so these tests isolate EOD behavior.
+    rows[-1] = bar(123, 9, 2, "115", "118", "114", "116", month=month)
     cutoff = (close[0], close[1] - 5) if close[1] >= 5 else (close[0] - 1, close[1] + 55)
     if close >= (16, 0):
         cutoff = (15, 55)
@@ -214,7 +216,7 @@ def test_api_durable_report_exports_and_selected_range_use_the_new_rule(tmp_path
         record = response.json()
         run_id = record["id"]
         assert D(record["summary"]["total_net_pnl"]) == 88
-        assert record["execution_assumption"].endswith("eod_session_cutoff_v3")
+        assert record["execution_assumption"].endswith("eod_session_cutoff_v4")
         flatten = record["run_metadata"]["strategy"]["session_flattening"]
         assert flatten["mode"] == "csv_session_calendar_v1"
         assert flatten["enabled"] and not flatten["lookahead"] and flatten["sessions"] == 1

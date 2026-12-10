@@ -62,8 +62,14 @@ static class Program
             var on=Setup(true,shortSide,retest,calendar); var off=Setup(false,shortSide,retest,calendar);
             Step(on,Start,shortSide,0); Step(off,Start,shortSide,0);
             string side=shortSide?"Short":"Long";
-            Check(on.OrderCreator.Sent.SequenceEqual(new[]{side+" market 1"}),"independent one-contract entry");
+            Check(on.OrderCreator.Sent.SequenceEqual(new[]{side+" market 1", side+" SL "+(shortSide?"110.00":"90.00")+" 1",
+                side+" TP "+(shortSide?"80.00":"120.00")+" 1"}),"entry and both fixed-price exits submitted while flat");
+            Check(on.OrderCreator.Parent[side+" SL"] == Get(on, shortSide ? "_shortEntry" : "_longEntry") &&
+                on.OrderCreator.Parent[side+" TP"] == Get(on, shortSide ? "_shortEntry" : "_longEntry"),
+                "Both exits are conditional on the matching parent entry, never naked exits.");
             string entry=Inspect(on,1);
+            Check(entry.Contains("bracket submitted=True") && entry.Contains("activate on fill"),
+                "The signal-close readout identifies the attached bracket before any fill is observed.");
             Check(entry.Contains("daily used BEFORE=0/1") && entry.Contains("retest latched=True reclaim signal=True"),"pre-clear gate snapshot");
             Check(entry.Contains("distance=18.00 reward=12.00") && entry.Contains("RR=0.67"),"independent risk/reward");
             Check(on.DrwTrendLine.Created.Count(l=>l.Color==Color.Red && l.Begin.Price==(shortSide?110:90))==1,"frozen SL plotted");
@@ -160,7 +166,7 @@ static class Program
         var beyondCoverage = Setup(false, false, 1, null, false);
         DateTime future = new DateTime(2027, 1, 4, 9, 1, 0);
         Step(beyondCoverage, future, false, 0);
-        Check(beyondCoverage.OrderCreator.Sent.Single()=="Long market 1", "fixed mode needs no CSV or coverage");
+        Check(beyondCoverage.OrderCreator.Sent.First()=="Long market 1" && beyondCoverage.OrderCreator.Sent.Count==3, "fixed mode needs no CSV or coverage");
         Step(beyondCoverage, future.AddMinutes(1), false, 1);
         Step(beyondCoverage, future.Date.AddHours(15).AddMinutes(55), false, 1);
         Check(beyondCoverage.OrderCreator.Sent.Last()=="EOD.L market 1", "fixed 16:00 close uses the default five-minute buffer");
@@ -264,7 +270,7 @@ static class Program
         {
             var s = Setup(visual,shortSide,1,"missing-calendar-directory",symbol:"MNQ",chartSessionExit:true);
             Step(s,day,shortSide,0);
-            Check(s.OrderCreator.Sent.Single() == (shortSide ? "Short" : "Long") + " market 1",
+            Check(s.OrderCreator.Sent.Single(t => t.Contains(" market ")) == (shortSide ? "Short" : "Long") + " market 1",
                 "chart mode still admits the same independently known entry without CSV coverage");
             Step(s,day.AddMinutes(1),shortSide,shortSide ? -1 : 1);
             if (!visual) s.EODFlatTime = 1200; // A coincident timed cutoff must not enqueue a next-session exit.
@@ -290,7 +296,7 @@ static class Program
         {
             var s = Setup(false,false,1,null,chartSessionExit:true);
             Step(s,day.Date.AddHours(15).AddMinutes(minute),false,0);
-            Check(s.OrderCreator.Sent.Count == (minute == 53 ? 1 : 0),
+            Check(s.OrderCreator.Sent.Count == (minute == 53 ? 3 : 0),
                 "the next-minute entry label remains strictly before the fixed cutoff");
         }
         var closed = Setup(false,false,1,null,chartSessionExit:true);
@@ -311,7 +317,7 @@ static class Program
         disabled.UseEODFlat = false;
         disabled.Bars.LastBarInSession = true;
         Step(disabled,day,false,0);
-        Check(disabled.SessionExitCalls == 0 && disabled.OrderCreator.Sent.Single() == "Long market 1",
+        Check(disabled.SessionExitCalls == 0 && disabled.OrderCreator.Sent.Single(t => t.Contains(" market ")) == "Long market 1",
             "UseEODFlat=false disables chart-session exit rules");
 
         var follower = Setup(false,false,1,null,symbol:"MNQ",chartSessionExit:true);
@@ -353,7 +359,7 @@ static class Program
             Step(s,Start,shortSide,0);
             // Pullback 98/102, four 0.25 ticks => SL 97/103, distance 11.
             // floor(1000 / ((11 + 0.5) * 20)) = 4, capped at 3.
-            Check(s.OrderCreator.Sent.Single()==(shortSide?"Short":"Long")+" market 3","independent pullback risk-sized order");
+            Check(s.OrderCreator.Sent.Single(t => t.Contains(" market "))==(shortSide?"Short":"Long")+" market 3","independent pullback risk-sized order");
             Check(s.DrwTrendLine.Created.Any(l=>l.Color==Color.Red && l.Begin.Price==(shortSide?103:97)),"buffered pullback stop plotted");
             Check(Inspect(s,1).Contains("distance=11.00 reward=12.00"),"pullback snapshot distance");
         }
@@ -407,14 +413,14 @@ static class Program
         signal.Environment.IsRealTimeCalc = true;
         signal.Bars.Info.Name = "MNQ";
         Step(signal,Start,false,0);
-        Check(signal.OrderCreator.Sent.SequenceEqual(new[] {"Long market 1"}),
-            "One managed entry remains on the primary");
+        Check(signal.OrderCreator.Sent.SequenceEqual(new[] {"Long market 1", "Long SL 90.00 1", "Long TP 120.00 1"}),
+            "The primary receives one managed entry with both parent-linked exits");
         Check(broker.Placed.Select(order => order.Snapshot.Account).SequenceEqual(new[] {"SIM-B","SIM-C"}),
             "The same VWAP decision routes to both followers");
         broker.Fill(broker.Placed[0],1,109,true);
         signal.Environment.CalcReason = CalculationReason.Timer;
         signal.Calculate();
-        Check(broker.Placed.Count == 2, "The VWAP follower waits for the next completed bar");
+        Check(broker.Placed.Count == 4, "The VWAP follower receives protection immediately on its confirmed fill");
         signal.Environment.CalcReason = CalculationReason.Default;
         Step(signal,Start.AddMinutes(1),false,1);
         Check(broker.Placed.Count == 4 && broker.Placed[2].Parameters.stop_price == 90 &&

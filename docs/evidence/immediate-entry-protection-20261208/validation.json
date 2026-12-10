@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-08",
+  "branch": "fix/immediate-entry-protection",
+  "base_commit": "1c81f6f5679cdaf677ae6df9d24240804d8eaa5d",
+  "changes_committed": false,
+  "regression": {
+    "status": "passed",
+    "tests": 554,
+    "warning": "Existing Starlette/httpx deprecation warning",
+    "command": ".venv/bin/python -m pytest -q tests/test_execution.py tests/test_next_bar_execution.py tests/test_multicharts_execution.py tests/test_twin_immediate_protection.py tests/test_tick_datasets.py tests/test_native_account_execution.py tests/test_native_event_preparation.py tests/test_native_decisions.py tests/test_strategy_sizing_contract.py tests/test_vwap_pullback.py tests/test_relative_strength.py tests/test_noise.py tests/test_overnight_bias_orb.py tests/test_consecutive_green_hold.py tests/test_saved_trade_simulation.py tests/test_prop_trade_handling.py tests/test_inferred_session_close.py tests/test_immediate_strategy_protection.py tests/test_immediate_multicharts.py tests/test_strategy_interface.py tests/test_execution_scenarios.py tests/test_percentage_native_forecasts.py tests/test_prop_portfolio_core.py tests/test_prop_portfolio_api.py tests/test_native_replay_api.py tests/test_percentage_phase_api.py --tb=short",
+    "log": "regression-checks.log"
+  },
+  "browser": {
+    "status": "passed",
+    "tests": 2,
+    "command": "ALPHAQUEST_TEST_BROWSER_CHANNEL=chrome .venv/bin/python -m pytest -q tests/test_campaign_mechanics_browser.py::test_relative_strength_explanation_paired_source_and_default_mechanics tests/test_campaign_mechanics_browser.py::test_orb_vwap_external_calendar_is_optional_in_backtest_setup",
+    "log": "browser/checks.log",
+    "temporary_servers": "Stopped by fixture teardown"
+  },
+  "multicharts": {
+    "status": "passed",
+    "harnesses": 9,
+    "command": ".venv/bin/python scripts/check_multicharts_mirroring.py --output /private/tmp/aq-immediate-mirroring-verified-20261208 --dotnet /opt/homebrew/opt/dotnet@9/bin/dotnet",
+    "record": "multicharts-local-checks.json",
+    "scope": "Actual C# 5 sources compiled against host doubles; no installed SDK/Windows/broker execution qualification"
+  },
+  "product": {
+    "status": "passed",
+    "cases": 4,
+    "record": "observations.json",
+    "command": "PYTHONPATH=.:tests .venv/bin/python tests/review_immediate_protection.py --output /private/tmp/aq-immediate-product-20261208",
+    "scope": "Synthetic sources; existing upload/backtest/reopen/export APIs; no persistent server"
+  },
+  "fixture_adjustment": "Existing optional Lucid inactivity test now explicitly sets lucid_inactivity_enforced=True; HEAD and current production default remain False. No account-policy calculation changed.",
+  "production_source_sha256": {
+    "alphaquest/decision_capture.py": "3585453469d6a180f532eb35bae5c5e5140c90aa069a9f0fbedf42bd688be92b",
+    "alphaquest/execution.py": "c9ebbc223f12d46111de6e6cefb83f232213ee21927170ad7c6e3b8be213c595",
+    "alphaquest/reporting.py": "7aab7971794e98d0ee7c6df4eceaedd1c58920f684f7eedbb0336330479764f0",
+    "alphaquest/strategies/registry.py": "b627b73b551bd7ed852e76fd74d83a53e53e28a02d6db774f0d96c9396e415e5",
+    "alphaquest/strategies/relative_strength.py": "feac5856f0078b555c56bee6ca23a93c4ab14236972d02e4ea6c42dfd3b30d30",
+    "alphaquest/strategies/vwap_pullback_adx.py": "5fe73f9e8218d4e1adb34f951b73a415a2d9a2ca841e9a3c5b6ef0830bf2f57b",
+    "alphaquest/strategy.py": "b8214fc186df1eacbd7573a97b329b61df512fcb37d40140bb96b7b11f4c7972",
+    "alphaquest/web/backtests.js": "525916db0bdb869cb1c16cc26f0cf97df892508a48444dcc8ac4a6892af3d6d3",
+    "alphaquest/web/workflow.js": "4d459f71a0a2dc4e46eb9c4c188a4f809663ada949df5314bb0eb72c2f354dae",
+    "multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs": "5b82233062b73289e3e589ddf6e8a6a54012b85c1e32b2847f852442d44bce17",
+    "multicharts/signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs": "3140347fa203b9164b329ec16b3e61f2e0c0b1bba4db24797aa9b6a806239839"
+  }
+}

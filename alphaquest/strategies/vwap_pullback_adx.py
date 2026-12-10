@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import hashlib
 import json
 
-from ..strategy import Bar, BracketIntent, CloseIntent, EntryIntent, ExecutionConfig, Position
+from ..strategy import Bar, BracketIntent, CloseIntent, EntryIntent, EntryProtection, ExecutionConfig, Position
 from ..strategy_ids import VWAP_ADX
 from ..session_calendar import CalendarError, MINUTES_BEFORE_CLOSE, MNQ_SYMBOL_PATTERN, NQ_CALENDAR, SessionPlan, calendar_path, load_calendar, resolve_calendar, session_date
 
@@ -23,12 +23,12 @@ DESCRIPTION = (
     "PowerLanguage VWAP pullback: close-latched opening-range break, VWAP retest/reclaim, "
     "confirmed pivot target, pivot or pullback stop, ADX elevation/decay gates, fixed or risk sizing. "
     "Chicago time; full-session 1-minute close-labelled bars. Next-bar Open market fills; "
-    "brackets start after the entry bar and follow the MultiCharts nearest-extreme-first OHLC path (Low first on ties). With EOD flatten on, "
+    "frozen stop/target brackets activate on entry fill and follow the MultiCharts nearest-extreme-first OHLC path (Low first on ties). With EOD flatten on, "
     "use the instrument's reviewed calendar or assume a regular 16:00 Chicago close. Submit flatten "
     "the configured minutes earlier (default five, bounded by the EOD cutoff), fill next observed Open; "
     "no entries at/after the cutoff."
 )
-EXECUTION_ASSUMPTION = "next_open_market_next_bar_bracket_multicharts_ohlc_eod_session_cutoff_v3"
+EXECUTION_ASSUMPTION = "next_open_market_fill_activated_bracket_multicharts_ohlc_eod_session_cutoff_v4"
 CT = ZoneInfo("America/Chicago")
 LOG = logging.getLogger(__name__)
 D = Decimal
@@ -415,11 +415,13 @@ class VwapPullbackADX:
                 if quantity < 1:
                     continue
                 intent = EntryIntent(quantity, "vwap_pullback", side=side, timing="next_open", initial_stop=stop,
+                                     protection=EntryProtection(stop_price=stop, target_price=target),
                                      exit_deadline_utc=self._session_cutoff if p.use_eod_flat else None)
             else:
                 # A placeholder never enters the account. The external policy
                 # must accept a real quantity before latches/counters commit.
                 intent = admit_entry(EntryIntent(1, "vwap_pullback", side=side, timing="next_open", initial_stop=stop,
+                                     protection=EntryProtection(stop_price=stop, target_price=target),
                                      exit_deadline_utc=self._session_cutoff if p.use_eod_flat else None))
                 if intent is None:
                     continue

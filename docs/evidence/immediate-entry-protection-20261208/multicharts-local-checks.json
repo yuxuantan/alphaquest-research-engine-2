@@ -1,0 +1,129 @@
+{
+  "scope": "C# fixture checks and optional installed SDK compilation",
+  "qualification_phase_timing": false,
+  "host_attribution_verified": false,
+  "paper_execution_verified": false,
+  "compiler": {
+    "sdk": "9.0.115",
+    "language": "C# 5",
+    "optimize": true
+  },
+  "source_sha256": {
+    "multicharts/AQMirrorAttributionProbe.cs": "ae7d3506378bd718a3e8e61654ad28f40a033ad730f3086223703eb4b62dfda2",
+    "multicharts/AQMirrorQualificationDriver.cs": "cb678ce2984dc1ef7f498cb97d425d3e31c8f103ed7c33411113a3b6894c9abf",
+    "multicharts/AQMirrorQualificationPhases.cs": "44db34f71c6deae232ad0e0d15df7bfda98691defbcaf72422d379f98ff6b648",
+    "multicharts/AQMirrorQualificationRoutingSource.cs": "8602bc922547de63426ac0ffc7a20f425feb1edd388f3c62ce1ac9d30720f039",
+    "multicharts/AQMirrorQualificationScope.cs": "f68e052424d0d67dfaaee156a6159202ee65214f2ae489a85789337600e0a837",
+    "multicharts/AQMirrorQualificationSdkDriver.cs": "10efcd701fcf4271e33c3e35e2198e86b010232205f7ea6b06ed7389971e2d6d",
+    "multicharts/AQMultiAccountRouting.cs": "d8046a268d7c1fa7174032f84e22cdbc0413b6a4e747c7a7aef92c40c49acea3",
+    "multicharts/AQOrderMirrorAttribution.cs": "3401f89792ebf7b39138031989588a9dad2828d44cc9a9cfb76cfab5bb1fe719",
+    "multicharts/AQOrderMirrorBinary.cs": "cb16f636733a9bbb567226f288d9aa2f3e79997c88abf739427c3e8c6b5a06bc",
+    "multicharts/AQOrderMirrorContracts.cs": "80a6af2fb33f3455dc0e2f283e5f6c5177f5ed7c3653aba6b30a449e45a27c67",
+    "multicharts/AQOrderMirrorCore.cs": "b4c0fd779515a80df3fc4b24273855bef1f998de7eed00dcd37fb67790584904",
+    "multicharts/AQOrderMirrorDispatch.cs": "2e38ea5d9ea4b606b050572ee65280480b9fb505353994edff5e52673bce4286",
+    "multicharts/AQOrderMirrorFeed.cs": "5c0b686ffd4a531d9ca4a687b148e1c8ef16e74aff87517b320eeb08d5009761",
+    "multicharts/AQOrderMirrorHistory.cs": "101d2a0ca66cf43da539e6d5a87d58f291af09223eae4e7acdb3c7866fcb4cbc",
+    "multicharts/AQOrderMirrorHost.cs": "a0cb71960edd97a18d9f211ca16eafbebe4e7a5a885d525f5e64526583508b3d",
+    "multicharts/AQOrderMirrorJournal.cs": "c107e50ce0ca481a9ab0581dc27e7c8a4456abe83cb56218051f8a5f2a7b68f3",
+    "multicharts/AQOrderMirrorMonitor.cs": "f7535b1d6d6c803679a6ef1d290afa3cfe01358b96d4cc533d20de25c9d0fa29",
+    "multicharts/AQOrderMirrorPump.cs": "ae13396f0cac423ce281807ac1cf2f1baa06b4adf19f547bca2530cc33150310",
+    "multicharts/AQOrderMirrorSdk.cs": "d720d97cb10ad4b1cb9dbd639ca346ac5af2d055efac3c7cdad6d279e64d883c",
+    "multicharts/AQOrderMirrorSettings.cs": "51ba2b6188efe3f77de5b5b1cd1ae0749b0364c83668528c072c9bcd1f8db0c6",
+    "multicharts/signals/noise/OFB_Noise_Signal.cs": "81bb6bae2dd408a01e517a91d25adad524f69dd6e8649a05f8bb547abc7782b6",
+    "multicharts/signals/overnight_bias_orb/OFB_OvernightBiasORB_Signal.cs": "bea4c02c8524fc2146c0cec083bf97d4ad31b69cc8700987554f80a2dcea55e3",
+    "multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs": "5b82233062b73289e3e589ddf6e8a6a54012b85c1e32b2847f852442d44bce17",
+    "multicharts/signals/twin_continuation/OFB_TwinContinuation_Signal.cs": "3ee16adcc7293ceafa59bc7af4a0173dfd7f0571ab5d59f261e0beb155a15bdc",
+    "multicharts/signals/vwap_pullback_adx/OFB_VwapPullbackADX_Signal.cs": "3140347fa203b9164b329ec16b3e61f2e0c0b1bba4db24797aa9b6a806239839",
+    "tests/multicharts_account_routing/Program.cs": "4bb0094701f84ba8ea539001b6157251f3ea7fba0d84c4acecba7e359e56efa4",
+    "tests/multicharts_account_routing/RoutingCheck.csproj": "a66ac1753a3cdcd54ec2c5388eb77f17135e41aac5a8bb9845e955a688481aa8",
+    "tests/multicharts_account_routing/TradingDoubles.cs": "52a04f5b460aeb6af4d250fbd5347c30973c7a280d280c5efc64ba08e184c3bb",
+    "tests/multicharts_calendar/CalendarCheck.csproj": "3f32c2b06f6fff59a01c709c4cbee02d6cef810c321bceec65453547f4fe4ae0",
+    "tests/multicharts_calendar/Program.cs": "457a864b4500c2786d1becebb62cba0a2227c8231e2a819db7be19282c607f87",
+    "tests/multicharts_noise/NoiseCheck.csproj": "c169c46ac77b71f73206071323612218e95aa487d50ffece630ceac9d15eb62d",
+    "tests/multicharts_noise/Program.cs": "cbc7c6488613c8717587e9e19cbc9c9f2c8bd2eee6eda00693d5c148195090b0",
+    "tests/multicharts_orb_validation/HostDoubles.cs": "406c5874c38d7c50ea4b74afb3eb60e3255334b42b1fd59d4c45393cbac518d0",
+    "tests/multicharts_orb_validation/Program.cs": "7fd0f266d6c3fbc4344fdfc4ba631847dfd8fabf7ad48b669e23dc9837c63c65",
+    "tests/multicharts_orb_validation/ValidationCheck.csproj": "c3dbdb62a958029948bac8452bdb14a5a7b3dd6a4ebf9329714fb13dad756fcf",
+    "tests/multicharts_order_mirroring/AuthoredReplacement.cs": "2f938bb81734d7528b47e10c6eac7fe310e8dc0c747c41e4e8d2e4a4eb0c7900",
+    "tests/multicharts_order_mirroring/CancelledEpisode.cs": "ccf73cc2ee3de510939e77e4b291fe1b413a6acd9fa3d0096aa7bda46e3a1359",
+    "tests/multicharts_order_mirroring/MirroringCheck.csproj": "4786c1b8bc029e79dfd5ee0b21fc519983f2b8ca5a928a37be8169c754d0f8ee",
+    "tests/multicharts_order_mirroring/ProcessRecovery.cs": "95857a95d1ca24c16c1f1c36cb1b57ca9401bbe63f90ca9be7f131fe126ab630",
+    "tests/multicharts_order_mirroring/Program.cs": "21909b5886725c535df5f57c817f7a9dc7b7787c25df6e33554da3f6e28d915f",
+    "tests/multicharts_order_mirroring/QuantitySizing.cs": "09feca3b027a54a9970409ad8e6f3eda69089518d6816602bac254f601c76818",
+    "tests/multicharts_order_mirroring/SdkProgram.cs": "f7b200e53b868fbee4a92659a60a0966099dcd4350a1c2bd44cd0f9d81320767",
+    "tests/multicharts_order_mirroring/SourceOcoReduction.cs": "9a631d2a93506fadf999c4586d3393fba477775045d73b56ca7b9b297df2753c",
+    "tests/multicharts_overnight_bias_orb/Program.cs": "760d4ff47b67ae07674fa4a1e38540e57d6c8aa8ec8efaa265443fcb33b0c61b",
+    "tests/multicharts_qualification_driver/Program.cs": "34007710432a48e320d2b78c3e152bb4f4c515c4464d3f430f6e7b775008184d",
+    "tests/multicharts_qualification_driver/QualificationCheck.csproj": "990ddc23feb50e16012870552d5230238b733ab5ec05644c5e5974e286e5c7dc",
+    "tests/multicharts_relative_strength/Program.cs": "577a611d94fb152987c8d53ac04cbb4cb6477763e4ca394590bb1e9ee41d4a55",
+    "tests/multicharts_relative_strength/RelativeStrengthCheck.csproj": "a410a3f8016f729dec6584ae49ae65ec4d3814456cdad14959f32762f1225fdb",
+    "tests/multicharts_twin/Program.cs": "bcdcb6757c12c98dcfcc4450ef0f5a682d84be13f93e9ce02c32b79e14f580d3",
+    "tests/multicharts_twin/TwinCheck.csproj": "36f0b6b003449e437255aebd45388a8671f951e763819c975f016bd9f8fe52de",
+    "tests/multicharts_twin_drawings/DrawingCheck.csproj": "36f0b6b003449e437255aebd45388a8671f951e763819c975f016bd9f8fe52de",
+    "tests/multicharts_twin_drawings/Program.cs": "049c1c1d7221628da4b60225ce4d76a95b14ad6d9f422598afaf5dfd1addd2e4",
+    "scripts/check_multicharts_mirroring.py": "63c3442850ea01d8d74d8d9913202d02e3c82eb274c8226731f5793c1ca4c9ba",
+    "scripts/build_multicharts_router.py": "6178a1ee0fb64920e4656415eb2fe2725a3f6944f69e1dad2a14b1fb56e618ab",
+    "scripts/inspect_multicharts_router.cs": "ee53ef0c379463f384d6ed00d4cafcfb427f7f3fc355e02c51df1315af2b6fd4",
+    "scripts/verify_multicharts_release_activation.cs": "f83bd3ddc259e1d9d37c2733ce81c448f6db27612721fb5aff1c81f074422d6a",
+    "scripts/compare_multicharts_runtime_methods.cs": "2995c252e53799eee9f1d7a41e805b20cfbce433225ce049e42eae598eb1d23a"
+  },
+  "checks": [
+    {
+      "project": "multicharts_account_routing/RoutingCheck",
+      "result": "MultiCharts routing checks passed: 181"
+    },
+    {
+      "project": "multicharts_noise/NoiseCheck",
+      "result": "Noise C# 5 signal checks passed: price overlays, Output diagnostics, identical orders with validation enabled, both reversal sides and caps, native protection arguments, daily loss/reset, and exact flat time."
+    },
+    {
+      "project": "multicharts_orb_validation/ValidationCheck",
+      "result": "PASS: 2242 assertions; actual signal compiled with C# 5 against test doubles. MC host/SDK/rendering/fills NOT verified."
+    },
+    {
+      "project": "multicharts_relative_strength/RelativeStrengthCheck",
+      "result": "Relative Strength: long/short, warmup, holidays, alignment, stop/target lines through exit, order timing and validation on/off passed."
+    },
+    {
+      "project": "multicharts_twin/TwinCheck",
+      "result": "Twin Find Bar checks passed."
+    },
+    {
+      "project": "multicharts_twin_drawings/DrawingCheck",
+      "result": "{\"status\":\"passed\",\"assertions\":481389,\"cases\":[{\"timeframe\":15,\"bars\":105,\"high\":110,\"low\":90,\"no_op_updates\":100000},{\"timeframe\":360,\"bars\":2460,\"high\":110,\"low\":90,\"no_op_updates\":100000}],\"momentum\":[{\"partial\":false,\"allow_partial\":false,\"submitted\":true,\"completed_bucket\":\"MO 10m end=0840 observed=10/10 fullRequired=True buckets=2/2\\nclose=110 basis=105 ATR=11 raw=15.151515151515152 prev=0 osc=15.151515151515152 trigger=\\u002B/-10\\nfreshCross=1 previousValid=True window=0840-0930 inWindow=True warm=True fullOK=True\\nflat=True dailyUsedBefore=False halfDay=False enabled=True allowLong=True allowShort=True\",\"chart_snapshot\":\"TWIN VALIDATION 2024-01-16 08:41 shifted=0840 shift=0 H/L/C=111/100/110\\nposition=0 avgFill=0 closedTrades=0 qty=1; submissions below are not fills\\nBO enabled=False armed=False frozenOkL=False frozenOkS=False pivotTF=360 candles=0/7 (3L/3R) session=1700-1600\\nconfirmed H=0 have/open=False/False; L=0 have/open=False/False\\nFROZEN L entry/stop=0/0; S entry/stop=0/0; ATR=0 currentATR=0 warm=1/14\\nvolRatio=0 cap=2 lookback=50 volOK=True; fillCutoff=1530 timeOK=True flatTime=1545\\nBO targetATR=2 maxStopATR=0; MO EMA/ATR/signal=3/1/1 stopPts=75 exit=1450 fireNow=1 dailyUsedNow=True\\n15m H/L/C=111/100/110; armClosedTrades=0; armTradeCountOK=True; flat=True; MO has priority over BO\\nProtection: ON FILL; native entry-bar exits, named held-bar exits\\nBO TP: frozen15mATR=0 x multiplier=2 = distancePts=0; long=actualFill\\u002Bdistance; short=actualFill-distance\\nCALCULATED ORDER CANDIDATES (named held-bar exits bind their entry):\\nMO-L Buy market price=market qty=1 owner=entry\\nSession exit: chart session / GenerateExitOnClose; chart timezone must be Chicago. Bar-close observations, not intrabar fill timestamps.\"},{\"partial\":true,\"allow_partial\":false,\"submitted\":false,\"completed_bucket\":\"MO 10m end=0840 observed=9/10 fullRequired=True buckets=2/2\\nclose=110 basis=105 ATR=11 raw=15.151515151515152 prev=0 osc=15.151515151515152 trigger=\\u002B/-10\\nfreshCross=1 previousValid=True window=0840-0930 inWindow=True warm=True fullOK=False\\nflat=True dailyUsedBefore=False halfDay=False enabled=True allowLong=True allowShort=True\",\"chart_snapshot\":\"TWIN VALIDATION 2024-01-16 08:41 shifted=0841 shift=0 H/L/C=111/100/110\\nposition=0 avgFill=0 closedTrades=0 qty=1; submissions below are not fills\\nBO enabled=False armed=False frozenOkL=False frozenOkS=False pivotTF=360 candles=0/7 (3L/3R) session=1700-1600\\nconfirmed H=0 have/open=False/False; L=0 have/open=False/False\\nFROZEN L entry/stop=0/0; S entry/stop=0/0; ATR=0 currentATR=0 warm=1/14\\nvolRatio=0 cap=2 lookback=50 volOK=True; fillCutoff=1530 timeOK=True flatTime=1545\\nBO targetATR=2 maxStopATR=0; MO EMA/ATR/signal=3/1/1 stopPts=75 exit=1450 fireNow=0 dailyUsedNow=False\\n15m H/L/C=111/100/110; armClosedTrades=0; armTradeCountOK=True; flat=True; MO has priority over BO\\nProtection: ON FILL; native entry-bar exits, named held-bar exits\\nBO TP: frozen15mATR=0 x multiplier=2 = distancePts=0; long=actualFill\\u002Bdistance; short=actualFill-distance\\nCALCULATED ORDER CANDIDATES (named held-bar exits bind their entry):\\nSession exit: chart session / GenerateExitOnClose; chart timezone must be Chicago. Bar-close observations, not intrabar fill timestamps.\"},{\"partial\":true,\"allow_partial\":true,\"submitted\":true,\"completed_bucket\":\"MO 10m end=0840 observed=9/10 fullRequired=False buckets=2/2\\nclose=110 basis=105 ATR=11 raw=15.151515151515152 prev=0 osc=15.151515151515152 trigger=\\u002B/-10\\nfreshCross=1 previousValid=True window=0840-0930 inWindow=True warm=True fullOK=True\\nflat=True dailyUsedBefore=False halfDay=False enabled=True allowLong=True allowShort=True\",\"chart_snapshot\":\"TWIN VALIDATION 2024-01-16 08:41 shifted=0841 shift=0 H/L/C=111/100/110\\nposition=0 avgFill=0 closedTrades=0 qty=1; submissions below are not fills\\nBO enabled=False armed=False frozenOkL=False frozenOkS=False pivotTF=360 candles=0/7 (3L/3R) session=1700-1600\\nconfirmed H=0 have/open=False/False; L=0 have/open=False/False\\nFROZEN L entry/stop=0/0; S entry/stop=0/0; ATR=0 currentATR=0 warm=1/14\\nvolRatio=0 cap=2 lookback=50 volOK=True; fillCutoff=1530 timeOK=True flatTime=1545\\nBO targetATR=2 maxStopATR=0; MO EMA/ATR/signal=3/1/1 stopPts=75 exit=1450 fireNow=1 dailyUsedNow=True\\n15m H/L/C=111/100/110; armClosedTrades=0; armTradeCountOK=True; flat=True; MO has priority over BO\\nProtection: ON FILL; native entry-bar exits, named held-bar exits\\nBO TP: frozen15mATR=0 x multiplier=2 = distancePts=0; long=actualFill\\u002Bdistance; short=actualFill-distance\\nCALCULATED ORDER CANDIDATES (named held-bar exits bind their entry):\\nMO-L Buy market price=market qty=1 owner=entry\\nSession exit: chart session / GenerateExitOnClose; chart timezone must be Chicago. Bar-close observations, not intrabar fill timestamps.\"}],\"compact\":{\"chart_panel\":\"TWIN/FILL 12-31 16:00 | pos 1 | BO armed\\nOpen H 22111.25 | L --\\nMO -31.06 / \\u002B/-100 | click bar: Commentary\",\"selected_bar_details\":\"TWIN VALIDATION 2024-12-31 16:00 shifted=0000 shift=0 H/L/C=21300/21280/21290\\nposition=1 avgFill=21295 closedTrades=499 qty=1; submissions below are not fills\\nBO enabled=True armed=True frozenOkL=False frozenOkS=False pivotTF=360 candles=0/7 (3L/3R) session=1700-1600\\nconfirmed H=22111.25 have/open=True/True; L=21253 have/open=True/False\\nFROZEN L entry/stop=0/0; S entry/stop=0/0; ATR=50 currentATR=0 warm=0/14\\nvolRatio=0 cap=2 lookback=50 volOK=True; fillCutoff=1530 timeOK=False flatTime=1545\\nBO targetATR=2 maxStopATR=0; MO EMA/ATR/signal=21/14/3 stopPts=75 exit=1450 fireNow=0 dailyUsedNow=False\\n15m H/L/C=0/0/0; armClosedTrades=0; armTradeCountOK=False; flat=False; MO has priority over BO\\nProtection: ON FILL; native entry-bar exits, named held-bar exits\\nBO TP: frozen15mATR=50 x multiplier=2 = distancePts=100; long=actualFill\\u002Bdistance; short=actualFill-distance\\nCALCULATED ORDER CANDIDATES (named held-bar exits bind their entry):\\nBO-L Buy stop price=22111.25 qty=1 owner=entry\\nSession exit: chart session / GenerateExitOnClose; chart timezone must be Chicago. Bar-close observations, not intrabar fill timestamps.\"},\"unlimited\":{\"history_limit\":-1,\"completed_segments\":1500,\"active_segments\":1,\"all_retained\":true},\"inspection\":{\"recorded_bars\":3361,\"selected_bars\":130,\"exact_commentary_match\":true,\"live_state_unchanged\":true,\"drawing_operations_during_inspection\":0},\"protection\":{\"pending_swing_stops\":2,\"bo_target_distance\":16,\"bo_stop_cap_distance\":12,\"mo_stop_distance\":75,\"actual_fill_gap_example_target\":136.25},\"multicharts_host_verified\":false}"
+    },
+    {
+      "project": "multicharts_order_mirroring/MirroringCheck",
+      "result": "Mirroring checks passed 1158"
+    },
+    {
+      "project": "multicharts_qualification_driver/QualificationCheck",
+      "result": "Qualification driver guards passed 146. No SDK objects or orders."
+    },
+    {
+      "project": "OvernightCheck",
+      "result": "4 MultiCharts .NET host-double scenarios passed"
+    }
+  ],
+  "artifact_sha256": {
+    "DrawingCheck/Check.dll": "242c9d76797bcb362a68dc044244b87c1434e0b449f42532653f7bfc48a4504f",
+    "DrawingCheck/Check.rsp": "66c385f930cbd17cf1b667b4b77fc511de9b2e13dd350ad39792426bf22e30c7",
+    "MirroringCheck/Check.dll": "f4cff1ca39e4a17f6ea7d793557d7a942911b3fff71e4829395cfe229158fb38",
+    "MirroringCheck/Check.rsp": "a8e35e89a7491077b7ae52e60ebdf520948c5374f212139afc4d75d4c9520b9b",
+    "NoiseCheck/Check.dll": "69c192f7ba03241c7267c21334aa6d5f2932e44ecd82f36c34dd67a59243a4cc",
+    "NoiseCheck/Check.rsp": "8361adc98cfaa107b9b1788ce99cd6129ecee73433ec1376c577003982bd4fc6",
+    "OvernightCheck/Check.dll": "07e2d94aecaa7ef67213aa829d56171c63ca8bde74889f6d58031fa8ab2737f6",
+    "OvernightCheck/Check.rsp": "3e3b2717d941f84b6fc8a3ea6d6b211aa0d68303aeb3daa6c88c024f45f368c3",
+    "OvernightCheck/Main.cs": "db4a4bd026918df4e0ba6c4f3366cdc8b8e59adbdbf49274f42926954d2fee9b",
+    "QualificationCheck/Check.dll": "736141175a8ab204c52ce623d208acad61eb7931eb6c17ca69544552e56ab1b1",
+    "QualificationCheck/Check.rsp": "199eacec89d990b0920ac8e844fb17021d995c0da45c782a483e37c2560a0149",
+    "RelativeStrengthCheck/Check.dll": "9396c3b36382f16283fb483545d3fbc20ac9a9c5da3908d61f090d719bf12e00",
+    "RelativeStrengthCheck/Check.rsp": "8b46d0f1f22efad05b89edc4b106fcfe22a8b174e0e62c6b9f806c0049310831",
+    "RoutingCheck/Check.dll": "176b0508ee4a3620dfd94e45b0b3b6f25ed46c0d787cd93f2e40a482e29828bb",
+    "RoutingCheck/Check.rsp": "e217f5d59226ddba0485633c756fa277aaf44f68d7902f5f9b522b5e80221d33",
+    "TwinCheck/Check.dll": "34ad737be4181f414f3fa36c6e882405e6f8d44685e64d85d803085c0875893a",
+    "TwinCheck/Check.rsp": "0a4bc381e4e9c34dd74f3cb2be5fcf7cf23a7b5510f1f3a4a2580d87efefb914",
+    "ValidationCheck/Check.dll": "fbf0c8dadce1130d873b09cb49cfc22db541630fd7bc74339b700b60fb5269f4",
+    "ValidationCheck/Check.rsp": "28daaa2565d4ef29f5cb259a2f99517982391fdb39b5ff02f9eaea5b83bed275"
+  }
+}

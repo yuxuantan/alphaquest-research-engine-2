@@ -1,0 +1,2 @@
+trade_number,side,entry_bar_number,exit_bar_number,entry_time_utc,exit_time_utc,exit_deadline_utc,contracts,entry_reference_price,exit_reference_price,entry_fill_price,exit_fill_price,entry_commission,exit_commission,total_commissions,reference_gross_pnl,slippage_cost,gross_pnl,net_pnl,actual_holding_minutes,entry_reason,exit_reason
+1,short,123,123,2026-01-05T15:02:00Z,2026-01-05T15:02:00Z,,1,85,110.0,84.75,110.25,1,1,2,-500.0,10.00,-510.00,-512.00,0,vwap_pullback,stop_loss

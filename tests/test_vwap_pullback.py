@@ -48,7 +48,7 @@ def scenario(*, short=False, month=1, ending="target"):
 
     OR 08:31..09:00 is [95,105]. The 09:01 break/reclaim is 108/92.
     Entry gaps to 115/85 on 09:02. Both levels trade on entry bar,
-    before brackets exist. 09:03 exits at the frozen target or stop.
+    with the frozen bracket active. Its nearer High reaches the target first.
     """
     result = []
     start = datetime(2026, month, 5, 7, 0)
@@ -88,9 +88,9 @@ def test_orb_vwap_pivots_next_open_bracket_and_dst(short, month, utc_hour, tmp_p
     assert len(trades) == 1
     trade = trades[0]
     assert trade.side == ("short" if short else "long")
-    assert (trade.entry_bar_number, trade.exit_bar_number) == (123, 124)
+    assert (trade.entry_bar_number, trade.exit_bar_number) == (123, 123)
     assert trade.entry_time_utc.hour == utc_hour
-    assert (trade.entry_time_utc.minute, trade.exit_time_utc.minute) == (2, 3)
+    assert (trade.entry_time_utc.minute, trade.exit_time_utc.minute) == (2, 2)
     assert trade.entry_reference_price == D("85" if short else "115")
     assert trade.entry_fill_price == D("84.75" if short else "115.25")
     assert trade.exit_fill_price == trade.exit_reference_price == D("70" if short else "130")
@@ -116,7 +116,9 @@ def test_ambiguous_bar_nearer_high_target_first_and_actual_costs():
 def test_final_signal_does_not_fill_without_next_bar_and_final_entry_liquidates():
     _, trades, _ = replay(scenario()[:122])
     assert trades == []
-    _, trades, _ = replay(scenario()[:123])
+    rows = scenario()[:123]
+    rows[-1] = replace(rows[-1], high=D(118), low=D(114))  # Neither attached exit is touched.
+    _, trades, _ = replay(rows)
     assert len(trades) == 1
     assert trades[0].entry_bar_number == trades[0].exit_bar_number == 123
     assert trades[0].exit_reason == "end_of_data"
@@ -216,6 +218,7 @@ def test_exact_session_edges_weighted_vwap_zero_volume_and_no_midnight_reset():
 
 def test_eod_flat_submits_at_cutoff_and_fills_next_observed_open():
     rows = scenario()[:123]
+    rows[-1] = replace(rows[-1], high=D(118), low=D(114))
     rows.append(bar(124, 15, 55, "116", "120", "100", "118"))
     rows.append(bar(125, 15, 56, "117", "150", "50", "120"))
     rows.append(bar(126, 16, 0, "120", "120", "120", "120"))
