@@ -6,6 +6,13 @@ using PowerLanguage.Strategy;
 static class Program
 {
     private enum Data2Timing { Matched, Lagging, Ahead, Unavailable }
+    private enum EntryObservation { Held, EntryBarRoundTrip, Unfilled }
+
+    private static int Submissions(OFB_RelStrength_Signal signal)
+    {
+        return (int)typeof(OFB_RelStrength_Signal).GetField("entrySubmissionsToday",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(signal);
+    }
 
     private static void Check(bool condition, string message)
     {
@@ -21,13 +28,16 @@ static class Program
 
     private static List<string> Run(int direction, bool show, bool permit, bool stopEnabled, bool targetEnabled,
         Data2Timing timing = Data2Timing.Matched, bool bracketExit = false, int quantity = 1,
-        double pointValue = 20, double fillGap = 0, bool mutateRange = false)
+        double pointValue = 20, double fillGap = 0, bool mutateRange = false,
+        EntryObservation observation = EntryObservation.Held)
     {
         var signal = new OFB_RelStrength_Signal(null) { showValidation = show, TradeDir = permit ? 0 : -direction,
-            StopFrac = stopEnabled ? .6 : 0, TgtFrac = targetEnabled ? 1 : 0, NumContracts = quantity };
+            StopFrac = stopEnabled ? .6 : 0, TgtFrac = targetEnabled ? 1 : 0, NumContracts = quantity,
+            RejectTotalTrades = true };
         signal.Bars.Info.BigPointValue = pointValue;
         signal.Bars.Info.Resolution.Size = signal.SecondaryBars.Info.Resolution.Size = 1;
         signal.Initialize();
+        Check(Submissions(signal) == 0, "Startup does not read native performance properties or invent a submission.");
         int[] days = { 20, 21, 24, 25, 26, 27, 28 };
         double[] move = { 0, 1, 0, -1 };
         for (int day = 0; day < days.Length; ++day)
@@ -81,10 +91,39 @@ static class Program
         }
         string name = direction > 0 ? "RS.L" : "RS.S";
         Check(signal.OrderCreator.Sent.SequenceEqual(new[] { name + " market " + quantity }), "Decision submits only the next-open entry.");
+        Check(Submissions(signal) == 1, "The one daily submission is recorded before its fill is observable.");
         Check(signal.LastStopLoss == (stopEnabled ? 12 * pointValue : 0) && signal.LastProfitTarget == (targetEnabled ? 20 * pointValue : 0),
             "Enabled native specials are prepared while still flat: 12/20 points times $20 per point, per contract.");
         Check(signal.CurSpecOrdersMode == (stopEnabled || targetEnabled ? PowerLanguage.ESpecOrdersMode.PerContract :
             PowerLanguage.ESpecOrdersMode.PerPosition), "Native amounts never multiply by the requested quantity.");
+        if (observation != EntryObservation.Held)
+        {
+            // Simulate both invisible outcomes at the next close. Access to the
+            // native getter remains forbidden even when a completed trade exists.
+            signal.TotalTrades = observation == EntryObservation.EntryBarRoundTrip ? 1 : 0;
+            Feed(signal, decision.AddMinutes(1), fill, 5000.25, fill + 30, fill - 30, true);
+            Check(Submissions(signal) == 1 && signal.OrderCreator.Sent.Count == 1,
+                "A flat entry-bar close retains one submission without reading native trade counts.");
+            Check(signal.DrwTrendLine.Created.Count == 0, "An unobserved held position cannot fabricate protection drawings.");
+            // Probe the daily guard independently of the one-decision latch.
+            typeof(OFB_RelStrength_Signal).GetField("decided", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic).SetValue(signal, false);
+            double later = 20000 + direction * 200;
+            Feed(signal, decision.AddMinutes(5), later, 5000, later + 1, later - 1, true);
+            Check(signal.OrderCreator.Sent.Count == 1 && Submissions(signal) == 1,
+                "Neither a same-bar exit nor an unfilled parent permits a second daily entry.");
+            var tomorrow = session.AddDays(1);
+            Feed(signal, tomorrow, 20000, 5000, 20010, 19990, true);
+            Check(Submissions(signal) == 0, "A new civil date resets the submission gate.");
+            for (int i = 1; i < 30; ++i)
+                Feed(signal, tomorrow.AddMinutes(i), 20000 + move[i % 4], i % 2 == 0 ? 5000 : 5000.25, 20010, 19990, true);
+            Feed(signal, tomorrow.AddMinutes(30), decisionPrice, 5000, decisionPrice + 1, decisionPrice - 1, true);
+            Check(signal.OrderCreator.Sent.Count == 2 && Submissions(signal) == 1,
+                "The following eligible day can submit normally with the native property still unavailable.");
+            signal.Restart();
+            Check(Submissions(signal) == 0, "Restart clears local admission state without reading native trade counts.");
+            return signal.OrderCreator.Sent;
+        }
         if (mutateRange)
             typeof(OFB_RelStrength_Signal).GetField("averageRange", System.Reflection.BindingFlags.NonPublic |
                 System.Reflection.BindingFlags.Instance).SetValue(signal, 200.0);
@@ -94,6 +133,7 @@ static class Program
         if (timing != Data2Timing.Ahead)
             signal.SecondaryBars.Add(decision.AddMinutes(1), 5000.25, 5000.25, 5000.25);
         signal.Calculate();
+        Check(Submissions(signal) == 1, "Observing a fill does not double-count its submission.");
         var expected = new List<string> { name + " market " + quantity };
         Check(signal.OrderCreator.Sent.SequenceEqual(expected), "Entry close renews native specials without duplicate named exits.");
         int expectedLines = (stopEnabled ? 1 : 0) + (targetEnabled ? 1 : 0);
@@ -172,7 +212,13 @@ static class Program
             Run(direction, false, true, true, true, quantity: 7, pointValue: 2, fillGap: 25 * direction, mutateRange: true);
             Run(direction, true, true, false, true, quantity: 3, pointValue: 2, fillGap: 25 * direction);
             Run(direction, true, true, true, false, quantity: 4, pointValue: 2, fillGap: -25 * direction);
+            foreach (bool stop in new[] { true, false })
+                foreach (bool target in new[] { true, false })
+                {
+                    Run(direction, true, true, stop, target, observation: EntryObservation.EntryBarRoundTrip);
+                    Run(direction, true, true, stop, target, observation: EntryObservation.Unfilled);
+                }
         }
-        Console.WriteLine("Relative Strength: long/short, warmup, holidays, alignment, stop/target lines through exit, order timing and validation on/off passed.");
+        Console.WriteLine("Relative Strength: native TotalTrades rejection, entry-bar round trips, unfilled entries, daily/reset/restart guards, long/short, warmup, holidays, alignment, stop/target lines, immediate protection and validation on/off passed.");
     }
 }

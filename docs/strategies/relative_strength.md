@@ -7,6 +7,40 @@ intentional execution change from the retained original PowerLanguage. Earlier
 sealed reports and the original `.pl` are unchanged. Fresh mechanics/backtests
 are required; earlier delayed-only evidence does not qualify immediate exits.
 
+### Runtime correction — 2026-12-10
+
+The immediate-exit C# revision added a bare `TotalTrades` read to detect an
+entry and exit completed before the next bar-close observation. An installed
+chart rejected that native getter with `Unaccessible property(method):
+TotalTrades.` The local test double had exposed a plain field and missed this
+runtime restriction. The exported SDK does declare the property, so compilation
+alone does not reproduce the host's rejection.
+
+The corrected signal makes no `TotalTrades` reads. It records the entry
+submission locally, retaining the existing one-decision-per-day rule even if
+the parent never fills or the whole trade closes inside its entry bar. Output
+now labels that counter `submitted today`, rather than claiming it counts
+observed fills. Daily reset and recalculation clear the counter. Signal math,
+frozen protection distances, enabled legs and their immediate activation are
+unchanged. The AQ Python implementation and numerical source identities are
+unchanged by this correction.
+
+Replace and compile the current
+[`OFB_RelStrength_Signal.cs`](../../multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs)
+in PowerLanguage .NET Editor, then recalculate the chart. Check that the error
+does not recur and validation Output shows prepared fill-activated protection.
+An entry-bar round trip may remain flat at the next calculation; it still
+consumes the day's submitted opportunity.
+
+[Saved correction evidence](../evidence/relative-strength-totaltrades-20261210/validation.json)
+contains the failing-before/passing-after logs, source hashes and SDK compilation
+record. The regression forbids all native `TotalTrades` reads and exercises
+startup/restart, long/short, unfilled entries, entry-bar round trips, daily reset
+and the next day's admission, including independently disabled exit legs. All
+nine C# harnesses passed; all five signals and shared routing assemblies compiled
+against the checksummed exported Windows SDK. These local checks do not assert
+that the updated signal has run in the user's installed chart or broker.
+
 ## Signal and execution
 
 - Use close-stamped one-minute Globex data. The default Central-time calculation window is strictly after 08:30 through 15:00, so the first regular-session bar is 08:31. The opening anchors are the preceding observed NQ and ES closes.

@@ -36,14 +36,13 @@ namespace PowerLanguage.Strategy
 
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
         private readonly double[] ranges = new double[60];
-        private int lastBar, barsDay, rangeWindow, rangeIndex, rangeCount, previousSide, entriesToday;
+        private int lastBar, barsDay, rangeWindow, rangeIndex, rangeCount, previousSide, entrySubmissionsToday;
         private int samples, barsSinceAnchor;
         private bool dayOK, haveRth, lastRthOK, decided;
         private double alpha, rthHigh, rthLow, averageRange, anchorNq, anchorEs, previousEs;
         private double covariance, nqSecondMoment, esSecondMoment, beta, residualVariance;
         private double stopPrice, targetPrice;
         private double stopDistance, targetDistance;
-        private double previousTrades;
 
         private const int DrawingLimit = 240;
         private const int AlignmentLogLimit = 10;
@@ -111,7 +110,7 @@ namespace PowerLanguage.Strategy
             if (activeTargetLine != null) activeTargetLine.Delete();
             activeStopLine = activeTargetLine = null;
             while (drawings.Count > 0) drawings.Dequeue()();
-            lastBar = rangeIndex = rangeCount = previousSide = entriesToday = samples = barsSinceAnchor = 0;
+            lastBar = rangeIndex = rangeCount = previousSide = entrySubmissionsToday = samples = barsSinceAnchor = 0;
             alignmentLogs = 0;
             dayOK = decided = true;
             haveRth = lastRthOK = false;
@@ -119,7 +118,6 @@ namespace PowerLanguage.Strategy
             covariance = nqSecondMoment = esSecondMoment = beta = residualVariance = 0;
             stopPrice = targetPrice = 0;
             stopDistance = targetDistance = 0;
-            previousTrades = TotalTrades;
             barsDay = Math.Max(Minutes(RthEndHHMM) - Minutes(RthStartHHMM), 1);
             alpha = 2.0 / ((double)BetaDays * barsDay + 1);
             rangeWindow = Math.Min(Math.Max(AtrDays, 1), 60);
@@ -227,7 +225,7 @@ namespace PowerLanguage.Strategy
                 bool newDate = stamp.Date != previousStamp.Date;
                 if (first || newDate)
                 {
-                    entriesToday = 0;
+                    entrySubmissionsToday = 0;
                     int dateCode = (stamp.Year - 1900) * 10000 + stamp.Month * 100 + stamp.Day;
                     dayOK = !SkipHolidays || !Holidays.Contains(dateCode);
                 }
@@ -243,7 +241,6 @@ namespace PowerLanguage.Strategy
                 double entryPrice = StrategyInfo.AvgEntryPrice;
                 if (side != 0 && changed)
                 {
-                    ++entriesToday;
                     double tick = AQMultiAccountRouting.ChartTick(Bars.Info.MinMove, Bars.Info.PriceScale);
                     if (tick <= 0 || double.IsNaN(tick) || double.IsInfinity(tick))
                         throw new InvalidOperationException("Relative Strength protection requires a positive symbol tick size.");
@@ -252,9 +249,6 @@ namespace PowerLanguage.Strategy
                     stopPrice = (side == 1 ? Math.Floor(stopTicks) : Math.Ceiling(stopTicks)) * tick;
                     targetPrice = (side == 1 ? Math.Ceiling(targetTicks) : Math.Floor(targetTicks)) * tick;
                 }
-                else if (side == 0 && previousSide == 0 && TotalTrades > previousTrades)
-                    ++entriesToday; // Include an entry-bar round trip never observed holding.
-                previousTrades = TotalTrades;
 
                 if (rth && (newDate || !InRth(Clock(previousStamp)))) StartRth(high, low, lastNq, lastEs);
                 else if (rth)
@@ -283,7 +277,7 @@ namespace PowerLanguage.Strategy
 
                 int submitted = 0;
                 bool protectionReady = (StopFrac <= 0 && TgtFrac <= 0) || averageRange > 0;
-                if (signal != 0 && side == 0 && entriesToday == 0 && hhmm < FlatHHMM && protectionReady)
+                if (signal != 0 && side == 0 && entrySubmissionsToday == 0 && hhmm < FlatHHMM && protectionReady)
                 {
                     if ((signal == 1 && TradeDir >= 0) || (signal == -1 && TradeDir <= 0))
                     {
@@ -293,6 +287,10 @@ namespace PowerLanguage.Strategy
                         targetDistance = TgtFrac > 0 ? TgtFrac * averageRange : 0;
                         PrepareProtection();
                         multiAccount.MirrorSend(signal == 1 ? longEntry : shortEntry, NumContracts);
+                        // One decision per day already consumes the entry opportunity,
+                        // whether it fills, is rejected, or closes inside the entry bar.
+                        // Do not query optional native performance properties to infer it.
+                        ++entrySubmissionsToday;
                         submitted = signal;
                     }
                 }
@@ -369,10 +367,10 @@ namespace PowerLanguage.Strategy
                 "{0:yyyy-MM-dd HH:mm} CT | {1} | calendar eligible={2} | samples={3}/{4} | in RTH bars={5}\n" +
                 "NQ close/anchor={6:G17}/{7:G17} | ES close/anchor={8:G17}/{9:G17} | beta={10:G17} | " +
                 "residual variance={11:G17} | residual bp={12:G17} | Z={13:G17} | threshold={14:G17}\n" +
-                "signal={15} | TradeDir={16} | MP={17} | filled today={18} | before flat cutoff={19} | " +
+                "signal={15} | TradeDir={16} | MP={17} | submitted today={18} | before flat cutoff={19} | " +
                 "entry qty={20} | avg RTH range={21:G17} ({22} days) | ES used={23}",
                 stamp, action, dayOK, samples, 5 * barsDay, barsSinceAnchor, nq, anchorNq, es, anchorEs,
-                beta, residualVariance, residual, z, ZMin, signal, TradeDir, side, entriesToday,
+                beta, residualVariance, residual, z, ZMin, signal, TradeDir, side, entrySubmissionsToday,
                 Clock(stamp) < FlatHHMM, NumContracts, averageRange, rangeCount, FormatStamp(usedEsStamp));
             Marker(stamp, high, string.Format(CultureInfo.InvariantCulture,
                 "{0}\nZ {1:F3} / ±{2:G} | β {3:F3}\nClean {4} | Samples {5}/{6}",

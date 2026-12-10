@@ -1,0 +1,90 @@
+TYPE PowerLanguage.IStrategyPerformance BASE 
+PROPERTY System.Double AvgEntryPrice DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Double OpenEquity DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Double ClosedEquity DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Int32 MarketPosition DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Int32 MarketPositionAtBroker DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Int32 MarketPositionAtBrokerForTheStrategy DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Double AvgEntryPriceAtBroker DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY System.Double AvgEntryPriceAtBrokerForTheStrategy DECLARED PowerLanguage.IStrategyPerformance
+PROPERTY PowerLanguage.IStrategy[] Signals DECLARED PowerLanguage.IStrategyPerformance
+TYPE PowerLanguage.Strategy.SignalObject BASE PowerLanguage.CStudyAbstract
+PROPERTY ATCenterProxy.interop.MTPA_MCSymbolCurrency StrategyCurrencyCode DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 TotalTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 TotalBarsWinTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 TotalBarsLosTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 TotalBarsEvenTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 NumWinTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 NumLosTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Int32 NumEvenTrades DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Double LargestWinTrade DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Double LargestLosTrade DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Double AvgBarsWinTrade DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Double AvgBarsLosTrade DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY System.Double AvgBarsEvenTrade DECLARED PowerLanguage.Strategy.SignalObject
+PROPERTY PowerLanguage.TradeManager.ITradeManager TradeManager DECLARED PowerLanguage.CStudyControl
+PROPERTY PowerLanguage.IStrategyPerformance StrategyInfo DECLARED PowerLanguage.CStudyControl
+METHOD System.Double get_AvgBarsEvenTrade()
+METHOD System.Double get_AvgBarsLosTrade()
+METHOD System.Double get_AvgBarsWinTrade()
+METHOD System.Double get_LargestLosTrade()
+METHOD System.Double get_LargestWinTrade()
+METHOD System.Int32 get_NumEvenTrades()
+METHOD System.Int32 get_NumLosTrades()
+METHOD System.Int32 get_NumWinTrades()
+METHOD System.Int32 get_TotalBarsEvenTrades()
+METHOD System.Int32 get_TotalBarsLosTrades()
+METHOD System.Int32 get_TotalBarsWinTrades()
+METHOD System.Int32 get_TotalTrades()
+METHOD PowerLanguage.TradeManager.ITradeManager get_TradeManager()
+INTERFACE PowerLanguage.IStudyControl
+IPROPERTY System.Int32 StudyDataNumber
+INTERFACE PowerLanguage.IStudy
+IPROPERTY System.String Name
+IPROPERTY PowerLanguage.IInstrument Bars
+IPROPERTY System.Int32 MaxDataStream
+IPROPERTY PowerLanguage.IOutput Output
+IPROPERTY PowerLanguage.IAlert Alerts
+IPROPERTY PowerLanguage.ITextContainer DrwText
+IPROPERTY PowerLanguage.ITrendLineContainer DrwTrendLine
+IPROPERTY PowerLanguage.IArrowContainer DrwArrow
+IPROPERTY PowerLanguage.IStrategyPerformance StrategyInfo
+IPROPERTY PowerLanguage.ICalculationInfo ExecInfo
+IPROPERTY PowerLanguage.ICalculationControl ExecControl
+IPROPERTY PowerLanguage.IApplicationInfo Environment
+IPROPERTY PowerLanguage.IExpertCommentary ExpertCommentary
+IPROPERTY PowerLanguage.IInstrumentTPO TPOBars
+INTERFACE PowerLanguage.IChartCommands
+INTERFACE System.IDisposable
+INTERFACE PowerLanguage.ITechniqueEEService
+INTERFACE PowerLanguage.IStudyInfo
+INTERFACE PowerLanguage.IStrategy
+IPROPERTY System.Int32 PositionSide
+IPROPERTY System.Double AvgBarsEvenTrade
+IPROPERTY System.Double AvgBarsLosTrade
+IPROPERTY System.Double AvgBarsWinTrade
+IPROPERTY System.Double GrossLoss
+IPROPERTY System.Double GrossProfit
+IPROPERTY System.Double LargestLosTrade
+IPROPERTY System.Double LargestWinTrade
+IPROPERTY System.Int32 MaxConsecLosers
+IPROPERTY System.Int32 MaxConsecWinners
+IPROPERTY System.Int32 MaxLotsHeld
+IPROPERTY System.Double MaxDrawDown
+IPROPERTY System.Int32 NumEvenTrades
+IPROPERTY System.Int32 NumLosTrades
+IPROPERTY System.Int32 NumWinTrades
+IPROPERTY System.Double PercentProfit
+IPROPERTY System.Int32 TotalBarsEvenTrades
+IPROPERTY System.Int32 TotalBarsLosTrades
+IPROPERTY System.Int32 TotalBarsWinTrades
+IPROPERTY System.Int32 TotalTrades
+IPROPERTY PowerLanguage.IPortfolioPerformance Portfolio
+IPROPERTY PowerLanguage.IMarketPosition CurrentPosition
+IPROPERTY PowerLanguage.IROList`1[PowerLanguage.IMarketPosition] Positions
+IPROPERTY System.Double Commission
+IPROPERTY System.Double Slippage
+IPROPERTY System.Double InitialCapital
+IPROPERTY System.Double InterestRate
+IPROPERTY ATCenterProxy.interop.MTPA_MCSymbolCurrency StrategyCurrencyCode
+INTERFACE PowerLanguage.ISignalInfo
