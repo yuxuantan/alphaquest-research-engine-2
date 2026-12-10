@@ -75,7 +75,7 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     playwright.expect(page.locator('#oos-results tbody td[data-column="net"]').first).to_have_text('9360.00')
     page.get_by_role('link',name='Job history / progress').click()
     playwright.expect(page.get_by_role('link',name='Open OOS',exact=True)).to_be_visible()
-    assert page.locator('body').evaluate("el=>getComputedStyle(el).backgroundColor") != 'rgb(8, 9, 10)'
+    playwright.expect(page.locator('body')).to_have_css('background-color','rgb(8, 9, 10)')
     workflow_ready=pause('/api/campaign-workflows/'+workflow['id']+'$')
     results_ready=pause(r'/oos/results\?')
     charts_ready=pause(r'/oos/configurations/1/monitor\?')

@@ -11,7 +11,10 @@ from alphaquest.worker_limits import DEFAULT_WORKERS
 def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     mutations, requests = [], []
     page.on('request', lambda r: mutations.append(r.url) if r.method in {'POST', 'PUT', 'PATCH', 'DELETE'} else requests.append(r.url))
+    page.emulate_media(color_scheme='light')
     page.goto(portal['url'])
+    playwright.expect(page.locator('html')).to_have_css('color-scheme','dark')
+    playwright.expect(page.locator('.library-panel')).to_have_css('background-color','rgb(17, 18, 20)')
     page.keyboard.press('Tab')
     playwright.expect(page.get_by_role('link',name='Skip to content')).to_be_focused()
     page.keyboard.press('Enter')

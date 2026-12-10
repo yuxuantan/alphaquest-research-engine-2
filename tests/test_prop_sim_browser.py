@@ -251,7 +251,12 @@ def test_evaluation_pareto_chart_tradeoffs_ties_and_unresolved_rows(page,portal)
     playwright.expect(chart).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     with page.expect_download() as download:page.get_by_role('link',name='Pareto chart SVG ↓',exact=True).click()
-    assert b'Frontier detail' in download.value.path().read_bytes()
+    svg = download.value.path().read_bytes()
+    assert b'Frontier detail' in svg
+    from xml.etree import ElementTree
+    exported = ElementTree.fromstring(svg)
+    background = exported.find('{http://www.w3.org/2000/svg}rect')
+    assert background.get('fill') == '#111214' and background.get('height') == exported.get('height')
     for row in rows:row['pareto_member']=False
     report['calculations']['frontier']=[]
     page.reload()

@@ -1,18 +1,4 @@
-/* The route owns its palette from navigation through loading, results and errors. */
-.oos-route body {
-  background: #08090a;
-}
-@media(min-width:931px) {
-  .oos-route body {--sidebar:184px}
-}
-.oos-route body :is(.sidebar,.topbar) {
-  background: #0c0d0f; color:#f0f0f2; border-color:#28292c;
-}
-.oos-route body :is(.topbar strong,.brand-sub,.sidebar-footer) {color:#adb0b7}
-.oos-route body .brand-mark {background:#ffad14;color:#16120b}
-.oos-route body .nav-item.active {color:#ffb52e;background:#24201a;box-shadow:inset 2px 0 #ffae16}
-.oos-route body .nav-item:hover {background:#232427}
-.oos-route body .job-history-link {color:#dadce1;border-color:#393b41;background:#191a1d}
+/* OOS navigation and monitor-specific layout. */
 .oos-route body main {max-width:none;padding:20px clamp(14px,2vw,35px) 48px}
 .oos-route #mechanic-screen:not([hidden]) {display:flex;flex-direction:column;min-width:0}
 .oos-route #mechanic-screen:is(:has(.oos-monitor:not([hidden])),:has(.portal-loading)) > .page-heading {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
@@ -31,7 +17,7 @@
 .oos-route #mechanic-screen:not([hidden]) .mechanic-phase::after {display:none}
 .oos-route #mechanic-screen:not([hidden]) .mechanic-phase-copy strong {font-size:12px;line-height:1.4;font-weight:550}
 .oos-monitor {
-  color-scheme:dark;--paper:#111214;--edge:#27282c;--dim:#a2a5ae;--amber:#ffae19;
+  --paper:var(--surface);--edge:var(--line);--dim:var(--muted);
   color:#f0f0f2;font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   letter-spacing:0;min-width:0;margin:0 0 26px;
 }
@@ -40,7 +26,6 @@
 .oos-route #workflow-stage-criteria:empty,
 .oos-route #mechanic-screen:has(#mechanic-status.portal-loading, #mechanic-content > .portal-loading, .oos-monitor[aria-busy="true"]) #workflow-stage-criteria,
 .oos-route #mechanic-content:has(> .portal-loading, .oos-monitor[aria-busy="true"]) > :is(#oos-panel,#monte-carlo-panel) {display:none}
-.oos-route #mechanic-screen {color:#e4e5e8;--ink:#e4e5e8;--muted:#afb1b9;--accent:#ffb731}
 .oos-route #mechanic-content > .portal-loading,.oos-route #mechanic-status {color:#c9cbd1}
 .monitor-heading,.monitor-title,.monitor-selection,.monitor-card-head,.monitor-tabs,.monitor-legend,.monitor-dd-foot {display:flex;align-items:center}
 .monitor-heading {justify-content:space-between;gap:12px;margin:0 0 13px;flex-wrap:wrap}
@@ -118,27 +103,9 @@
   .monitor-matrix td:last-child {width:28%}
   .monitor-card-head>small {margin:0}
   .monitor-body .monitor-strip-group {justify-items:start}
-  .oos-route body .mobile-nav a {color:#ccd0d7}
-  .oos-route body .mobile-nav a[aria-current="page"] {color:#ffb52e;background:#29241a}
 }
 
 .monitor-matrix-key {margin-top:9px}
 .monitor-rank {border-radius:4px;padding:2px 5px;background:#202125;color:var(--rank-color)}
 .monitor-rank-track i {background:var(--rank-color)}
 .monitor-card .monitor-policy-note {margin:9px 0 0}
-
-.oos-route #mechanic-screen:not([hidden]) :is(#oos-panel,#monte-carlo-panel,#workflow-stage-criteria) {
-  color-scheme:dark;--ink:#e4e5e8;--muted:#afb1b9;--line:#323339;
-  --accent:#ffb731;--accent-dark:#ffc667;--mint:#29251e;
-  color:var(--ink);background:#111214;border-color:var(--line);
-  & label {color:var(--muted)}
-  & :is(select,input,.optimization-column-move button,.button.secondary) {color:var(--ink);background:#1c1d21;border-color:var(--line)}
-  & .button.primary {background:#eaa527;color:#171207}
-  & .button.primary:hover:not(:disabled) {background:#ffbd49}
-  & :is(th,.optimization-freeze,.optimization-frozen-column) {background:#1d1e21;color:var(--ink)}
-  & :is(th,td,.optimization-scroll) {border-color:var(--line)}
-  & #oos-results :is(th,td).optimization-varying-parameter {background:#28251e;color:#efcf8f;border-color:#3e392d}
-  & #oos-results .broad-ineligible {--ineligible-background:#1b1c1f;--ineligible-text:#ccced5;--ineligible-border:#313238}
-  & #oos-results .broad-ineligible td {background:var(--ineligible-background)}
-  & .workflow-inline-link {color:var(--accent)}
-}

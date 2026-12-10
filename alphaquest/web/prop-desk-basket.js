@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const colors = ['#087968', '#4164a1', '#a34e4b', '#866119', '#7558a7', '#3f758d'];
+  const colors = ['var(--success)', 'var(--info)', 'var(--danger)', 'var(--warning)', '#bf9bef', '#83c9d8'];
   const usd = value => Number(value).toLocaleString('en-US', {style:'currency', currency:'USD'});
   const pct = value => Number(value).toLocaleString('en-US', {style:'percent', maximumFractionDigits:1});
   const presetNames = {optimal:'Optimal', conservative:'Conservative', first_year:'First year', account_life:'Account life'};
@@ -232,8 +232,8 @@
     const traces = [];
     if (marker != null && marker >= 0) {
       const from = marker === 0 ? left : Math.max(left, (x(marker) + x(marker - 1)) / 2);
-      svg.append(element('rect', {x:from, y:top, width:right-from, height:bottom-top, fill:'#e9f1f4'}),
-        element('line', {x1:from, x2:from, y1:top, y2:bottom, stroke:'#678795', 'stroke-dasharray':'4 4'}),
+      svg.append(element('rect', {x:from, y:top, width:right-from, height:bottom-top, fill:'var(--info-bg)'}),
+        element('line', {x1:from, x2:from, y1:top, y2:bottom, stroke:'var(--muted)', 'stroke-dasharray':'4 4'}),
         element('text', {x:Math.min(from+4,right-26), y:top-5, class:'chart-label'}, 'OOS'));
     }
     for (let i = 0; i <= 4; i++) {
