@@ -6,19 +6,62 @@
   const format=value=>value==null?'N/A':Number.isFinite(Number(value))?number.format(value):String(value);
   const read=async(url,method='GET',body)=>{const response=await window.portalLoading.fetch(url,{method,cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'OOS request rejected.');return data;};
   const link=(parent,text,href)=>{const n=node('a',text,'workflow-inline-link');n.href=href;parent.append(n);};
+  function eligibility(item) {
+    const info=node('details',undefined,'broad-row-criteria');
+    const admission=item.admission;
+    if (!admission) {
+      info.append(node('summary',item.error ? 'Unavailable: '+item.error : 'Not completed'));
+      return info;
+    }
+    const passed=admission.checks.filter(check=>check.passed).length;
+    const d=item.measurements?.degradation;
+    info.append(node('summary',label(item.status)+' · '+passed+' / '+admission.checks.length+' checks passed'));
+    const checks=node('ul');
+    for (const c of admission.checks) {
+      const li=node('li',`${c.passed?'PASS':'FAIL'} · ${c.label}: ${c.actual}. Required: ${c.required}`);
+      li.dataset.passed=String(c.passed);
+      checks.append(li);
+    }
+    info.append(checks);
+    if (d) {
+      info.append(node('p',`Trade-close drawdown ${format(d.current_depth)} CU. Frozen IS warning depth ${format(d.warning_depth)} CU · critical depth ${format(d.critical_depth)} CU.`));
+      info.append(node('p',`OOS trade closes · Good ${d.counts.Good}, Warning ${d.counts.Warning}, Critical ${d.counts.Critical}.`));
+      const recent=d.recent_trades;
+      if (recent) info.append(node('p',`Last ${recent.trades} OOS trades earned ${format(recent.observed_net)} CU. ${format(recent.endpoint_percentile)}% of ${recent.paths} IS-sampled paths earned less.`));
+      if (d.changes.length) {
+        const history=node('details'), changes=node('ol');
+        history.append(node('summary','Drawdown status changes'));
+        for (const c of d.changes) changes.append(node('li',`${c.date} · Trade ${c.trade} · ${c.status} · ${format(c.drawdown)} CU · ${c.reason}`));
+        history.append(changes);
+        info.append(history);
+      }
+    }
+    if (admission.diagnostics) {
+      const list=node('ul');
+      for (const c of admission.diagnostics) list.append(node('li',c.label+' · '+c.actual+' · Historical reference '+c.required));
+      info.append(node('strong','IS comparisons for review'),list);
+    }
+    return info;
+  }
   let generation=0,timer,columns;
   function dispose(){++generation;clearTimeout(timer);columns?.destroy();columns=null;window.campaignMonteCarlo?.dispose();}
   async function render(parent,workflow,{isCurrent,jobId}){
     dispose();const version=generation,alive=()=>version===generation&&isCurrent(),base=`/api/campaign-workflows/${workflow.id}/oos`;
     const url=path=>base+path+(jobId?'?job='+jobId:'');
     let detail,job,busy=false,requestId=crypto.randomUUID(),items=[],sort='candidate',ascending=true;
-    const finishSectionLoading=window.portalLoading.region(parent,'Loading frozen OOS candidates…');
+    const finishSectionLoading=window.portalLoading.region(parent,'Loading OOS assessment…');
     try {
     try{
-      detail=await read(url(''));if(!alive())return;job=detail.job;parent.replaceChildren();
-      const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(panel);
+      detail=await read(url(''));if(!alive())return;job=detail.job;
+      const loading=parent.querySelector(':scope > .portal-loading');
+      const monitor=node('section',undefined,'oos-monitor');monitor.hidden=true;
+      monitor.setAttribute('aria-label','Strategy performance monitor');
+      const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(monitor,panel);
+      let inspect;
+
       const monteCarlo=node('section',undefined,'panel broad-panel');monteCarlo.id='monte-carlo-panel';parent.append(monteCarlo);
       panel.append(node('h2','OOS assessment · all frozen configurations'),node('p',`OOS ${detail.plan.oos_start} → ${detail.plan.oos_end}. Assess all ${detail.candidates.length} confirmed Narrow configurations with the same parameters, dataset and execution costs. Each can pass independently; no IS choices are changed.`));
+      const policyNote=node('p',undefined,'field-help');panel.append(policyNote);
       const controls=node('div',undefined,'mechanic-downloads'),workerLabel=node('label','Parallel backtests'),workers=node('select');workers.id='oos-workers';
       for(let i=1;i<=detail.max_workers;i++)workers.add(new Option(i===detail.default_workers?`${i} · default`:String(i),String(i)));
       workers.value=String(detail.default_workers);workerLabel.append(workers);controls.append(workerLabel);
@@ -32,26 +75,48 @@
       const notice=node('p');notice.id='oos-status';notice.setAttribute('role','status');panel.append(notice);
       const downloads=node('div',undefined,'mechanic-downloads');panel.append(downloads);
       const outcome=node('p');outcome.id='oos-outcome';panel.append(outcome);
-      const chooser=node('details',undefined,'optimization-freeze');chooser.id='oos-columns';chooser.innerHTML='<summary>Columns <span class="optimization-column-count small muted"></span><span class="optimization-freeze-count small muted"></span></summary><div class="optimization-freeze-body"><p class="field-help">Varied frozen parameters are shown and frozen by default. Show, hide, freeze or reorder columns.</p><div class="optimization-freeze-actions"><label>Find a column<input type="search" /></label><button class="button secondary" type="button" data-columns="all">Show all</button><button class="button secondary" type="button" data-columns="hide">Hide all</button><button class="button secondary" type="button" data-columns="reset">Reset layout</button><button class="button secondary" type="button" data-freeze="none">Unfreeze all</button></div><p role="status" class="field-help"></p><div class="optimization-column-choices" role="group" aria-label="OOS column layout"></div><p class="optimization-column-empty field-help" hidden>No matching columns.</p></div>';
+      const chooser=node('details',undefined,'optimization-freeze');chooser.id='oos-columns';chooser.innerHTML='<summary>Columns <span class="optimization-column-count small muted"></span><span class="optimization-freeze-count small muted"></span></summary><div class="optimization-freeze-body"><p class="field-help">Configuration and drawdown status are frozen by default. Show, hide, freeze or reorder columns.</p><div class="optimization-freeze-actions"><label>Find a column<input type="search" /></label><button class="button secondary" type="button" data-columns="all">Show all</button><button class="button secondary" type="button" data-columns="hide">Hide all</button><button class="button secondary" type="button" data-columns="reset">Reset layout</button><button class="button secondary" type="button" data-freeze="none">Unfreeze all</button></div><p role="status" class="field-help"></p><div class="optimization-column-choices" role="group" aria-label="OOS column layout"></div><p class="optimization-column-empty field-help" hidden>No matching columns.</p></div>';
       const empty=node('p','No columns selected.');empty.hidden=true;
       const scroll=node('div',undefined,'optimization-scroll');scroll.id='oos-results-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');
       const table=node('table',undefined,'library-table');table.id='oos-results';table.innerHTML='<thead></thead><tbody></tbody>';scroll.append(table);panel.append(chooser,empty,scroll);
       columns=new window.OptimizationColumns(table,scroll,chooser,{empty,defaultFrozen:['candidate']});
       const names=Object.keys(detail.candidates[0].parameters),varied=names.filter(name=>new Set(detail.candidates.map(c=>String(c.parameters[name]))).size>1);
-      const headers=[['candidate','Selected configuration'],['broad','Broad configuration'],['narrow','Narrow configuration'],...names.map(name=>['param.'+name,label(name)]),['eligibility','OOS eligibility'],['is_annual','IS net / year'],['oos_annual','OOS net / year'],['annual_retention','Annual profit retained %'],['is_average','IS net / trade'],['oos_average','OOS net / trade'],['trade_retention','Profit / trade retained %'],['is_dd','IS MTM max drawdown'],['oos_dd','OOS MTM max drawdown'],['net','OOS net profit'],['trades','OOS trades'],['months','OOS profitable months %'],['stress','OOS extra-slippage net'],['dd_days','OOS MTM DD duration · calendar days'],['parameters','All frozen parameters'],['report','Reports']];
-      const value=(item,key)=>{const m=item.metrics||{},b=item.is_reference,a=item.admission||{};return key.startsWith('param.')?item.parameters[key.slice(6)]:({candidate:item.trial,broad:item.broad_trial,narrow:item.narrow_trial,is_annual:b.metrics.is_annual_net_profit,oos_annual:m.oos_annual_net_profit,annual_retention:a.annual_profit_retention_pct,is_average:Number(b.total_net_pnl)/b.closed_trades,oos_average:m.trades_taken?Number(m.total_net_pnl)/m.trades_taken:null,trade_retention:a.profit_per_trade_retention_pct,is_dd:b.metrics.is_mtm_max_drawdown,oos_dd:m.oos_mtm_max_drawdown,net:m.total_net_pnl,trades:m.trades_taken,months:m.oos_profitable_months_pct,stress:m.oos_stress_net_profit,dd_days:item.measurements?.mtm_drawdown_duration_seconds==null?null:Number(item.measurements.mtm_drawdown_duration_seconds)/86400})[key];};
+      const headers=[
+        ['candidate','Configuration'],['degradation','Drawdown status'],['eligibility','OOS eligibility'],
+        ['depth','Current drawdown (CU)'],['warning','Warning depth (CU)'],['critical','Critical depth (CU)'],
+        ['recent','Recent trades percentile'],['net','OOS net profit'],['stress','OOS extra-slippage net'],
+        ['trades','OOS trades'],['broad','Broad configuration'],['narrow','Narrow configuration'],
+        ...names.map(name=>['param.'+name,label(name)]),['parameters','All frozen parameters'],['report','Reports']
+      ];
+      const value=(item,key)=>{
+        const m=item.metrics||{},d=item.measurements?.degradation||{};
+        if (key.startsWith('param.')) return item.parameters[key.slice(6)];
+        return {candidate:item.trial,broad:item.broad_trial,narrow:item.narrow_trial,degradation:d.status,
+          depth:d.current_depth,warning:d.warning_depth,critical:d.critical_depth,recent:d.recent_trades?.endpoint_percentile,
+          net:m.total_net_pnl,stress:m.oos_stress_net_profit,trades:m.trades_taken}[key];
+      };
       function paintTable(){
         const head=node('tr');for(const [key,text] of headers){const th=node('th');th.dataset.column=key;th.scope='col';if(['eligibility','parameters','report'].includes(key))th.textContent=text;else{const button=node('button',text+(sort===key?(ascending?' ↑':' ↓'):' ↕'));button.type='button';button.onclick=()=>{ascending=sort===key?!ascending:true;sort=key;paintTable();};th.append(button);}head.append(th);}table.tHead.replaceChildren(head);
         const ordered=[...items].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);if(x==null||y==null)return x==null?(y==null?0:1):-1;const result=Number.isFinite(Number(x))&&Number.isFinite(Number(y))?Number(x)-Number(y):String(x).localeCompare(String(y));return ascending?result:-result;});
         table.tBodies[0].replaceChildren();for(const item of ordered){const tr=node('tr');tr.dataset.trial=item.trial;if(item.status!=='pending'&&!item.qualifies)tr.className='broad-ineligible';
           for(const [key] of headers){const td=node('td');td.dataset.column=key;
-            if(key==='eligibility'){const info=node('details',undefined,'broad-row-criteria'),passed=item.admission?.checks.filter(c=>c.passed).length||0;info.append(node('summary',item.error?`Unavailable: ${item.error}`:item.status==='pending'?'Not completed':`${label(item.status)} · ${passed} / 7 checks passed`));if(item.admission){const list=node('ul');for(const c of item.admission.checks){const li=node('li',`${c.passed?'PASS':'FAIL'} · ${c.label}: ${c.actual}. Required: ${c.required}`);li.dataset.passed=String(c.passed);list.append(li);}info.append(list);}td.append(info);}
+            if(key==='degradation'){
+              const state=value(item,key);
+              const badge=node('span',state || (item.status==='pending'?'Pending':item.error?'Unavailable':'No closed trades'),'oos-drawdown-status');
+              if(state)badge.dataset.state=state;
+              td.append(badge);
+            } else if(key==='candidate' && inspect && item.measurements?.degradation?.status){
+              const button=node('button',String(item.trial),'workflow-inline-link monitor-open');button.type='button';
+              button.setAttribute('aria-label','Inspect configuration '+item.trial);
+              button.onclick=()=>{inspect(item.trial);monitor.scrollIntoView({block:'start'});monitor.querySelector('select')?.focus({preventScroll:true});};
+              td.append(button);
+            } else if(key==='eligibility')td.append(eligibility(item));
             else if(key==='parameters'){const d=node('details');d.append(node('summary','Frozen parameters'),node('pre',JSON.stringify(item.parameters,null,2)));td.append(d);}
             else if(key==='report'){link(td,'Open IS backtest report',`#backtests/report/${item.is_run_id}`);if(item.run_id){td.append(node('br'));link(td,'Open OOS backtest report',`#backtests/report/${item.run_id}`);window.attachRiskDiagnostics(td,item.run_id);td.append(node('br'));link(td,'OOS cost-stress report',`#backtests/report/${item.cost_stress_run_id}`);td.append(node('br'));link(td,'OOS measurements ↓',`/api/backtests/${item.run_id}/exports/oos_screening`);}}
             else{const v=value(item,key);td.textContent=key.startsWith('param.')||['candidate','broad','narrow','trades'].includes(key)?v==null?'N/A':String(v):format(v);}tr.append(td);
           }table.tBodies[0].append(tr);
         }
-        columns.defaultFrozen=['candidate',...varied.map(name=>'param.'+name)];columns.configure(`campaign-oos:${workflow.id}:${job?.id||detail.identity}`,headers,headers.filter(([key])=>!key.startsWith('param.')||varied.includes(key.slice(6))).map(([key])=>key));
+        columns.defaultFrozen=['candidate','degradation'];columns.configure(`campaign-oos-degradation:${workflow.id}:${job?.id||detail.identity}`,headers,headers.filter(([key])=>!key.startsWith('param.')||varied.includes(key.slice(6))).map(([key])=>key));
       }
       function paintPhase(status){
         if(job&&detail.history[0]?.id!==job.id)return;
@@ -68,21 +133,42 @@
         active.replaceChildren();active.hidden=job?.status!=='running'||!job?.active_trials?.length;
         if(!active.hidden){active.append(node('h3',`Active configurations · ${job.active_trials.length} workers`));const list=node('ul');for(const trial of job.active_trials){const item=node('li');item.append(node('span',`Candidate ${trial.trial} · ${trial.stage} · ${Number(trial.bars_processed||0).toLocaleString()} / ${Number(trial.total_bars||0).toLocaleString()} bars`));if(trial.total_bars){const bar=node('progress');bar.max=trial.total_bars;bar.value=trial.bars_processed||0;item.append(bar);}list.append(item);}active.append(list);}
       }
-      async function refresh(){
-        clearTimeout(timer);const latest=await read(url(''));if(!alive())return;detail=latest;job=detail.job;paintProgress();
+      async function refresh(snapshot){
+        clearTimeout(timer);const latest=snapshot || await read(url(''));if(!alive())return;detail=latest;job=detail.job;paintProgress();
+        policyNote.textContent=`Assessment policy · ${detail.policy.version}. Warning and critical lines use each configuration’s frozen IS trades.`+
+          (job && detail.source_policy.version!==detail.policy.version ? ' Current eligibility is a retrospective assessment of the saved trades.' : '');
         history.replaceChildren();history.add(new Option('Choose an assessment',''));for(const old of detail.history)history.add(new Option(`${new Date(old.created_at_utc).toLocaleString()} · ${old.status} · ${old.completed_trials}/${old.total_trials}`,old.id));history.value=job?.id||'';
         access.textContent=job?`Prior OOS attempts before this batch: ${job.research.prior_oos_attempts}. Local access status before launch: ${job.research.prior_access.status}. This is a manual historical assessment; no untouched-data certificate is claimed. Repeated runs remain in history.`:'All candidates and acceptance thresholds are frozen before launch. Previous local or external access can affect how OOS evidence should be interpreted.';
-        const data=await read(url('/results'));if(!alive())return;
+        const data=await read(job ? base+'/results?job='+job.id : url('/results'));if(!alive())return;
         items=data.items.length?data.items:detail.candidates.map((c,i)=>({trial:i+1,broad_trial:c.broad_trial,narrow_trial:c.trial,parameters:c.parameters,is_run_id:c.run_id,is_reference:c.is_reference,status:'pending',qualifies:false}));
-        paintTable();if(job?.status==='complete')paintPhase(data.passed?'passed':'not_qualified');outcome.textContent=job?.status==='complete'?`${data.passed} / ${data.total} configurations passed OOS. Each passing configuration remains eligible independently; OOS does not revise the IS selections.`:job?'Completed results remain visible while remaining configurations run.':'Seven checks will be shown per completed configuration.';
-        downloads.replaceChildren();if(job){link(downloads,'Job history / progress',`#jobs/backtest_batch/${job.id}`);link(downloads,'OOS assessment JSON ↓',url('/download'));link(downloads,'OOS results CSV ↓',url('/download')+(jobId?'&':'?')+'format=csv');}
-        await window.campaignMonteCarlo.render(monteCarlo,workflow.id,job?.id,{isCurrent:alive,eligible:job?.status==='complete'&&data.passed>0,mtmCandidates:items});
+        if(job?.status==='complete' && !inspect){
+          inspect=window.oosMonitor.mount(monitor,{items,job,base,workflow,request:read,alive,
+            overview:()=>{outcome.scrollIntoView({block:'start'});scroll.focus({preventScroll:true});}});
+        }
+        loading.remove();
+        paintTable();
+        if (job?.status==='complete') {
+          paintPhase(data.passed?'passed':'not_qualified');
+          const states=['Good','Warning','Critical'].map(state=>state+' '+items.filter(i=>i.measurements?.degradation?.status===state).length);
+          outcome.textContent=states.join(' · ')+` · ${data.passed} / ${data.total} configurations passed OOS.`;
+        } else {
+          outcome.textContent=job?'Completed results remain visible while the batch runs.':'Each completed configuration shows its drawdown status and four qualification checks.';
+        }
+        downloads.replaceChildren();
+        if(job){
+          const download=base+'/download?job='+job.id;
+          link(downloads,'Job history / progress',`#jobs/backtest_batch/${job.id}`);
+          link(downloads,'OOS assessment JSON ↓',download);
+          link(downloads,'OOS results CSV ↓',download+'&format=csv');
+          if(data.retrospective)link(downloads,'Original '+detail.source_policy.version+' assessment ↓',download+'&original=true');
+        }
+        await window.campaignMonteCarlo.render(monteCarlo,workflow.id,job?.id,{isCurrent:alive,eligible:job?.status==='complete'&&data.passed>0,mtmCandidates:items,oosPolicy:detail.policy.version});
         if(['queued','running'].includes(job?.status))timer=setTimeout(poll,2500);
       }
       async function poll(){try{const previous=job,updated=await read(`/api/optimizations/${job.id}`);if(!alive())return;job=updated;paintProgress();if(job.completed_trials!==previous.completed_trials||job.status!==previous.status){await refresh();return;}}catch(error){if(alive())notice.textContent=`Progress update failed: ${error.message}`;}if(alive()&&['queued','running'].includes(job?.status))timer=setTimeout(poll,2500);}
       run.onclick=async()=>{if(busy)return;busy=true;paintProgress();notice.textContent='Starting OOS backtests for the selected configurations…';try{const created=await read(base+'/run','POST',{request_id:requestId,workers:Number(workers.value)});if(!alive())return;requestId=crypto.randomUUID();location.hash=`#campaigns/workflows/${workflow.id}/oos?job=${created.id}`;}catch(error){if(alive())notice.textContent=error.message;}finally{busy=false;if(alive())paintProgress();}};
       async function jobAction(kind){if(busy||!job)return;busy=true;paintProgress();try{await read(kind==='stop'?`/api/backtests/batches/${job.id}/cancel`:`${base}/jobs/${job.id}/resume`,'POST');if(alive()){notice.textContent=kind==='stop'?'Stop requested; completed reports are retained.':'Resuming remaining frozen configurations.';await refresh();}}catch(error){if(alive())notice.textContent=error.message;}finally{busy=false;if(alive())paintProgress();}}
-      stop.onclick=()=>jobAction('stop');resume.onclick=()=>jobAction('resume');await refresh();
+      stop.onclick=()=>jobAction('stop');resume.onclick=()=>jobAction('resume');await refresh(detail);
     }catch(error){if(alive())parent.replaceChildren(node('p',error.message));}
     } finally { finishSectionLoading(); }
   }

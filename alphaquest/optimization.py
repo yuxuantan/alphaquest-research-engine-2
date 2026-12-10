@@ -664,7 +664,7 @@ class OptimizationStore:
                 context = TrialContext(snapshot, root, job["dataset"], job["strategy"]["id"], config, date_range, prepared, features,
                                        default_prop=bool(job.get("default_prop_profile")),
                                        calculation_cache=self.prop_analyses.calculation_snapshot() if job.get("default_prop_profile") else None,
-                                       research=job.get('research'),market_benchmark=job['request'].get('market_benchmark'))
+                                       research=job.get('research'),market_benchmark=job['request'].get('market_benchmark'), runs_root=self.runs.root)
                 trials = iter(pending)
                 workers = job["worker_count"]
                 if workers == 1:

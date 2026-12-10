@@ -10,7 +10,7 @@
   };
   const labels = {consecutive_green_hold:'Consecutive Green Hold',overnight_bias_orb:'Overnight Bias ORB',noise:'Noise',relative_strength:'Relative Strength'};
   let token = 0, current, saving = false, timer;
-  const route = () => location.hash.match(/^#campaigns\/workflows\/([a-f0-9]{32})\/(mechanic_validation|is_broad|is_narrow|oos)(?:\?(?:job=([a-f0-9]{32})|broad_trial=(\d+)))?$/);
+  const route = window.campaignWorkflowRoute;
   const endpoint = id => `/api/campaign-workflows/${id}`;
   const read = async (url, method = 'GET', body) => {
     const response = await window.portalLoading.fetch(url, {method, cache:'no-store', ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
@@ -222,7 +222,15 @@
       }
       return;
     }
-    const [,id,phase] = match; message('Loading saved workflow…'); get('#mechanic-content').replaceChildren();
+    const [,id,phase] = match; message(phase === 'oos' ? 'Loading OOS performance monitor…' : 'Loading saved workflow…');
+    get('#mechanic-content').replaceChildren();
+    if (phase === 'oos') {
+      get('#mechanic-phases').replaceChildren();
+      get('#workflow-stage-criteria').replaceChildren();
+      get('#mechanic-title').textContent = 'OOS';
+      get('#mechanic-source').textContent = '';
+      get('#mechanic-back').href = '#campaigns';
+    }
     const finishSectionLoading=window.portalLoading.begin(get('#mechanic-status'));
     try {
     try {

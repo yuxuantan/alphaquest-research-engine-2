@@ -119,10 +119,10 @@
       const observed = positions.map(i => i > data.curve.length ? null
         : (i ? data.curve[i - 1].equity : 0) - offset);
       const series = [
-        {label:'5th–95th percentile', lower:band(0), upper:band(4), color:'#3689b0', opacity:.16},
-        {label:'25th–75th percentile', lower:band(1), upper:band(3), color:'#327ca5', opacity:.27},
-        {label:'Median', values:band(2), color:'#216594', dashed:true},
-        {label:'Observed equity', values:observed, color:'#b66a17', dashed:false},
+        {label:'5th–95th percentile', lower:band(0), upper:band(4), color:'var(--info)', opacity:.16},
+        {label:'25th–75th percentile', lower:band(1), upper:band(3), color:'var(--info)', opacity:.27},
+        {label:'Median', values:band(2), color:'var(--info)', dashed:true},
+        {label:'Observed equity', values:observed, color:'var(--accent)', dashed:false},
       ];
       window.propDeskBasket.plot(chart, positions.map(i => 'Trade ' + (i - start)), series, {
         positions, dots:false, format:value => '$' + Math.round(value).toLocaleString(),

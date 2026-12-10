@@ -82,15 +82,19 @@ def test_native_oos_exact_frozen_membership_measurements_and_history(client,degr
     assert len(job['axes']['hold_minutes'])*len(job['axes']['contracts'])==8
     assert client.post(prefix+'/oos/run',json=body).json()['id']==job['id']
     page=client.get(prefix+'/oos/results').json()
-    assert len(page['items'])==4 and page['passed']==(0 if degraded else 4)
+    assert len(page['items'])==4 and page['passed']==4
     assert [i['parameters'] for i in page['items']]==[c['parameters'] for c in family]
     for item in page['items']:
         quantity=item['parameters']['contracts']
         assert D(item['metrics']['total_net_pnl'])==D(2160 if degraded else 4680)*quantity
         assert D(item['metrics']['oos_stress_net_profit'])==D(360 if degraded else 2880)*quantity
-        assert len(item['admission']['checks'])==7
+        assert len(item['admission']['checks'])==4
+        assert item['measurements']['degradation']['status']=='Good'
+        assert len(item['admission']['diagnostics'])==4
         assert item['metrics']['oos_history_months']==12
-        assert item['qualifies'] is (not degraded)
+        assert item['qualifies']
+        if degraded:
+            assert not next(c for c in item['admission']['diagnostics'] if c['id']=='trade_retention')['passed']
         native=client.get('/api/backtests/'+item['run_id']).json()
         assert native['run_metadata']['research']['phase']=='oos'
         assert native['run_metadata']['selection']['from_date']=='2026-01-01'
@@ -100,7 +104,7 @@ def test_native_oos_exact_frozen_membership_measurements_and_history(client,degr
         assert client.delete('/api/backtests/'+item['run_id']).status_code==409
     assert client.delete('/api/backtests/batches/'+job['id']).status_code==409
     status=client.get(prefix).json()
-    assert status['phases'][-1]['status']==('not_qualified' if degraded else 'passed')
+    assert status['phases'][-1]['status']=='passed'
     assert status['narrow']==workflow['narrow']
     assert before=={p:sha256(p.read_bytes()).hexdigest() for p in before}
 
@@ -136,7 +140,7 @@ def test_native_oos_exact_frozen_membership_measurements_and_history(client,degr
         (folder/'oos-assessment.json').write_text(json.dumps(package,indent=2))
         (folder/'journey.json').write_text(json.dumps(dict(workflow_id=workflow['id'],job_id=job['id'],
             expected_oos_net=[2160,2160,4320,4320],expected_stressed_net=[360,360,720,720],
-            expected_passed=0,expected_profit_per_trade_retention_pct='46.15384615384615384615384615',synthetic=True,
+            expected_passed=4,expected_profit_per_trade_retention_pct='46.15384615384615384615384615',synthetic=True,
             server='Stopped by TestClient teardown.'),indent=2))
         for name,id in [('is',page['items'][0]['is_run_id']),('oos',page['items'][0]['run_id']),('stress',page['items'][0]['cost_stress_run_id'])]:
             native=client.get('/api/backtests/'+id).json()

@@ -426,7 +426,50 @@ evidence are rejected. No
 MultiCharts parity is asserted by this synthetic exercise; the mechanic
 confirmation is a labeled user-attestation fixture.
 
-## OOS — implemented, policy `campaign-oos-v1`
+## Current OOS qualification · `campaign-oos-v2` (2026-12-10)
+
+New OOS batches assess every frozen Narrow configuration independently. Four checks decide each verdict.
+
+| Check | Passing condition |
+| --- | --- |
+| Evidence | At least 6 observed months, 6 complete months and 50 closed OOS trades |
+| Profitability | Positive net OOS profit after the saved execution costs |
+| Cost resilience | Positive net OOS profit in the native replay with one additional tick of slippage per fill |
+| Performance degradation | **Good** after the last chronological OOS trade close |
+
+At launch AlphaQuest verifies the selected IS report and freezes two drawdown depths for each configuration in its original currency units and position size. It samples 10,000 sequences of 100 IS trades independently with replacement (PCG64, seed 43). Each sequence starts at zero. The warning depth is the linear 95th percentile of the maximum peak-to-trough loss across the first 10 trades. The critical depth uses all 100. OOS trades do not enter calibration.
+
+The OOS equity curve starts flat at zero and adds the saved net P&L at each trade close in ledger order. A drawdown strictly past the warning line enters **Warning**. A crossing strictly past the critical line enters **Critical**, including a direct jump from Good. A return to the high clears either state. Recovering at least half the deepest drawdown since the high moves Critical to Warning. A subsequent drawdown below half the warning line clears Warning. AlphaQuest records every change and the number of trade closes in each state.
+
+Insufficient evidence blocks qualification. With sufficient evidence, either profitability failure or a final Critical fails the candidate. A final Warning with both profits positive holds it for review. Only a pass advances to the existing final Monte Carlo check. Annualized profit retention, profit per trade retention, maximum **bar-close MTM** drawdown, and profitable-month retention retain their measured values and historical reference levels for review. The last 100 OOS trades (or all available when fewer) also show net profit against 2,000 equal-length IS-sampled paths. This percentile is descriptive.
+
+Open **Strategy Validation → a completed study → OOS**. The performance monitor opens on the first measured configuration in frozen order. The selector beside the strategy name shows the final **Good**, **Warning**, or **Critical** status for each measured configuration.
+
+- **OOS against the Monte Carlo** shows closed-trade equity and the middle 50% and 90% of 2,000 IS-sampled paths anchored immediately before the recent OOS stretch. **Whole history** includes the earlier trades. **Last 100 trades** zooms to the recent stretch and starts its P&L at zero. Shorter OOS histories use their actual count. The endpoint labels report P&L for that stretch in native currency units.
+- **Drawdown since the last high** shows the frozen lines and the status after each recent close. The OOS high-water mark starts at zero when OOS begins. The colored strip and percentages summarize the trades in the recent stretch.
+- **Drawdown matrix** compares the current OOS drawdown to the deepest drawdown in 10,000 IS-sampled sequences of 10, 20, 30, 50 and 100 trades. **Sum** compares the latest OOS P&L for each length with the matching sampled sums. The percentile counts paths with a strictly smaller depth or sum. A dash indicates insufficient OOS trades for that sum.
+- **Status now** gives the current state, eligibility and recovery rule. **OOS against the backtest** compares the two periods at trade close. **Status changes** lists transitions across the full OOS history, most recent first.
+
+Choose **All configurations** to see the family table. Expand **OOS eligibility** for the four qualification checks, transitions and IS comparison diagnostics. A configuration can finish Good and still fail an evidence or profit check. A row with no closed trades or unavailable evidence has no drawdown status.
+
+Current OOS eligibility and new final Monte Carlo launches use v2 for saved and new assessments. For a legacy batch AlphaQuest verifies the frozen configuration, original verdict, reports, cost-stress runs and source artifacts, then evaluates the saved ledgers. This assessment is retrospective. The JSON and CSV downloads show the current results. **Original campaign-oos-v1 assessment** reopens the historical verdict. Earlier Monte Carlo reports retain their captured admissions. Historical OOS qualification measures performance on that saved window. Paper or live execution is a separate decision.
+
+### Retrospective Twin Continuation comparison
+
+The December 1 batch `e49d8f9be8a44afc8f2b8c7b4f1a0e5a` assessed the OOS period 2023-11-30 through 2026-07-07. All four originally failed v1. Applying v2 to its verified IS and OOS trade ledgers gives the following comparison. The policy was chosen after the batch was reviewed.
+
+| Broad / Narrow trial | Final drawdown (CU) | IS warning depth | IS critical depth | Final state | v2 outcome |
+| --- | ---: | ---: | ---: | --- | --- |
+| 28 / 22 | 2,603.98 | 4,387.96 | 11,809.48 | Good | Pass |
+| 28 / 5 | 4,566.14 | 3,824.81 | 10,357.05 | Warning | Hold for review |
+| 56 / 10 | 10,943.88 | 5,583.11 | 13,144.22 | Warning | Hold for review |
+| 56 / 9 | 7,558.88 | 5,975.88 | 14,272.61 | Warning | Hold for review |
+
+To reproduce, open this batch from Job history and read the **Drawdown status** column. The summary shows one Good, three Warning and zero Critical. Only Broad 28 / Narrow 22 is eligible for a new final Monte Carlo check.
+
+Depths above are rounded for display. These calculations use the historical strategy and saved position sizes. The original batch and all four native reports retain their v1 identities.
+
+## Historical OOS policy `campaign-oos-v1`
 
 Run the complete confirmed Narrow family, **one to four configurations**, on
 its frozen OOS window. A single table compares each candidate with **its own

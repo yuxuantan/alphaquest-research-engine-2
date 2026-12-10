@@ -9,7 +9,7 @@
     const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Monte Carlo request rejected.');return data;
   }
   function link(parent,text,href){const a=node('a',text,'workflow-inline-link');a.href=href;parent.append(a);}
-  async function render(parent,workflowId,oosJobId,{isCurrent,eligible,mtmCandidates=[]}){
+  async function render(parent,workflowId,oosJobId,{isCurrent,eligible,mtmCandidates=[],oosPolicy}){
     dispose();const version=generation,alive=()=>version===generation&&isCurrent(),base=`/api/campaign-workflows/${workflowId}/oos/monte-carlo`;
     parent.replaceChildren(node('h2','Final Monte Carlo sanity check'));
     if(!oosJobId){parent.append(node('p','Complete OOS to check passing configurations across the full IS + OOS period.'));return;}
@@ -27,16 +27,18 @@
     let data,busy=false;
     function paint(){
       const job=data.job,active=['queued','running'].includes(job?.status),legacy=data.report&&data.report.policy.version!==data.policy.version;
-      workers.disabled=busy||active;run.disabled=busy||active||!eligible||(job?.status==='complete'&&!legacy);stop.hidden=!active;stop.disabled=busy;
-      run.textContent=legacy?'Apply updated policy to saved paths':job?.status==='complete'?'Saved Monte Carlo check':job?'Run final Monte Carlo check again':'Run final Monte Carlo check';
+      const priorOOS=data.report && oosPolicy && data.report.candidates.some(c=>c.oos_admission?.policy?.version!==oosPolicy);
+      workers.disabled=busy||active;run.disabled=busy||active||!eligible||(job?.status==='complete'&&!legacy&&!priorOOS);stop.hidden=!active;stop.disabled=busy;
+      run.textContent=priorOOS?'Run for current OOS qualifiers':legacy?'Apply updated policy to saved paths':job?.status==='complete'?'Saved Monte Carlo check':job?'Run final Monte Carlo check again':'Run final Monte Carlo check';
       status.textContent=job?`${job.status.toUpperCase()} · ${job.progress}${job.error?' · '+job.error:''}`:eligible?'Ready. Checks only verified OOS-passing configurations.':'No completed, qualifying OOS configurations are available.';
       if(!workers.options.length){for(let n=1;n<=(data.max_workers||4);n++)workers.add(new Option(String(n),String(n)));workers.value=String(data.default_workers||4);}
       rules.replaceChildren(...data.rules.map(text=>node('li',text)));caveat.textContent=data.limitations;diagnostics.textContent=data.diagnostics;
       actions.replaceChildren();if(job)link(actions,'Monte Carlo job history / progress',`#jobs/monte_carlo/${job.id}`);
       output.replaceChildren();if(!data.report)return;
       const report=data.report;
-      status.textContent=`COMPLETE · ${report.passed} / ${report.total} configurations passed ${legacy?'the historical policy':'the final sanity check'}. OOS verdicts and IS selections are unchanged.`;
-      if(legacy)output.append(node('p','This saved assessment used the earlier drawdown rejection rule. Apply the updated policy above to the same saved paths; no backtest or Monte Carlo rerun is needed. The original report is retained.'));
+      status.textContent=`COMPLETE · ${report.passed} / ${report.total} configurations passed ${priorOOS?'the check under the original OOS policy':legacy?'the historical policy':'the final sanity check'}. OOS verdicts and IS selections are unchanged.`;
+      if(priorOOS)output.append(node('p','This saved check used the original OOS qualification. A new check uses the configurations that pass the current OOS gate.'));
+      else if(legacy)output.append(node('p','This saved assessment used the earlier drawdown rejection rule. Apply the updated policy above to the same saved paths; no backtest or Monte Carlo rerun is needed. The original report is retained.'));
       for(const [format,label] of [['json','Monte Carlo report JSON ↓'],['zip','Monte Carlo evidence ZIP ↓'],['daily','Full-period daily P&L CSV ↓'],['paths','Simulated path outcomes CSV ↓']])link(actions,label,`${base}/jobs/${job.id}/download?format=${format}`);
       if(report.reused_population){output.append(node('p','Updated assessment uses the original saved path outcomes. No new simulation was run.'));link(actions,'Original assessment JSON ↓',`${base}/jobs/${report.reused_population.analysis_id}/download`);}
       output.append(node('p',`IS ${report.plan.is_start} → ${report.plan.is_end}; OOS ${report.plan.oos_start} → ${report.plan.oos_end}. Gap between windows: ${report.unobserved_split_gap_calendar_days} calendar days. Paths contain exactly the saved observed dates; missing dates are not filled.`));
