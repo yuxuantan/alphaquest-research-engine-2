@@ -41,7 +41,7 @@
     if (report.conflicts?.length) {
       panel.append(el('h3', 'Conflicting source records'));
       const list = el('ul');
-      for (const r of report.conflicts) list.append(el('li', r.profile + ' / ' + r.account + ' · #' + r.order_id +
+      for (const r of report.conflicts) list.append(el('li', r.profile + ' / ' + (r.account?.trim() || 'Account unknown') + ' · #' + r.order_id +
         ' · ' + utc(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
       panel.append(list);
     }
@@ -94,7 +94,7 @@
           const td = tr.insertCell();
           td.append(el('strong', title), el('div', detail));
         };
-        cell(r.account, r.profile + ' · #' + r.order_id);
+        cell(r.account?.trim() || 'Account unknown', r.profile + ' · #' + r.order_id);
         cell(r.signal || 'Unattributed', [r.strategy, r.workspace, r.basis].filter(Boolean).join(' · '));
         cell(utc(r.generated), utc(r.final));
         cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),

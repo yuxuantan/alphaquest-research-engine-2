@@ -48,7 +48,8 @@ class Declaration(Record):
 class Order(Record):
     id: StrictInt
     profile: Text
-    account: Text
+    # MultiCharts can reject a strategy order before assigning an account.
+    account: Annotated[str, Field(max_length=2048)] | None
     strategy: str | None
     workspace: str | None
     name: str | None
@@ -94,6 +95,8 @@ def stamp(t):
 
 def review_order(o, start, end):
     problems, gaps = [], []
+    if not (o.account or "").strip():
+        gaps.append("MultiCharts did not identify an account for this order")
     signal = strategy = None
     basis = "Unattributed"
     if o.bindings:
@@ -220,8 +223,10 @@ def reconcile(capture: Capture, expected_csv=""):
             raise ValueError("Order completion precedes generation")
         if order.generated >= end or order.final and order.final < start:
             continue
-        accounts.add((order.profile, order.account))
-        key = (order.profile, order.account, order.id, order.generated)
+        account = order.account if (order.account or "").strip() else ""
+        if account:
+            accounts.add((order.profile, account))
+        key = (order.profile, account, order.id, order.generated)
         if key in seen:
             # The SDK exposes the same mapped order in both chart-symbol views.
             # Preserve both source rows. Only the display alias may differ.
@@ -245,7 +250,7 @@ def reconcile(capture: Capture, expected_csv=""):
                     expected_buys=b.expected_buys, expected_sells=b.expected_sells,
                     actual_buys=b.follower_buys, actual_sells=b.follower_sells,
                     status="Review route intervention" if b.route_review else "Follower quantity discrepancy")
-    rows.sort(key=lambda r: (r["final"] or r["generated"], r["profile"], r["account"], r["order_id"]))
+    rows.sort(key=lambda r: (r["final"] or r["generated"], r["profile"], r["account"] or "", r["order_id"]))
     findings = compare_plan(rows, expected_csv, start, end) if expected_csv else []
     for row in rows:
         for name in ("evidence_gaps", "discrepancies"):

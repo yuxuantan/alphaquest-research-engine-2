@@ -43,8 +43,14 @@ def read_local():
         if result.returncode:
             raise HTTPException(503, result.stderr.decode("utf-8", "replace").strip()[:1024] or "MultiCharts reader failed.")
         return Capture.model_validate_json(result.stdout)
-    except (OSError, subprocess.TimeoutExpired, ValidationError) as exc:
-        raise HTTPException(503, "Could not obtain a valid capture from the VPS reader.") from exc
+    except ValidationError as exc:
+        error = exc.errors(include_input=False, include_url=False)[0]
+        field = ".".join(map(str, error["loc"])) or "JSON output"
+        raise HTTPException(503, f"Invalid VPS capture at {field}: {error['msg']}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise HTTPException(503, "The MultiCharts reader timed out after 120 seconds.") from exc
+    except OSError as exc:
+        raise HTTPException(503, f"Could not launch the MultiCharts reader: {exc.strerror}") from exc
     finally:
         capture_lock.release()
 

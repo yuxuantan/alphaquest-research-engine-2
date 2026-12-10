@@ -66,6 +66,20 @@ def test_declared_side_role_type_partial_rejection_and_price():
     assert len(result["rows"][0]["discrepancies"]) == 4
 
 
+def test_missing_account_preserves_rejections_and_leaves_fills_unassigned():
+    rejected = order(account="", filled=0, price=None, state="Rejected")
+    result = audit(order(), rejected, {**rejected, "chart_symbol": "MNQZ6"}, order(id=18, account=None),
+                   csv=plan(EXPECTED, EXPECTED.replace("Primary", "Follower")))
+    assert result["matched"] == 1 and result["duplicates"] == 1
+    assert len(result["accounts"]) == 3 and all(a["account"] for a in result["accounts"])
+    unknown = [r for r in result["rows"] if not r["account"]]
+    assert len(unknown) == 2 and all(r["status"] != "Matched" for r in unknown)
+    assert all("MultiCharts did not identify an account for this order" in r["evidence_gaps"] for r in unknown)
+    assert "Issued order ended rejected without a fill" in unknown[0]["discrepancies"]
+    assert result["expected_findings"][0]["account"] == "Follower"
+    assert audit(order(account=None))["review"] == 1
+
+
 def test_mirror_identity_and_missed_flat_roundtrip():
     b = binding(expected_buys=4, expected_sells=4)
     result = audit(order(bindings=[b], manual=True, name="", declaration=None),
