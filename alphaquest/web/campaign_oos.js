@@ -53,7 +53,11 @@
     try {
     try{
       detail=await read(url(''));if(!alive())return;job=detail.job;parent.replaceChildren();
-      const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(panel);
+      const monitor=node('section',undefined,'oos-monitor');monitor.hidden=true;
+      monitor.setAttribute('aria-label','Strategy performance monitor');
+      const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(monitor,panel);
+      let inspect;
+
       const monteCarlo=node('section',undefined,'panel broad-panel');monteCarlo.id='monte-carlo-panel';parent.append(monteCarlo);
       panel.append(node('h2','OOS assessment · all frozen configurations'),node('p',`OOS ${detail.plan.oos_start} → ${detail.plan.oos_end}. Assess all ${detail.candidates.length} confirmed Narrow configurations with the same parameters, dataset and execution costs. Each can pass independently; no IS choices are changed.`));
       const policyNote=node('p',undefined,'field-help');panel.append(policyNote);
@@ -100,6 +104,11 @@
               const badge=node('span',state || (item.status==='pending'?'Pending':item.error?'Unavailable':'No closed trades'),'oos-drawdown-status');
               if(state)badge.dataset.state=state;
               td.append(badge);
+            } else if(key==='candidate' && inspect && item.measurements?.degradation?.status){
+              const button=node('button',String(item.trial),'workflow-inline-link monitor-open');button.type='button';
+              button.setAttribute('aria-label','Inspect configuration '+item.trial);
+              button.onclick=()=>{inspect(item.trial);monitor.scrollIntoView({block:'start'});monitor.querySelector('select')?.focus({preventScroll:true});};
+              td.append(button);
             } else if(key==='eligibility')td.append(eligibility(item));
             else if(key==='parameters'){const d=node('details');d.append(node('summary','Frozen parameters'),node('pre',JSON.stringify(item.parameters,null,2)));td.append(d);}
             else if(key==='report'){link(td,'Open IS backtest report',`#backtests/report/${item.is_run_id}`);if(item.run_id){td.append(node('br'));link(td,'Open OOS backtest report',`#backtests/report/${item.run_id}`);window.attachRiskDiagnostics(td,item.run_id);td.append(node('br'));link(td,'OOS cost-stress report',`#backtests/report/${item.cost_stress_run_id}`);td.append(node('br'));link(td,'OOS measurements ↓',`/api/backtests/${item.run_id}/exports/oos_screening`);}}
@@ -131,6 +140,10 @@
         access.textContent=job?`Prior OOS attempts before this batch: ${job.research.prior_oos_attempts}. Local access status before launch: ${job.research.prior_access.status}. This is a manual historical assessment; no untouched-data certificate is claimed. Repeated runs remain in history.`:'All candidates and acceptance thresholds are frozen before launch. Previous local or external access can affect how OOS evidence should be interpreted.';
         const data=await read(url('/results'));if(!alive())return;
         items=data.items.length?data.items:detail.candidates.map((c,i)=>({trial:i+1,broad_trial:c.broad_trial,narrow_trial:c.trial,parameters:c.parameters,is_run_id:c.run_id,is_reference:c.is_reference,status:'pending',qualifies:false}));
+        if(job?.status==='complete' && !inspect){
+          inspect=window.oosMonitor.mount(monitor,{items,job,base,workflow,request:read,alive,
+            overview:()=>{outcome.scrollIntoView({block:'start'});scroll.focus({preventScroll:true});}});
+        }
         paintTable();
         if (job?.status==='complete') {
           paintPhase(data.passed?'passed':'not_qualified');

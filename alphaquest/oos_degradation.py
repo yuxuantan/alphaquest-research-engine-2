@@ -85,8 +85,8 @@ def recent_trade_comparison(is_trades, oos_trades):
                 paths=CONE_PATHS, seed=SEED, reference='IS')
 
 
-def drawdown_lines(reference_trades):
-    """Return the p95 maximum closed-trade drawdown over 10 and 100 trades."""
+def reference_paths(reference_trades):
+    """IS-sampled equity and drawdown, in integer ledger units, for the frozen policy."""
     import numpy as np
 
     if not reference_trades:
@@ -103,14 +103,22 @@ def drawdown_lines(reference_trades):
     samples = np.asarray(integers, dtype=dtype)[rng.integers(len(values), size=(paths, horizon))]
     equity = np.cumsum(samples, axis=1)
     depths = np.maximum(0, np.maximum.accumulate(equity, axis=1)) - equity
-    lines = []
-    rank, remainder = divmod(95 * (paths - 1), 100)
-    for length in (POLICY['warning_trades'], horizon):
-        ordered = np.sort(depths[:, :length].max(axis=1))
-        lower, upper = int(ordered[rank]), int(ordered[rank + 1])
-        interpolated = add(Decimal(lower), multiply(Decimal(upper - lower), Decimal(remainder).scaleb(-2)))
-        lines.append(multiply(interpolated, unit))
-    return tuple(lines)
+    return equity, depths, unit
+
+
+def linear_percentile(ordered, percentile, unit):
+    rank, remainder = divmod(percentile * (len(ordered) - 1), 100)
+    lower, upper = int(ordered[rank]), int(ordered[min(rank + 1, len(ordered) - 1)])
+    interpolated = add(Decimal(lower), multiply(Decimal(upper - lower), Decimal(remainder).scaleb(-2)))
+    return multiply(interpolated, unit)
+
+
+def drawdown_lines(reference_trades):
+    """Return the p95 maximum closed-trade drawdown over 10 and 100 trades."""
+    import numpy as np
+    _, depths, unit = reference_paths(reference_trades)
+    return tuple(linear_percentile(np.sort(depths[:, :length].max(axis=1)), 95, unit)
+                 for length in (POLICY['warning_trades'], POLICY['critical_trades']))
 
 
 def calibration_for(trades, checksum):

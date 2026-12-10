@@ -236,6 +236,31 @@ async def page(workflow_id: UUID, request: Request, job: UUID | None = None):
     return await invoke(results,request,workflow_id.hex,job.hex if job else None)
 
 
+@verified_reads()
+def monitor(request, workflow_id, job_id, trial):
+    from .artifact_reads import read_hash
+    from .oos_monitor import charts
+
+    data = results(request, workflow_id, job_id)
+    item = next((i for i in data['items'] if i['trial'] == trial), None)
+    if item is None:
+        raise KeyError('Configuration does not belong to this OOS batch.')
+    if 'admission' not in item:
+        raise ValueError('Verified OOS measurements are unavailable for this configuration.')
+    reference, capture = item['is_reference'], item['measurements']
+    state = capture['degradation']
+    root = request.app.state.runs.root
+    baseline, observed = (root / item[key] / 'trades.csv' for key in ('is_run_id','run_id'))
+    return charts(baseline, read_hash(baseline), reference['closed_trades'], reference['total_net_pnl'],
+                  observed, read_hash(observed), capture['closed_trades'], capture['total_net_pnl'],
+                  state['current_depth'], state['last_high_trade'])
+
+
+@router.get('/api/campaign-workflows/{workflow_id}/oos/configurations/{trial}/monitor')
+async def monitor_detail(workflow_id: UUID, trial: int, job: UUID, request: Request):
+    return await invoke(monitor, request, workflow_id.hex, job.hex, trial)
+
+
 def compare_saved(request, workflow_id, job_id):
     # Compatibility for clients with an explicit historical comparison link.
     _, _, identity, job, _ = context(request, workflow_id, job_id)

@@ -46,6 +46,24 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     package=json.loads((tmp_path/'oos-assessment.json').read_text());job=package['job']
     assert job['total_trials']==4 and package['results']['passed']==4
     assert job['research']['oos_policy']['version']=='campaign-oos-v2'
+    monitor=page.get_by_role('region',name='Strategy performance monitor')
+    playwright.expect(monitor.get_by_role('heading',name='Drawdown since the last high')).to_be_visible()
+    state=package['results']['items'][0]['measurements']['degradation']
+    chart=page.request.get(prefix+'/configurations/1/monitor?job='+job['id']).json()
+    assert chart['matrix'][0]['drawdown'][2] == -float(state['warning_depth'])
+    assert chart['matrix'][-1]['drawdown'][2] == -float(state['critical_depth'])
+    assert chart['cone']['points'][-1]['bands'] == state['recent_trades']['bands']
+    assert chart['curve'][-1][3] == -float(state['current_depth'])
+    playwright.expect(monitor.locator('.monitor-strip i')).to_have_count(state['recent_trades']['trades'])
+    monitor.get_by_role('button',name=f"Last {state['recent_trades']['trades']} trades").click()
+    monitor.get_by_role('button',name='Sum',exact=True).click()
+    playwright.expect(monitor.locator('.monitor-matrix')).to_contain_text('Lower to higher P&L')
+    monitor.get_by_role('combobox').select_option('3')
+    playwright.expect(monitor.locator('.monitor-caption')).to_contain_text('OOS trades earned')
+    playwright.expect(monitor.locator('.monitor-summary-grid')).to_contain_text('+9,360')
+    monitor.get_by_role('button',name='All configurations').click()
+    page.get_by_role('button',name='Inspect configuration 1',exact=True).click()
+    playwright.expect(monitor.get_by_role('combobox')).to_have_value('1')
     with page.expect_download() as download:
         page.get_by_role('link',name='OOS results CSV ↓').click()
     download.value.save_as(tmp_path/'oos-results.csv')
@@ -117,4 +135,5 @@ def test_current_gate_replaces_legacy_batch_eligibility_and_preserves_original(p
         ledger.write_bytes(ledger.read_bytes() + b'\n')
         data=client.get(base+'/results',params={'job':job['id']}).json()
         assert data['items'][0]['status']=='unavailable' and not data['items'][0]['qualifies']
+        assert client.get(base+'/configurations/1/monitor',params={'job':job['id']}).status_code==409
         assert client.post(base+'/monte-carlo/run',json={'job_id':job['id']}).status_code==409

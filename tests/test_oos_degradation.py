@@ -79,3 +79,22 @@ def test_calibration_matches_ordered_peak_to_trough_oracle(tmp_path):
     ledger.write_text(ledger.read_text().replace('-0.23', '-0.24'))
     with pytest.raises(ValueError, match='checksum'):
         frozen_calibration(ledger, capture, checksum)
+
+
+def test_monitor_matrix_uses_is_draws_and_available_oos_sums():
+    from decimal import Decimal
+    from alphaquest.oos_monitor import horizon_matrix, period
+
+    baseline = [('is', Decimal('-2.05'))] * 100
+    observed = [('loss', Decimal('-20.50'))] + [('flat', Decimal(0))] * 9
+    points, summary = period(observed, Decimal('-205'), 101)
+    assert points[0] == [101, 'loss', -225.5, -20.5]
+    assert summary['max_drawdown'] == '-20.50' and summary['wins'] == 0
+    rows = horizon_matrix(baseline, observed, Decimal('20.50'))
+    assert [r['trades'] for r in rows] == [10, 20, 30, 50, 100]
+    for row in rows:
+        expected = float(Decimal('-2.05') * row['trades'])
+        assert row['drawdown'] == row['sums'] == [expected] * 3
+        assert row['drawdown_rank'] == 0
+    assert rows[0]['observed_sum'] == -20.5 and rows[0]['sum_rank'] == 0
+    assert all(r['observed_sum'] is None and r['sum_rank'] is None for r in rows[1:])
