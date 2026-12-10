@@ -7,9 +7,10 @@ from pathlib import Path
 import httpx
 from test_backtests_browser import browser,page,portal,playwright
 from test_campaign_oos import frozen_workflow
+from test_portal_loading_browser import pause
 
 
-def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal,tmp_path):
+def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal,tmp_path,pause):
     with httpx.Client(base_url=portal['url'],timeout=60) as client:
         dataset,workflow=frozen_workflow(client)
     prefix=portal['url']+'/api/campaign-workflows/'+workflow['id']+'/oos'
@@ -25,6 +26,7 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     playwright.expect(page.locator('#oos-outcome')).to_contain_text('4 / 4 configurations passed OOS')
     playwright.expect(page.locator('#mechanic-phases [data-phase="oos"]')).to_contain_text('passed')
     assert page.request.get(portal['url']+'/api/jobs').json()['total']==before+1
+    playwright.expect(page.locator('#oos-results thead th.optimization-frozen-column')).to_have_count(2)
     assert page.locator('#oos-results thead th.optimization-frozen-column').evaluate_all('items => items.map(x=>x.dataset.column)')==['candidate','degradation']
     header_style=page.locator('#oos-results th[data-column="depth"] button').evaluate('button => getComputedStyle(button).borderTopStyle')
     assert header_style=='none'
@@ -73,9 +75,32 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     playwright.expect(page.locator('#oos-results tbody td[data-column="net"]').first).to_have_text('9360.00')
     page.get_by_role('link',name='Job history / progress').click()
     playwright.expect(page.get_by_role('link',name='Open OOS',exact=True)).to_be_visible()
+    assert page.locator('body').evaluate("el=>getComputedStyle(el).backgroundColor") != 'rgb(8, 9, 10)'
+    workflow_ready=pause('/api/campaign-workflows/'+workflow['id']+'$')
+    results_ready=pause(r'/oos/results\?')
+    charts_ready=pause(r'/oos/configurations/1/monitor\?')
     page.get_by_role('link',name='Open OOS',exact=True).click()
+    playwright.expect(page.locator('#mechanic-status')).to_have_text('Loading OOS performance monitor…')
+    playwright.expect(page.locator('body')).to_have_css('background-color','rgb(8, 9, 10)')
+    playwright.expect(page.locator('#workflow-stage-criteria')).to_be_hidden()
+    workflow_ready()
+    page.locator('#oos-panel').wait_for(state='attached')
+    playwright.expect(page.locator('#oos-panel')).to_be_hidden()
+    playwright.expect(page.get_by_text('Loading OOS assessment…',exact=True)).to_be_visible()
+    results_ready()
+    playwright.expect(monitor.get_by_text('Loading performance charts…')).to_be_visible()
+    for selector in ('#oos-panel','#monte-carlo-panel','#workflow-stage-criteria'):
+        playwright.expect(page.locator(selector)).to_be_hidden()
+    charts_ready()
+    playwright.expect(monitor.get_by_role('heading',name='Drawdown since the last high')).to_be_visible()
+    playwright.expect(page.locator('#oos-panel')).to_be_visible()
     playwright.expect(page.locator('#oos-outcome')).to_contain_text('4 / 4 configurations passed OOS')
-    page.reload()
+    # A hard reload owns its palette even before the deferred application boots.
+    app_ready=pause(r'/static/app\.js\?')
+    page.reload(wait_until='commit')
+    playwright.expect(page.locator('body')).to_have_css('background-color','rgb(8, 9, 10)')
+    playwright.expect(page.locator('#datasets-screen')).to_be_hidden()
+    app_ready()
     playwright.expect(page.locator('#oos-results tbody tr')).to_have_count(4)
     playwright.expect(page.locator('#mechanic-phases [data-phase="oos"]')).to_contain_text('passed')
     again=page.request.get(prefix+'/download?job='+job['id']).json()

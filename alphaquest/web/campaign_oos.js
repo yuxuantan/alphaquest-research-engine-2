@@ -49,10 +49,11 @@
     dispose();const version=generation,alive=()=>version===generation&&isCurrent(),base=`/api/campaign-workflows/${workflow.id}/oos`;
     const url=path=>base+path+(jobId?'?job='+jobId:'');
     let detail,job,busy=false,requestId=crypto.randomUUID(),items=[],sort='candidate',ascending=true;
-    const finishSectionLoading=window.portalLoading.region(parent,'Loading frozen OOS candidates…');
+    const finishSectionLoading=window.portalLoading.region(parent,'Loading OOS assessment…');
     try {
     try{
-      detail=await read(url(''));if(!alive())return;job=detail.job;parent.replaceChildren();
+      detail=await read(url(''));if(!alive())return;job=detail.job;
+      const loading=parent.querySelector(':scope > .portal-loading');
       const monitor=node('section',undefined,'oos-monitor');monitor.hidden=true;
       monitor.setAttribute('aria-label','Strategy performance monitor');
       const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(monitor,panel);
@@ -132,18 +133,19 @@
         active.replaceChildren();active.hidden=job?.status!=='running'||!job?.active_trials?.length;
         if(!active.hidden){active.append(node('h3',`Active configurations · ${job.active_trials.length} workers`));const list=node('ul');for(const trial of job.active_trials){const item=node('li');item.append(node('span',`Candidate ${trial.trial} · ${trial.stage} · ${Number(trial.bars_processed||0).toLocaleString()} / ${Number(trial.total_bars||0).toLocaleString()} bars`));if(trial.total_bars){const bar=node('progress');bar.max=trial.total_bars;bar.value=trial.bars_processed||0;item.append(bar);}list.append(item);}active.append(list);}
       }
-      async function refresh(){
-        clearTimeout(timer);const latest=await read(url(''));if(!alive())return;detail=latest;job=detail.job;paintProgress();
+      async function refresh(snapshot){
+        clearTimeout(timer);const latest=snapshot || await read(url(''));if(!alive())return;detail=latest;job=detail.job;paintProgress();
         policyNote.textContent=`Assessment policy · ${detail.policy.version}. Warning and critical lines use each configuration’s frozen IS trades.`+
           (job && detail.source_policy.version!==detail.policy.version ? ' Current eligibility is a retrospective assessment of the saved trades.' : '');
         history.replaceChildren();history.add(new Option('Choose an assessment',''));for(const old of detail.history)history.add(new Option(`${new Date(old.created_at_utc).toLocaleString()} · ${old.status} · ${old.completed_trials}/${old.total_trials}`,old.id));history.value=job?.id||'';
         access.textContent=job?`Prior OOS attempts before this batch: ${job.research.prior_oos_attempts}. Local access status before launch: ${job.research.prior_access.status}. This is a manual historical assessment; no untouched-data certificate is claimed. Repeated runs remain in history.`:'All candidates and acceptance thresholds are frozen before launch. Previous local or external access can affect how OOS evidence should be interpreted.';
-        const data=await read(url('/results'));if(!alive())return;
+        const data=await read(job ? base+'/results?job='+job.id : url('/results'));if(!alive())return;
         items=data.items.length?data.items:detail.candidates.map((c,i)=>({trial:i+1,broad_trial:c.broad_trial,narrow_trial:c.trial,parameters:c.parameters,is_run_id:c.run_id,is_reference:c.is_reference,status:'pending',qualifies:false}));
         if(job?.status==='complete' && !inspect){
           inspect=window.oosMonitor.mount(monitor,{items,job,base,workflow,request:read,alive,
             overview:()=>{outcome.scrollIntoView({block:'start'});scroll.focus({preventScroll:true});}});
         }
+        loading.remove();
         paintTable();
         if (job?.status==='complete') {
           paintPhase(data.passed?'passed':'not_qualified');
@@ -166,7 +168,7 @@
       async function poll(){try{const previous=job,updated=await read(`/api/optimizations/${job.id}`);if(!alive())return;job=updated;paintProgress();if(job.completed_trials!==previous.completed_trials||job.status!==previous.status){await refresh();return;}}catch(error){if(alive())notice.textContent=`Progress update failed: ${error.message}`;}if(alive()&&['queued','running'].includes(job?.status))timer=setTimeout(poll,2500);}
       run.onclick=async()=>{if(busy)return;busy=true;paintProgress();notice.textContent='Starting OOS backtests for the selected configurations…';try{const created=await read(base+'/run','POST',{request_id:requestId,workers:Number(workers.value)});if(!alive())return;requestId=crypto.randomUUID();location.hash=`#campaigns/workflows/${workflow.id}/oos?job=${created.id}`;}catch(error){if(alive())notice.textContent=error.message;}finally{busy=false;if(alive())paintProgress();}};
       async function jobAction(kind){if(busy||!job)return;busy=true;paintProgress();try{await read(kind==='stop'?`/api/backtests/batches/${job.id}/cancel`:`${base}/jobs/${job.id}/resume`,'POST');if(alive()){notice.textContent=kind==='stop'?'Stop requested; completed reports are retained.':'Resuming remaining frozen configurations.';await refresh();}}catch(error){if(alive())notice.textContent=error.message;}finally{busy=false;if(alive())paintProgress();}}
-      stop.onclick=()=>jobAction('stop');resume.onclick=()=>jobAction('resume');await refresh();
+      stop.onclick=()=>jobAction('stop');resume.onclick=()=>jobAction('resume');await refresh(detail);
     }catch(error){if(alive())parent.replaceChildren(node('p',error.message));}
     } finally { finishSectionLoading(); }
   }

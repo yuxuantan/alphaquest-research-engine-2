@@ -230,7 +230,10 @@
       select.value=String(trial);
       title.replaceChildren(el('h2',name),badge(state.status));
       meta.textContent=`${workflow.declaration.dataset.symbol || workflow.declaration.dataset.name} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial} · ${number.format(item.is_reference.closed_trades)} IS trades · ${number.format(item.measurements.closed_trades)} OOS trades · Net of costs, CU`;
-      content.replaceChildren(el('p','Opening verified trade history…','monitor-note'));
+      host.setAttribute('aria-busy','true');
+      back.disabled=true;
+      const loading=window.portalLoading.message('Loading performance charts…');
+      content.replaceChildren(loading);
       try {
         if(!cache.has(trial))cache.set(trial,request(base+'/configurations/'+trial+'/monitor?job='+job.id));
         const data=await cache.get(trial);
@@ -250,6 +253,12 @@
         if(!alive() || ticket!==version)return;
         const retry=el('button','Retry','monitor-jump');retry.type='button';retry.onclick=()=>show(trial);
         content.replaceChildren(el('p',error.message,'monitor-note'),retry);
+      } finally {
+        window.portalLoading.clear(loading);
+        if(alive() && ticket===version){
+          host.removeAttribute('aria-busy');
+          back.disabled=false;
+        }
       }
     }
     select.onchange=()=>show(Number(select.value));show(selected.trial);
