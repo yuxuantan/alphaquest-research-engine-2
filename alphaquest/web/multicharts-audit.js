@@ -44,8 +44,12 @@
       el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
-    panel.append(el('p', failed + ' failed submissions with zero fills · ' + view.missing + ' missing expected orders · ' +
-      view.ambiguous + ' ambiguous expectations · ' + view.routes + ' follower route findings'));
+    const expectedSummary = report.has_plan
+      ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
+      : 'Missing expected orders unknown (no execution plan)';
+    const routeSummary = view.orders.some(o => o.bindings.length)
+      ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
+    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].join(' · ')));
     panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
       ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
     for (const group of view.failures) {

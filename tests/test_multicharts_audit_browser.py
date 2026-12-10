@@ -21,6 +21,8 @@ def test_import_review_download_and_reopen(page, portal):
     page.get_by_role("button", name="Import saved capture").click()
     panel = page.locator("#audit-report")
     playwright.expect(panel).to_contain_text("1 matched")
+    playwright.expect(panel).to_contain_text("Missing expected orders unknown (no execution plan)")
+    playwright.expect(panel).to_contain_text("Follower coverage unknown (no linked route)")
     playwright.expect(panel.get_by_role("columnheader", name="Submitted / completed (Eastern)")).to_be_visible()
     timestamps = panel.locator("tbody tr").filter(has_text="Primary").locator("td").nth(2)
     playwright.expect(timestamps.locator("strong")).to_have_text("11/01/2026, 01:59:59 EDT")
