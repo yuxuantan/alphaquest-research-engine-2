@@ -664,6 +664,7 @@
   function navigate() {
     const hash = location.hash;
     const screen = hash === "#research" ? "research"
+      : hash === "#trade-audit" ? "trade-audit"
       : hash.startsWith("#backtests/research") ? "research-workspace"
       : /^#jobs(?:[/?]|$)/.test(hash) ? "jobs"
       : hash.startsWith("#campaigns/workflows/") ? "mechanic"
@@ -673,7 +674,7 @@
       : hash.startsWith("#strategies") ? "strategies"
       : hash.startsWith("#optimizations") ? "optimizations"
       : hash.startsWith("#backtests") ? "backtests" : "datasets";
-    for (const name of ["datasets", "strategies", "research", "research-workspace", "campaigns", "mechanic", "jobs", "prop-sim", "prop-desk"]) {
+    for (const name of ["datasets", "strategies", "research", "research-workspace", "campaigns", "mechanic", "jobs", "prop-sim", "prop-desk", "trade-audit"]) {
       get(`#${name}-screen`).hidden = screen !== name;
     }
     get("#prop-desk-header").hidden = !["prop-sim", "prop-desk"].includes(screen);
@@ -684,7 +685,7 @@
     const path = hash.split('?')[0];
     const setupTitle = mechanicSetup() ? 'New validation study' : 'Run a backtest';
     const phaseNames = {mechanic_validation: 'Mechanic validation', is_broad: 'IS Broad', is_narrow: 'IS Narrow', oos: 'OOS'};
-    const screenTitles = {datasets: 'Dataset library', research: 'Research', 'research-workspace': 'Saved research',
+    const screenTitles = {datasets: 'Dataset library', research: 'Research', 'research-workspace': 'Saved research', 'trade-audit': 'Trade audit',
       campaigns: 'Strategy Validation', strategies: 'Saved runs', 'prop-sim': 'Prop Desk', 'prop-desk': 'Prop Desk', jobs: 'Job history',
       mechanic: phaseNames[path.split('/')[3]] || 'Validation study', optimizations: 'Backtest batches'};
     let title = screenTitles[screen];

@@ -1659,7 +1659,7 @@ dialog::backdrop {
   .mechanic-launch,.mechanic-results,.mechanic-confirmation { padding:16px; }
 }
 
-/* Job history is a workspace utility; the four primary destinations stay intact. */
+/* Job history is a workspace utility. */
 .topbar-actions { display:flex; align-items:center; gap:20px; }
 .job-history-link { padding:8px 12px; border:1px solid var(--line); border-radius:6px; font-size:12px; color:var(--accent-dark); }
 .jobs-filters { display:flex; gap:16px; flex-wrap:wrap; align-items:end; margin-bottom:20px; }
@@ -2163,7 +2163,7 @@ dialog::backdrop {
   :root { --sidebar: 0px; }
   .sidebar { display: none; }
   .topbar { flex-wrap: wrap; height: auto; padding-block: 8px 0; gap: 4px 8px; }
-  .mobile-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); flex-basis: 100%; gap: 4px; }
+  .mobile-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex-basis: 100%; gap: 4px; }
   .mobile-nav a {
     text-align: center;
     padding: 10px 2px;
@@ -2349,3 +2349,21 @@ dialog::backdrop {
   .prop-desk-report .prop-desk-library { order: 7; }
   .prop-desk-report .prop-desk-layout .prop-desk-panel { padding: 12px; }
 }
+#trade-audit-screen > .panel {
+  margin-bottom: 16px;
+  padding: clamp(16px, 2vw, 28px);
+}
+#trade-audit-screen .report-downloads { align-items: end; }
+#trade-audit-screen details { margin: 14px 0; }
+#trade-audit-screen summary { cursor: pointer; }
+#trade-audit-screen code { overflow-wrap: anywhere; }
+#audit-report .audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .65rem; align-items: end; margin: 1rem 0; }
+#audit-report .audit-filters select { width: 100%; }
+#audit-report td form { display: grid; gap: .5rem; min-width: 12rem; }
+#audit-report td textarea { min-height: 4rem; }
+#audit-report h2 { font-size: 1.25rem; }
+#audit-report td { font-size: .86rem; vertical-align: top; }
+#audit-report td div { color: var(--muted); margin-top: 4px; }
+#audit-report tr[data-finding="Discrepancy"] td:last-child strong { color: #9d331b; }
+#audit-report tr[data-finding="Needs review"] td:last-child strong { color: #80530b; }
+#audit-report > a { display: inline-block; margin-top: 14px; }

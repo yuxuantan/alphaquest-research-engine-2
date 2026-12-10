@@ -1,0 +1,265 @@
+"use strict";
+
+(() => {
+  const get = id => document.getElementById('audit-' + id);
+  const api = '/api/multicharts-audits';
+  const el = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const utc = value => value ? value.replace('T', ' ').slice(0, 19) + ' UTC' : 'Open';
+  const easternClock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
+  });
+  const eastern = value => value ? easternClock.format(new Date(value)) : 'Open';
+  let busy = false;
+  function controls() {
+    for (const id of ['capture', 'history', 'file', 'plan']) get(id).disabled = busy;
+    get('import').disabled = busy || !get('file').files.length;
+  }
+  async function request(path, body) {
+    const response = await fetch(api + path, body === undefined ? {} : {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw Error(Array.isArray(data.detail)
+      ? data.detail.slice(0, 3).map(x => x.loc.join('.') + ' ' + x.msg).join('. ') : data.detail);
+    return data;
+  }
+  async function history(selected) {
+    const list = await request('');
+    get('history').replaceChildren(new Option('Choose an audit', ''));
+    for (const r of list) get('history').add(new Option(utc(r.end) + ' · ' + r.id.slice(0, 8), r.id));
+    get('history').value = selected || '';
+  }
+  async function render(report) {
+    const view = await request('/' + report.id + '/investigation');
+    const evidence = window.auditEvidence(el, eastern, view);
+    const sources = new Map(view.orders.filter(o => o.row != null).map(o => [report.rows[o.row], o]));
+    const panel = get('report');
+    panel.hidden = false;
+    panel.replaceChildren(el('h2', 'Execution review'), el('p', utc(report.start) + ' to ' + utc(report.end)),
+      el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
+        (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
+    const failed = view.failures.reduce((count, group) => count + group.count, 0);
+    const expectedSummary = report.has_plan
+      ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
+      : 'Missing expected orders unknown (no execution plan)';
+    const routeSummary = view.orders.some(o => o.bindings.length)
+      ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
+    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].join(' · ')));
+    panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
+      ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
+    for (const group of view.failures) {
+      const details = el('details');
+      details.append(el('summary', group.profile + ' / ' + (group.account || 'Account unknown') +
+        ' · ' + group.count + ' failed submissions'));
+      const periods = el('ul');
+      for (const p of group.periods) periods.append(el('li', eastern(p.first) + ' – ' + eastern(p.last) +
+        ' · ' + p.count + ' ' + p.state + ' · ' + p.reason));
+      details.append(periods, el('p', group.signals.map(s => [s.strategy, s.signal].filter(Boolean).join(' / ') +
+        ' (' + s.count + ')').join(' · ')));
+      panel.append(details);
+    }
+    panel.append(el('p', 'Matched orders agree with the recorded signal evidence. Quantities and prices are cumulative per order. ' +
+      (report.has_plan ? 'Expected executions were also checked.' : 'Missing executions require a supplied expectation or recorded route imbalance.')));
+    for (const msg of report.warnings) panel.append(el('p', msg));
+    if (report.conflicts?.length) {
+      panel.append(el('h3', 'Conflicting source records'));
+      const list = el('ul');
+      for (const r of report.conflicts) list.append(el('li', r.profile + ' / ' + (r.account?.trim() || 'Account unknown') + ' · #' + r.order_id +
+        ' · ' + utc(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
+      panel.append(list);
+    }
+    if (report.route_findings.length) {
+      panel.append(el('h3', 'Follower routes needing attention'));
+      const list = el('ul');
+      for (const r of report.route_findings) list.append(el('li',
+        r.destination + ' · ' + r.status + '. Episode ' + r.episode + ' expected ' + r.expected_buys +
+        ' buys / ' + r.expected_sells + ' sells. The journal recorded ' + r.actual_buys + ' / ' + r.actual_sells + '.'));
+      panel.append(list);
+    }
+    if (report.expected_findings.length) {
+      panel.append(el('h3', 'Expected executions needing attention'));
+      const list = el('ul');
+      for (const r of report.expected_findings) list.append(el('li',
+        [r.profile, r.account, r.strategy, r.signal, r.side, r.quantity, r.symbol, r.finding].join(' · ')));
+      panel.append(list);
+    }
+    const accounts = el('details');
+    accounts.append(el('summary', 'Accounts in capture (' + report.accounts.length + ')'));
+    const list = el('ul');
+    const profiles = report.profiles || [];
+    for (const p of profiles) {
+      const known = report.accounts.filter(a => a.profile === p.name);
+      const names = known.map(a => a.account + (p.accounts.includes(a.account) ? '' : ' (history only)'));
+      list.append(el('li', p.name + ' · ' + p.connection.replace('eTM_CC_', '') + ' · ' +
+        (names.join(', ') || 'No accounts listed')));
+    }
+    for (const a of report.accounts.filter(a => !profiles.some(p => p.name === a.profile))) {
+      list.append(el('li', a.profile + ' / ' + a.account + ' (history only)'));
+    }
+    accounts.append(list);
+    panel.append(accounts, evidence.coverage());
+    const notesFor = i => view.notes.filter(n => n.order_index === i);
+    const reviewState = r => notesFor(sources.get(r).row).at(-1)?.state || 'Open';
+    const filters = el('div');
+    filters.className = 'audit-filters';
+    const criteria = [];
+    function addFilter(title, read, choices) {
+      const label = el('label', title);
+      const select = el('select');
+      select.setAttribute('aria-label', title);
+      select.add(new Option('All', ''));
+      for (const name of choices || [...new Set(report.rows.map(read))].sort()) select.add(new Option(name, name));
+      label.append(select);
+      filters.append(label);
+      criteria.push([select, read]);
+      select.onchange = draw;
+    }
+    addFilter('Show orders', r => r.status, ['Discrepancy', 'Needs review', 'Matched']);
+    addFilter('Order population', r => !r.filled ? 'Failed submission' : r.in_window ? 'In-window fill' : 'Open or boundary fill');
+    addFilter('Profile / account', r => r.profile + ' / ' + (r.account?.trim() || 'Account unknown'));
+    addFilter('Strategy', r => r.strategy || 'Unattributed');
+    addFilter('Signal', r => r.signal || 'Unattributed');
+    addFilter('Order source', r => r.basis);
+    addFilter('Execution state', r => r.state);
+    addFilter('Broker reason', r => sources.get(r).broker_event?.detail || (r.filled ? 'No broker event' : 'Reason unavailable'));
+    addFilter('Investigation', reviewState, ['Open', 'Investigated']);
+    const clear = el('button', 'Clear filters');
+    clear.type = 'button';
+    clear.onclick = () => { for (const [select] of criteria) select.value = ''; draw(); };
+    filters.append(clear);
+    const count = el('p');
+    count.setAttribute('aria-live', 'polite');
+    const table = el('table');
+    table.className = 'data-table';
+    const header = table.createTHead().insertRow();
+    for (const name of ['Account / order', 'Signal', 'Submitted / completed (Eastern)', 'Execution', 'Finding']) header.append(el('th', name));
+    const body = table.createTBody();
+    function annotation(r, o) {
+      const details = el('details');
+      details.append(el('summary', 'Investigation · ' + reviewState(r)));
+      details.addEventListener('toggle', () => {
+        if (!details.open || details.children.length > 1) return;
+        const form = el('form');
+        const state = el('select'), note = el('textarea'), reference = el('input');
+        for (const name of ['Open', 'Investigated']) state.add(new Option(name, name));
+        state.value = reviewState(r);
+        note.required = true;
+        note.maxLength = 4000;
+        reference.maxLength = 2048;
+        for (const [title, field] of [['Review state', state], ['Investigation note', note], ['Evidence reference (optional)', reference]]) {
+          const label = el('label', title);
+          label.append(field);
+          form.append(label);
+        }
+        const button = el('button', 'Save investigation');
+        button.type = 'submit';
+        const feedback = el('p');
+        feedback.setAttribute('role', 'status');
+        let pending;
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const values = {order_index:o.row, state:state.value, note:note.value, reference:reference.value};
+          if (!pending || JSON.stringify(values) !== pending.values) {
+            // Generate a UUID on HTTP LAN portals as well as on localhost.
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            bytes[6] = (bytes[6] & 15) | 64;
+            bytes[8] = (bytes[8] & 63) | 128;
+            pending = {id:Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''), values:JSON.stringify(values)};
+          }
+          button.disabled = true;
+          try {
+            view.notes = await request('/' + report.id + '/notes', {...values, request_id:pending.id});
+            draw();
+          } catch (error) {
+            feedback.textContent = error.message;
+            button.disabled = false;
+          }
+        };
+        for (const n of notesFor(o.row)) details.append(el('p', [eastern(n.created), n.state, n.note, n.reference].filter(Boolean).join(' · ')));
+        form.append(button, feedback);
+        details.append(form);
+      });
+      return details;
+    }
+    function draw() {
+      body.replaceChildren();
+      const rows = report.rows.filter(r => criteria.every(([select, read]) => !select.value || select.value === read(r)));
+      count.textContent = rows.length + ' of ' + report.rows.length + ' reviewed orders';
+      for (const r of rows) {
+        const tr = body.insertRow();
+        tr.dataset.finding = r.status;
+        const cell = (title, detail) => {
+          const td = tr.insertCell();
+          td.append(el('strong', title), el('div', detail));
+        };
+        cell(r.account?.trim() || 'Account unknown', r.profile + ' · #' + r.order_id);
+        cell(r.signal || 'Unattributed', [r.strategy, r.workspace, r.basis].filter(Boolean).join(' · '));
+        cell(eastern(r.generated), eastern(r.final));
+        cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),
+          [r.role, r.state, r.price == null ? null : '@ ' + r.price].filter(Boolean).join(' · '));
+        cell(r.status, [...r.discrepancies, ...r.evidence_gaps].join('. '));
+        const o = sources.get(r);
+        if (o.broker_event) tr.cells[4].append(el('div', o.broker_event.detail));
+        tr.cells[4].append(evidence.detail(o), annotation(r, o));
+      }
+      if (!rows.length) {
+        const td = body.insertRow().insertCell();
+        td.colSpan = 5;
+        td.textContent = 'No orders in this view.';
+      }
+    }
+    draw();
+    const wrapper = el('div');
+    wrapper.className = 'table-scroll';
+    wrapper.append(table);
+    const download = el('a', 'Download report and source evidence');
+    download.href = api + '/' + report.id + '?download=true';
+    panel.append(filters, count, wrapper, download);
+  }
+  async function run(label, action) {
+    if (busy) return;
+    busy = true; controls();
+    get('status').textContent = label;
+    get('report').hidden = true;
+    try {
+      await action();
+      get('status').textContent = '';
+    } catch (error) {
+      get('status').textContent = error.message;
+    } finally {
+      busy = false; controls();
+    }
+  }
+  async function importAudit(local) {
+    await run(local ? 'Reading MultiCharts order history…' : 'Checking saved capture…', async () => {
+      const plan = get('plan').files[0];
+      let payload = {expected_csv: plan ? await plan.text() : ''};
+      if (!local) {
+        const file = get('file').files[0];
+        if (file.size > 64 * 1024 * 1024) throw Error('Capture exceeds 64 MiB.');
+        const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+        payload.capture = data.evidence?.capture || data;
+        if (!plan && data.evidence) payload.expected_csv = data.evidence.expected_csv;
+      }
+      const report = await request(local ? '/capture' : '/import', payload);
+      await history(report.id);
+      await render(report);
+    });
+  }
+  get('capture').onclick = () => importAudit(true);
+  get('import').onclick = () => importAudit(false);
+  get('file').onchange = controls;
+  get('history').onchange = () => run('Loading audit…', async () => {
+    if (get('history').value) await render(await request('/' + get('history').value));
+  });
+  function navigate() {
+    if (location.hash === '#trade-audit') run('Loading saved audits…', () => history());
+  }
+  window.addEventListener('hashchange', navigate);
+  navigate();
+})();

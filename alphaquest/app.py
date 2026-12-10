@@ -137,6 +137,8 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         app.state.prop_analyses.close()
 
     app = FastAPI(title="AlphaQuest dataset portal", lifespan=lifespan)
+    from .multicharts_audit_api import router as multicharts_audit_router
+    app.include_router(multicharts_audit_router)
     from .tick_data import router as tick_router
     app.include_router(tick_router)
     app.include_router(research_router)
@@ -220,7 +222,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         digest = hashlib.sha256()
         for asset in sorted([*WEB.glob("*.js"), *WEB.glob("*.css")]):
             digest.update(asset.name.encode() + asset.read_bytes())
-        markup = (WEB / "index.html").read_text().replace("ASSET_VERSION", digest.hexdigest()[:16])
+        markup = (WEB / "index.html").read_text(encoding="utf-8").replace("ASSET_VERSION", digest.hexdigest()[:16])
         return HTMLResponse(markup, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/datasets")

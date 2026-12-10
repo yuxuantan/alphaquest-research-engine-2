@@ -120,6 +120,7 @@ default for compatibility; saved reports still support manual prop configuration
 ## Documentation
 
 - [Core terminology](docs/terminology/README.md) explains how strategies, configurations, backtests and validation studies relate.
+- [Daily MultiCharts trade audit](docs/multicharts_trade_audit.md) covers the all-account import, issued-signal checks and discrepancy report.
 - [Architecture guide](docs/architecture.md): requirements, workflow, code components and design trade-offs.
 - [Documentation index](docs/README.md): product guides, contracts, strategy
   references and reproducible evidence.

@@ -3312,7 +3312,7 @@ namespace AlphaQuest.Mirroring
                     accepted.Quantity >= (trade.LeaderNet == 0 ? trade.InitialLeaderQuantity : Math.Abs(trade.LeaderNet));
         }
 
-        private static int AllocatedQuantity(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder order, int quantity)
+        internal static int AllocatedQuantity(MirrorRoute route, MirrorTicket ticket, MirrorTrade trade, MirrorOrder order, int quantity)
         {
             if (trade.SizeDenominator == 0 || ticket.Correction) return quantity;
             // Whole-contract allocations use cumulative boundaries, not
