@@ -140,7 +140,9 @@
       : strategy?.id === "noise"
       ? "Use close-labelled one-minute NQ or MNQ OHLC. Decisions run on observed 15-minute closes in Central time. Market orders fill at the next observed Open, with the stop and target measured from the fill. The engine models the path inside each minute, visiting the nearer extreme first and Low first on ties. A missing exact flat signal can leave a position open across sessions."
       : strategy?.id === "relative_strength"
-      ? "Use synchronized one-minute NQ/MNQ and ES closes. Signals enter at the next observed Open. Stop and target use the entry fill and first become active after the entry bar closes. An open position flattens at the configured Central-time close."
+      ? "Use synchronized one-minute NQ/MNQ and ES closes. Signals enter at the next observed Open. Enabled stop and target distances are frozen from prior RTH ranges before entry and activate immediately from the actual fill. An open position flattens at the configured Central-time close."
+      : strategy?.execution_assumption?.startsWith("next_open_market_fill_activated_bracket_")
+      ? "Signals use completed closes. Market orders fill at the next observed bar Open. The frozen signal-price stop and target activate immediately on fill, including the entry bar. The modeled OHLC path visits the extreme nearer Open first, Low first on ties. With EOD flattening enabled, the cutoff uses the reviewed calendar close or fixed Chicago weekday hours. Use full-session one-minute data."
       : strategy?.execution_assumption?.startsWith("next_open_market_next_bar_bracket_")
       ? "Signals use completed closes. Market orders fill at the next observed bar Open. Brackets begin after the entry bar. The modeled OHLC path visits the extreme nearer the Open first, with Low first on ties. With EOD flattening enabled, the cutoff uses the reviewed calendar close or a fixed 16:00 Chicago weekday close, minus the buffer and bounded by EOD Flat Time. No future bars determine the cutoff. Use full-session one-minute data."
       : "Signals and simulated fills use that same close, adjusted by your slippage setting.";

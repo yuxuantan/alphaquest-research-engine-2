@@ -20,10 +20,12 @@ static class Program
     }
 
     private static List<string> Run(int direction, bool show, bool permit, bool stopEnabled, bool targetEnabled,
-        Data2Timing timing = Data2Timing.Matched, bool bracketExit = false)
+        Data2Timing timing = Data2Timing.Matched, bool bracketExit = false, int quantity = 1,
+        double pointValue = 20, double fillGap = 0, bool mutateRange = false)
     {
         var signal = new OFB_RelStrength_Signal(null) { showValidation = show, TradeDir = permit ? 0 : -direction,
-            StopFrac = stopEnabled ? .6 : 0, TgtFrac = targetEnabled ? 1 : 0 };
+            StopFrac = stopEnabled ? .6 : 0, TgtFrac = targetEnabled ? 1 : 0, NumContracts = quantity };
+        signal.Bars.Info.BigPointValue = pointValue;
         signal.Bars.Info.Resolution.Size = signal.SecondaryBars.Info.Resolution.Size = 1;
         signal.Initialize();
         int[] days = { 20, 21, 24, 25, 26, 27, 28 };
@@ -49,8 +51,9 @@ static class Program
             Feed(signal, session.AddMinutes(i), 20000 + move[i % 4], i % 2 == 0 ? 5000 : 5000.25, 20010, 19990, true);
         var decision = session.AddMinutes(30);
         Check(signal.OrderCreator.Sent.Count == 0, "No order before 09:00.");
-        double fill = 20000 + direction * 100;
-        signal.Bars.Add(decision, fill + 1, fill - 1, fill);
+        double decisionPrice = 20000 + direction * 100;
+        double fill = decisionPrice + fillGap;
+        signal.Bars.Add(decision, decisionPrice + 1, decisionPrice - 1, decisionPrice);
         if (timing == Data2Timing.Matched || timing == Data2Timing.Ahead)
             signal.SecondaryBars.Add(decision, 5000, 5000, 5000);
         if (timing == Data2Timing.Ahead || timing == Data2Timing.Unavailable)
@@ -77,20 +80,27 @@ static class Program
             return signal.OrderCreator.Sent;
         }
         string name = direction > 0 ? "RS.L" : "RS.S";
-        Check(signal.OrderCreator.Sent.SequenceEqual(new[] { name + " market 1" }), "Decision submits only the next-open entry.");
-        signal.StrategyInfo.MarketPosition = direction;
+        Check(signal.OrderCreator.Sent.SequenceEqual(new[] { name + " market " + quantity }), "Decision submits only the next-open entry.");
+        Check(signal.LastStopLoss == (stopEnabled ? 12 * pointValue : 0) && signal.LastProfitTarget == (targetEnabled ? 20 * pointValue : 0),
+            "Enabled native specials are prepared while still flat: 12/20 points times $20 per point, per contract.");
+        Check(signal.CurSpecOrdersMode == (stopEnabled || targetEnabled ? PowerLanguage.ESpecOrdersMode.PerContract :
+            PowerLanguage.ESpecOrdersMode.PerPosition), "Native amounts never multiply by the requested quantity.");
+        if (mutateRange)
+            typeof(OFB_RelStrength_Signal).GetField("averageRange", System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance).SetValue(signal, 200.0);
+        signal.StrategyInfo.MarketPosition = direction * quantity;
         signal.StrategyInfo.AvgEntryPrice = fill;
         signal.Bars.Add(decision.AddMinutes(1), fill + 30, fill - 30, fill);
         if (timing != Data2Timing.Ahead)
             signal.SecondaryBars.Add(decision.AddMinutes(1), 5000.25, 5000.25, 5000.25);
         signal.Calculate();
-        var expected = new List<string> { name + " market 1" };
-        if (stopEnabled) expected.Add(direction > 0 ? "RS.LS 20088.00 1" : "RS.SS 19912.00 1");
-        if (targetEnabled) expected.Add(direction > 0 ? "RS.LT 20120.00 1" : "RS.ST 19880.00 1");
-        Check(signal.OrderCreator.Sent.SequenceEqual(expected), "Entry close submits frozen enabled exits at independent prices.");
+        var expected = new List<string> { name + " market " + quantity };
+        Check(signal.OrderCreator.Sent.SequenceEqual(expected), "Entry close renews native specials without duplicate named exits.");
         int expectedLines = (stopEnabled ? 1 : 0) + (targetEnabled ? 1 : 0);
         if (show)
         {
+            Check(signal.Output.Written.Any(s => s.Contains("protection prepared before entry") &&
+                s.Contains("activate on the actual fill")), "Output distinguishes preparation from fill observation.");
             Check(signal.DrwTrendLine.Created.Count == expectedLines && signal.DrwTrendLine.Created.All(line =>
                 line.Begin.Time == decision.AddMinutes(1) && line.ExtRight && !line.ExtLeft),
                 "Each enabled exit starts at its first submission and extends right.");
@@ -100,6 +110,8 @@ static class Program
                 Check(signal.DrwTrendLine.Created.Last().Begin.Price == fill + direction * 20, "Target line at the submitted price.");
         }
         Feed(signal, decision.AddMinutes(5), fill, 5000, fill + 1, fill - 1, true);
+        Check(signal.LastStopLoss == (stopEnabled ? 12 * pointValue : 0) && signal.LastProfitTarget == (targetEnabled ? 20 * pointValue : 0),
+            "Renewals retain the pre-entry distances even if the range changes and entry gaps.");
         if (show)
             Check(signal.DrwTrendLine.Created.Count == expectedLines && signal.DrwTrendLine.Created.All(line => line.ExtRight),
                 "Later bracket submissions keep the same extended lines.");
@@ -117,11 +129,11 @@ static class Program
         if (bracketExit)
             Check(!signal.OrderCreator.Sent.Any(order => order.Contains("this close")), "Observed bracket exit needs no flatten order.");
         else
-            Check(signal.OrderCreator.Sent.Last() == flat + " this close 1", "15:00 flattens even when ES is unavailable.");
+            Check(signal.OrderCreator.Sent.Last() == flat + " this close " + quantity, "15:00 flattens even when ES is unavailable.");
         if (show)
         {
             Check(signal.Output.Written.Any(s => s.Contains("samples=1980/1950") &&
-                s.Contains("NQ close/anchor=" + fill + "/20000") &&
+                s.Contains("NQ close/anchor=" + decisionPrice + "/20000") &&
                 s.Contains(timing == Data2Timing.Lagging ? "ES close/anchor=5000.25/5000" : "ES close/anchor=5000/5000")),
                 "Decision Output reports anchors and sample gates.");
             Check(signal.Output.Written.Any(s => s.Contains("avg RTH range=20") &&
@@ -157,6 +169,9 @@ static class Program
             Check(Run(direction, false, true, true, true, bracketExit: true).SequenceEqual(
                 Run(direction, true, true, true, true, bracketExit: true)), "Drawing a bracket exit leaves orders unchanged.");
             Run(direction, true, true, true, true, Data2Timing.Unavailable);
+            Run(direction, false, true, true, true, quantity: 7, pointValue: 2, fillGap: 25 * direction, mutateRange: true);
+            Run(direction, true, true, false, true, quantity: 3, pointValue: 2, fillGap: 25 * direction);
+            Run(direction, true, true, true, false, quantity: 4, pointValue: 2, fillGap: -25 * direction);
         }
         Console.WriteLine("Relative Strength: long/short, warmup, holidays, alignment, stop/target lines through exit, order timing and validation on/off passed.");
     }

@@ -20,7 +20,7 @@ namespace PowerLanguage.Strategy
     // Default EOD exits use the chart session plus EODFlatTime; no CSV is read.
     // CSV mode remains available with UseChartSessionExit=false.
     // VWAP uses Bars.Ticks, matching the original Ticks expression.
-    // Stops/targets are submitted only once a position is observed, as in source.
+    // Pre-submit exits linked to the pending entry so its fill bar is protected.
     [MouseEvents]
     [IOGMode(IOGMode.Disabled)]
     public class OFB_VwapPullbackADX_Signal : SignalObject
@@ -168,13 +168,13 @@ namespace PowerLanguage.Strategy
                 Contracts.UserSpecified, "Short", EOrderAction.SellShort);
 
             _longStop = multiAccount.MirrorStop(
-                Contracts.UserSpecified, "Long SL", EOrderAction.Sell, OrderExit.Total);
+                Contracts.UserSpecified, "Long SL", EOrderAction.Sell, OrderExit.FromEntry(_longEntry));
             _longTarget = multiAccount.MirrorLimit(
-                Contracts.UserSpecified, "Long TP", EOrderAction.Sell, OrderExit.Total);
+                Contracts.UserSpecified, "Long TP", EOrderAction.Sell, OrderExit.FromEntry(_longEntry));
             _shortStop = multiAccount.MirrorStop(
-                Contracts.UserSpecified, "Short SL", EOrderAction.BuyToCover, OrderExit.Total);
+                Contracts.UserSpecified, "Short SL", EOrderAction.BuyToCover, OrderExit.FromEntry(_shortEntry));
             _shortTarget = multiAccount.MirrorLimit(
-                Contracts.UserSpecified, "Short TP", EOrderAction.BuyToCover, OrderExit.Total);
+                Contracts.UserSpecified, "Short TP", EOrderAction.BuyToCover, OrderExit.FromEntry(_shortEntry));
 
             _longFlat = multiAccount.MirrorMarketNextBar(
                 Contracts.UserSpecified, "EOD.L", EOrderAction.Sell, OrderExit.Total);
@@ -465,9 +465,11 @@ namespace PowerLanguage.Strategy
                             _activeTarget = longTarget;
                             _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
                             multiAccount.MirrorSend(_longEntry, quantity);
+                            multiAccount.MirrorSend(_longStop, _activeStop, quantity);
+                            multiAccount.MirrorSend(_longTarget, _activeTarget, quantity);
                             if (multiAccount.Active)
-                                multiAccount.Enter(1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
-                            if (ShowTradeValidation) submissions += "LONG submit qty=" + quantity + "; ";
+                                multiAccount.Enter(1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, true));
+                            if (ShowTradeValidation) submissions += "LONG submit qty=" + quantity + "; parent-linked SL/TP activate on fill; ";
                             LogEntry(stamp, "LONG", quantity, close, longDistance, adxValue);
                             _tradesToday++;
                             ClearLatches();
@@ -482,9 +484,11 @@ namespace PowerLanguage.Strategy
                             _activeTarget = shortTarget;
                             _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
                             multiAccount.MirrorSend(_shortEntry, quantity);
+                            multiAccount.MirrorSend(_shortStop, _activeStop, quantity);
+                            multiAccount.MirrorSend(_shortTarget, _activeTarget, quantity);
                             if (multiAccount.Active)
-                                multiAccount.Enter(-1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, false));
-                            if (ShowTradeValidation) submissions += "SHORT submit qty=" + quantity + "; ";
+                                multiAccount.Enter(-1, quantity, new AccountBracket(_activeStop, _activeTarget, null, null, true));
+                            if (ShowTradeValidation) submissions += "SHORT submit qty=" + quantity + "; parent-linked SL/TP activate on fill; ";
                             LogEntry(stamp, "SHORT", quantity, close, shortDistance, adxValue);
                             _tradesToday++;
                             ClearLatches();
@@ -626,7 +630,7 @@ namespace PowerLanguage.Strategy
                 "use native MC trade markers/report for fill prices, times and exit reasons.\n" +
                 "Active SL=" + _activeStop.ToString("F2", CultureInfo.InvariantCulture) +
                 " TP=" + _activeTarget.ToString("F2", CultureInfo.InvariantCulture) +
-                "; bracket submitted=" + (position != 0 && !flatten) +
+                "; bracket submitted=" + ((position != 0 && !flatten) || submissions.Contains("submit qty=")) +
                 "; flatten submitted=" + (position != 0 && flatten);
             if (inORB || _orbReady)
             {

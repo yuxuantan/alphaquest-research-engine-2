@@ -8,9 +8,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from ..datasets import PAIRED_COLUMNS
-from ..execution import ExecutionError
+from ..execution import ExecutionError, protection_bracket
 from ..session_calendar import CalendarError, resolve_calendar
-from ..strategy import BracketIntent, CloseIntent, EntryIntent
+from ..strategy import CloseIntent, EntryIntent, EntryProtection
 from ..strategy_sizing import SizingSupport
 from .vwap_pullback_adx import boolean, integer
 
@@ -20,13 +20,12 @@ DESCRIPTION = (
     "Relative Strength trades NQ or MNQ continuation when its 09:00 CT move diverges "
     "from the move implied by ES. Requires aligned one-minute OHLCV with an ESClose column."
 )
-EXECUTION_ASSUMPTION = "relative_strength_1m_next_open_delayed_bracket_v1"
+EXECUTION_ASSUMPTION = "relative_strength_1m_next_open_fill_activated_bracket_v2"
 CT = ZoneInfo("America/Chicago")
 SIZING_SUPPORT = SizingSupport(
     fixed_path_check=lambda p: None,
     native_check=lambda p: (
-        "Relative Strength has no controlled sizing replay. Its original stop, when "
-        "enabled, is submitted after the entry bar closes."
+        "Relative Strength has no controlled sizing replay or verified native session coverage."
     ),
 )
 
@@ -119,7 +118,7 @@ def backtest_assumptions(parameters):
                 order_timing="same_close", holiday_table="Supplied NYSE dates 2010–2027",
                 skip_holidays=parameters.skip_holidays,
                 signal_data="ESClose at the same timestamp in the hashed primary dataset",
-                entry_protection="Stop and target first active after the entry bar closes")
+                entry_protection="Enabled stop and target activate on entry fill; prior RTH distances frozen at submission")
 
 
 def _minutes(hhmm):
@@ -127,13 +126,12 @@ def _minutes(hhmm):
 
 
 class RelativeStrength:
-    def __init__(self, parameters):
+    def __init__(self, parameters, *, execution_config):
         self.p = parameters
+        self.tick_size = execution_config.tick_size
         self.bars_day = max(_minutes(parameters.rth_end_hhmm) - _minutes(parameters.rth_start_hhmm), 1)
         self.alpha = 2 / (parameters.beta_days * self.bars_day + 1)
         self.z_min = float(parameters.z_min)
-        self.stop_frac = float(parameters.stop_frac)
-        self.tgt_frac = float(parameters.tgt_frac)
         self.atr_use = min(max(parameters.atr_days, 1), 60)
         self.ranges = []
         self.range_index = 0
@@ -196,14 +194,21 @@ class RelativeStrength:
             return -1
         return int(z >= self.z_min)
 
-    def _entry_bracket(self, position):
-        if self.average_range <= 0:
+    def _entry_protection(self):
+        if self.p.stop_frac <= 0 and self.p.tgt_frac <= 0:
             return None
-        direction = 1 if position.side == "long" else -1
-        fill = float(position.entry_fill_price)
-        stop = Decimal(str(fill - direction * self.stop_frac * self.average_range)) if self.stop_frac > 0 else None
-        target = Decimal(str(fill + direction * self.tgt_frac * self.average_range)) if self.tgt_frac > 0 else None
-        return BracketIntent(stop, target) if stop is not None or target is not None else None
+        if self.average_range <= 0:
+            raise ExecutionError("Relative Strength enabled exits require a positive prior RTH range.")
+        prior_range = Decimal(str(self.average_range))
+        return EntryProtection(
+            stop_distance=self.p.stop_frac * prior_range if self.p.stop_frac > 0 else None,
+            target_distance=self.p.tgt_frac * prior_range if self.p.tgt_frac > 0 else None)
+
+    def on_entry_fill(self, entry, position):
+        # Count fills even when immediate protection closes the whole trade
+        # before the completed-bar callback can observe the held position.
+        self.entries_today += 1
+        self.bracket = protection_bracket(entry.protection, position, self.tick_size) if entry.protection else None
 
     def on_bar(self, bar, position):
         if bar.es_close is None:
@@ -227,9 +232,10 @@ class RelativeStrength:
         new_rth = rth and (day != last_day or not p.rth_start_hhmm < last_hhmm <= p.rth_end_hhmm)
 
         side = position.side if position else None
-        if position is not None and side != self.previous_side:
+        if position is not None and side != self.previous_side and self.p.stop_frac <= 0 and self.p.tgt_frac <= 0:
+            # Entries with both legs disabled have no attached fill callback.
             self.entries_today += 1
-            self.bracket = self._entry_bracket(position)
+            self.bracket = None
         self.previous_side = side
 
         if new_rth:
@@ -247,11 +253,12 @@ class RelativeStrength:
             if hhmm >= p.flat_hhmm or hhmm <= p.rth_start_hhmm:
                 return CloseIntent("RS.LF" if side == "long" else "RS.SF")
             return self.bracket
-        if signal and self.entries_today == 0 and hhmm < p.flat_hhmm:
+        protection_ready = (p.stop_frac <= 0 and p.tgt_frac <= 0) or self.average_range > 0
+        if signal and self.entries_today == 0 and hhmm < p.flat_hhmm and protection_ready:
             if signal > 0 and p.trade_dir >= 0:
-                return EntryIntent(p.num_contracts, "RS.L", side="long", timing="next_open")
+                return EntryIntent(p.num_contracts, "RS.L", side="long", timing="next_open", protection=self._entry_protection())
             if signal < 0 and p.trade_dir <= 0:
-                return EntryIntent(p.num_contracts, "RS.S", side="short", timing="next_open")
+                return EntryIntent(p.num_contracts, "RS.S", side="short", timing="next_open", protection=self._entry_protection())
         return None
 
     def on_finish(self, last_bar, position):

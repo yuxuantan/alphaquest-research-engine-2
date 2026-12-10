@@ -35,7 +35,6 @@ namespace PowerLanguage.Strategy
         [Input] public string MultiAccountInstanceId { get; set; }
 
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
-        private IOrderPriced longStop, shortStop, longTarget, shortTarget;
         private readonly double[] ranges = new double[60];
         private int lastBar, barsDay, rangeWindow, rangeIndex, rangeCount, previousSide, entriesToday;
         private int samples, barsSinceAnchor;
@@ -43,6 +42,8 @@ namespace PowerLanguage.Strategy
         private double alpha, rthHigh, rthLow, averageRange, anchorNq, anchorEs, previousEs;
         private double covariance, nqSecondMoment, esSecondMoment, beta, residualVariance;
         private double stopPrice, targetPrice;
+        private double stopDistance, targetDistance;
+        private double previousTrades;
 
         private const int DrawingLimit = 240;
         private const int AlignmentLogLimit = 10;
@@ -98,10 +99,6 @@ namespace PowerLanguage.Strategy
             multiAccount = new AQMultiAccountRouting(this);
             longEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "RS.L", EOrderAction.Buy);
             shortEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "RS.S", EOrderAction.SellShort);
-            longStop = multiAccount.MirrorStop(Contracts.UserSpecified, "RS.LS", EOrderAction.Sell, OrderExit.Total);
-            shortStop = multiAccount.MirrorStop(Contracts.UserSpecified, "RS.SS", EOrderAction.BuyToCover, OrderExit.Total);
-            longTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "RS.LT", EOrderAction.Sell, OrderExit.Total);
-            shortTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "RS.ST", EOrderAction.BuyToCover, OrderExit.Total);
             longFlat = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "RS.LF", EOrderAction.Sell, OrderExit.Total);
             shortFlat = multiAccount.MirrorMarketThisBar(Contracts.UserSpecified, "RS.SF", EOrderAction.BuyToCover, OrderExit.Total);
         }
@@ -121,6 +118,8 @@ namespace PowerLanguage.Strategy
             rthHigh = rthLow = averageRange = anchorNq = anchorEs = previousEs = 0;
             covariance = nqSecondMoment = esSecondMoment = beta = residualVariance = 0;
             stopPrice = targetPrice = 0;
+            stopDistance = targetDistance = 0;
+            previousTrades = TotalTrades;
             barsDay = Math.Max(Minutes(RthEndHHMM) - Minutes(RthStartHHMM), 1);
             alpha = 2.0 / ((double)BetaDays * barsDay + 1);
             rangeWindow = Math.Min(Math.Max(AtrDays, 1), 60);
@@ -245,9 +244,17 @@ namespace PowerLanguage.Strategy
                 if (side != 0 && changed)
                 {
                     ++entriesToday;
-                    stopPrice = entryPrice - side * StopFrac * averageRange;
-                    targetPrice = entryPrice + side * TgtFrac * averageRange;
+                    double tick = AQMultiAccountRouting.ChartTick(Bars.Info.MinMove, Bars.Info.PriceScale);
+                    if (tick <= 0 || double.IsNaN(tick) || double.IsInfinity(tick))
+                        throw new InvalidOperationException("Relative Strength protection requires a positive symbol tick size.");
+                    double stopTicks = (entryPrice - side * stopDistance) / tick;
+                    double targetTicks = (entryPrice + side * targetDistance) / tick;
+                    stopPrice = (side == 1 ? Math.Floor(stopTicks) : Math.Ceiling(stopTicks)) * tick;
+                    targetPrice = (side == 1 ? Math.Ceiling(targetTicks) : Math.Floor(targetTicks)) * tick;
                 }
+                else if (side == 0 && previousSide == 0 && TotalTrades > previousTrades)
+                    ++entriesToday; // Include an entry-bar round trip never observed holding.
+                previousTrades = TotalTrades;
 
                 if (rth && (newDate || !InRth(Clock(previousStamp)))) StartRth(high, low, lastNq, lastEs);
                 else if (rth)
@@ -275,23 +282,31 @@ namespace PowerLanguage.Strategy
                 }
 
                 int submitted = 0;
-                if (signal != 0 && side == 0 && entriesToday == 0 && hhmm < FlatHHMM)
+                bool protectionReady = (StopFrac <= 0 && TgtFrac <= 0) || averageRange > 0;
+                if (signal != 0 && side == 0 && entriesToday == 0 && hhmm < FlatHHMM && protectionReady)
                 {
-                    if (signal == 1 && TradeDir >= 0) { multiAccount.MirrorSend(longEntry, NumContracts); submitted = 1; }
-                    if (signal == -1 && TradeDir <= 0) { multiAccount.MirrorSend(shortEntry, NumContracts); submitted = -1; }
+                    if ((signal == 1 && TradeDir >= 0) || (signal == -1 && TradeDir <= 0))
+                    {
+                        // Freeze completed prior-session distances before the next-open
+                        // fill. Native specials resolve from that actual fill, not Close.
+                        stopDistance = StopFrac > 0 ? StopFrac * averageRange : 0;
+                        targetDistance = TgtFrac > 0 ? TgtFrac * averageRange : 0;
+                        PrepareProtection();
+                        multiAccount.MirrorSend(signal == 1 ? longEntry : shortEntry, NumContracts);
+                        submitted = signal;
+                    }
                 }
                 if (submitted != 0 && multiAccount.Active)
                 {
-                    double? stopDistance = StopFrac > 0 && averageRange > 0 ? (double?)(StopFrac * averageRange) : null;
-                    double? targetDistance = TgtFrac > 0 && averageRange > 0 ? (double?)(TgtFrac * averageRange) : null;
-                    multiAccount.Enter(submitted, NumContracts, new AccountBracket(null, null, stopDistance, targetDistance, false));
+                    multiAccount.Enter(submitted, NumContracts, new AccountBracket(null, null,
+                        stopDistance > 0 ? (double?)stopDistance : null,
+                        targetDistance > 0 ? (double?)targetDistance : null, true));
                 }
 
-                bool sendStop = side != 0 && StopFrac > 0 && averageRange > 0;
-                bool sendTarget = side != 0 && TgtFrac > 0 && averageRange > 0;
+                bool sendStop = side != 0 && stopDistance > 0;
+                bool sendTarget = side != 0 && targetDistance > 0;
                 bool flatten = side != 0 && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM);
-                if (sendStop) multiAccount.MirrorSend((side == 1 ? longStop : shortStop), stopPrice, qty);
-                if (sendTarget) multiAccount.MirrorSend((side == 1 ? longTarget : shortTarget), targetPrice, qty);
+                if (side != 0) PrepareProtection();
                 if (flatten) multiAccount.MirrorSend((side == 1 ? longFlat : shortFlat), qty);
                 if (multiAccount.Active && (hhmm >= FlatHHMM || hhmm <= RthStartHHMM))
                     multiAccount.Flatten();
@@ -307,12 +322,37 @@ namespace PowerLanguage.Strategy
                     }
                     if (decision)
                         ShowDecision(stamp, high, nq, es, usedEsStamp, side, residual, z, signal, submitted);
+                    if (submitted != 0)
+                        Output.WriteLine("Relative Strength protection prepared before entry | stop distance={0:G17} | " +
+                            "target distance={1:G17} | enabled legs activate on the actual fill; zero means disabled.",
+                            stopDistance, targetDistance);
                     if (changed || flatten) ShowExit(stamp, low, side, qty, entryPrice, sendStop, sendTarget, flatten);
                     UpdateExitLine(ref activeStopLine, stamp, stopPrice, Color.IndianRed, sendStop && !flatten, changed);
                     UpdateExitLine(ref activeTargetLine, stamp, targetPrice, Color.SeaGreen, sendTarget && !flatten, changed);
                 }
                 previousSide = side;
                 mirrorDecision.Complete();
+            }
+        }
+
+        private void PrepareProtection()
+        {
+            if (stopDistance <= 0 && targetDistance <= 0) return;
+            double pointValue = Bars.Info.BigPointValue;
+            if (pointValue <= 0 || double.IsNaN(pointValue) || double.IsInfinity(pointValue))
+                throw new InvalidOperationException("Relative Strength protection requires a positive symbol BigPointValue.");
+            CurSpecOrdersMode = ESpecOrdersMode.PerContract;
+            if (stopDistance > 0)
+            {
+                double amount = stopDistance * pointValue;
+                multiAccount.RecordNativeStopLoss(amount, ESpecOrdersMode.PerContract);
+                GenerateStopLoss(amount);
+            }
+            if (targetDistance > 0)
+            {
+                double amount = targetDistance * pointValue;
+                multiAccount.RecordNativeProfitTarget(amount, ESpecOrdersMode.PerContract);
+                GenerateProfitTarget(amount);
             }
         }
 
@@ -342,17 +382,17 @@ namespace PowerLanguage.Strategy
         private void ShowExit(DateTime stamp, double low, int side, int qty, double entryPrice,
             bool sendStop, bool sendTarget, bool flatten)
         {
-            string stop = sendStop ? (side == 1 ? "RS.LS " : "RS.SS ") + stopPrice.ToString("G17", CultureInfo.InvariantCulture) : "off";
-            string target = sendTarget ? (side == 1 ? "RS.LT " : "RS.ST ") + targetPrice.ToString("G17", CultureInfo.InvariantCulture) : "off";
+            string stop = sendStop ? "StopLoss " + stopPrice.ToString("G17", CultureInfo.InvariantCulture) : "off";
+            string target = sendTarget ? "ProfitTarget " + targetPrice.ToString("G17", CultureInfo.InvariantCulture) : "off";
             string flat = !flatten ? "none" : side == 1 ? "RS.LF this close" : "RS.SF this close";
             Output.WriteLine(
                 "{0:yyyy-MM-dd HH:mm} CT | Observed MP {1} -> {2} | qty={3} | avg entry={4:G17} | " +
-                "avg RTH range={5:G17} | StopFrac={6:G17} | TgtFrac={7:G17} | next-bar stop={8} | target={9} | flat={10} | " +
+                "avg RTH range={5:G17} | StopFrac={6:G17} | TgtFrac={7:G17} | fill-activated stop={8} | target={9} | flat={10} | " +
                 "FlatHHMM={11} | RthStartHHMM={12}. See native markers for fills.",
                 stamp, previousSide, side, qty, entryPrice, averageRange, StopFrac, TgtFrac, stop, target,
                 flat, FlatHHMM, RthStartHHMM);
             Marker(stamp, low, string.Format(CultureInfo.InvariantCulture,
-                "Observed MP {0} → {1}\nNext bar: stop {2} | target {3}\nFlat submission: {4}",
+                "Observed MP {0} → {1}\nActive since fill: stop {2} | target {3}\nFlat submission: {4}",
                 previousSide, side, stop, target, flat), ETextStyleV.Below);
         }
 

@@ -108,7 +108,7 @@ STRATEGIES = {
     overnight_bias_orb.STRATEGY_ID: StrategyDefinition(overnight_bias_orb, overnight_bias_orb.OvernightBiasORB,
                                                      accepts_execution_config=True, accepts_instrument=True),
     noise.STRATEGY_ID: StrategyDefinition(noise, noise.Noise, accepts_execution_config=True),
-    relative_strength.STRATEGY_ID: StrategyDefinition(relative_strength, relative_strength.RelativeStrength),
+    relative_strength.STRATEGY_ID: StrategyDefinition(relative_strength, relative_strength.RelativeStrength, accepts_execution_config=True),
 }
 
 

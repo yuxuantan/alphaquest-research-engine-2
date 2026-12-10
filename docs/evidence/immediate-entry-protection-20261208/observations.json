@@ -1,0 +1,81 @@
+{
+  "scope": "Synthetic normal-product upload, backtest, durable reopen and downloads; no strategy-edge or installed-MultiCharts qualification.",
+  "observations": [
+    {
+      "case": "vwap-long-target",
+      "source": "SYNTHETIC",
+      "expected_net": "293",
+      "actual_net": "293.00",
+      "expected_entry": "115.25",
+      "expected_exit": "130",
+      "expected_reason": "take_profit",
+      "entry_and_exit_time_utc": "2026-01-05T15:02:00Z",
+      "run_id": "7aaf7624346e4eb5975164dae1fdfe97",
+      "execution_assumption": "next_open_market_fill_activated_bracket_multicharts_ohlc_eod_session_cutoff_v4",
+      "files": {
+        "request.json": "57d5015b848ad6bb9c41bec0f6046f422c93afcfefc8b472e627affaf826a953",
+        "report.json": "ad4c237e3dac7ff835107fb5903f87aa062985139b9f2fd08990bbdabbf9f649",
+        "SYNTHETIC-source.csv": "82520fcc8403d522af7a259e26d1921d7f3bfed53bf8e2d202c181b5d8316bb7",
+        "trades.csv": "228da92724ce8b3173fafc519870eae40c2bdc9789c0b9b677d85b6868305c24",
+        "execution_decisions.jsonl": "192847380c026fa4b27232d46bbe0ddfb92a89cf8ba5c8703bd5e9ac78a33bfe"
+      }
+    },
+    {
+      "case": "vwap-short-stop",
+      "source": "SYNTHETIC",
+      "expected_net": "-512",
+      "actual_net": "-512.00",
+      "expected_entry": "84.75",
+      "expected_exit": "110.25",
+      "expected_reason": "stop_loss",
+      "entry_and_exit_time_utc": "2026-01-05T15:02:00Z",
+      "run_id": "21cc1dc2970e47e8aae6bc62751ff0d9",
+      "execution_assumption": "next_open_market_fill_activated_bracket_multicharts_ohlc_eod_session_cutoff_v4",
+      "files": {
+        "request.json": "1071f8f11dd55eb00f42bb8ff13b9336402a9d16f920a2f00b066e0ce078de43",
+        "report.json": "254b2324244f6648d594bb6fd7b6a767d136ef4931c9f1589dbdee622c9f2ff9",
+        "SYNTHETIC-source.csv": "09ffcfea2187b1aca276095f8e2951adc5465dad298050d713e1fedbca2e8ea6",
+        "trades.csv": "9540b783497fabe95877b3c6e43acdcc3c73a6357c40ad95c664747931d39917",
+        "execution_decisions.jsonl": "9ddb402e16f49d9ee153b26d92e86f60abc431ee7d62e8438cf621de4cbf85b1"
+      }
+    },
+    {
+      "case": "relative-long-target",
+      "source": "SYNTHETIC",
+      "expected_net": "400",
+      "actual_net": "400.00",
+      "expected_entry": "20100",
+      "expected_exit": "20120",
+      "expected_reason": "take_profit",
+      "entry_and_exit_time_utc": "2025-12-01T15:01:00Z",
+      "run_id": "88bd6a09408c4b6383d472828a076e22",
+      "execution_assumption": "relative_strength_1m_next_open_fill_activated_bracket_v2",
+      "files": {
+        "request.json": "648b197b2682251c6269c3fab3f2496871090f94db4f4a7e9cc1698ab54dd6f0",
+        "report.json": "c8d0156bcbb991f25d0c8224a1e1c38e839286728720a5594a06d5bf39783750",
+        "SYNTHETIC-source.csv": "bed67774fc2d54152830c015acd1c31c5f644df7a1888c4032cd6a9f71166b26",
+        "trades.csv": "21e48e959c5664baf8b8f50817761fb0839ede39eb018e301eaa3aa5c1dfb09f",
+        "execution_decisions.jsonl": "5790d65cad4e6065135de2513849d92e7b5faf88671b2fa2a457933ab2001064"
+      }
+    },
+    {
+      "case": "relative-short-stop-only",
+      "source": "SYNTHETIC",
+      "expected_net": "-240",
+      "actual_net": "-240.00",
+      "expected_entry": "19900",
+      "expected_exit": "19912",
+      "expected_reason": "stop_loss",
+      "entry_and_exit_time_utc": "2025-12-01T15:01:00Z",
+      "run_id": "458672fbea1f4b8093c9e814df040eea",
+      "execution_assumption": "relative_strength_1m_next_open_fill_activated_bracket_v2",
+      "files": {
+        "request.json": "b0e84948bec76bb76c5309c4647028a99fc67d029b6dc809017731834c366c50",
+        "report.json": "d3a67d1ee17d8d7f680f2c2c65dfd23075109df91fbfc2db77cf576e487c8bf0",
+        "SYNTHETIC-source.csv": "f9304fe30feb9fd094aa3429d0f778ef0545e521509f0f5beaad630690746492",
+        "trades.csv": "69f40272a2c7e73ebe97e798792d2990ea3c8832314b872bb222af28e2ffa28f",
+        "execution_decisions.jsonl": "c574d085bc59a8124d2993249c7508587371ec095fdc842509e6cabe97038725"
+      }
+    }
+  ]
+}

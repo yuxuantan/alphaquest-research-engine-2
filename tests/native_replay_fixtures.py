@@ -28,7 +28,8 @@ def bars(*, days=3, gap=False, skip_retry=False, payout=False):
 
     Full sessions are previous-day 17:01 through session-date 16:00 Chicago.
     Stops and targets are confirmed pivots before the 09:01 signal close.
-    Brackets activate only after the actual next-open entry bar.
+    Brackets activate on the actual next-open entry fill. These baseline entry
+    bars touch neither frozen exit, so the later-bar cash oracles stay unchanged.
     """
     result = []
     day = date(2026, 1, 5)

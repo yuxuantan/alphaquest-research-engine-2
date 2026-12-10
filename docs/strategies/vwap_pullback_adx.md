@@ -15,6 +15,13 @@ The extra `max_bars_back=42` models the chart history setting, and
 `use_external_calendar` and four completed-minute order-flow parameters. The source header
 says four contracts, but its Inputs specify **one contract**, the port's default.
 Risk sizing and shorts default off; both ADX gates and EOD flatten default on.
+As of 2026-12-08, AQ and the C# signal activate the frozen stop and target
+when the entry fills, including the entry bar. This deliberately changes the
+supplied PowerLanguage's delayed exits; the retained `.pl` remains the original
+reference. Old reports keep their execution identities and results. Run fresh
+mechanics/backtests before using new results or frozen packages.
+See [entry-fill protection validation](immediate_entry_protection.md) for saved
+synthetic API reports, independent expected outcomes and reproduction steps.
 EOD orders fill at the next observed bar Open, matching the supplied strategy's
 `MarketNextBar` instruction. The default shared CSV supplies holiday and early
 closes. With the external calendar off, the order cutoff uses fixed weekday
@@ -255,12 +262,12 @@ selected execution assumption.
 | Event | Replay behavior |
 | --- | --- |
 | Entry | Next observed **Open**, with adverse slippage |
-| Entry bar | No bracket: with IOG off, the source sees the filled position at its close and submits exits for the following bar |
+| Entry bar | Frozen signal-price SL/TP activate on entry fill, before traversing the remaining entry-bar path |
 | Bracket | Submitted at each holding close; active for the next observed bar only |
 | Stop gap | Open beyond the stop, with adverse slippage |
 | Target gap | Open beyond the target, without adverse limit slippage |
 | Ordinary target | Target price; a touch suffices; no adverse limit slippage |
-| Both levels hit | Stop first, unless the Open has already executed one side |
+| Both levels hit | MultiCharts modeled path: nearer extreme first, Low first on ties; an executable opening exit takes priority |
 | EOD | Calendar chooses the order cutoff; fill next observed Open by scheduled close with costs |
 | EOF pending entry | Cancel; no fabricated future bar or fill |
 | EOF exposure | Final Close liquidation with costs and `end_of_data`, an explicit repository policy additional to the source |

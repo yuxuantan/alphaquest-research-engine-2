@@ -1,0 +1,10 @@
+multicharts_account_routing/RoutingCheck MultiCharts routing checks passed: 181
+multicharts_noise/NoiseCheck Noise C# 5 signal checks passed: price overlays, Output diagnostics, identical orders with validation enabled, both reversal sides and caps, native protection arguments, daily loss/reset, and exact flat time.
+multicharts_orb_validation/ValidationCheck PASS: 2242 assertions; actual signal compiled with C# 5 against test doubles. MC host/SDK/rendering/fills NOT verified.
+multicharts_relative_strength/RelativeStrengthCheck Relative Strength: long/short, warmup, holidays, alignment, stop/target lines through exit, order timing and validation on/off passed.
+multicharts_twin/TwinCheck Twin Find Bar checks passed.
+multicharts_twin_drawings/DrawingCheck {"status":"passed","assertions":481389,"cases":[{"timeframe":15,"bars":105,"high":110,"low":90,"no_op_updates":100000},{"timeframe":360,"bars":2460,"high":110,"low":90,"no_op_updates":100000}],"momentum":[{"partial":false,"allow_partial":false,"submi
+multicharts_order_mirroring/MirroringCheck Mirroring checks passed 1158
+multicharts_qualification_driver/QualificationCheck Qualification driver guards passed 146. No SDK objects or orders.
+4 MultiCharts .NET host-double scenarios passed
+/private/tmp/aq-immediate-mirroring-verified-20261208/results.json

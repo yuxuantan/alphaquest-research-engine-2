@@ -1,7 +1,8 @@
 """Causal native decision provenance, separate from unchanged trade/price data.
 
 An initial stop is decision metadata, never an assertion that a protective
-order was active at entry. Brackets become active for the next observed bar.
+order was active at entry. Explicit attached-plan events activate on fill;
+ordinary completed-bar bracket submissions activate on the next observed bar.
 A changed or skipped quantity may alter strategy state; native rerun is required
 until a particular strategy's virtual signal path has been qualified.
 """
@@ -10,7 +11,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import json
 
-VERSION = 'native-entry-decisions-v1'
+LEGACY_VERSION = 'native-entry-decisions-v1'
+VERSION = 'native-entry-decisions-v2'
 SIDE_CAR = 'execution_decisions.jsonl'
 
 
@@ -52,15 +54,18 @@ def require(condition, message):
 
 class DecisionRecorder:
     """Single-position streaming validation and durable JSONL serialization."""
-    def __init__(self, stream, execution_settings):
+    def __init__(self, stream, execution_settings, *, version=VERSION):
+        require(version in (LEGACY_VERSION, VERSION), 'unsupported sidecar version')
+        self.version = version
         self.stream = stream
         self.sequence = self.decisions = self.filled = self.cancelled = self.closed = self.brackets = 0
         self.pending = self.active = self.fill = None
         self.previous_time = None
-        stream.write(line(dict(kind='header', version=VERSION, timestamp_convention='bar_close',
+        stream.write(line(dict(kind='header', version=version, timestamp_convention='bar_close',
             decision_reference='current_completed_bar_close', initial_stop_basis='strategy_decision',
             initial_stop_activation='metadata_only; protective orders require a bracket_submission',
-            bracket_activation='next_observed_bar_only', execution_settings=execution_settings,
+            bracket_activation=('next_observed_bar_only' if version == LEGACY_VERSION else
+                                'entry_fill_protection_on_fill; strategy_bracket_next_observed_bar'), execution_settings=execution_settings,
             quantity_path_policy='native_rerun_required',
             quantity_path_limitation='Changing/skipping fills can change position callbacks, latches and daily trade limits; no state-independent or virtual signal path is certified.')))
 
@@ -105,8 +110,15 @@ class DecisionRecorder:
             require(event.trade_number == self.fill.trade_number and (event.side,event.contracts)==(self.fill.side,self.fill.contracts), 'active trade identity/quantity differs')
             require(event.execution_timing is None, 'only the entry decision declares entry timing')
             if event.kind == 'bracket_submission':
-                require(event.stop_price is not None and event.reference_price is not None and event.fill_price is None and event.net_pnl is None, 'bracket has incomplete or future fields')
-                require(event.target_price is None or (event.stop_price < event.target_price if event.side == 'long' else event.stop_price > event.target_price), 'bracket order conflicts with side')
+                require((event.stop_price is not None or (self.version == VERSION and event.target_price is not None)) and
+                        event.reference_price is not None and event.fill_price is None and event.net_pnl is None, 'bracket has incomplete or future fields')
+                require(event.target_price is None or event.stop_price is None or
+                        (event.stop_price < event.target_price if event.side == 'long' else event.stop_price > event.target_price), 'bracket order conflicts with side')
+                if self.version == VERSION:
+                    require(event.reason in ('entry_fill_protection', 'strategy_bracket_next_observed_bar'), 'unknown bracket activation')
+                    if event.reason == 'entry_fill_protection':
+                        require((event.bar_number,event.timestamp_utc,event.reference_price) ==
+                                (self.fill.bar_number,self.fill.timestamp_utc,self.fill.reference_price), 'attached protection must activate at entry fill')
                 self.brackets += 1
             else:
                 require(trade is not None, 'close evidence must follow its completed trade')
@@ -124,7 +136,7 @@ class DecisionRecorder:
     def finish(self, trade_count):
         require(self.pending is None and self.active is None, 'unresolved final signal or open position')
         require(self.filled == self.closed == trade_count and self.decisions == self.filled + self.cancelled, 'coverage does not reconcile to completed trades')
-        result=dict(version=VERSION, events=self.sequence, decisions=self.decisions, filled_trades=self.filled,
+        result=dict(version=self.version, events=self.sequence, decisions=self.decisions, filled_trades=self.filled,
                     cancelled_decisions=self.cancelled, bracket_submissions=self.brackets,
                     quantity_path_policy='native_rerun_required')
         self.stream.write(line(dict(kind='completion',status='complete',**result)))
@@ -142,7 +154,8 @@ def read_decision_evidence(path, description, trades, execution_settings):
     from pathlib import Path
     from types import SimpleNamespace
     path=Path(path)
-    require(description.get('version') == VERSION, 'unsupported sidecar version')
+    version=description.get('version')
+    require(version in (LEGACY_VERSION, VERSION), 'unsupported sidecar version')
     require(path.name == SIDE_CAR and not path.is_symlink() and path.is_file(), 'missing or unsafe sidecar path')
     before=sha256(path.read_bytes()).hexdigest()
     require(before == description.get('sha256'), 'sidecar SHA-256 differs')
@@ -168,9 +181,9 @@ def read_decision_evidence(path, description, trades, execution_settings):
             require(type(value) is dict, 'records must be objects')
             if ordinal==0:
                 header=value
-                expected=DecisionRecorder(Sink(),execution_settings)
+                expected=DecisionRecorder(Sink(),execution_settings,version=version)
                 capture=__import__('io').StringIO()
-                DecisionRecorder(capture,execution_settings)
+                DecisionRecorder(capture,execution_settings,version=version)
                 require(value==parse(capture.getvalue()), 'header contract or execution settings differ')
                 recorder=expected
                 continue
@@ -214,7 +227,8 @@ def read_decision_evidence(path, description, trades, execution_settings):
             elif event.kind=='bracket_submission':
                 record=projected[str(event.trade_number)]
                 record['bracket_submissions'].append(original)
-                record['stop_updates'].append(dict(price=original['stop_price'],known_at_utc=original['timestamp_utc'],basis='submitted_order'))
+                if original['stop_price'] is not None:
+                    record['stop_updates'].append(dict(price=original['stop_price'],known_at_utc=original['timestamp_utc'],basis='submitted_order'))
             elif event.kind=='trade_close':
                 projected[str(event.trade_number)]['close_outcome']=original
             elif event.kind=='entry_cancelled':

@@ -169,6 +169,7 @@ def test_orb_vwap_external_calendar_is_optional_in_backtest_setup(page, portal):
     page.locator('#backtest-dataset').select_option(dataset_id)
     page.locator('#backtest-strategy').select_option('vwap_pullback_adx')
     playwright.expect(page.locator('#backtest-strategy option:checked')).to_have_text('VWAP Pullback ADX')
+    playwright.expect(page.locator('#backtest-fill-assumption')).to_contain_text('activate immediately on fill')
     declare_in_form(page, declaration(dataset_id))
     playwright.expect(page.locator('#backtest-session-calendar')).to_contain_text('No reviewed session calendar')
     playwright.expect(page.locator('#start-backtest')).to_be_disabled()
@@ -186,7 +187,7 @@ def test_orb_vwap_external_calendar_is_optional_in_backtest_setup(page, portal):
     report = completed.value.json()
     assert completed.value.status == 201, report
     assert report['run_metadata']['strategy']['parameters']['use_eod_flat'] is True
-    assert report['summary']['total_net_pnl'] == '88.00'
+    assert report['summary']['total_net_pnl'] == '88.00'  # This fixture deliberately leaves both entry-bar exits untouched.
     page.reload()
     playwright.expect(page.locator('[data-setting=session_flattening]')).to_contain_text('Fixed weekday session exits')
 
@@ -294,7 +295,7 @@ def test_relative_strength_explanation_paired_source_and_default_mechanics(page,
     datasets = detail.locator('.workflow-datasets')
     playwright.expect(detail.get_by_role('heading', name='Relative Strength', exact=True)).to_be_visible()
     playwright.expect(overview).to_contain_text('decision minute is included')
-    playwright.expect(overview).to_contain_text('following bar')
+    playwright.expect(overview).to_contain_text('activate immediately when entry fills')
     playwright.expect(datasets).to_contain_text('No validation studies or saved backtests for this strategy')
     assert overview.bounding_box()['y'] < datasets.bounding_box()['y']
     page.screenshot(path=str(tmp_path / 'relative-strength-campaign.png'), full_page=True)
@@ -335,6 +336,7 @@ def test_relative_strength_explanation_paired_source_and_default_mechanics(page,
     assert Decimal(trade['entry_fill_price']) == 20100
     assert Decimal(trade['exit_fill_price']) == 20120
     assert Decimal(trade['net_pnl']) == 400
+    assert trade['entry_time_utc'] == trade['exit_time_utc']  # Immediate target fills on the entry bar.
     page.get_by_role('link', name='Open IS backtest report', exact=True).click()
     playwright.expect(page.locator('[data-setting="session_flattening"]')).to_contain_text('ES closes are part of the saved dataset hash')
     page.reload()
