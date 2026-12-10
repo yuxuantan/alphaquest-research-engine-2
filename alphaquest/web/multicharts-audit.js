@@ -34,12 +34,29 @@
     for (const r of list) get('history').add(new Option(utc(r.end) + ' · ' + r.id.slice(0, 8), r.id));
     get('history').value = selected || '';
   }
-  function render(report) {
+  async function render(report) {
+    const view = await request('/' + report.id + '/investigation');
     const panel = get('report');
     panel.hidden = false;
     panel.replaceChildren(el('h2', 'Execution review'), el('p', utc(report.start) + ' to ' + utc(report.end)),
-      el('p', report.filled_orders + ' filled orders within the window · ' + report.matched + ' matched · ' +
-        report.discrepancies + ' with discrepancies · ' + report.review + ' need review'));
+      el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
+        (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
+    const failed = view.failures.reduce((count, group) => count + group.count, 0);
+    panel.append(el('p', failed + ' failed submissions with zero fills · ' + view.missing + ' missing expected orders · ' +
+      view.ambiguous + ' ambiguous expectations · ' + view.routes + ' follower route findings'));
+    panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
+      ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
+    for (const group of view.failures) {
+      const details = el('details');
+      details.append(el('summary', group.profile + ' / ' + (group.account || 'Account unknown') +
+        ' · ' + group.count + ' failed submissions'));
+      const periods = el('ul');
+      for (const p of group.periods) periods.append(el('li', eastern(p.first) + ' – ' + eastern(p.last) +
+        ' · ' + p.count + ' ' + p.state + ' · ' + p.reason));
+      details.append(periods, el('p', group.signals.map(s => [s.strategy, s.signal].filter(Boolean).join(' / ') +
+        ' (' + s.count + ')').join(' · ')));
+      panel.append(details);
+    }
     panel.append(el('p', 'Matched orders agree with the recorded signal evidence. Quantities and prices are cumulative per order. ' +
       (report.has_plan ? 'Expected executions were also checked.' : 'Missing executions require a supplied expectation or recorded route imbalance.')));
     for (const msg of report.warnings) panel.append(el('p', msg));
@@ -148,14 +165,14 @@
       }
       const report = await request(local ? '/capture' : '/import', payload);
       await history(report.id);
-      render(report);
+      await render(report);
     });
   }
   get('capture').onclick = () => importAudit(true);
   get('import').onclick = () => importAudit(false);
   get('file').onchange = controls;
   get('history').onchange = () => run('Loading audit…', async () => {
-    if (get('history').value) render(await request('/' + get('history').value));
+    if (get('history').value) await render(await request('/' + get('history').value));
   });
   function navigate() {
     if (location.hash === '#trade-audit') run('Loading saved audits…', () => history());

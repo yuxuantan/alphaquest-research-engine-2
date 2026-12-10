@@ -45,6 +45,16 @@ class Declaration(Record):
     source_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
 
 
+class BrokerEvent(Record):
+    event: Literal["Rejected", "External liquidation"]
+    detail: Text
+    time: AwareDatetime
+    order_number: Text
+    file: Text
+    line: Annotated[StrictInt, Field(gt=0)]
+    line_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+
 class Order(Record):
     id: StrictInt
     profile: Text
@@ -70,6 +80,7 @@ class Order(Record):
     bindings: list[Binding]
     declaration: Declaration | None = None
     stop: float | None = None
+    broker_event: BrokerEvent | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Profile(Record):

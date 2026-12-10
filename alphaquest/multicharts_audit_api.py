@@ -12,6 +12,8 @@ from fastapi.responses import Response
 from pydantic import Field, ValidationError
 
 from .multicharts_audit import Capture, Record, reconcile
+from .multicharts_audit_trace import attach_broker_events
+from .multicharts_audit_review import investigation
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -42,7 +44,9 @@ def read_local():
                                 creationflags=subprocess.CREATE_NO_WINDOW, check=False)
         if result.returncode:
             raise HTTPException(503, result.stderr.decode("utf-8", "replace").strip()[:1024] or "MultiCharts reader failed.")
-        return Capture.model_validate_json(result.stdout)
+        capture = Capture.model_validate_json(result.stdout)
+        attach_broker_events(capture)
+        return capture
     except ValidationError as exc:
         error = exc.errors(include_input=False, include_url=False)[0]
         field = ".".join(map(str, error["loc"])) or "JSON output"
@@ -97,3 +101,12 @@ def get_report(request: Request, key: str, download: bool = False):
                         media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="multicharts-audit-{key[:12]}.json"'})
     return Response(row[0], media_type="application/json")
+
+
+@router.get("/{key}/investigation")
+def review(request: Request, key: str):
+    with request.app.state.store.connect() as db:
+        row = db.execute("SELECT report,evidence FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Unknown MultiCharts audit")
+    return investigation(json.loads(row[0]), json.loads(row[1]))
