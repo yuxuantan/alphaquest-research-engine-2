@@ -25,15 +25,16 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     playwright.expect(page.locator('#oos-outcome')).to_contain_text('4 / 4 configurations passed OOS')
     playwright.expect(page.locator('#mechanic-phases [data-phase="oos"]')).to_contain_text('passed')
     assert page.request.get(portal['url']+'/api/jobs').json()['total']==before+1
-    assert page.locator('#oos-results thead th.optimization-frozen-column').evaluate_all('items => items.map(x=>x.dataset.column)')==['candidate','param.hold_minutes','param.contracts']
-    header_style=page.locator('#oos-results th[data-column="oos_annual"] button').evaluate('button => getComputedStyle(button).borderTopStyle')
+    assert page.locator('#oos-results thead th.optimization-frozen-column').evaluate_all('items => items.map(x=>x.dataset.column)')==['candidate','degradation']
+    header_style=page.locator('#oos-results th[data-column="depth"] button').evaluate('button => getComputedStyle(button).borderTopStyle')
     assert header_style=='none'
     row=page.locator('#oos-results tr[data-trial="1"]')
     playwright.expect(row.get_by_role('link', name='Open IS backtest report', exact=True)).to_be_visible()
     playwright.expect(row.get_by_role('link', name='Open OOS backtest report', exact=True)).to_be_visible()
     playwright.expect(row.locator('td[data-column="net"]')).to_have_text('4680.00')
     row.locator('.broad-row-criteria summary').click()
-    playwright.expect(row).to_contain_text('Passed · Good · 4 / 4 checks passed')
+    playwright.expect(row.locator('[data-column=degradation]')).to_have_text('Good')
+    playwright.expect(row).to_contain_text('Passed · 4 / 4 checks passed')
     playwright.expect(row).to_contain_text('Annualized net profit retention')
     playwright.expect(row).to_contain_text('Frozen IS warning depth')
     playwright.expect(row).to_contain_text('IS comparisons for review')
@@ -74,7 +75,7 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
             shutil.copyfile(tmp_path/name,folder/name)
 
 
-def test_historical_batch_compares_saved_trades_without_replacing_verdict(page, portal, monkeypatch):
+def test_current_gate_replaces_legacy_batch_eligibility_and_preserves_original(page, portal, monkeypatch):
     from alphaquest import campaign_oos
     from alphaquest.oos_criteria import LEGACY_POLICY
     from test_campaign_oos import run_oos
@@ -86,14 +87,34 @@ def test_historical_batch_compares_saved_trades_without_replacing_verdict(page, 
             fixture.setattr(campaign_oos, 'POLICY', LEGACY_POLICY)
             job, _ = run_oos(client, workflow)
         base = '/api/campaign-workflows/' + workflow['id'] + '/oos'
-        original = client.get(base+'/download', params={'job':job['id']}).json()
+        original_url=base+'/download?original=true&job='+job['id']
+        original = client.get(original_url).json()
         assert original['policy'] == LEGACY_POLICY and original['results']['passed'] == 0
         page.goto(portal['url'] + f'/#campaigns/workflows/{workflow["id"]}/oos?job={job["id"]}')
-        playwright.expect(page.locator('#oos-outcome')).to_contain_text('0 / 4 configurations passed OOS')
-        page.get_by_role('button', name='Compare saved trades with current policy').click()
-        playwright.expect(page.get_by_role('heading', name='Retrospective OOS comparison')).to_be_visible()
-        playwright.expect(page.get_by_text('Passed · Good · 4 / 4 checks passed', exact=True)).to_have_count(4)
-        assert client.get(base+'/download', params={'job':job['id']}).json() == original
+        playwright.expect(page.locator('#oos-outcome')).to_contain_text('Good 4 · Warning 0 · Critical 0 · 4 / 4 configurations passed OOS')
+        playwright.expect(page.locator('#oos-results [data-state="Good"]')).to_have_count(4)
+        playwright.expect(page.locator('#mechanic-phases [data-phase="oos"]')).to_contain_text('passed')
+        playwright.expect(page.get_by_role('link',name='Original campaign-oos-v1 assessment ↓')).to_be_visible()
+        playwright.expect(page.locator('#monte-carlo-run')).to_be_enabled()
+        workflow_info=client.get(base.removesuffix('/oos')).json()
+        assert workflow_info['phases'][-1]['status']=='passed'
+        reviewed=client.get(base+'/download',params={'job':job['id']}).json()
+        assert reviewed['results']['retrospective'] and reviewed['results']['passed']==4
+        assert all(i['original_status']=='failed' and i['admission']['qualifies'] for i in reviewed['results']['items'])
+        import csv
+        csv_rows=list(csv.DictReader(client.get(base+'/download',params={'job':job['id'],'format':'csv'}).text.splitlines()))
+        assert [row['Drawdown status'] for row in csv_rows]==['Good']*4
+        from test_campaign_monte_carlo import wait_analysis
+        launched=client.post(base+'/monte-carlo/run',json={'job_id':job['id'],'workers':1})
+        assert launched.status_code==202,launched.text
+        # Wait via the same portal rather than replacing its worker.
+        from types import SimpleNamespace
+        wait_analysis(SimpleNamespace(app=portal['app']),launched.json()['id'])
+        mc=client.get(base+'/monte-carlo',params={'job':job['id']}).json()['report']
+        assert len(mc['candidates'])==4 and all(c['oos_admission']['policy']==reviewed['policy'] for c in mc['candidates'])
+        assert client.get(original_url).json() == original
         ledger = portal['app'].state.runs.root / original['results']['items'][0]['is_run_id'] / 'trades.csv'
         ledger.write_bytes(ledger.read_bytes() + b'\n')
-        assert client.get(base+'/compare-policy', params={'job':job['id']}).status_code == 409
+        data=client.get(base+'/results',params={'job':job['id']}).json()
+        assert data['items'][0]['status']=='unavailable' and not data['items'][0]['qualifies']
+        assert client.post(base+'/monte-carlo/run',json={'job_id':job['id']}).status_code==409

@@ -4,6 +4,7 @@ import hashlib
 import io
 from datetime import datetime
 from decimal import Decimal
+from functools import lru_cache
 
 from .decimal_math import add, subtract, multiply
 from .oos_criteria import POLICY
@@ -122,8 +123,8 @@ def frozen_calibration(path, capture, checksum):
     return calibration_for(trades, checksum)
 
 
-def measure(is_trades, oos_path, capture, calibration):
-    trades = closed_trades(oos_path, capture['closed_trades'], capture['total_net_pnl'])
+def measure(is_trades, oos_path, capture, calibration, checksum=None):
+    trades = closed_trades(oos_path, capture['closed_trades'], capture['total_net_pnl'], checksum)
     result = drawdown_status(trades, calibration['warning_depth'], calibration['critical_depth'])
     return dict(result, recent_trades=recent_trade_comparison(is_trades, trades))
 
@@ -137,3 +138,12 @@ def measure_frozen(runs_root, oos_path, research, capture):
     is_trades = closed_trades(runs_root / parent_id / 'trades.csv', reference['closed_trades'],
                               reference['total_net_pnl'], calibration['trades_sha256'])
     return measure(is_trades, oos_path, capture, calibration)
+
+
+@lru_cache(maxsize=64)
+def saved_measurements(is_path, is_hash, is_count, is_net, oos_path, oos_hash, oos_count, oos_net):
+    """Reuse deterministic degradation calculations only after the caller verifies both source identities."""
+    trades = closed_trades(is_path, is_count, is_net, is_hash)
+    calibration = calibration_for(trades, is_hash)
+    measured = measure(trades, oos_path, dict(closed_trades=oos_count, total_net_pnl=oos_net), calibration, oos_hash)
+    return calibration, measured

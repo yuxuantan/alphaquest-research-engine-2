@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from .artifact_reads import verified_reads
 from .backtest_requests import ExecutionSettings, OptimizationRequest
 from .campaign_broad import invoke
 from .campaign_narrow import branches
@@ -31,8 +32,16 @@ def phase_status(store, workflow_id):
         if not row:return 'ready'
         job = json.loads(row[0])
         if job['status'] != 'complete':return job['status']
-        passed = db.execute("SELECT COUNT(*) FROM optimization_trials WHERE optimization_id=? AND json_extract(payload,'$.oos_admission.qualifies')=1", (job['id'],)).fetchone()[0]
-        return 'passed' if passed else 'not_qualified'
+        if job['research']['oos_policy'] == POLICY:
+            passed = db.execute("SELECT COUNT(*) FROM optimization_trials WHERE optimization_id=? AND json_extract(payload,'$.oos_admission.qualifies')=1", (job['id'],)).fetchone()[0]
+            return 'passed' if passed else 'not_qualified'
+    _, _, identity = frozen_family(store, workflow_id)
+    if identity != job['research']['frozen_identity']:
+        return 'unavailable'
+    assessed = batch_results(store.runs, identity, job)
+    if any(i['status']=='unavailable' for i in assessed['items']):
+        return 'unavailable'
+    return 'passed' if assessed['passed'] else 'not_qualified'
 
 
 def frozen_family(store, workflow_id):
@@ -132,10 +141,18 @@ def launch(request, workflow_id, body):
     return job, True
 
 
-def results(request, workflow_id, job_id=None):
-    saved, family, identity, job, _ = context(request, workflow_id, job_id)
-    if not job:return dict(items=[],total=0,passed=0)
-    with request.app.state.runs.connect() as db:
+def results(request, workflow_id, job_id=None, *, original=False):
+    _, _, identity, job, _ = context(request, workflow_id, job_id)
+    return batch_results(request.app.state.runs, identity, job, original=original)
+
+
+@verified_reads()
+def batch_results(runs, identity, job, *, original=False):
+    if not job:
+        return dict(items=[], total=0, passed=0, policy=POLICY, retrospective=False)
+    source_policy = job['research']['oos_policy']
+    retrospective = not original and source_policy == LEGACY_POLICY
+    with runs.connect() as db:
         rows = [json.loads(r[0]) for r in db.execute('SELECT payload FROM optimization_trials WHERE optimization_id=? ORDER BY trial',(job['id'],))]
     items = []
     for index, frozen in enumerate(job['research']['frozen_candidates'],1):
@@ -144,20 +161,20 @@ def results(request, workflow_id, job_id=None):
                     is_run_id=frozen['run_id'],is_reference=frozen['is_reference'],status='pending',qualifies=False)
         if row:
             try:
-                report = request.app.state.runs.get(row['run_id'])
+                report = runs.get(row['run_id'])
                 if not report or report['id'] != frozen['oos_run_id']:raise ValueError('The frozen OOS report is missing or mismatched.')
-                captured, stress = verified_oos(request.app.state.runs, report)
-                parent = request.app.state.runs.get(frozen['run_id'])
+                captured, stress = verified_oos(runs, report)
+                parent = runs.get(frozen['run_id'])
                 from .workflow_criteria import verified_screening
-                _, parent_stress = verified_screening(request.app.state.runs,parent)
-                if digest([parent,artifacts(request.app.state.runs.root,parent),parent_stress,artifacts(request.app.state.runs.root,parent_stress)]) != frozen['parent_identity']:
+                _, parent_stress = verified_screening(runs,parent)
+                if digest([parent,artifacts(runs.root,parent),parent_stress,artifacts(runs.root,parent_stress)]) != frozen['parent_identity']:
                     raise ValueError('The frozen IS comparison changed.')
                 if frozen['is_reference'] != {k:parent['is_screening'][k] for k in ('metrics','closed_trades','total_net_pnl')}:
                     raise ValueError('Frozen comparison metrics differ from the original IS measurements.')
                 if (report['run_metadata']['strategy']['parameters'] != frozen['parameters']
                         or report['run_metadata']['research']['parent_run_id'] != frozen['run_id']
                         or report['run_metadata']['research']['frozen_identity'] != identity
-                        or digest([report,artifacts(request.app.state.runs.root,report),stress,artifacts(request.app.state.runs.root,stress)]) != row['oos_evidence_identity']):
+                        or digest([report,artifacts(runs.root,report),stress,artifacts(runs.root,stress)]) != row['oos_evidence_identity']):
                     raise ValueError('OOS source, parameters or measured evidence changed.')
                 research = report['run_metadata']['research']
                 if captured['policy'] != job['research']['oos_policy']:
@@ -167,12 +184,25 @@ def results(request, workflow_id, job_id=None):
                     raise ValueError('The report used a different frozen IS calibration.')
                 admission = evaluate(captured, frozen['is_reference'])
                 if admission != row['oos_admission']:raise ValueError('Saved OOS verdict differs from its native evidence.')
+                if retrospective:
+                    from .oos_degradation import saved_measurements
+                    from .artifact_reads import read_hash
+                    is_path = runs.root / parent['id'] / 'trades.csv'
+                    oos_path = runs.root / report['id'] / 'trades.csv'
+                    calibration, measured = saved_measurements(
+                        is_path, read_hash(is_path), parent['summary']['trades_taken'], parent['summary']['total_net_pnl'],
+                        oos_path, read_hash(oos_path), captured['closed_trades'], captured['total_net_pnl'])
+                    item.update(original_status=admission['status'], calibration=calibration)
+                    captured = dict(captured, policy=POLICY, degradation=measured, source_policy=source_policy)
+                    captured['source_measurement_sha256'] = captured.pop('sha256')
+                    admission = evaluate(captured, frozen['is_reference'])
                 item.update(status=admission['status'],qualifies=admission['qualifies'],admission=admission,metrics=dict(row['metrics']),
                             run_id=report['id'],cost_stress_run_id=stress['id'],measurements=captured)
             except (ValueError,KeyError,IndexError,OSError,TypeError,ArithmeticError) as exc:
                 item.update(status='unavailable',error=str(exc))
         items.append(item)
-    return dict(items=items,total=len(items),passed=sum(i['qualifies'] for i in items),job_id=job['id'])
+    return dict(items=items,total=len(items),passed=sum(i['qualifies'] for i in items),job_id=job['id'],
+                policy=source_policy if original else POLICY, retrospective=retrospective)
 
 
 router = APIRouter()
@@ -186,7 +216,7 @@ async def detail(workflow_id: UUID, request: Request, job: UUID | None = None):
         record = await invoke(request.app.state.runs.get,item['run_id'])
         if not record or not record.get('is_screening'):raise HTTPException(409,'Frozen IS report unavailable.')
         public.append(dict(item,is_reference={k:record['is_screening'][k] for k in ('metrics','closed_trades','total_net_pnl')}))
-    return dict(candidates=public,identity=identity,job=current,policy=current['research']['oos_policy'] if current else POLICY,launch_policy=POLICY,plan=saved['declaration']['plan'],
+    return dict(candidates=public,identity=identity,job=current,policy=POLICY,source_policy=current['research']['oos_policy'] if current else POLICY,launch_policy=POLICY,plan=saved['declaration']['plan'],
                 history=[{k:j.get(k) for k in ('id','created_at_utc','status','completed_trials','total_trials')} for j in history],
                 default_workers=DEFAULT_WORKERS,max_workers=MAX_WORKERS)
 
@@ -207,32 +237,14 @@ async def page(workflow_id: UUID, request: Request, job: UUID | None = None):
 
 
 def compare_saved(request, workflow_id, job_id):
-    """Compare a complete historical family without changing its admission or advancing MC."""
-    from .artifact_reads import read_hash, verified_reads
-    from .oos_degradation import calibration_for, closed_trades, measure
-
-    runs = request.app.state.runs
-    with verified_reads():
-        _, _, identity, job, _ = context(request, workflow_id, job_id)
-        if job['status'] != 'complete' or job['research']['oos_policy'] != LEGACY_POLICY:
-            raise ValueError('Select a completed historical v1 OOS assessment.')
-        saved = results(request, workflow_id, job_id)
-        comparisons = []
-        for item in saved['items']:
-            if 'admission' not in item:
-                raise ValueError(f"Candidate {item['trial']} has unavailable or unverified OOS evidence.")
-            reference = item['is_reference']
-            path = runs.root / item['is_run_id'] / 'trades.csv'
-            checksum = read_hash(path)
-            trades = closed_trades(path, reference['closed_trades'], reference['total_net_pnl'], checksum)
-            calibration = calibration_for(trades, checksum)
-            capture = item['measurements']
-            measured = measure(trades, runs.root / item['run_id'] / 'trades.csv', capture, calibration)
-            review = evaluate(dict(capture, policy=POLICY, degradation=measured), reference)
-            comparisons.append(dict(trial=item['trial'], broad_trial=item['broad_trial'], narrow_trial=item['narrow_trial'],
-                                    is_run_id=item['is_run_id'], oos_run_id=item['run_id'], original_status=item['status'],
-                                    status=review['status'], admission=review, calibration=calibration, measurements=dict(degradation=measured)))
-    return dict(job_id=job_id, frozen_identity=identity, retrospective=True, policy=POLICY, items=comparisons)
+    # Compatibility for clients with an explicit historical comparison link.
+    _, _, identity, job, _ = context(request, workflow_id, job_id)
+    if job['status'] != 'complete' or job['research']['oos_policy'] != LEGACY_POLICY:
+        raise ValueError('Select a completed historical v1 OOS assessment.')
+    data = batch_results(request.app.state.runs, identity, job)
+    if any('admission' not in i for i in data['items']):
+        raise ValueError('The saved OOS family has unavailable or unverified evidence.')
+    return dict(data, frozen_identity=identity, items=[dict(i, oos_run_id=i['run_id']) for i in data['items']])
 
 
 @router.get('/api/campaign-workflows/{workflow_id}/oos/compare-policy')
@@ -263,15 +275,31 @@ async def resume(workflow_id: UUID, job_id: UUID, request: Request):
 
 
 @router.get('/api/campaign-workflows/{workflow_id}/oos/download')
-async def download(workflow_id: UUID, request: Request, job: UUID | None = None, format: str = Query('json',pattern='^(json|csv)$')):
-    data = await invoke(results,request,workflow_id.hex,job.hex if job else None)
+async def download(workflow_id: UUID, request: Request, job: UUID | None = None, original: bool = False, format: str = Query('json',pattern='^(json|csv)$')):
     _,_,identity,current,_ = await invoke(context,request,workflow_id.hex,job.hex if job else None)
+    data = await invoke(batch_results,request.app.state.runs,identity,current,original=original)
     if format == 'json':
-        payload = json.dumps(dict(policy=current['research']['oos_policy'] if current else POLICY,frozen_identity=identity,job=current,results=data),indent=2)
+        exported = {k:v for k,v in data.items() if k not in ('policy','retrospective')} if original else data
+        payload = json.dumps(dict(policy=data['policy'],frozen_identity=identity,job=current,results=exported),indent=2)
     else:
-        out=io.StringIO();writer=csv.writer(out);writer.writerow(['Candidate','Broad trial','Narrow trial','Parameters','Status','OOS net','OOS annual net','OOS MTM drawdown','Annual retention %','Profit/trade retention %','Checks'])
-        for item in data['items']:
-            m,a=item.get('metrics',{}),item.get('admission',{})
-            writer.writerow([item['trial'],item['broad_trial'],item['narrow_trial'],json.dumps(item['parameters']),item['status'],m.get('total_net_pnl'),m.get('oos_annual_net_profit'),m.get('oos_mtm_max_drawdown'),a.get('annual_profit_retention_pct'),a.get('profit_per_trade_retention_pct'),json.dumps(a.get('checks',[]))])
+        out = io.StringIO()
+        writer = csv.writer(out)
+        if data['policy'] == LEGACY_POLICY:
+            writer.writerow(['Candidate','Broad trial','Narrow trial','Parameters','Status','OOS net','OOS annual net','OOS MTM drawdown','Annual retention %','Profit/trade retention %','Checks'])
+            for item in data['items']:
+                m,a=item.get('metrics',{}),item.get('admission',{})
+                writer.writerow([item['trial'],item['broad_trial'],item['narrow_trial'],json.dumps(item['parameters']),item['status'],m.get('total_net_pnl'),m.get('oos_annual_net_profit'),m.get('oos_mtm_max_drawdown'),a.get('annual_profit_retention_pct'),a.get('profit_per_trade_retention_pct'),json.dumps(a.get('checks',[]))])
+        else:
+            writer.writerow(['Candidate','Broad trial','Narrow trial','Parameters','Drawdown status','OOS eligibility',
+                             'Current drawdown','IS warning depth','IS critical depth','OOS net','Extra-slippage net',
+                             'Recent trade percentile','OOS policy','Retrospective','Checks'])
+            for item in data['items']:
+                d = item.get('measurements', {}).get('degradation', {})
+                metrics = item.get('metrics', {})
+                writer.writerow([item['trial'], item['broad_trial'], item['narrow_trial'], json.dumps(item['parameters']),
+                                 d.get('status'), item['status'], d.get('current_depth'), d.get('warning_depth'),
+                                 d.get('critical_depth'), metrics.get('total_net_pnl'), metrics.get('oos_stress_net_profit'),
+                                 (d.get('recent_trades') or {}).get('endpoint_percentile'), data['policy']['version'],
+                                 data['retrospective'], json.dumps(item.get('admission', {}).get('checks', []))])
         payload=out.getvalue()
     return Response(payload,media_type='application/json' if format=='json' else 'text/csv',headers={'Content-Disposition':f'attachment; filename="oos-{workflow_id.hex}.{format}"'})

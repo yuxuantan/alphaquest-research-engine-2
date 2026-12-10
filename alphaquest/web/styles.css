@@ -2349,6 +2349,7 @@ dialog::backdrop {
   .prop-desk-report .prop-desk-library { order: 7; }
   .prop-desk-report .prop-desk-layout .prop-desk-panel { padding: 12px; }
 }
+<<<<<<< HEAD
 #trade-audit-screen > .panel {
   margin-bottom: 16px;
   padding: clamp(16px, 2vw, 28px);
@@ -2367,3 +2368,15 @@ dialog::backdrop {
 #audit-report tr[data-finding="Discrepancy"] td:last-child strong { color: #9d331b; }
 #audit-report tr[data-finding="Needs review"] td:last-child strong { color: #80530b; }
 #audit-report > a { display: inline-block; margin-top: 14px; }
+=======
+
+.oos-drawdown-status {
+  display: inline-block;
+  font-weight: 650;
+  border-radius: .35rem;
+  padding: .15rem .5rem;
+}
+.oos-drawdown-status[data-state="Good"] { background: #dff2e8; color: #12583a; }
+.oos-drawdown-status[data-state="Warning"] { background: #fff0c7; color: #754800; }
+.oos-drawdown-status[data-state="Critical"] { background: #fde4e1; color: #982d22; }
+>>>>>>> e8a1c73 (Apply current drawdown status to saved OOS qualification)

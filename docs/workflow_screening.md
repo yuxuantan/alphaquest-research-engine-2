@@ -443,7 +443,9 @@ The OOS equity curve starts flat at zero and adds the saved net P&L at each trad
 
 Insufficient evidence blocks qualification. With sufficient evidence, either profitability failure or a final Critical fails the candidate. A final Warning with both profits positive holds it for review. Only a pass advances to the existing final Monte Carlo check. Annualized profit retention, profit per trade retention, maximum **bar-close MTM** drawdown, and profitable-month retention retain their measured values and historical reference levels for review. The last 100 OOS trades (or all available when fewer) also show net profit against 2,000 equal-length IS-sampled paths. This percentile is descriptive.
 
-In **Campaigns → OOS**, run the frozen family and expand **OOS eligibility** in the results. The OOS assessment JSON includes the frozen calibration, status transitions, diagnostics, and source identities. The CSV includes the qualification checks. Opening a v1 job or downloading its assessment preserves its original policy and verdict. Historical OOS qualification measures performance on that saved window. Paper or live execution is a separate decision.
+In **Campaigns → OOS**, the main results table shows **Good**, **Warning**, or **Critical** for each configuration, its current drawdown, its IS warning and critical depths, and its recent-trade percentile. Expand **OOS eligibility** for the four qualification checks, transitions and IS comparison diagnostics. A configuration can finish Good and still fail an evidence or profit check. A row with no closed trades or unavailable evidence has no drawdown status.
+
+Current OOS eligibility and new final Monte Carlo launches use v2 for saved and new assessments. For a legacy batch AlphaQuest verifies the frozen configuration, original verdict, reports, cost-stress runs and source artifacts, then evaluates the saved ledgers. This assessment is retrospective. The JSON and CSV downloads show the current results. **Original campaign-oos-v1 assessment** reopens the historical verdict. Earlier Monte Carlo reports retain their captured admissions. Historical OOS qualification measures performance on that saved window. Paper or live execution is a separate decision.
 
 ### Retrospective Twin Continuation comparison
 
@@ -456,7 +458,7 @@ The December 1 batch `e49d8f9be8a44afc8f2b8c7b4f1a0e5a` assessed the OOS period 
 | 56 / 10 | 10,943.88 | 5,583.11 | 13,144.22 | Warning | Hold for review |
 | 56 / 9 | 7,558.88 | 5,975.88 | 14,272.61 | Warning | Hold for review |
 
-To reproduce, open this batch from Job history, choose **Compare saved trades with current policy**, and expand each configuration. The comparison verifies both source reports, their paired cost-stress runs and artifact identities. It calculates on request and leaves downstream eligibility attached to the original batch.
+To reproduce, open this batch from Job history and read the **Drawdown status** column. The summary shows one Good, three Warning and zero Critical. Only Broad 28 / Narrow 22 is eligible for a new final Monte Carlo check.
 
 Depths above are rounded for display. These calculations use the historical strategy and saved position sizes. The original batch and all four native reports retain their v1 identities.
 
