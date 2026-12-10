@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_actual_signal_immediate_protection_harness[multicharts_relative_strength/RelativeStrengthCheck.csproj] _
+tests/test_immediate_multicharts.py:47: in test_actual_signal_immediate_protection_harness
+    assert run.returncode == 0, run.stdout+run.stderr
+E   AssertionError: Unhandled exception. System.InvalidOperationException: Unaccessible property(method): TotalTrades.
+E        at PowerLanguage.Strategy.SignalObject.get_TotalTrades()
+E        at PowerLanguage.Strategy.OFB_RelStrength_Signal.StartCalc()
+E        at PowerLanguage.Strategy.SignalObject.Initialize()
+E        at Program.Run(Int32 direction, Boolean show, Boolean permit, Boolean stopEnabled, Boolean targetEnabled, Data2Timing timing, Boolean bracketExit, Int32 quantity, Double pointValue, Double fillGap, Boolean mutateRange)
+E        at Program.Main()
+E     
+E   assert -6 == 0
+E    +  where -6 = CompletedProcess(args=['/opt/homebrew/opt/dotnet@9/bin/dotnet', '/private/var/folders/jk/ldhsyvwn4270dvkrx2v5jb900000g... Boolean bracketExit, Int32 quantity, Double pointValue, Double fillGap, Boolean mutateRange)\n   at Program.Main()\n').returncode
+=========================== short test summary info ============================
+FAILED tests/test_immediate_multicharts.py::test_actual_signal_immediate_protection_harness[multicharts_relative_strength/RelativeStrengthCheck.csproj]
+1 failed in 2.00s
