@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-10",
+  "branch": "fix/immediate-entry-protection",
+  "base_commit": "fa286eab9776bed62aeb1afb1958ba56c805aa13",
+  "reported_error": "Unaccessible property(method): TotalTrades. Execute (CalcBar method next)",
+  "reproduction": "Before-fix source fails when the test double rejects the native getter; fixed source passes with all getter reads forbidden.",
+  "fix": "Remove the performance-property dependency; count daily submissions locally and label Output accordingly. One decision per day and immediate SL/TP preparation are retained.",
+  "python_changes": false,
+  "focused_tests": {
+    "passed": 14,
+    "command": ".venv/bin/python -m pytest -q tests/test_immediate_multicharts.py tests/test_relative_strength.py --tb=short",
+    "log": "focused-tests.log"
+  },
+  "multicharts": {
+    "harnesses_passed": 9,
+    "sdk_compilation": "Shared runtime DLLs, thin Function wrappers, all five signals, attribution probes, guarded qualification Signal, dedicated paper SDK transmitter and isolated source/monitor/five signal copies compiled as separate C# 5 assemblies",
+    "sdk_references_sha256": {
+      "framework/System.Configuration.dll": "5a3d35a9a0db4f075cc073ea8e875ef6b3533e88ec610621ac400efcc7c8e663",
+      "framework/System.Core.dll": "836f48f196618b22fdc4136b07121c7df848457f21e957a92fd314a2ce76116f",
+      "framework/System.Data.dll": "44ef042fa9fbca676466cf9ddd7541ec00c8887c10672880702cc5a4a8182606",
+      "framework/System.Drawing.dll": "e16f7abead4afde7f03b82e5869c5544043be2eae29647a9de5f565d61a3bd29",
+      "framework/System.IO.Compression.dll": "c68d37a11a072affbb50bbfa7299e6410811a24c946b11f9f430d0a5f66bd2b1",
+      "framework/System.Numerics.dll": "f3ac2b250bf7662d5f0511a7a516d6b46dbf4d4f4b2c86328f9ef0290dd0ff67",
+      "framework/System.Runtime.Serialization.dll": "f5922a1e217b58ecd240cc71bf7b337e17cb47e1446d42c108f83728258957d6",
+      "framework/System.Windows.Forms.dll": "8c0f533e089647aeffb3ce0868f01d696a3fd2893ced5c3570e8438c96613a98",
+      "framework/System.Xml.Linq.dll": "abc96c873a7447c9d8857eb30cda54afe9b4aa069b0762f6535197025a1f8807",
+      "framework/System.Xml.dll": "101b592ee84271e2f8b2c4961f59f4d032856303f5396511355d5dc05789b1d5",
+      "framework/System.dll": "3b353290b8bae3668d176f3689d4398cc1f6752f4c93bcaacc9ed21330c6e3a5",
+      "framework/mscorlib.dll": "d480305aafc66b69b39a2cdd0740cd5e4f412304941cfbb3dfb2d4c82d221cd9",
+      "sdk/PLTypes.dll": "4157c452d60bec5c56f460cc260bca8405aed45d38c283eb2ca8013180c88f3f",
+      "sdk/PLCommon.dll": "34c5d670ef132121959359f3399e1cd6f942e1853062f9b073f53bd1dbd4aed7",
+      "sdk/PLStudiesProxy.dll": "5e19c14ec8d7b9b8f8a7a20b49d6032b406e36710f0ec5f63b1d6146a3d4e715",
+      "sdk/PLTradeManager.dll": "002f90445d1c82f01574393359edde95c0aa8275da2891e2e7d06945492c2e88",
+      "sdk/PLBuiltInFunctions.dll": "f8ddca60d91b845286ab679f160683eaf332b48ac23ef06e3fe9b4bd9a14b7b1",
+      "sdk/ATCenterProxy.interop.dll": "6eeb9bf6295633b2ae170f95388dbd5ba53a64a02691088cb5d58e6ed298a2ee"
+    },
+    "command": ".venv/bin/python scripts/check_multicharts_mirroring.py --sdk-root build/vps-qualification/sdk-export --output /private/tmp/aq-relative-totaltrades-sdk-20261210 --dotnet /opt/homebrew/opt/dotnet@9/bin/dotnet",
+    "record": "sdk-checks.json"
+  },
+  "host_verification": "The reported failure is user-supplied evidence. The fixed source has not been executed in the installed Windows chart; compilation and synthetic runtime checks are separate.",
+  "source_sha256": {
+    "multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs": "ecbc3f9e92a52e296cd791a1de3a7bc5ed1db2fd7967355f6eee3173edcb5aae",
+    "tests/multicharts_relative_strength/Program.cs": "0d7f58281f4335492ed9439231879df27f3f6d368e5657f5f1486f8a9bec7b86",
+    "tests/multicharts_orb_validation/HostDoubles.cs": "7c24827839cf1b6ce7cb376cd99e5a511879b768964d72fca79ee614699416ad"
+  }
+}

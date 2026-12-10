@@ -179,7 +179,18 @@ namespace PowerLanguage.Strategy
         public readonly Orders OrderCreator=new Orders();
         public readonly Lines DrwTrendLine=new Lines(); public readonly Texts DrwText=new Texts();
         public readonly Commentary Output=new Commentary(), ExpertCommentary=new Commentary();
-        public int TotalTrades, SessionExitCalls;
+        private int totalTrades;
+        public bool RejectTotalTrades;
+        public int TotalTrades
+        {
+            get
+            {
+                if (RejectTotalTrades) throw new InvalidOperationException("Unaccessible property(method): TotalTrades.");
+                return totalTrades;
+            }
+            set { totalTrades = value; }
+        }
+        public int SessionExitCalls;
         public readonly PositionStats[] Positions = { new PositionStats(), new PositionStats() };
         public ESpecOrdersMode CurSpecOrdersMode;
         public double LastStopLoss, LastProfitTarget;
