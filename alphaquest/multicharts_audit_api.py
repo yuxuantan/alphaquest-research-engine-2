@@ -4,8 +4,11 @@ import hashlib
 import json
 import os
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
+from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
@@ -26,6 +29,20 @@ class Options(Record):
 
 class Import(Options):
     capture: Capture
+
+
+class ReviewNote(Record):
+    request_id: UUID
+    order_index: int = Field(strict=True, ge=0)
+    state: Literal["Open", "Investigated"]
+    note: str = Field(min_length=1, max_length=4000)
+    reference: str = Field(default="", max_length=2048)
+
+
+def notes(db, key):
+    return [dict(zip(("order_index", "created", "state", "note", "reference"), row)) for row in db.execute(
+        """SELECT order_index,created,state,note,reference FROM multicharts_audit_notes
+           WHERE audit_id=? ORDER BY rowid""", (key,))]
 
 
 def encode(value):
@@ -94,10 +111,11 @@ def recent(request: Request):
 def get_report(request: Request, key: str, download: bool = False):
     with request.app.state.store.connect() as db:
         row = db.execute("SELECT report,evidence FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+        history = notes(db, key) if download else []
     if row is None:
         raise HTTPException(404, "Unknown MultiCharts audit")
     if download:
-        return Response('{"report":' + row[0] + ',"evidence":' + row[1] + '}',
+        return Response('{"report":' + row[0] + ',"evidence":' + row[1] + ',"review_notes":' + encode(history) + '}',
                         media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="multicharts-audit-{key[:12]}.json"'})
     return Response(row[0], media_type="application/json")
@@ -107,6 +125,28 @@ def get_report(request: Request, key: str, download: bool = False):
 def review(request: Request, key: str):
     with request.app.state.store.connect() as db:
         row = db.execute("SELECT report,evidence FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+        history = notes(db, key)
     if row is None:
         raise HTTPException(404, "Unknown MultiCharts audit")
-    return investigation(json.loads(row[0]), json.loads(row[1]))
+    return {**investigation(json.loads(row[0]), json.loads(row[1])), "notes": history}
+
+
+@router.post("/{key}/notes")
+def record_note(request: Request, key: str, payload: ReviewNote):
+    text = payload.note.strip()
+    if not text:
+        raise HTTPException(422, "Enter an investigation note.")
+    with request.app.state.store.connect() as db:
+        row = db.execute("SELECT report FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+        if not row or payload.order_index >= len(json.loads(row[0])["rows"]):
+            raise HTTPException(404, "Unknown saved audit order")
+        token = str(payload.request_id)
+        values = (payload.order_index, payload.state, text, payload.reference.strip())
+        db.execute("""INSERT OR IGNORE INTO multicharts_audit_notes
+                      (audit_id, request_id, created, order_index, state, note, reference)
+                      VALUES(?,?,?,?,?,?,?)""", (key, token, datetime.now(timezone.utc).isoformat(), *values))
+        existing = db.execute("""SELECT order_index,state,note,reference FROM multicharts_audit_notes
+                                 WHERE audit_id=? AND request_id=?""", (key, token)).fetchone()
+        if tuple(existing) != values:
+            raise HTTPException(409, "This note request already refers to a different edit.")
+        return notes(db, key)

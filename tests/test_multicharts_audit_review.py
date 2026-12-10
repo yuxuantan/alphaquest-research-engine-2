@@ -39,3 +39,17 @@ def test_journal_coverage_missing_follower_plan_and_cancelled_exit_evidence():
     assert view["evidence_only"] == 1 and view["orders"][1]["oco"] == "bracket"
     assert view["orders"][0]["plan"]["account"] == "Primary"
     assert view["missing"] == 1
+
+
+def test_liquidation_requires_unique_order_and_explicit_actor(tmp_path):
+    manual = order(profile="Rithmic", manual=True, side="Sell", strategy=None, declaration=None)
+    path = tmp_path / "proxy.txt"
+    line = ("OrderStatus: Contr= MNQZ6.CME, Time= 07.12.26 12:00:04, OrderNum= 17, status= complete, "
+            "BS= S, CompletionReason= F, OrderType= M, User= LucidTradingLiq,")
+    for rows, trace, expected in [([manual], line, True), ([manual], line.replace("LucidTradingLiq", "Trader"), False),
+                                  ([manual, {**manual, "account":"Other"}], line, False)]:
+        data = Capture.model_validate(capture(*rows))
+        path.write_text(trace, encoding="utf-8")
+        attach_broker_events(data, [path])
+        assert bool(data.rows[0].broker_event) == expected
+        assert reconcile(data)["rows"][0]["status"] == "Needs review"

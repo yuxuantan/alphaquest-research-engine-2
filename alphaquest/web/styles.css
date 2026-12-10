@@ -2357,7 +2357,10 @@ dialog::backdrop {
 #trade-audit-screen details { margin: 14px 0; }
 #trade-audit-screen summary { cursor: pointer; }
 #trade-audit-screen code { overflow-wrap: anywhere; }
-#audit-report > label { max-width: 18rem; margin-bottom: 12px; }
+#audit-report .audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .65rem; align-items: end; margin: 1rem 0; }
+#audit-report .audit-filters select { width: 100%; }
+#audit-report td form { display: grid; gap: .5rem; min-width: 12rem; }
+#audit-report td textarea { min-height: 4rem; }
 #audit-report h2 { font-size: 1.25rem; }
 #audit-report td { font-size: .86rem; vertical-align: top; }
 #audit-report td div { color: var(--muted); margin-top: 4px; }

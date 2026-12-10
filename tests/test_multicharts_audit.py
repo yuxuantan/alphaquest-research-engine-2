@@ -122,6 +122,16 @@ def test_api_save_reopen_reimport_and_capture_failure(tmp_path, monkeypatch):
         assert download["report"] == report
         assert client.post("/api/multicharts-audits/import", json=download["evidence"]).json()["id"] == key
         assert client.post("/api/multicharts-audits/import", json={"capture": source, "expected_csv": "bad"}).status_code == 422
+        url = f"/api/multicharts-audits/{key}/notes"
+        note = dict(request_id="cca58f28-5aef-40ec-9648-d8fabf912330", order_index=0,
+                    state="Investigated", note="Verified broker receipt", reference="Statement 31")
+        assert client.post(url, json=note).status_code == 200
+        assert len(client.post(url, json=note).json()) == 1
+        assert client.post(url, json={**note, "note":"Different"}).status_code == 409
+        assert client.post(url, json={**note, "order_index":99}).status_code == 404
+        assert client.post(url, json={**note, "note":"  "}).status_code == 422
     with TestClient(create_app(path)) as client:
         assert len(client.get("/api/multicharts-audits").json()) == 1
         assert client.get(f"/api/multicharts-audits/{key}").json()["matched"] == 1
+        download = client.get(f"/api/multicharts-audits/{key}?download=true").json()
+        assert download["review_notes"][0]["reference"] == "Statement 31" and download["report"] == report

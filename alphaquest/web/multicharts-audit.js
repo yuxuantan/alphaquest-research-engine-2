@@ -99,18 +99,93 @@
     }
     accounts.append(list);
     panel.append(accounts, evidence.coverage());
-    const label = el('label', 'Show orders ');
-    const filter = el('select');
-    for (const name of ['All', 'Discrepancy', 'Needs review', 'Matched']) filter.add(new Option(name, name));
-    label.append(filter);
+    const notesFor = i => view.notes.filter(n => n.order_index === i);
+    const reviewState = r => notesFor(sources.get(r).row).at(-1)?.state || 'Open';
+    const filters = el('div');
+    filters.className = 'audit-filters';
+    const criteria = [];
+    function addFilter(title, read, choices) {
+      const label = el('label', title);
+      const select = el('select');
+      select.setAttribute('aria-label', title);
+      select.add(new Option('All', ''));
+      for (const name of choices || [...new Set(report.rows.map(read))].sort()) select.add(new Option(name, name));
+      label.append(select);
+      filters.append(label);
+      criteria.push([select, read]);
+      select.onchange = draw;
+    }
+    addFilter('Show orders', r => r.status, ['Discrepancy', 'Needs review', 'Matched']);
+    addFilter('Order population', r => !r.filled ? 'Failed submission' : r.in_window ? 'In-window fill' : 'Open or boundary fill');
+    addFilter('Profile / account', r => r.profile + ' / ' + (r.account?.trim() || 'Account unknown'));
+    addFilter('Strategy', r => r.strategy || 'Unattributed');
+    addFilter('Signal', r => r.signal || 'Unattributed');
+    addFilter('Order source', r => r.basis);
+    addFilter('Execution state', r => r.state);
+    addFilter('Broker reason', r => sources.get(r).broker_event?.detail || (r.filled ? 'No broker event' : 'Reason unavailable'));
+    addFilter('Investigation', reviewState, ['Open', 'Investigated']);
+    const clear = el('button', 'Clear filters');
+    clear.type = 'button';
+    clear.onclick = () => { for (const [select] of criteria) select.value = ''; draw(); };
+    filters.append(clear);
+    const count = el('p');
+    count.setAttribute('aria-live', 'polite');
     const table = el('table');
     table.className = 'data-table';
     const header = table.createTHead().insertRow();
     for (const name of ['Account / order', 'Signal', 'Submitted / completed (Eastern)', 'Execution', 'Finding']) header.append(el('th', name));
     const body = table.createTBody();
+    function annotation(r, o) {
+      const details = el('details');
+      details.append(el('summary', 'Investigation · ' + reviewState(r)));
+      details.addEventListener('toggle', () => {
+        if (!details.open || details.children.length > 1) return;
+        const form = el('form');
+        const state = el('select'), note = el('textarea'), reference = el('input');
+        for (const name of ['Open', 'Investigated']) state.add(new Option(name, name));
+        state.value = reviewState(r);
+        note.required = true;
+        note.maxLength = 4000;
+        reference.maxLength = 2048;
+        for (const [title, field] of [['Review state', state], ['Investigation note', note], ['Evidence reference (optional)', reference]]) {
+          const label = el('label', title);
+          label.append(field);
+          form.append(label);
+        }
+        const button = el('button', 'Save investigation');
+        button.type = 'submit';
+        const feedback = el('p');
+        feedback.setAttribute('role', 'status');
+        let pending;
+        form.onsubmit = async event => {
+          event.preventDefault();
+          const values = {order_index:o.row, state:state.value, note:note.value, reference:reference.value};
+          if (!pending || JSON.stringify(values) !== pending.values) {
+            // Generate a UUID on HTTP LAN portals as well as on localhost.
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            bytes[6] = (bytes[6] & 15) | 64;
+            bytes[8] = (bytes[8] & 63) | 128;
+            pending = {id:Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''), values:JSON.stringify(values)};
+          }
+          button.disabled = true;
+          try {
+            view.notes = await request('/' + report.id + '/notes', {...values, request_id:pending.id});
+            draw();
+          } catch (error) {
+            feedback.textContent = error.message;
+            button.disabled = false;
+          }
+        };
+        for (const n of notesFor(o.row)) details.append(el('p', [eastern(n.created), n.state, n.note, n.reference].filter(Boolean).join(' · ')));
+        form.append(button, feedback);
+        details.append(form);
+      });
+      return details;
+    }
     function draw() {
       body.replaceChildren();
-      const rows = report.rows.filter(r => filter.value === 'All' || r.status === filter.value);
+      const rows = report.rows.filter(r => criteria.every(([select, read]) => !select.value || select.value === read(r)));
+      count.textContent = rows.length + ' of ' + report.rows.length + ' reviewed orders';
       for (const r of rows) {
         const tr = body.insertRow();
         tr.dataset.finding = r.status;
@@ -124,7 +199,9 @@
         cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),
           [r.role, r.state, r.price == null ? null : '@ ' + r.price].filter(Boolean).join(' · '));
         cell(r.status, [...r.discrepancies, ...r.evidence_gaps].join('. '));
-        tr.cells[4].append(evidence.detail(sources.get(r)));
+        const o = sources.get(r);
+        if (o.broker_event) tr.cells[4].append(el('div', o.broker_event.detail));
+        tr.cells[4].append(evidence.detail(o), annotation(r, o));
       }
       if (!rows.length) {
         const td = body.insertRow().insertCell();
@@ -132,14 +209,13 @@
         td.textContent = 'No orders in this view.';
       }
     }
-    filter.onchange = draw;
     draw();
     const wrapper = el('div');
     wrapper.className = 'table-scroll';
     wrapper.append(table);
     const download = el('a', 'Download report and source evidence');
     download.href = api + '/' + report.id + '?download=true';
-    panel.append(label, wrapper, download);
+    panel.append(filters, count, wrapper, download);
   }
   async function run(label, action) {
     if (busy) return;

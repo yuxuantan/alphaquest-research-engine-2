@@ -5,7 +5,7 @@ from .multicharts_audit import Capture, compare_plan, stamp
 
 
 def physical(profile, account, number, generated):
-    return (profile, (account or "").strip() or "", number, generated)
+    return (profile, account if (account or "").strip() else "", number, generated)
 
 
 def row_identity(row):
@@ -47,6 +47,10 @@ def route_coverage(orders):
                 source = "Leader accepted order and captured fills"
             finding = "Quantity unknown" if expected is None or actual is None else (
                 "Quantity agrees" if expected == actual else "Shortfall" if expected > actual else "Excess fill")
+            if role == "Leader" and physicals and not observed:
+                finding = "Submitted without fill"
+                if all(o.state == "Cancelled" and o.kind in {"Limit", "Stop", "StopLimit"} for o in physicals.values()):
+                    finding = "Resting order cancelled"
             if role == "Follower" and actual is not None and actual != observed:
                 avg = None
                 finding += " · journal and captured fills differ"

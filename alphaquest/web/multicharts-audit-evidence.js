@@ -48,7 +48,10 @@ window.auditEvidence = function (el, eastern, view) {
       quantity:'Submitted quantity', filled:'Filled quantity', limit:'Limit price', stop:'Stop price', price:'Average fill price'})) {
       const applicable = sources.filter(([, terms]) => terms[field] != null);
       if (!applicable.length) rows.push([title, null, order[field], 'No independent expectation']);
-      for (const [source, terms] of applicable) rows.push([title, terms[field], order[field], source]);
+      for (const [source, terms] of applicable) {
+        const label = field === 'role' && source.startsWith('Router follower') ? title + ' (SDK classification)' : title;
+        rows.push([label, terms[field], order[field], source]);
+      }
     }
     return table(['Field', 'Expected', 'Recorded', 'Expected value source'], rows);
   }
@@ -58,7 +61,7 @@ window.auditEvidence = function (el, eastern, view) {
   }
   function timeline(o) {
     const box = el('div');
-    const scope = view.orders.filter(p => o.account?.trim() && p.account === o.account && p.profile === o.profile && p.symbol === o.symbol);
+    const scope = view.orders.filter(p => o.account?.trim() && o.symbol && p.account === o.account && p.profile === o.profile && p.symbol === o.symbol);
     const id = episode(o);
     let related = id ? scope.filter(p => episode(p) === id) : [];
     let title = 'Router trade episode';
@@ -89,6 +92,8 @@ window.auditEvidence = function (el, eastern, view) {
       const box = el('div');
       box.append(el('p', 'MultiCharts #' + o.id + ' · Broker ID ' + value(o.broker_id) + ' · OCO ' + value(o.oco)));
       if (!o.bindings.length && !o.plan) box.append(el('p', 'Intended account coverage unknown for this order.'));
+      if (o.bindings.some(b => b.role === 'follower' && b.order_role && b.order_role !== o.role))
+        box.append(el('p', 'The audit uses the router ticket role for this follower. MultiCharts can classify unmanaged exits as entries.'));
       if (o.broker_event) {
         const e = o.broker_event;
         box.append(el('p', [e.detail, eastern(e.time), 'Broker order ' + e.order_number, e.file + ' line ' + e.line].join(' · ')));
