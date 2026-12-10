@@ -9,6 +9,11 @@
     return node;
   };
   const utc = value => value ? value.replace('T', ' ').slice(0, 19) + ' UTC' : 'Open';
+  const easternClock = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
+  });
+  const eastern = value => value ? easternClock.format(new Date(value)) : 'Open';
   let busy = false;
   function controls() {
     for (const id of ['capture', 'history', 'file', 'plan']) get(id).disabled = busy;
@@ -82,7 +87,7 @@
     const table = el('table');
     table.className = 'data-table';
     const header = table.createTHead().insertRow();
-    for (const name of ['Account / order', 'Signal', 'Submitted / completed', 'Execution', 'Finding']) header.append(el('th', name));
+    for (const name of ['Account / order', 'Signal', 'Submitted / completed (Eastern)', 'Execution', 'Finding']) header.append(el('th', name));
     const body = table.createTBody();
     function draw() {
       body.replaceChildren();
@@ -96,7 +101,7 @@
         };
         cell(r.account?.trim() || 'Account unknown', r.profile + ' · #' + r.order_id);
         cell(r.signal || 'Unattributed', [r.strategy, r.workspace, r.basis].filter(Boolean).join(' · '));
-        cell(utc(r.generated), utc(r.final));
+        cell(eastern(r.generated), eastern(r.final));
         cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),
           [r.role, r.state, r.price == null ? null : '@ ' + r.price].filter(Boolean).join(' · '));
         cell(r.status, [...r.discrepancies, ...r.evidence_gaps].join('. '));
