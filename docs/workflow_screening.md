@@ -426,7 +426,41 @@ evidence are rejected. No
 MultiCharts parity is asserted by this synthetic exercise; the mechanic
 confirmation is a labeled user-attestation fixture.
 
-## OOS — implemented, policy `campaign-oos-v1`
+## Current OOS qualification · `campaign-oos-v2` (2026-12-10)
+
+New OOS batches assess every frozen Narrow configuration independently. Four checks decide each verdict.
+
+| Check | Passing condition |
+| --- | --- |
+| Evidence | At least 6 observed months, 6 complete months and 50 closed OOS trades |
+| Profitability | Positive net OOS profit after the saved execution costs |
+| Cost resilience | Positive net OOS profit in the native replay with one additional tick of slippage per fill |
+| Performance degradation | **Good** after the last chronological OOS trade close |
+
+At launch AlphaQuest verifies the selected IS report and freezes two drawdown depths for each configuration in its original currency units and position size. It samples 10,000 sequences of 100 IS trades independently with replacement (PCG64, seed 43). Each sequence starts at zero. The warning depth is the linear 95th percentile of the maximum peak-to-trough loss across the first 10 trades. The critical depth uses all 100. OOS trades do not enter calibration.
+
+The OOS equity curve starts flat at zero and adds the saved net P&L at each trade close in ledger order. A drawdown strictly past the warning line enters **Warning**. A crossing strictly past the critical line enters **Critical**, including a direct jump from Good. A return to the high clears either state. Recovering at least half the deepest drawdown since the high moves Critical to Warning. A subsequent drawdown below half the warning line clears Warning. AlphaQuest records every change and the number of trade closes in each state.
+
+Insufficient evidence blocks qualification. With sufficient evidence, either profitability failure or a final Critical fails the candidate. A final Warning with both profits positive holds it for review. Only a pass advances to the existing final Monte Carlo check. Annualized profit retention, profit per trade retention, maximum **bar-close MTM** drawdown, and profitable-month retention retain their measured values and historical reference levels for review. The last 100 OOS trades (or all available when fewer) also show net profit against 2,000 equal-length IS-sampled paths. This percentile is descriptive.
+
+In **Campaigns → OOS**, run the frozen family and expand **OOS eligibility** in the results. The OOS assessment JSON includes the frozen calibration, status transitions, diagnostics, and source identities. The CSV includes the qualification checks. Opening a v1 job or downloading its assessment preserves its original policy and verdict. Historical OOS qualification measures performance on that saved window. Paper or live execution is a separate decision.
+
+### Retrospective Twin Continuation comparison
+
+The December 1 batch `e49d8f9be8a44afc8f2b8c7b4f1a0e5a` assessed the OOS period 2023-11-30 through 2026-07-07. All four originally failed v1. Applying v2 to its verified IS and OOS trade ledgers gives the following comparison. The policy was chosen after the batch was reviewed.
+
+| Broad / Narrow trial | Final drawdown (CU) | IS warning depth | IS critical depth | Final state | v2 outcome |
+| --- | ---: | ---: | ---: | --- | --- |
+| 28 / 22 | 2,603.98 | 4,387.96 | 11,809.48 | Good | Pass |
+| 28 / 5 | 4,566.14 | 3,824.81 | 10,357.05 | Warning | Hold for review |
+| 56 / 10 | 10,943.88 | 5,583.11 | 13,144.22 | Warning | Hold for review |
+| 56 / 9 | 7,558.88 | 5,975.88 | 14,272.61 | Warning | Hold for review |
+
+To reproduce, open this batch from Job history, choose **Compare saved trades with current policy**, and expand each configuration. The comparison verifies both source reports, their paired cost-stress runs and artifact identities. It calculates on request and leaves downstream eligibility attached to the original batch.
+
+Depths above are rounded for display. These calculations use the historical strategy and saved position sizes. The original batch and all four native reports retain their v1 identities.
+
+## Historical OOS policy `campaign-oos-v1`
 
 Run the complete confirmed Narrow family, **one to four configurations**, on
 its frozen OOS window. A single table compares each candidate with **its own

@@ -70,7 +70,7 @@ def generate_report(
     on_saving: Callable[[], None] | None = None,
     execution_assumption: str = "same_close_full_fill",
     detail: str = "full", compress: bool = False, capture_risk: bool = False,
-    market_benchmark=None, capture_decisions=False, capture_entry_protection=False, entry_protection_sensitivity=None,
+    market_benchmark=None, capture_decisions=False, capture_entry_protection=False, entry_protection_sensitivity=None, runs_root=None,
 ) -> dict:
     """Exhaust engine outputs once and publish report.json, trades.csv, equity.csv.
 
@@ -348,6 +348,11 @@ def generate_report(
                 from .workflow_criteria import FILE
                 measurement_key = 'is_screening'
             measurements = json.loads(json.dumps(screening.finish(trade_count, total_net), default=json_value, allow_nan=False))
+            if measurement_key == 'oos_screening':
+                from .oos_criteria import POLICY
+                if measurements['policy'] == POLICY:
+                    from .oos_degradation import measure_frozen
+                    measurements['degradation'] = measure_frozen(runs_root, staging / 'trades.csv', research, measurements)
             (staging / FILE).write_text(json.dumps(measurements, indent=2, allow_nan=False) + '\n', encoding='utf-8')
             manifest[measurement_key] = dict(measurements, sha256=sha256((staging / FILE).read_bytes()).hexdigest())
             manifest['artifacts'][measurement_key + '_json'] = FILE

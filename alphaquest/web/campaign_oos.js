@@ -6,6 +6,65 @@
   const format=value=>value==null?'N/A':Number.isFinite(Number(value))?number.format(value):String(value);
   const read=async(url,method='GET',body)=>{const response=await window.portalLoading.fetch(url,{method,cache:'no-store',...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'OOS request rejected.');return data;};
   const link=(parent,text,href)=>{const n=node('a',text,'workflow-inline-link');n.href=href;parent.append(n);};
+  function eligibility(item) {
+    const info=node('details',undefined,'broad-row-criteria');
+    const admission=item.admission;
+    if (!admission) {
+      info.append(node('summary',item.error ? 'Unavailable: '+item.error : 'Not completed'));
+      return info;
+    }
+    const passed=admission.checks.filter(check=>check.passed).length;
+    const d=item.measurements?.degradation;
+    const status=d?.status ? ' · '+d.status : '';
+    info.append(node('summary',label(item.status)+status+' · '+passed+' / '+admission.checks.length+' checks passed'));
+    const checks=node('ul');
+    for (const c of admission.checks) {
+      const li=node('li',`${c.passed?'PASS':'FAIL'} · ${c.label}: ${c.actual}. Required: ${c.required}`);
+      li.dataset.passed=String(c.passed);
+      checks.append(li);
+    }
+    info.append(checks);
+    if (d) {
+      info.append(node('p',`Trade-close drawdown ${format(d.current_depth)} CU. Frozen IS warning depth ${format(d.warning_depth)} CU · critical depth ${format(d.critical_depth)} CU.`));
+      info.append(node('p',`OOS trade closes · Good ${d.counts.Good}, Warning ${d.counts.Warning}, Critical ${d.counts.Critical}.`));
+      const recent=d.recent_trades;
+      if (recent) info.append(node('p',`Last ${recent.trades} OOS trades earned ${format(recent.observed_net)} CU. ${format(recent.endpoint_percentile)}% of ${recent.paths} IS-sampled paths earned less.`));
+      if (d.changes.length) {
+        const history=node('details'), changes=node('ol');
+        history.append(node('summary','Drawdown status changes'));
+        for (const c of d.changes) changes.append(node('li',`${c.date} · Trade ${c.trade} · ${c.status} · ${format(c.drawdown)} CU · ${c.reason}`));
+        history.append(changes);
+        info.append(history);
+      }
+    }
+    if (admission.diagnostics) {
+      const list=node('ul');
+      for (const c of admission.diagnostics) list.append(node('li',c.label+' · '+c.actual+' · Historical reference '+c.required));
+      info.append(node('strong','IS comparisons for review'),list);
+    }
+    return info;
+  }
+  function historicalComparison(container, url, alive) {
+    const button=node('button','Compare saved trades with current policy','button secondary');
+    const result=node('div');
+    button.type='button';
+    container.append(button,result);
+    button.onclick=async()=>{
+      button.disabled=true;
+      result.textContent='Checking frozen reports and comparing trade histories…';
+      try {
+        const review=await read(url);
+        if (!alive()) return;
+        result.replaceChildren(node('h3','Retrospective OOS comparison'),
+          node('p',`Saved trades assessed under ${review.policy.version}. The original assessment governs this batch’s Monte Carlo eligibility.`));
+        for (const item of review.items) {
+          result.append(node('h4',`Configuration ${item.trial} · Broad ${item.broad_trial} / Narrow ${item.narrow_trial} · Originally ${label(item.original_status)}`),eligibility(item));
+        }
+      } catch (error) {
+        if (alive()) {result.textContent=error.message;button.disabled=false;}
+      }
+    };
+  }
   let generation=0,timer,columns;
   function dispose(){++generation;clearTimeout(timer);columns?.destroy();columns=null;window.campaignMonteCarlo?.dispose();}
   async function render(parent,workflow,{isCurrent,jobId}){
@@ -19,6 +78,7 @@
       const panel=node('section',undefined,'panel broad-panel');panel.id='oos-panel';parent.append(panel);
       const monteCarlo=node('section',undefined,'panel broad-panel');monteCarlo.id='monte-carlo-panel';parent.append(monteCarlo);
       panel.append(node('h2','OOS assessment · all frozen configurations'),node('p',`OOS ${detail.plan.oos_start} → ${detail.plan.oos_end}. Assess all ${detail.candidates.length} confirmed Narrow configurations with the same parameters, dataset and execution costs. Each can pass independently; no IS choices are changed.`));
+      const policyNote=node('p',undefined,'field-help');panel.append(policyNote);
       const controls=node('div',undefined,'mechanic-downloads'),workerLabel=node('label','Parallel backtests'),workers=node('select');workers.id='oos-workers';
       for(let i=1;i<=detail.max_workers;i++)workers.add(new Option(i===detail.default_workers?`${i} · default`:String(i),String(i)));
       workers.value=String(detail.default_workers);workerLabel.append(workers);controls.append(workerLabel);
@@ -45,7 +105,7 @@
         const ordered=[...items].sort((a,b)=>{const x=value(a,sort),y=value(b,sort);if(x==null||y==null)return x==null?(y==null?0:1):-1;const result=Number.isFinite(Number(x))&&Number.isFinite(Number(y))?Number(x)-Number(y):String(x).localeCompare(String(y));return ascending?result:-result;});
         table.tBodies[0].replaceChildren();for(const item of ordered){const tr=node('tr');tr.dataset.trial=item.trial;if(item.status!=='pending'&&!item.qualifies)tr.className='broad-ineligible';
           for(const [key] of headers){const td=node('td');td.dataset.column=key;
-            if(key==='eligibility'){const info=node('details',undefined,'broad-row-criteria'),passed=item.admission?.checks.filter(c=>c.passed).length||0;info.append(node('summary',item.error?`Unavailable: ${item.error}`:item.status==='pending'?'Not completed':`${label(item.status)} · ${passed} / 7 checks passed`));if(item.admission){const list=node('ul');for(const c of item.admission.checks){const li=node('li',`${c.passed?'PASS':'FAIL'} · ${c.label}: ${c.actual}. Required: ${c.required}`);li.dataset.passed=String(c.passed);list.append(li);}info.append(list);}td.append(info);}
+            if(key==='eligibility')td.append(eligibility(item));
             else if(key==='parameters'){const d=node('details');d.append(node('summary','Frozen parameters'),node('pre',JSON.stringify(item.parameters,null,2)));td.append(d);}
             else if(key==='report'){link(td,'Open IS backtest report',`#backtests/report/${item.is_run_id}`);if(item.run_id){td.append(node('br'));link(td,'Open OOS backtest report',`#backtests/report/${item.run_id}`);window.attachRiskDiagnostics(td,item.run_id);td.append(node('br'));link(td,'OOS cost-stress report',`#backtests/report/${item.cost_stress_run_id}`);td.append(node('br'));link(td,'OOS measurements ↓',`/api/backtests/${item.run_id}/exports/oos_screening`);}}
             else{const v=value(item,key);td.textContent=key.startsWith('param.')||['candidate','broad','narrow','trades'].includes(key)?v==null?'N/A':String(v):format(v);}tr.append(td);
@@ -70,12 +130,17 @@
       }
       async function refresh(){
         clearTimeout(timer);const latest=await read(url(''));if(!alive())return;detail=latest;job=detail.job;paintProgress();
+        policyNote.textContent=job && detail.policy.version!==detail.launch_policy.version
+          ? `Historical assessment · ${detail.policy.version}. A new assessment uses ${detail.launch_policy.version}.`
+          : `Assessment policy · ${detail.policy.version}. Drawdown lines come from each configuration’s frozen IS trades.`;
         history.replaceChildren();history.add(new Option('Choose an assessment',''));for(const old of detail.history)history.add(new Option(`${new Date(old.created_at_utc).toLocaleString()} · ${old.status} · ${old.completed_trials}/${old.total_trials}`,old.id));history.value=job?.id||'';
         access.textContent=job?`Prior OOS attempts before this batch: ${job.research.prior_oos_attempts}. Local access status before launch: ${job.research.prior_access.status}. This is a manual historical assessment; no untouched-data certificate is claimed. Repeated runs remain in history.`:'All candidates and acceptance thresholds are frozen before launch. Previous local or external access can affect how OOS evidence should be interpreted.';
         const data=await read(url('/results'));if(!alive())return;
         items=data.items.length?data.items:detail.candidates.map((c,i)=>({trial:i+1,broad_trial:c.broad_trial,narrow_trial:c.trial,parameters:c.parameters,is_run_id:c.run_id,is_reference:c.is_reference,status:'pending',qualifies:false}));
-        paintTable();if(job?.status==='complete')paintPhase(data.passed?'passed':'not_qualified');outcome.textContent=job?.status==='complete'?`${data.passed} / ${data.total} configurations passed OOS. Each passing configuration remains eligible independently; OOS does not revise the IS selections.`:job?'Completed results remain visible while remaining configurations run.':'Seven checks will be shown per completed configuration.';
+        paintTable();if(job?.status==='complete')paintPhase(data.passed?'passed':'not_qualified');outcome.textContent=job?.status==='complete'?`${data.passed} / ${data.total} configurations passed OOS. Each passing configuration remains eligible independently; OOS does not revise the IS selections.`:job?'Completed results remain visible while remaining configurations run.':'Each completed configuration shows its four qualification checks.';
         downloads.replaceChildren();if(job){link(downloads,'Job history / progress',`#jobs/backtest_batch/${job.id}`);link(downloads,'OOS assessment JSON ↓',url('/download'));link(downloads,'OOS results CSV ↓',url('/download')+(jobId?'&':'?')+'format=csv');}
+        if(job?.status==='complete' && detail.policy.version!==detail.launch_policy.version)
+          historicalComparison(downloads,base+'/compare-policy?job='+job.id,alive);
         await window.campaignMonteCarlo.render(monteCarlo,workflow.id,job?.id,{isCurrent:alive,eligible:job?.status==='complete'&&data.passed>0,mtmCandidates:items});
         if(['queued','running'].includes(job?.status))timer=setTimeout(poll,2500);
       }

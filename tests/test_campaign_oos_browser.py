@@ -16,7 +16,7 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     page.goto(portal['url']+f'/#campaigns/workflows/{workflow["id"]}/oos')
     playwright.expect(page.locator('#oos-results tbody tr')).to_have_count(4)
     playwright.expect(page.locator('#oos-workers')).to_have_value('4')
-    playwright.expect(page.locator('#workflow-stage-criteria [data-stage="oos"] li')).to_have_count(7)
+    playwright.expect(page.locator('#workflow-stage-criteria [data-stage="oos"] li')).to_have_count(4)
     playwright.expect(page.locator('#oos-progress')).to_contain_text('Ready to assess')
     before=page.request.get(portal['url']+'/api/jobs').json()['total']
     assert page.request.get(prefix).json()['job'] is None
@@ -33,8 +33,10 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     playwright.expect(row.get_by_role('link', name='Open OOS backtest report', exact=True)).to_be_visible()
     playwright.expect(row.locator('td[data-column="net"]')).to_have_text('4680.00')
     row.locator('.broad-row-criteria summary').click()
-    playwright.expect(row).to_contain_text('Passed · 7 / 7 checks passed')
+    playwright.expect(row).to_contain_text('Passed · Good · 4 / 4 checks passed')
     playwright.expect(row).to_contain_text('Annualized net profit retention')
+    playwright.expect(row).to_contain_text('Frozen IS warning depth')
+    playwright.expect(row).to_contain_text('IS comparisons for review')
     assert row.locator('td[data-column="eligibility"]').evaluate('td => getComputedStyle(td).whiteSpace')=='normal'
     playwright.expect(page.locator('#oos-access')).to_contain_text('no untouched-data certificate')
     with page.expect_download() as download:
@@ -42,7 +44,7 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
     download.value.save_as(tmp_path/'oos-assessment.json')
     package=json.loads((tmp_path/'oos-assessment.json').read_text());job=package['job']
     assert job['total_trials']==4 and package['results']['passed']==4
-    assert job['research']['oos_policy']['version']=='campaign-oos-v1'
+    assert job['research']['oos_policy']['version']=='campaign-oos-v2'
     with page.expect_download() as download:
         page.get_by_role('link',name='OOS results CSV ↓').click()
     download.value.save_as(tmp_path/'oos-results.csv')
@@ -70,3 +72,28 @@ def test_oos_portal_runs_all_four_frozen_configs_and_reopens_results(page,portal
         folder=Path(destination);folder.mkdir(parents=True,exist_ok=True)
         for name in ('SYNTHETIC-source.csv','oos-assessment.json','oos-results.csv','journey.json','oos-portal.png'):
             shutil.copyfile(tmp_path/name,folder/name)
+
+
+def test_historical_batch_compares_saved_trades_without_replacing_verdict(page, portal, monkeypatch):
+    from alphaquest import campaign_oos
+    from alphaquest.oos_criteria import LEGACY_POLICY
+    from test_campaign_oos import run_oos
+
+    with httpx.Client(base_url=portal['url'], timeout=60) as client:
+        _, workflow = frozen_workflow(client, degraded=True)
+        # Create a v1 batch with the original seven-check contract in this disposable server.
+        with monkeypatch.context() as fixture:
+            fixture.setattr(campaign_oos, 'POLICY', LEGACY_POLICY)
+            job, _ = run_oos(client, workflow)
+        base = '/api/campaign-workflows/' + workflow['id'] + '/oos'
+        original = client.get(base+'/download', params={'job':job['id']}).json()
+        assert original['policy'] == LEGACY_POLICY and original['results']['passed'] == 0
+        page.goto(portal['url'] + f'/#campaigns/workflows/{workflow["id"]}/oos?job={job["id"]}')
+        playwright.expect(page.locator('#oos-outcome')).to_contain_text('0 / 4 configurations passed OOS')
+        page.get_by_role('button', name='Compare saved trades with current policy').click()
+        playwright.expect(page.get_by_role('heading', name='Retrospective OOS comparison')).to_be_visible()
+        playwright.expect(page.get_by_text('Passed · Good · 4 / 4 checks passed', exact=True)).to_have_count(4)
+        assert client.get(base+'/download', params={'job':job['id']}).json() == original
+        ledger = portal['app'].state.runs.root / original['results']['items'][0]['is_run_id'] / 'trades.csv'
+        ledger.write_bytes(ledger.read_bytes() + b'\n')
+        assert client.get(base+'/compare-policy', params={'job':job['id']}).status_code == 409

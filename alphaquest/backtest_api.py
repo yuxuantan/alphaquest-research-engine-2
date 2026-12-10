@@ -59,7 +59,7 @@ class BacktestRequest(BaseModel):
 def prepare_backtest_report(store, output, dataset, definition, parameters, config, date_range, progress,
                             *, report_detail="full", compress_report=False, source_run_id=None,
                             prepared=None, feature_paths=None, automatic_prop=None, timings=None, research=None, risk_replay=False, market_benchmark=None,
-                            execution_scenario=None, capture_decisions=True, account_control=None, control_metadata=None):
+                            execution_scenario=None, capture_decisions=True, account_control=None, control_metadata=None, runs_root=None):
     from .execution_scenarios import resolve_execution_scenario, scenario_metadata
     saved_scenario = scenario_metadata(config, execution_scenario)
     config, fill_assumptions = resolve_execution_scenario(config, execution_scenario)
@@ -155,7 +155,7 @@ def prepare_backtest_report(store, output, dataset, definition, parameters, conf
                                        execution_assumption='ordered_trade_ticks_completed_minute_decisions' if dataset.get('tick_data') else definition.execution_assumption,
                                        metadata=metadata, expected_bar_count=total, on_saving=lambda: stage("saving_report"),
                                        detail=report_detail, compress=compress_report, capture_risk=True, market_benchmark=comparison, capture_decisions=capture_decisions,
-                                       capture_entry_protection=protection, entry_protection_sensitivity=sensitivity)
+                                       capture_entry_protection=protection, entry_protection_sensitivity=sensitivity, runs_root=runs_root)
     if account_control is not None:
         result = account_control.finish_replay()
         path = Path(output) / 'native_account_control.json'
@@ -240,7 +240,7 @@ def run_backtest(store, runs: RunStore, run_id, dataset, definition, parameters,
             compress_report=compress_report, source_run_id=source_record["id"] if source_record else None,
             automatic_prop=automatic, timings=timings, report_detail='full' if source_record and not risk_replay else report_detail,prepared=prepared,feature_paths=features,research=research,risk_replay=risk_replay,market_benchmark=market_benchmark,
             execution_scenario=execution_scenario, capture_decisions=capture_decisions,
-            account_control=account_control, control_metadata=control_metadata)
+            account_control=account_control, control_metadata=control_metadata, runs_root=runs.root)
         if source_record:
             if json.loads(json.dumps(manifest["summary"], default=json_value)) != source_record["summary"]:
                 raise ReportError("Detailed replay metrics differ from the saved report. No detailed report was published.")

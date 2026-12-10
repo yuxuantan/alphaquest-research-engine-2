@@ -170,8 +170,8 @@ class ScreeningCapture:
         if phase == 'is' and self.policy not in tuple(policy(v) for v in SUPPORTED_VERSIONS):
             raise ValueError('Unsupported IS Broad screening policy. Start a new grid.')
         if phase == 'oos':
-            from .oos_criteria import POLICY
-            if self.policy != POLICY:raise ValueError('Unsupported OOS policy.')
+            from .oos_criteria import SUPPORTED_POLICIES
+            if self.policy not in SUPPORTED_POLICIES:raise ValueError('Unsupported OOS policy.')
         self.plan = research['plan']
         self.zone = ZoneInfo(source_timezone)
         self.start_day = date.fromisoformat(self.plan[f'{phase}_start'])

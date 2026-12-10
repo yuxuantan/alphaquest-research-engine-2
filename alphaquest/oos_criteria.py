@@ -7,12 +7,19 @@ from .optimization_cache import artifacts, digest
 from .decimal_math import multiply
 
 FILE = 'oos_screening.json'
-POLICY = dict(version='campaign-oos-v1', minimum_history_months=6, minimum_complete_months=6, minimum_closed_trades=50,
+LEGACY_POLICY = dict(version='campaign-oos-v1', minimum_history_months=6, minimum_complete_months=6, minimum_closed_trades=50,
               annual_profit_retention_pct_gte='50', trade_profit_retention_pct_gte='50',
               drawdown_multiple_lte='1.5', profitable_month_floor_pct='40',
               profitable_month_degradation_pp_lte='15', extra_slippage_ticks_per_fill=1,
               annualization_days='365.2425', equity_basis='every observed bar close, including open P&L and charged costs',
               selection='assess every frozen Narrow candidate independently; no reselection')
+POLICY = dict(LEGACY_POLICY, version='campaign-oos-v2', drawdown_reference='frozen IS net closed trades',
+              sampling='IID with replacement, PCG64, linear p95 of maximum drawdown from zero',
+              drawdown_paths=10000, drawdown_seed=43, warning_trades=10, critical_trades=100,
+              final_required_status='Good', warning_recovery='below half warning depth or at high',
+              critical_recovery='recover half of deepest depth since high or return to high',
+              diagnostic_checks=['annual_retention','trade_retention','drawdown','profitable_months'])
+SUPPORTED_POLICIES = (LEGACY_POLICY, POLICY)
 METRICS = ('oos_history_months', 'oos_annual_net_profit', 'oos_mtm_max_drawdown',
            'oos_profitable_months_pct', 'oos_full_months', 'oos_longest_dd_pct', 'oos_stress_net_profit')
 
@@ -20,16 +27,15 @@ METRICS = ('oos_history_months', 'oos_annual_net_profit', 'oos_mtm_max_drawdown'
 def rules():
     return ['At least six calendar months of observed OOS coverage, six complete months, and 50 closed trades.',
             'Net OOS profit after costs must be positive.',
-            'Annualized net OOS profit must retain at least 50% of the same configuration’s IS annualized net profit.',
-            'Net profit per closed trade must retain at least 50% of IS profit per trade.',
-            'Maximum bar-close MTM drawdown must be no more than 1.5 × IS MTM drawdown. A zero IS drawdown allows only zero OOS drawdown.',
-            'Profitable complete OOS months must be at least 40% and no more than 15 percentage points below IS; zero/no-trade months count as nonprofitable.',
-            'A native OOS rerun with +1 tick slippage per fill must remain profitable. All seven checks must pass per candidate; multiple candidates can pass.']
+            'A native OOS replay with one extra tick of slippage per fill must remain profitable.',
+            'Final trade-close status must be Good. Warning holds for review and Critical fails. '
+            'Freeze the warning and critical lines at the 95th percentile of maximum drawdown over '
+            '10 and 100 trades drawn from this configuration’s IS history.']
 
 
 def evaluate(captured, reference):
     p = captured['policy']
-    if p != POLICY:
+    if p not in SUPPORTED_POLICIES:
         raise ValueError('Unsupported saved OOS acceptance policy.')
     m, base = captured['metrics'], reference['metrics']
     net, trades = Decimal(str(captured['total_net_pnl'])), captured['closed_trades']
@@ -58,14 +64,26 @@ def evaluate(captured, reference):
              actual=f'{monthly:.2f}%' if monthly is not None else 'No complete months', required=f'≥ {required_monthly:.2f}% (40% floor; at most 15 percentage points below IS)'),
         dict(id='cost_stress', label='Extra-slippage OOS rerun', passed=Decimal(str(m['oos_stress_net_profit'])) > 0,
              actual=f"{Decimal(str(m['oos_stress_net_profit'])):.2f} CU", required='Net profit > 0 with +1 tick per fill')]
+    diagnostics = {}
+    if p == POLICY:
+        state = captured['degradation']['status']
+        if state not in ('Good', 'Warning', 'Critical') and not (state is None and trades == 0):
+            raise ValueError('Invalid final OOS degradation status.')
+        diagnostics['diagnostics'] = [c for c in checks if c['id'] in p['diagnostic_checks']]
+        checks = [c for c in checks if c['id'] not in p['diagnostic_checks']]
+        checks.append(dict(id='degradation', label='Final trade-close drawdown status', passed=state == 'Good',
+                           actual=state or 'No closed trades', required='Good at the final OOS trade'))
     qualifies = all(c['passed'] for c in checks)
-    return dict(policy=p, qualifies=qualifies, status='passed' if qualifies else 'insufficient_evidence' if not evidence else 'failed',
-                checks=checks, annual_profit_retention_pct=str(annual_retention), profit_per_trade_retention_pct=str(trade_retention) if trade_retention is not None else None)
+    status = 'passed' if qualifies else 'insufficient_evidence' if not evidence else 'failed'
+    if p == POLICY and state == 'Warning' and all(c['passed'] for c in checks[:-1]):
+        status = 'held_for_review'
+    return dict(policy=p, qualifies=qualifies, status=status, checks=checks, **diagnostics,
+                annual_profit_retention_pct=str(annual_retention), profit_per_trade_retention_pct=str(trade_retention) if trade_retention is not None else None)
 
 
 def verified_oos(runs, report):
     captured = report.get('oos_screening')
-    if not captured or captured['policy'] != POLICY:
+    if not captured or captured['policy'] not in SUPPORTED_POLICIES:
         raise ValueError('The native OOS measurements or policy are unavailable.')
     path = runs.root / report['id'] / FILE
     if path.is_symlink() or sha256(path.read_bytes()).hexdigest() != captured['sha256']:
@@ -73,11 +91,11 @@ def verified_oos(runs, report):
     if json.loads(path.read_bytes()) != {k:v for k,v in captured.items() if k != 'sha256'}:
         raise ValueError('Saved OOS measurements differ from the native report.')
     research = report['run_metadata']['research']
-    if (research['phase'] != 'oos' or research['workflow_phase'] != 'oos' or research['oos_policy'] != POLICY
+    if (research['phase'] != 'oos' or research['workflow_phase'] != 'oos' or research['oos_policy'] != captured['policy']
             or captured['closed_trades'] != report['summary']['trades_taken'] or captured['total_net_pnl'] != report['summary']['total_net_pnl']):
         raise ValueError('OOS measurements differ from the frozen native run.')
     stress = runs.get(captured['cost_stress']['run_id'])
-    expected = dict(report['execution_settings']);expected['slippage_ticks'] += POLICY['extra_slippage_ticks_per_fill']
+    expected = dict(report['execution_settings']);expected['slippage_ticks'] += captured['policy']['extra_slippage_ticks_per_fill']
     if not stress:
         raise ValueError('The saved OOS cost-stress report is missing.')
     left, right = report['run_metadata'], stress['run_metadata']

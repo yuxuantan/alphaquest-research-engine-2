@@ -2,12 +2,12 @@
 from decimal import Decimal as D
 
 import pytest
-from alphaquest.oos_criteria import POLICY, evaluate
+from alphaquest.oos_criteria import LEGACY_POLICY, POLICY, evaluate
 
 
 def screening_oracle():
     reference=dict(total_net_pnl='1000',closed_trades=100,metrics=dict(is_annual_net_profit='100',is_mtm_max_drawdown='100',is_profitable_months_pct='65'))
-    captured=dict(policy=POLICY,total_net_pnl='500',closed_trades=100,metrics=dict(oos_history_months=6,oos_full_months=6,
+    captured=dict(policy=LEGACY_POLICY,total_net_pnl='500',closed_trades=100,metrics=dict(oos_history_months=6,oos_full_months=6,
         oos_annual_net_profit='50',oos_mtm_max_drawdown='150',oos_profitable_months_pct='50',oos_stress_net_profit='1'))
     return captured,reference
 
@@ -52,3 +52,22 @@ def test_oos_capture_uses_only_declared_oos_bar_close_marks():
     assert result['metrics']['oos_full_months']==12
     assert result['mtm_drawdown_duration_seconds']==2*86400
     assert 'is_mtm_max_drawdown' not in result['metrics']
+
+
+@pytest.mark.parametrize(('state', 'status'), [('Good','passed'), ('Warning','held_for_review'),
+                                               ('Critical','failed'), (None,'insufficient_evidence')])
+def test_degradation_gate_uses_only_four_checks(state, status):
+    captured, reference = screening_oracle()
+    captured.update(policy=POLICY, degradation=dict(status=state))
+    captured['metrics'].update(oos_annual_net_profit='1', oos_mtm_max_drawdown='1000',
+                               oos_profitable_months_pct='0')
+    captured.update(total_net_pnl='1', closed_trades=100 if state else 0)
+    verdict = evaluate(captured, reference)
+    assert verdict['status'] == status and verdict['qualifies'] == (status == 'passed')
+    assert [c['id'] for c in verdict['checks']] == ['evidence','net_profit','cost_stress','degradation']
+    assert len(verdict['diagnostics']) == 4 and not any(c['passed'] for c in verdict['diagnostics'])
+    if state:
+        captured['metrics']['oos_stress_net_profit'] = '0'
+        assert evaluate(captured, reference)['status'] == 'failed'
+        captured['metrics']['oos_stress_net_profit'] = '1'
+        assert evaluate(dict(captured, total_net_pnl='0'), reference)['status'] == 'failed'

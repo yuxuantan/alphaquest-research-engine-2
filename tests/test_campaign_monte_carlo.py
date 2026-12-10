@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from alphaquest.campaign_monte_carlo import POLICY
 from test_research_workflow import client
-from test_campaign_oos import frozen_workflow, run_oos
+from test_campaign_oos import frozen_workflow, oos_csv, run_oos
 
 
 def wait_analysis(client,id):
@@ -68,7 +68,10 @@ def test_full_period_native_sources_reconcile_and_saved_check_never_replays(clie
 
 
 def test_no_monte_carlo_for_oos_rejected_candidates(client):
-    _,workflow=frozen_workflow(client,degraded=True)
+    # Keep the frozen IS grid, with only one active OOS day and the coverage endpoints.
+    sparse = b'\n'.join(row for row in oos_csv().splitlines() if b'/2026,' not in row
+                       or row.startswith((b'01/01/2026,', b'01/05/2026,', b'12/31/2026,')))
+    _,workflow=frozen_workflow(client,csv_content=sparse)
     job,_=run_oos(client,workflow)
     base='/api/campaign-workflows/'+workflow['id']+'/oos/monte-carlo'
     response=client.post(base+'/run',json={'job_id':job['id']})
