@@ -85,6 +85,15 @@ internal static class ReadMultiChartsAudit
                     role = source ? "leader" : "follower", instance = route.Instance, signal = ticket.Desired.BaseName ?? ticket.Desired.Name,
                     logical_order = ticket.Desired.Key, quantity = terms == null ? (int?)null : terms.Quantity,
                     intervention = ticket.External || ticket.Correction,
+                    allocated_fill = ticket.External || ticket.Correction || trade.Detached || trade.External ||
+                        trade.Skipped || trade.Correcting || trade.AwaitingJoin || trade.JoinApproved ||
+                        ticket.HistoricalFilled != 0 || ticket.EntryCorrectionFilled != 0 ||
+                        ticket.Desired.CombinedReversalQuantity != 0 ||
+                        ticket.UnprovenLeaderIds.Count != 0 || ticket.UnprovenFollowerIds.Count != 0 ? (int?)null :
+                        MirrorEngine.AllocatedQuantity(route, ticket, trade, ticket.Desired, ticket.LeaderFilled),
+                    ticket_filled = ticket.FollowerFilled,
+                    leader_profile = route.SourceContext == null ? null : route.SourceContext.Profile,
+                    leader_account = route.SourceContext == null ? null : route.SourceContext.Account,
                     destination = route.Destination, episode = trade.Key, expected_buys = expectedBuys, expected_sells = expectedSells,
                     follower_buys = tickets.Where(t => t.Desired.Side > 0).Sum(t => t.FollowerFilled),
                     follower_sells = tickets.Where(t => t.Desired.Side < 0).Sum(t => t.FollowerFilled),
@@ -147,10 +156,10 @@ internal static class ReadMultiChartsAudit
                         throw new InvalidOperationException("MultiCharts returned an order without its UTC lifecycle time.");
                     var generated = DateTime.SpecifyKind(Convert.ToDateTime(item.BirthdayGMT), DateTimeKind.Utc);
                     var final = o.FinalDT.HasValue ? (DateTime?)DateTime.SpecifyKind(Convert.ToDateTime(item.DeathdayGMT), DateTimeKind.Utc) : null;
-                    if (generated >= end || final < start || o.FilledContracts == 0 &&
-                        (!o.IsDead || final == null || final >= end)) continue;
+                    if (generated >= end || final < start || o.FilledContracts == 0 && final >= end) continue;
                     rows.Add(new { id = o.OrderID, profile = o.Profile, account = o.Account, strategy = o.StrategyName,
                         workspace = o.Workspace, name = o.Name, manual = o.IsManual, broker_id = o.BrokerBasedID,
+                        oco = string.IsNullOrWhiteSpace(o.OCOGroupID) ? null : o.OCOGroupID,
                         symbol = o.BrokerSymbol, chart_symbol = o.MCSymbol, side = o.Action.ToString().Replace("eTM_OA_", ""),
                         kind = o.Category.ToString().Replace("eTM_OC_", ""), state = o.State.ToString().Replace("eTM_OS_", ""),
                         role = o.Type.ToString().Replace("eTM_OT_", ""), quantity = o.Contracts, filled = o.FilledContracts,

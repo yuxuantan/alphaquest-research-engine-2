@@ -36,6 +36,8 @@
   }
   async function render(report) {
     const view = await request('/' + report.id + '/investigation');
+    const evidence = window.auditEvidence(el, eastern, view);
+    const sources = new Map(view.orders.filter(o => o.row != null).map(o => [report.rows[o.row], o]));
     const panel = get('report');
     panel.hidden = false;
     panel.replaceChildren(el('h2', 'Execution review'), el('p', utc(report.start) + ' to ' + utc(report.end)),
@@ -96,7 +98,7 @@
       list.append(el('li', a.profile + ' / ' + a.account + ' (history only)'));
     }
     accounts.append(list);
-    panel.append(accounts);
+    panel.append(accounts, evidence.coverage());
     const label = el('label', 'Show orders ');
     const filter = el('select');
     for (const name of ['All', 'Discrepancy', 'Needs review', 'Matched']) filter.add(new Option(name, name));
@@ -122,6 +124,7 @@
         cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),
           [r.role, r.state, r.price == null ? null : '@ ' + r.price].filter(Boolean).join(' · '));
         cell(r.status, [...r.discrepancies, ...r.evidence_gaps].join('. '));
+        tr.cells[4].append(evidence.detail(sources.get(r)));
       }
       if (!rows.length) {
         const td = body.insertRow().insertCell();

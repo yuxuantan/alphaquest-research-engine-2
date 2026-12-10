@@ -36,6 +36,10 @@ class Binding(Record):
     follower_buys: StrictInt
     follower_sells: StrictInt
     route_review: StrictBool
+    allocated_fill: StrictInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    ticket_filled: StrictInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    leader_account: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    leader_profile: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Declaration(Record):
@@ -81,6 +85,7 @@ class Order(Record):
     declaration: Declaration | None = None
     stop: float | None = None
     broker_event: BrokerEvent | None = Field(default=None, exclude_if=lambda value: value is None)
+    oco: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Profile(Record):
@@ -175,7 +180,7 @@ def review_order(o, start, end):
 PLAN_FIELDS = ("profile", "account", "strategy", "signal", "symbol", "side", "quantity", "from_utc", "until_utc")
 
 
-def compare_plan(rows, source, start, end):
+def compare_plan(rows, source, start, end, associations=None):
     """One expected execution per account and order. Never assign nearest-time fills."""
     reader = csv.DictReader(io.StringIO(source.lstrip("\ufeff"), newline=""), strict=True)
     if tuple(reader.fieldnames or ()) != PLAN_FIELDS:
@@ -202,6 +207,9 @@ def compare_plan(rows, source, start, end):
         expected.append((line, candidates, qty))
     findings = []
     for line, candidates, qty in expected:
+        if associations is not None:
+            ambiguous = len(candidates) > 1 or any(uses[i] > 1 for i in candidates)
+            associations.append((line, None if ambiguous else candidates[0] if candidates else None, ambiguous))
         if not candidates:
             findings.append({**line, "finding": "Missing expected order for this account and signal"})
         elif len(candidates) > 1 or uses[candidates[0]] > 1:

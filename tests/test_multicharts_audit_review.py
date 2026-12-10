@@ -1,7 +1,7 @@
 from alphaquest.multicharts_audit import Capture, reconcile
 from alphaquest.multicharts_audit_review import investigation
 from alphaquest.multicharts_audit_trace import attach_broker_events
-from test_multicharts_audit import capture, order
+from test_multicharts_audit import EXPECTED, binding, capture, order, plan
 
 
 def test_failures_group_by_full_account_and_exact_trace(tmp_path):
@@ -24,3 +24,18 @@ def test_failures_group_by_full_account_and_exact_trace(tmp_path):
     clean = Capture.model_validate(capture(failed))
     attach_broker_events(clean, [path])
     assert clean.rows[0].broker_event is None
+
+
+def test_journal_coverage_missing_follower_plan_and_cancelled_exit_evidence():
+    route = binding(role="leader", allocated_fill=2, ticket_filled=0)
+    data = Capture.model_validate(capture(order(bindings=[route]), order(bindings=[route], chart_symbol="alias"),
+        order(id=18, role="Exit", state="Cancelled", kind="Stop", filled=0, price=None, oco="bracket")))
+    csv = plan(EXPECTED.replace(",RS,", ",chart,"), EXPECTED.replace("Primary", "Other"))
+    report = reconcile(data, csv)
+    view = investigation(report, {"capture":data.model_dump(mode="json"), "expected_csv":csv})
+    assert [(c["role"], c["expected"], c["actual"], c["price"]) for c in view["coverage"]] == [
+        ("Follower", 2, 0, None), ("Leader", 2, 2, 120), ("Plan", 2, 2, 120), ("Plan", 2, 0, None)]
+    assert view["coverage"][0]["finding"] == "Shortfall"
+    assert view["evidence_only"] == 1 and view["orders"][1]["oco"] == "bracket"
+    assert view["orders"][0]["plan"]["account"] == "Primary"
+    assert view["missing"] == 1
