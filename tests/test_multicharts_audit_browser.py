@@ -27,7 +27,7 @@ def test_live_relative_strength_without_mirroring(page, portal, tmp_path, monkey
     subprocess.run([str(compiler), "/nologo", "/define:AQ_ROUTING_TEST,AQ_AUDIT_TEST",
                     "/r:System.Runtime.Serialization.dll", "/r:System.IO.Compression.dll", "/r:System.Drawing.dll",
                     "/out:" + str(program), *map(Path, sources)], check=True)
-    subprocess.run([str(program)], env={**os.environ, "AQ_TEST_AUDIT_DIR": str(tmp_path)}, check=True)
+    subprocess.run([str(program)], env={**os.environ, "AQ_TEST_AUDIT_DIR": str(tmp_path)}, check=True, timeout=12)
     end = datetime.now(timezone.utc) + timedelta(seconds=1)
     start = end - timedelta(days=1)
     data = capture()

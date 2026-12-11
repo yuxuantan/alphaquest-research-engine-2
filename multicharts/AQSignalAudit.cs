@@ -16,7 +16,7 @@ namespace PowerLanguage.Function
         {
             public string run, at, bar, instance, profile, account, strategy, symbol, contract, action;
             public string name, wire, logical, kind, side, role, timing, mode;
-            public int sequence, number, minutes, quantity;
+            public int sequence, number, minutes, quantity, position;
             public double? stop, limit, amount;
             public bool legacy;
             public AuditEvent Copy() { return (AuditEvent)MemberwiseClone(); }
@@ -58,7 +58,7 @@ namespace PowerLanguage.Function
                     account = env.CalcReason == CalculationReason.Timer ? mirrorPrimaryAccount : signal.Account,
                     symbol = info.Name, contract = InputString(signal, "AuditBrokerSymbol"),
                     bar = signal.Bars.Time[0].ToString("yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture),
-                    number = signal.Bars.CurrentBar, legacy = Active,
+                    number = signal.Bars.CurrentBar, legacy = Active, position = (int)signal.StrategyInfo.MarketPosition,
                     minutes = info.Resolution.Type == EResolution.Minute ? (int)info.Resolution.Size : 0
                 };
                 AuditPublish(auditFrame.Copy(), "begin");
@@ -119,10 +119,19 @@ namespace PowerLanguage.Function
             finally { auditFrame = null; }
         }
 
+#if AQ_AUDIT_TEST
+        public static bool WaitForAuditWriter()
+        {
+            return SpinWait.SpinUntil(() => SignalAuditWriter.Idle, 5000);
+        }
+#endif
         private static class SignalAuditWriter
         {
             private static readonly ConcurrentQueue<AuditEvent> Queue = new ConcurrentQueue<AuditEvent>();
             private static int queued, writing;
+#if AQ_AUDIT_TEST
+            public static bool Idle { get { return Volatile.Read(ref writing) == 0 && Queue.IsEmpty; } }
+#endif
 
             public static void Enqueue(AuditEvent item)
             {

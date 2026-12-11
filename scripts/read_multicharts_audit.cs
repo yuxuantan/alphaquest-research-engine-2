@@ -85,6 +85,10 @@ internal static class ReadMultiChartsAudit
                     role = source ? "leader" : "follower", instance = route.Instance, signal = ticket.Desired.BaseName ?? ticket.Desired.Name,
                     logical_order = ticket.Desired.Key, quantity = terms == null ? (int?)null : terms.Quantity,
                     intervention = ticket.External || ticket.Correction,
+                    allocation = trade.SizeDenominator == 0 ? "CopyLeader 1/1" :
+                        trade.Policy.QuantityMode + " " + trade.SizeNumerator + "/" + trade.SizeDenominator,
+                    leader_filled = ticket.LeaderFilled, follower_state = ticket.FollowerState.ToString(),
+                    follower_pending = !string.IsNullOrEmpty(ticket.Pending),
                     allocated_fill = ticket.External || ticket.Correction || trade.Detached || trade.External ||
                         trade.Skipped || trade.Correcting || trade.AwaitingJoin || trade.JoinApproved ||
                         ticket.HistoricalFilled != 0 || ticket.EntryCorrectionFilled != 0 ||

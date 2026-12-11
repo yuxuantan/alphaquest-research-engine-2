@@ -40,6 +40,10 @@ class Binding(Record):
     ticket_filled: StrictInt | None = Field(default=None, exclude_if=lambda v: v is None)
     leader_account: str | None = Field(default=None, exclude_if=lambda v: v is None)
     leader_profile: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    allocation: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    leader_filled: StrictInt | None = Field(default=None, exclude_if=lambda v: v is None)
+    follower_state: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    follower_pending: StrictBool | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Declaration(Record):
@@ -109,8 +113,9 @@ class SignalEvent(Record):
     strategy: Text
     bar: Text
     number: StrictInt
-    minutes: StrictInt
+    minutes: Annotated[StrictInt, Field(ge=0, le=1440)]
     legacy: StrictBool = False
+    position: StrictInt = 0
     name: str | None = None
     wire: str | None = None
     logical: str | None = None

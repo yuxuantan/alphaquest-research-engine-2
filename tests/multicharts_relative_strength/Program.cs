@@ -209,9 +209,7 @@ static class Program
     {
 #if AQ_AUDIT_TEST
         Run(1, false, true, false, false, quantity: 2);
-        var root = Environment.GetEnvironmentVariable("AQ_TEST_AUDIT_DIR");
-        Check(System.Threading.SpinWait.SpinUntil(() => System.IO.Directory.GetFiles(root, "*.jsonl")
-            .Any(path => System.IO.File.ReadAllLines(path).Length >= 5), 5000), "Recorder did not flush.");
+        Check(PowerLanguage.Function.AQMultiAccountRouting.WaitForAuditWriter(), "Recorder did not flush.");
 #else
         foreach (int direction in new[] { 1, -1 })
         {

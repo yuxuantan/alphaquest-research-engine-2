@@ -46,10 +46,10 @@
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
     const expectedSummary = report.has_plan
       ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
-      : 'Missing expected orders unknown (no execution plan)';
+      : report.automatic ? '' : 'Missing expected orders unknown (no execution plan)';
     const routeSummary = view.orders.some(o => o.bindings.length)
       ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
-    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].join(' · ')));
+    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].filter(Boolean).join(' · ')));
     panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
       ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
     if (report.automatic) panel.append(evidence.automatic(report.automatic));
