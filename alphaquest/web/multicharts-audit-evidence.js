@@ -102,5 +102,43 @@ window.auditEvidence = function (el, eastern, view) {
       return box;
     });
   }
-  return {coverage, detail};
+  function automatic(audit) {
+    const box = el('section');
+    box.id = 'audit-automatic';
+    box.append(el('h3', 'Expected vs actual'));
+    for (const issue of audit.issues) box.append(el('p', issue));
+    const intervals = audit.coverage;
+    const gaps = intervals.filter(c => c.reason).length;
+    box.append(disclosure('Chart coverage · ' + (intervals.length ? gaps + ' gaps' : 'unknown'), () =>
+      table(['Account', 'Strategy / chart', 'From (Eastern)', 'Until (Eastern)', 'Evidence'],
+        intervals.map(c => [[c.profile, c.account].join(' / '), [c.strategy, c.instance].join(' / '),
+          eastern(c.start), eastern(c.end), c.reason || 'Live calculations and retained history']))));
+    if (!audit.rows.length) {
+      box.append(el('p', 'No recorded expectations in this window. Coverage outside observed intervals is unknown.'));
+      return box;
+    }
+    const totals = new Map();
+    for (const row of audit.rows) totals.set(row.finding, (totals.get(row.finding) || 0) + 1);
+    box.append(el('p', [...totals].map(([finding, n]) => n + ' ' + finding).join(' · ')));
+    const filter = el('select');
+    filter.setAttribute('aria-label', 'Signal finding');
+    filter.add(new Option('All signal findings', ''));
+    for (const name of totals.keys()) filter.add(new Option(name, name));
+    const results = el('div');
+    function draw() {
+      const rows = audit.rows.filter(r => !filter.value || filter.value === r.finding);
+      results.replaceChildren(table(['Profile / account', 'Signal / strategy', 'Decision / due (Eastern)',
+        'Instruction', 'Expected order', 'Expected fill', 'Submitted', 'Filled', 'Finding', 'Evidence'],
+        rows.map(r => [[r.profile, r.account].join(' / '), [r.signal, r.strategy, r.instance].filter(Boolean).join(' · '),
+          [r.decision && eastern(r.decision), r.timing === 'next' ? 'Next bar' : r.timing, r.due_by && eastern(r.due_by)].filter(Boolean).join(' · '),
+          [r.role, r.side, r.symbol, r.kind, r.stop != null && 'stop ' + r.stop, r.limit != null && 'limit ' + r.limit].filter(Boolean).join(' · '),
+          r.expected, r.expected_fill ?? (r.kind && r.kind !== 'Market' ? 'Conditional' : null), r.submitted, r.filled,
+          r.finding, [r.evidence, ...r.order_ids.map(id => '#' + id)].join(' · ')])));
+    }
+    filter.onchange = draw;
+    draw();
+    box.append(filter, results);
+    return box;
+  }
+  return {coverage, detail, automatic};
 };

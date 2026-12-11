@@ -17,6 +17,7 @@ from pydantic import Field, ValidationError
 from .multicharts_audit import Capture, Record, reconcile
 from .multicharts_audit_trace import attach_broker_events
 from .multicharts_audit_review import investigation
+from .multicharts_signals import read_decisions
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -62,6 +63,7 @@ def read_local():
         if result.returncode:
             raise HTTPException(503, result.stderr.decode("utf-8", "replace").strip()[:1024] or "MultiCharts reader failed.")
         capture = Capture.model_validate_json(result.stdout)
+        capture.signal_log = read_decisions(capture)
         attach_broker_events(capture)
         return capture
     except ValidationError as exc:
@@ -82,8 +84,9 @@ def save(store, capture, expected_csv):
     except (csv.Error, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     evidence = {"capture": capture.model_dump(mode="json"), "expected_csv": expected_csv}
-    key = hashlib.sha256(encode([VERSION, evidence]).encode("utf-8")).hexdigest()
-    report.update(id=key, version=VERSION, has_plan=bool(expected_csv))
+    version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
+    key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
+    report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
         db.execute("""INSERT OR IGNORE INTO multicharts_audits (id,window_end,report,evidence)
                       VALUES(?,?,?,?)""", (key, report["end"], encode(report), encode(evidence)))

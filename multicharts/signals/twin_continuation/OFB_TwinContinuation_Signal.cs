@@ -962,6 +962,7 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
             UseBreakout = true;
             UseMomentum = true;
             Qty = 1;
@@ -1024,6 +1025,7 @@ namespace PowerLanguage.Strategy
         [Input] public bool ShowTradeValidation { get; set; }
         [Input] public int ValidationHistoryLimit { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
 
         protected override void Create()
         {

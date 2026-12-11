@@ -1,7 +1,55 @@
 import json
+import os
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import subprocess
+
+import pytest
+
+from alphaquest.multicharts_audit import Capture
+from alphaquest.multicharts_signals import read_decisions
 
 from test_backtests_browser import browser, page, playwright, portal
 from test_multicharts_audit import capture, order
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows CLR chart doubles")
+def test_live_relative_strength_without_mirroring(page, portal, tmp_path, monkeypatch):
+    # Exercise actual CalcBar and MirrorSend. The isolated account deliberately retains no order.
+    compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    program = tmp_path / "DecisionCheck.exe"
+    shared = [f"multicharts/AQOrderMirror{name}.cs" for name in
+              ["Core", "Journal", "Attribution", "Binary", "History", "Pump", "Host"]]
+    sources = [*shared, "multicharts/AQSignalAudit.cs", "multicharts/AQMultiAccountRouting.cs",
+                    "tests/multicharts_orb_validation/HostDoubles.cs", "tests/multicharts_account_routing/TradingDoubles.cs",
+                    "tests/multicharts_relative_strength/Program.cs",
+                    "multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs"]
+    subprocess.run([str(compiler), "/nologo", "/define:AQ_ROUTING_TEST,AQ_AUDIT_TEST",
+                    "/r:System.Runtime.Serialization.dll", "/r:System.IO.Compression.dll", "/r:System.Drawing.dll",
+                    "/out:" + str(program), *map(Path, sources)], check=True)
+    subprocess.run([str(program)], env={**os.environ, "AQ_TEST_AUDIT_DIR": str(tmp_path)}, check=True)
+    end = datetime.now(timezone.utc) + timedelta(seconds=1)
+    start = end - timedelta(days=1)
+    data = capture()
+    data.update(start=start, end=end, captured=end, profiles=[dict(name="Paper Trader", accounts=["SIM 001"],
+                connection="Connected", history_from={"SIM 001": start})])
+    source = Capture.model_validate(data)
+    source.signal_log = read_decisions(source, tmp_path)
+    assert [e.name for e in source.signal_log.events if e.action == "order"] == ["RS.L"]
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: source)
+    page.goto(portal["url"] + "/#trade-audit")
+    page.get_by_role("button", name="Import past 24 hours").click()
+    result = page.locator("#audit-automatic tbody tr")
+    playwright.expect(result).to_have_count(1)
+    playwright.expect(result).to_contain_text("RS.L")
+    playwright.expect(result).to_contain_text("Missing submission")
+    assert result.locator("td").all_text_contents()[4:8] == ["2", "2", "0", "0"]
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    saved = json.loads(download.value.path().read_text(encoding="utf-8"))
+    assert saved["report"]["automatic"]["coverage"]
+    response = page.request.post(portal["url"] + "/api/multicharts-audits/import", data=saved["evidence"])
+    assert response.json() == saved["report"]
 
 
 def test_import_review_download_and_reopen(page, portal):

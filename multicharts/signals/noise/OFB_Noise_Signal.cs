@@ -32,6 +32,7 @@ namespace PowerLanguage.Strategy
         [Input] public int FlatSignalTime { get; set; }
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
 
         private const int SlotCount = 22, SlotCapacity = 100, DrawingLimit = 480;
         private readonly double[,] history = new double[SlotCount, SlotCapacity];
@@ -48,6 +49,7 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
             LookbackDays = 20;
             VolatilityMultiplier = 1;
             EMALength = 20;

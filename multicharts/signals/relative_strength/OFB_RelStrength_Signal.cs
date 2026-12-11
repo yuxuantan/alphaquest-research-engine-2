@@ -33,6 +33,7 @@ namespace PowerLanguage.Strategy
         [Input] public bool SkipHolidays { get; set; }
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
 
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
         private readonly double[] ranges = new double[60];
@@ -78,6 +79,7 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
             DecideHHMM = 900;
             ZMin = 1.25;
             BetaDays = 20;

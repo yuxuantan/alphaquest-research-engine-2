@@ -93,6 +93,41 @@ class Profile(Record):
     accounts: list[Text]
     retained_accounts: list[Text] = Field(default_factory=list)
     connection: str
+    history_from: dict[str, AwareDatetime] | None = Field(default=None, exclude_if=lambda v: v is None)
+
+
+class SignalEvent(Record):
+    run: Text
+    at: AwareDatetime
+    sequence: Annotated[StrictInt, Field(gt=0)]
+    action: Literal["begin", "order", "native", "complete", "fault"]
+    instance: str | None
+    profile: str | None
+    account: str | None
+    symbol: str
+    contract: str | None = None
+    strategy: Text
+    bar: Text
+    number: StrictInt
+    minutes: StrictInt
+    legacy: StrictBool = False
+    name: str | None = None
+    wire: str | None = None
+    logical: str | None = None
+    timing: Literal["next", "close"] | None = None
+    side: Literal["Buy", "Sell"] | None = None
+    role: Literal["Entry", "Exit"] | None = None
+    kind: str | None = None
+    quantity: StrictInt = 0
+    stop: float | None = None
+    limit: float | None = None
+    amount: float | None = None
+    mode: str | None = None
+
+
+class SignalLog(Record):
+    events: list[SignalEvent]
+    issues: list[str]
 
 
 class Capture(Record):
@@ -103,6 +138,7 @@ class Capture(Record):
     profiles: Annotated[list[Profile], Field(min_length=1)]
     warnings: list[str]
     rows: list[Order]
+    signal_log: SignalLog | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 def stamp(t):
@@ -276,11 +312,15 @@ def reconcile(capture: Capture, expected_csv=""):
             row[name] = list(dict.fromkeys(row[name]))
         row["status"] = "Discrepancy" if row["discrepancies"] else "Needs review" if row["evidence_gaps"] else "Matched"
     totals = Counter(r["status"] for r in rows)
-    return dict(start=stamp(start), end=stamp(end), captured=stamp(capture.captured),
+    report = dict(start=stamp(start), end=stamp(end), captured=stamp(capture.captured),
                 accounts=[dict(profile=p, account=a) for p, a in sorted(accounts)],
-                profiles=[p.model_dump() for p in capture.profiles],
+                profiles=[p.model_dump(mode="json") for p in capture.profiles],
                 warnings=capture.warnings, duplicates=duplicates, rows=rows, expected_findings=findings,
                 route_findings=list(routes.values()), conflicts=[
                     dict(profile=p, account=a, order_id=i, generated=stamp(t)) for p,a,i,t in sorted(conflicts)],
                 matched=totals["Matched"], review=totals["Needs review"], discrepancies=totals["Discrepancy"],
                 filled_orders=sum(bool(r["filled"] and r["in_window"]) for r in rows))
+    if capture.signal_log is not None:
+        from .multicharts_signals import compare_signals
+        report["automatic"] = compare_signals(capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts)
+    return report

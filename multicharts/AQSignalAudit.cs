@@ -1,0 +1,174 @@
+namespace PowerLanguage.Function
+{
+    using System;
+    using System.Collections.Concurrent;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.IO;
+    using System.Runtime.Serialization.Json;
+    using System.Threading;
+    using AlphaQuest.Mirroring;
+
+    public partial class AQMultiAccountRouting
+    {
+        // Only immutable value snapshots cross the study thread boundary.
+        public sealed class AuditEvent
+        {
+            public string run, at, bar, instance, profile, account, strategy, symbol, contract, action;
+            public string name, wire, logical, kind, side, role, timing, mode;
+            public int sequence, number, minutes, quantity;
+            public double? stop, limit, amount;
+            public bool legacy;
+            public AuditEvent Copy() { return (AuditEvent)MemberwiseClone(); }
+        }
+
+        private readonly HashSet<object> auditAtClose = new HashSet<object>();
+        private AuditEvent auditFrame;
+        private string auditRun;
+        private int auditSequence;
+
+        partial void AuditReset()
+        {
+            auditRun = null;
+            auditFrame = null;
+            auditSequence = 0;
+        }
+
+        partial void AuditCloseOrder(object handle) { auditAtClose.Add(handle); }
+
+        partial void AuditBegin()
+        {
+            auditFrame = null;
+            try
+            {
+                var env = signal.Environment;
+                if (!env.IsRealTimeCalc || !env.IsAutoTradingMode || env.Optimizing ||
+                    env.ApplicationCode != EApplicationCode.Charting ||
+                    (env.CalcReason != CalculationReason.Default && env.CalcReason != CalculationReason.Timer)) return;
+                if (auditRun == null) auditRun = Guid.NewGuid().ToString("N");
+                string pin = InputString(signal, "MultiAccountInstanceId");
+                string saved = signal.PersistData;
+                string instance = null;
+                if (!string.IsNullOrWhiteSpace(pin) || (saved != null && saved.StartsWith("AlphaQuest.Followers.v2\n", StringComparison.Ordinal)))
+                    instance = FollowerSelection.EnsureMirrorIdentity(saved, "", pin).Split('\n')[1];
+                var info = signal.Bars.Info;
+                auditFrame = new AuditEvent {
+                    run = auditRun, instance = instance, strategy = signal.GetType().Name,
+                    profile = env.CalcReason == CalculationReason.Timer ? mirrorPrimaryProfile : signal.Profile,
+                    account = env.CalcReason == CalculationReason.Timer ? mirrorPrimaryAccount : signal.Account,
+                    symbol = info.Name, contract = InputString(signal, "AuditBrokerSymbol"),
+                    bar = signal.Bars.Time[0].ToString("yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture),
+                    number = signal.Bars.CurrentBar, legacy = Active,
+                    minutes = info.Resolution.Type == EResolution.Minute ? (int)info.Resolution.Size : 0
+                };
+                AuditPublish(auditFrame.Copy(), "begin");
+            }
+            catch (Exception) { auditFrame = null; ++auditSequence; }
+        }
+
+        private void AuditPublish(AuditEvent item, string action)
+        {
+            item.sequence = ++auditSequence;
+            item.action = action;
+            item.at = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            SignalAuditWriter.Enqueue(item);
+        }
+
+        partial void AuditOrder(object handle, int quantity, double? price, double? limit)
+        {
+            if (auditFrame == null) return;
+            try
+            {
+                var definition = mirrorDefinitions[handle];
+                var item = auditFrame.Copy();
+                item.name = definition.BaseName;
+                item.wire = mirrorDecision ? WireName(handle) : item.name;
+                if (mirrorDecision) item.logical = mirrorFrame[item.name].Key;
+                item.kind = definition.Kind.ToString();
+                item.side = definition.Side > 0 ? "Buy" : "Sell";
+                item.role = definition.Exit ? "Exit" : "Entry";
+                item.timing = auditAtClose.Contains(handle) ? "close" : "next";
+                item.quantity = quantity;
+                item.limit = definition.Kind == MirrorKind.Limit ? price : limit;
+                item.stop = definition.Kind == MirrorKind.Limit ? null : price;
+                AuditPublish(item, "order");
+            }
+            catch (Exception) { ++auditSequence; }
+        }
+
+        partial void AuditNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode)
+        {
+            if (auditFrame == null) return;
+            try
+            {
+                var item = auditFrame.Copy();
+                item.name = kind.ToString();
+                item.mode = mode.ToString();
+                item.amount = amount;
+                item.role = "Exit";
+                AuditPublish(item, "native");
+            }
+            catch (Exception) { ++auditSequence; }
+        }
+
+        partial void AuditEnd(bool complete)
+        {
+            if (auditFrame == null) return;
+            try { AuditPublish(auditFrame.Copy(), complete ? "complete" : "fault"); }
+            catch (Exception) { ++auditSequence; }
+            finally { auditFrame = null; }
+        }
+
+        private static class SignalAuditWriter
+        {
+            private static readonly ConcurrentQueue<AuditEvent> Queue = new ConcurrentQueue<AuditEvent>();
+            private static int queued, writing;
+
+            public static void Enqueue(AuditEvent item)
+            {
+                // A dropped sequence breaks coverage. Never wait for disk on an order callback.
+                if (Interlocked.Increment(ref queued) > 8192)
+                {
+                    Interlocked.Decrement(ref queued);
+                    return;
+                }
+                Queue.Enqueue(item);
+                if (Interlocked.CompareExchange(ref writing, 1, 0) == 0)
+                    ThreadPool.QueueUserWorkItem(Drain);
+            }
+
+            private static void Drain(object unused)
+            {
+                do
+                {
+                    AuditEvent item;
+                    while (Queue.TryDequeue(out item))
+                    {
+                        Interlocked.Decrement(ref queued);
+                        try
+                        {
+#if AQ_ROUTING_TEST
+                            string directory = System.Environment.GetEnvironmentVariable("AQ_TEST_AUDIT_DIR");
+                            if (string.IsNullOrEmpty(directory)) continue;
+#else
+                            string directory = Path.Combine(System.Environment.GetFolderPath(
+                                System.Environment.SpecialFolder.LocalApplicationData), "AlphaQuest", "SignalAudit");
+#endif
+                            Directory.CreateDirectory(directory);
+                            string path = Path.Combine(directory, item.at.Substring(0, 10) + "-" + item.run + ".jsonl");
+                            using (var buffer = new MemoryStream())
+                            {
+                                new DataContractJsonSerializer(typeof(AuditEvent)).WriteObject(buffer, item);
+                                buffer.WriteByte(10);
+                                using (var file = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                                    buffer.WriteTo(file);
+                            }
+                        }
+                        catch (Exception) { /* A missing event or stale stream is a visible coverage gap. */ }
+                    }
+                    Interlocked.Exchange(ref writing, 0);
+                } while (!Queue.IsEmpty && Interlocked.CompareExchange(ref writing, 1, 0) == 0);
+            }
+        }
+    }
+}

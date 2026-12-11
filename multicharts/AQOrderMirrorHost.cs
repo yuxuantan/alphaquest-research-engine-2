@@ -16,6 +16,12 @@ namespace PowerLanguage.Function
     // carries both repeated working orders and explicit strategy withdrawals.
     public partial class AQMultiAccountRouting
     {
+        partial void AuditBegin();
+        partial void AuditEnd(bool complete);
+        partial void AuditOrder(object handle, int quantity, double? price, double? limit);
+        partial void AuditCloseOrder(object handle);
+        partial void AuditNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode);
+        partial void AuditReset();
         private readonly Dictionary<object, MirrorOrder> mirrorDefinitions = new Dictionary<object, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> mirrorFrame = new Dictionary<string, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> previousFrame = new Dictionary<string, MirrorOrder>();
@@ -117,7 +123,9 @@ namespace PowerLanguage.Function
         }
         public IOrderMarket MirrorMarketThisBar(Contracts contracts, string name, EOrderAction action, OrderExit exit = null)
         {
-            return Definition(signal.OrderCreator.MarketThisBar(Parameters(contracts, name, action, exit)), name, action, exit, MirrorKind.Market);
+            var order = Definition(signal.OrderCreator.MarketThisBar(Parameters(contracts, name, action, exit)), name, action, exit, MirrorKind.Market);
+            AuditCloseOrder(order);
+            return order;
         }
         public IOrderPriced MirrorStop(Contracts contracts, string name, EOrderAction action, OrderExit exit = null)
         {
@@ -135,6 +143,7 @@ namespace PowerLanguage.Function
         public void MirrorSend(IOrderMarket order, int quantity)
         {
             TryAuthor(order, quantity, null);
+            AuditOrder(order, quantity, null, null);
             if (mirrorDecision) order.Send(WireName(order), quantity);
             else order.Send(quantity);
         }
@@ -159,6 +168,8 @@ namespace PowerLanguage.Function
                 }
                 catch (Exception error) { CaptureFault(error); }
             }
+            AuditOrder(close, closeQuantity, null, null);
+            AuditOrder(open, openQuantity, null, null);
             if (mirrorDecision)
             {
                 close.Send(WireName(close), closeQuantity);
@@ -174,12 +185,14 @@ namespace PowerLanguage.Function
         public void MirrorSend(IOrderPriced order, double price, int quantity)
         {
             TryAuthor(order, quantity, price);
+            AuditOrder(order, quantity, price, null);
             if (mirrorDecision) order.Send(WireName(order), price, quantity);
             else order.Send(price, quantity);
         }
         public void MirrorSend(IOrderStopLimit order, double stopPrice, double limitPrice, int quantity)
         {
             TryAuthor(order, quantity, stopPrice, limitPrice);
+            AuditOrder(order, quantity, stopPrice, limitPrice);
             if (mirrorDecision) order.Send(WireName(order), stopPrice, limitPrice, quantity);
             else order.Send(stopPrice, limitPrice, quantity);
         }
@@ -194,6 +207,7 @@ namespace PowerLanguage.Function
         public void RecordNativeExitOnClose() { RecordNative(MirrorNativeKind.SessionExit, 0, ESpecOrdersMode.PerContract); }
         private void RecordNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode)
         {
+            AuditNative(kind, amount, mode);
             if (!mirrorDecision || mirrorRegistration == null) return;
             // Capture the exact Generate call, including zero. Only an actual
             // accepted matching native order can create a follower order; no
@@ -308,6 +322,7 @@ namespace PowerLanguage.Function
 
         public MirrorDecision BeginMirrorDecision()
         {
+            AuditBegin();
             mirrorFrame.Clear();
             nativeFrame.Clear();
             mirrorDecision = mirrorCaptureReady && mirrorRegistration != null && mirrorFault == null;
@@ -317,6 +332,7 @@ namespace PowerLanguage.Function
 
         private void EndMirrorDecision(bool complete)
         {
+            AuditEnd(complete);
             if (!mirrorDecision) return;
             mirrorDecision = false;
             if (!complete)

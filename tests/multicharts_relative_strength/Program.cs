@@ -60,6 +60,14 @@ static class Program
         for (int i = 0; i < 30; ++i)
             Feed(signal, session.AddMinutes(i), 20000 + move[i % 4], i % 2 == 0 ? 5000 : 5000.25, 20010, 19990, true);
         var decision = session.AddMinutes(30);
+#if AQ_AUDIT_TEST
+        signal.Environment.ApplicationCode = PowerLanguage.EApplicationCode.Charting;
+        signal.Environment.IsRealTimeCalc = signal.Environment.IsAutoTradingMode = true;
+        signal.Profile = "Paper Trader";
+        signal.Account = "SIM 001";
+        signal.MultiAccountInstanceId = "abcd1234abcd1234abcd1234abcd1234";
+        signal.AuditBrokerSymbol = "MNQZ6";
+#endif
         Check(signal.OrderCreator.Sent.Count == 0, "No order before 09:00.");
         double decisionPrice = 20000 + direction * 100;
         double fill = decisionPrice + fillGap;
@@ -92,6 +100,10 @@ static class Program
         string name = direction > 0 ? "RS.L" : "RS.S";
         Check(signal.OrderCreator.Sent.SequenceEqual(new[] { name + " market " + quantity }), "Decision submits only the next-open entry.");
         Check(Submissions(signal) == 1, "The one daily submission is recorded before its fill is observable.");
+#if AQ_AUDIT_TEST
+        Feed(signal, decision.AddMinutes(1), fill, 5000, fill + 1, fill - 1, true);
+        return signal.OrderCreator.Sent;
+#else
         Check(signal.LastStopLoss == (stopEnabled ? 12 * pointValue : 0) && signal.LastProfitTarget == (targetEnabled ? 20 * pointValue : 0),
             "Enabled native specials are prepared while still flat: 12/20 points times $20 per point, per contract.");
         Check(signal.CurSpecOrdersMode == (stopEnabled || targetEnabled ? PowerLanguage.ESpecOrdersMode.PerContract :
@@ -190,10 +202,17 @@ static class Program
             Check(signal.Output.Written.Count == 0 && signal.DrwText.Created.Count == 0 && signal.DrwTrendLine.Created.Count == 0,
                 "Validation off is silent.");
         return signal.OrderCreator.Sent;
+#endif
     }
 
     public static void Main()
     {
+#if AQ_AUDIT_TEST
+        Run(1, false, true, false, false, quantity: 2);
+        var root = Environment.GetEnvironmentVariable("AQ_TEST_AUDIT_DIR");
+        Check(System.Threading.SpinWait.SpinUntil(() => System.IO.Directory.GetFiles(root, "*.jsonl")
+            .Any(path => System.IO.File.ReadAllLines(path).Length >= 5), 5000), "Recorder did not flush.");
+#else
         foreach (int direction in new[] { 1, -1 })
         {
             foreach (bool stop in new[] { true, false })
@@ -220,5 +239,6 @@ static class Program
                 }
         }
         Console.WriteLine("Relative Strength: native TotalTrades rejection, entry-bar round trips, unfilled entries, daily/reset/restart guards, long/short, warmup, holidays, alignment, stop/target lines, immediate protection and validation on/off passed.");
+#endif
     }
 }

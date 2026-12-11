@@ -17,6 +17,7 @@ SOURCES = [
     "AQOrderMirrorDispatch.cs",
     "AQOrderMirrorAttribution.cs",
     "AQOrderMirrorHost.cs",
+    "AQSignalAudit.cs",
     "AQOrderMirrorFeed.cs",
     "AQOrderMirrorSdk.cs",
     "AQOrderMirrorContracts.cs",

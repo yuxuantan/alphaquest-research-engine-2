@@ -38,6 +38,7 @@ namespace PowerLanguage.Strategy
         [Input] public int NumContracts { get; set; }
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
 
         private ADX adx;
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
@@ -60,6 +61,7 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
             SessStart = 930; OREnd = 945; LastEntry = 1300; FlatTime = 1530; SessEnd = 1600;
             MaxTradesPerDay = 4;
             BiasLongMin = 0.67; BiasShortMax = 0.33;

@@ -79,6 +79,7 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
             UseVolSizing = false;
             PositionSize = 1;
             MM_Capital_USD = 500000;
@@ -156,6 +157,7 @@ namespace PowerLanguage.Strategy
         [Input] public string SessionCalendarDirectory { get; set; }
         [Input] public int CloseBufferMinutes { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
 
         protected override void Create()
         {

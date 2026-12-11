@@ -36,6 +36,7 @@ namespace PowerLanguage.Function
 
         public void StartPicker(SignalObject owner)
         {
+            AuditReset();
             mirrorIdentityReady = false;
             mirrorRetainedChecked = false;
             mirrorLastClosingBar = 0;
