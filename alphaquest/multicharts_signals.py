@@ -98,7 +98,7 @@ def decision_id(event):
 
 def same_signal(event, order):
     if event.action == "native":
-        names = {"StopLoss": "Stop Loss", "ProfitTarget": "Profit Target", "SessionExit": "Exit on Close"}
+        names = {"StopLoss": "Stop Loss", "ProfitTarget": "Profit Target", "SessionExit": "End of Day Exit"}
         return (order.strategy == event.strategy and order.role == "Exit" and not order.manual
                 and order.name == names.get(event.name) and order.symbol == (event.contract or event.symbol))
     if event.logical and order.bindings:
@@ -109,7 +109,7 @@ def same_signal(event, order):
 
 def instruction_key(e):
     # Reaffirming the same protective instruction each bar keeps one working order.
-    return (e.run, e.action, e.logical, e.name, e.side, e.role, e.kind, e.quantity,
+    return (e.run, e.action, e.logical, e.name, e.side, e.role, e.kind, e.quantity, e.position,
             e.limit, e.stop, e.amount, e.mode)
 
 
@@ -135,7 +135,7 @@ def find_result(event, order, cutoff):
     return "Resting order cancelled" if event.kind != "Market" and order.state == "Cancelled" else "Unfilled order"
 
 
-def follower_rows(orders, capture):
+def follower_rows(orders, capture, preview_tickets):
     """Use the frozen per-ticket allocation calculated by the router's own sizing code."""
     tickets = defaultdict(list)
     for key, order in orders.items():
@@ -156,7 +156,10 @@ def follower_rows(orders, capture):
         observed = sum(o.filled for o in followers.values())
         evidence = [logical, b.allocation or "Allocation unavailable", "Leader filled " + str(b.leader_filled)]
         linked = [*leaders.values(), *followers.values()]
-        if (len(facts) != 1 or any(binding.intervention or binding.route_review for _, _, binding in records)
+        if (instance, logical) in preview_tickets:
+            finding = "Preview only"
+            expected = None
+        elif (len(facts) != 1 or any(binding.intervention or binding.route_review for _, _, binding in records)
                 or any(len({(x.instance, x.logical_order, x.role) for x in o.bindings}) != 1 for o in linked)):
             finding = "Ambiguous attribution"
             expected = actual = None
@@ -173,6 +176,9 @@ def follower_rows(orders, capture):
         elif actual != observed:
             finding = "Coverage unknown"
             evidence.append("Journal and physical follower fills differ")
+        elif actual < expected and not followers and not history_covers(capture, profile, account, leader.generated):
+            finding = "Coverage unknown"
+            evidence.append("Follower account history unavailable")
         elif actual < expected:
             finding = "Follower shortfall"
         elif actual > expected:
@@ -240,6 +246,7 @@ def compare_signals(capture, orders, conflicts):
     planned = {}
     used = Counter()
     eligible = defaultdict(list)
+    preview_tickets = set()
     working = {}
     for group, until, reason in intervals:
         a = group[0]
@@ -262,9 +269,15 @@ def compare_signals(capture, orders, conflicts):
                     and o.strategy == a.strategy and o.symbol == section["symbol"] and not o.manual):
                 eligible[key].append(a)
         renewed = {}
+        reversal = [e for e in group if e.reversal and e.action == "order"]
+        combined = [key for key in nearby if reversal and orders[key].profile == a.profile
+                    and orders[key].account == a.account and orders[key].quantity == sum(e.quantity for e in reversal)
+                    and any(same_signal(e, orders[key]) for e in reversal)]
         for e in group:
             if e.action not in {"order", "native"}:
                 continue
+            if e.preview and e.logical:
+                preview_tickets.add((e.instance, e.logical))
             identity = decision_id(e)
             if identity in planned:
                 planned[identity]["gap"] = "Repeated decision across calculations"
@@ -273,6 +286,11 @@ def compare_signals(capture, orders, conflicts):
             prior = working.get(instruction)
             candidates = []
             gap = reason
+            if e.reversal and (combined or len(reversal) != 2):
+                planned[identity] = dict(event=e, candidates=combined, until=until,
+                                         gap="Combined or incomplete reversal requires leg attribution")
+                used.update(combined)
+                continue
             for key in nearby:
                 order = orders[key]
                 if order.profile != e.profile or not same_signal(e, order):
@@ -297,7 +315,8 @@ def compare_signals(capture, orders, conflicts):
     for identity, plan in planned.items():
         e, keys, until, gap = (plan[k] for k in ("event", "candidates", "until", "gap"))
         order = orders[keys[0]] if len(keys) == 1 and used[keys[0]] == 1 else None
-        if (keys and order is None) or gap in {"Overlapping chart identities", "Repeated decision across calculations"}:
+        if (keys and order is None) or gap in {"Overlapping chart identities", "Repeated decision across calculations",
+                                              "Combined or incomplete reversal requires leg attribution"}:
             finding = "Ambiguous attribution"
             order = None
         elif e.action == "native":
@@ -325,6 +344,8 @@ def compare_signals(capture, orders, conflicts):
             finding = "Missing submission"
         absent = finding == "Missing submission"
         evidence = [gap or "Completed live calculations and retained account history"]
+        if e.mirroring and e.action == "order" and (not order or not order.bindings):
+            issues.append(f"{e.instance} · {e.name} has no bound historical follower allocation.")
         if order:
             evidence.append(f"Recorded {order.role} {order.side} {order.symbol} {order.kind} · {order.state}")
             if order.stop is not None:
@@ -340,7 +361,8 @@ def compare_signals(capture, orders, conflicts):
             expected=e.quantity or None, expected_fill=e.quantity if e.kind == "Market" else None,
             submitted=order.quantity if order else 0 if absent else None,
             filled=order.filled if order and order.final and order.final < capture.end else 0 if absent else None,
-            order_ids=[orders[k].id for k in keys], decision=stamp(e.at), timing=e.timing,
+            order_ids=[orders[k].id for k in keys], submitted_at=stamp(order.generated) if order else None,
+            decision=stamp(e.at), timing=e.timing,
             due_by=stamp(e.at if e.timing == "close" else until), bar=e.bar, logical_order=e.logical,
             finding=finding, evidence=" · ".join(evidence)))
     for key, owners in eligible.items():
@@ -350,7 +372,7 @@ def compare_signals(capture, orders, conflicts):
                              signal=o.name, symbol=o.symbol, side=o.side, role=o.role, kind=o.kind, expected=0,
                              submitted=o.quantity, filled=o.filled, order_ids=[o.id], decision=None,
                              finding="Unexpected execution", evidence="Named strategy fill without a recorded decision"))
-    rows.extend(follower_rows(orders, capture))
+    rows.extend(follower_rows(orders, capture, preview_tickets))
     # Materialize uncovered spans, including a chart last seen before this window.
     spans = defaultdict(list)
     for c in coverage:

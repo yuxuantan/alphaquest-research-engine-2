@@ -85,6 +85,18 @@ def test_native_directive_and_distinct_reversal_legs():
                   order(id=23, role="Exit", name="Stop Loss", kind="Stop", state="Cancelled", filled=0))["rows"]
     assert [r["finding"] for r in rows] == ["Native Cancelled", "Matched", "Matched"]
     assert rows[0]["expected_fill"] is None
+    combined = report(events([{**close, "reversal":True}, {**ENTRY, "reversal":True}], []),
+                      order(quantity=4, filled=4))
+    assert [r["finding"] for r in combined["rows"]] == ["Ambiguous attribution"] * 2
+
+
+def test_offline_chart_and_no_history_never_certify_absence():
+    offline = report(events([], start=CLOCK - timedelta(days=1)), order())
+    assert not offline["rows"]
+    assert offline["coverage"][0]["reason"] == "Chart offline or unobserved"
+    data = source(events([ENTRY], []))
+    data.profiles[0].history_from = {}
+    assert reconcile(data)["automatic"]["rows"][0]["finding"] == "Coverage unknown"
 
 
 def test_frozen_ticket_shortfall_and_unavailable_history():
@@ -95,6 +107,8 @@ def test_frozen_ticket_shortfall_and_unavailable_history():
     assert [(r["finding"],r["expected_fill"],r["filled"]) for r in rows] == [
         ("Matched",2,2), ("Follower shortfall",2,1)]
     assert report([], leader)["rows"][0]["finding"] == "Coverage unknown"
+    preview = events([{**ENTRY, "logical":"chart/1/long", "preview":True}], [])
+    assert report(preview, leader, follower)["rows"][-1]["finding"] == "Preview only"
 
 
 def test_reader_does_not_silently_skip_partial_write(tmp_path):

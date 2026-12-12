@@ -113,13 +113,16 @@ def investigation(report, evidence):
                 price=row["price"] if row else None, source="Expected execution CSV",
                 finding="Ambiguous" if ambiguous else row["status"] if row else "Missing expected order"))
     indices = {row_identity(row): i for i, row in enumerate(report["rows"])}
+    live = {physical(r["profile"], r["account"], r["order_ids"][0], r["submitted_at"]): r
+            for r in report.get("automatic", {}).get("rows", []) if r.get("submitted_at") and len(r["order_ids"]) == 1}
     native = []
     for key, order in orders.items():
         record = order.model_dump(mode="json", exclude={"chart_symbol", "generated", "final"})
         record.update(generated=stamp(order.generated), final=stamp(order.final), row=indices.get(key),
-                      plan=plan_links.get(key))
+                      plan=plan_links.get(key), decision=live.get(key))
         native.append(record)
-    unknown = sum(not orders[row_identity(r)].bindings and row_identity(r) not in plan_links for r in report["rows"])
+    unknown = sum(not orders[row_identity(r)].bindings and row_identity(r) not in plan_links
+                  and row_identity(r) not in live for r in report["rows"])
     return dict(filled=filled, boundary=boundary, failures=groups, coverage=coverage, orders=native,
                 unknown_coverage=unknown, captured=stamp(capture.captured),
                 missing=sum(r["finding"].startswith("Missing") for r in report["expected_findings"]),

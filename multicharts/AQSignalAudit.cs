@@ -18,7 +18,7 @@ namespace PowerLanguage.Function
             public string name, wire, logical, kind, side, role, timing, mode;
             public int sequence, number, minutes, quantity, position;
             public double? stop, limit, amount;
-            public bool legacy;
+            public bool legacy, reversal, preview, mirroring;
             public AuditEvent Copy() { return (AuditEvent)MemberwiseClone(); }
         }
 
@@ -35,6 +35,11 @@ namespace PowerLanguage.Function
         }
 
         partial void AuditCloseOrder(object handle) { auditAtClose.Add(handle); }
+
+        partial void AuditReversal(bool enabled)
+        {
+            if (auditFrame != null) auditFrame.reversal = enabled;
+        }
 
         partial void AuditBegin()
         {
@@ -59,6 +64,8 @@ namespace PowerLanguage.Function
                     symbol = info.Name, contract = InputString(signal, "AuditBrokerSymbol"),
                     bar = signal.Bars.Time[0].ToString("yyyy-MM-ddTHH:mm:ss.fffffff", CultureInfo.InvariantCulture),
                     number = signal.Bars.CurrentBar, legacy = Active, position = (int)signal.StrategyInfo.MarketPosition,
+                    preview = InputBoolean(signal, "MultiAccountMirrorPreview"),
+                    mirroring = TransmissionRequested(signal),
                     minutes = info.Resolution.Type == EResolution.Minute ? (int)info.Resolution.Size : 0
                 };
                 AuditPublish(auditFrame.Copy(), "begin");
@@ -106,6 +113,11 @@ namespace PowerLanguage.Function
                 item.mode = mode.ToString();
                 item.amount = amount;
                 item.role = "Exit";
+                if (item.position != 0)
+                {
+                    item.quantity = Math.Abs(item.position);
+                    item.side = item.position > 0 ? "Sell" : "Buy";
+                }
                 AuditPublish(item, "native");
             }
             catch (Exception) { ++auditSequence; }

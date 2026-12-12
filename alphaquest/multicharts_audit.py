@@ -115,6 +115,9 @@ class SignalEvent(Record):
     number: StrictInt
     minutes: Annotated[StrictInt, Field(ge=0, le=1440)]
     legacy: StrictBool = False
+    reversal: StrictBool = False
+    preview: StrictBool = False
+    mirroring: StrictBool = False
     position: StrictInt = 0
     name: str | None = None
     wire: str | None = None

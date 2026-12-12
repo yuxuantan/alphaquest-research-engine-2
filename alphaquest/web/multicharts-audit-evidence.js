@@ -28,7 +28,7 @@ window.auditEvidence = function (el, eastern, view) {
   function coverage() {
     return disclosure('Account coverage by signal (' + view.coverage.length + ' account checks)', () => {
       const box = el('div');
-      box.append(el('p', view.unknown_coverage + ' reviewed orders have no verified route or unique plan link. ' +
+      box.append(el('p', view.unknown_coverage + ' reviewed orders have no linked decision, route or unique plan row. ' +
         'Follower quantities are journal totals for the logical order at capture. Prices use captured physical fills.'));
       if (view.coverage.length) box.append(table(
         ['Signal / strategy', 'Ticket or plan interval', 'Role', 'Profile / account', 'Expected', 'Filled', 'Average price', 'Finding / source'],
@@ -40,6 +40,11 @@ window.auditEvidence = function (el, eastern, view) {
   }
   function comparisons(order) {
     const sources = [];
+    if (order.decision) {
+      const d = order.decision;
+      sources.push(['Live decision · ' + d.signal + ' · ' + eastern(d.decision),
+        {...d, quantity:d.expected, filled:d.expected_fill}]);
+    }
     if (order.declaration) sources.push(['Named signal declaration ' + order.declaration.source_sha256.slice(0, 12), order.declaration]);
     for (const b of order.bindings) sources.push(['Router ' + b.role + ' · ' + b.destination, {...b, role: b.order_role}]);
     if (order.plan) sources.push(['Expected execution CSV', {...order.plan, filled: Number(order.plan.quantity), quantity: null}]);
@@ -91,7 +96,7 @@ window.auditEvidence = function (el, eastern, view) {
     return disclosure('Order evidence', () => {
       const box = el('div');
       box.append(el('p', 'MultiCharts #' + o.id + ' · Broker ID ' + value(o.broker_id) + ' · OCO ' + value(o.oco)));
-      if (!o.bindings.length && !o.plan) box.append(el('p', 'Intended account coverage unknown for this order.'));
+      if (!o.bindings.length && !o.plan && !o.decision) box.append(el('p', 'Intended account coverage unknown for this order.'));
       if (o.bindings.some(b => b.role === 'follower' && b.order_role && b.order_role !== o.role))
         box.append(el('p', 'The audit uses the router ticket role for this follower. MultiCharts can classify unmanaged exits as entries.'));
       if (o.broker_event) {
@@ -110,8 +115,8 @@ window.auditEvidence = function (el, eastern, view) {
     const intervals = audit.coverage;
     const gaps = intervals.filter(c => c.reason).length;
     box.append(disclosure('Chart coverage · ' + (intervals.length ? gaps + ' gaps' : 'unknown'), () =>
-      table(['Account', 'Strategy / chart', 'From (Eastern)', 'Until (Eastern)', 'Evidence'],
-        intervals.map(c => [[c.profile, c.account].join(' / '), [c.strategy, c.instance].join(' / '),
+      table(['Account', 'Strategy / chart', 'Contract', 'From (Eastern)', 'Until (Eastern)', 'Evidence'],
+        intervals.map(c => [[c.profile, c.account].join(' / '), [c.strategy, c.instance].join(' / '), c.symbol,
           eastern(c.start), eastern(c.end), c.reason || 'Live calculations and retained history']))));
     if (!audit.rows.length) {
       box.append(el('p', 'No recorded expectations in this window. Coverage outside observed intervals is unknown.'));
@@ -124,20 +129,30 @@ window.auditEvidence = function (el, eastern, view) {
     filter.setAttribute('aria-label', 'Signal finding');
     filter.add(new Option('All signal findings', ''));
     for (const name of totals.keys()) filter.add(new Option(name, name));
+    const accounts = el('select');
+    accounts.setAttribute('aria-label', 'Signal account');
+    accounts.add(new Option('All signal accounts', ''));
+    const account = r => [r.profile, r.account || 'Account unknown'].join(' / ');
+    for (const name of [...new Set(audit.rows.map(account))].sort()) accounts.add(new Option(name, name));
     const results = el('div');
     function draw() {
-      const rows = audit.rows.filter(r => !filter.value || filter.value === r.finding);
+      const rows = audit.rows.filter(r => (!filter.value || filter.value === r.finding) &&
+        (!accounts.value || accounts.value === account(r)));
+      if (!rows.length) {
+        results.replaceChildren(el('p', 'No decisions match these filters.'));
+        return;
+      }
       results.replaceChildren(table(['Profile / account', 'Signal / strategy', 'Decision / due (Eastern)',
         'Instruction', 'Expected order', 'Expected fill', 'Submitted', 'Filled', 'Finding', 'Evidence'],
-        rows.map(r => [[r.profile, r.account].join(' / '), [r.signal, r.strategy, r.instance].filter(Boolean).join(' · '),
+        rows.map(r => [account(r), [r.signal, r.strategy, r.instance].filter(Boolean).join(' · '),
           [r.decision && eastern(r.decision), r.timing === 'next' ? 'Next bar' : r.timing, r.due_by && eastern(r.due_by)].filter(Boolean).join(' · '),
           [r.role, r.side, r.symbol, r.kind, r.stop != null && 'stop ' + r.stop, r.limit != null && 'limit ' + r.limit].filter(Boolean).join(' · '),
-          r.expected, r.expected_fill ?? (r.kind && r.kind !== 'Market' ? 'Conditional' : null), r.submitted, r.filled,
+          r.expected, r.expected_fill ?? (r.role !== 'Follower' && r.kind && r.kind !== 'Market' ? 'Conditional' : null), r.submitted, r.filled,
           r.finding, [r.evidence, ...r.order_ids.map(id => '#' + id)].join(' · ')])));
     }
-    filter.onchange = draw;
+    filter.onchange = accounts.onchange = draw;
     draw();
-    box.append(filter, results);
+    box.append(filter, accounts, results);
     return box;
   }
   return {coverage, detail, automatic};

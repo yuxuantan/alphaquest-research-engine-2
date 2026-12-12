@@ -10,7 +10,8 @@ from alphaquest.multicharts_audit import Capture
 from alphaquest.multicharts_signals import read_decisions
 
 from test_backtests_browser import browser, page, playwright, portal
-from test_multicharts_audit import capture, order
+from test_multicharts_audit import binding, capture, order
+from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows CLR chart doubles")
@@ -50,6 +51,33 @@ def test_live_relative_strength_without_mirroring(page, portal, tmp_path, monkey
     assert saved["report"]["automatic"]["coverage"]
     response = page.request.post(portal["url"] + "/api/multicharts-audits/import", data=saved["evidence"])
     assert response.json() == saved["report"]
+
+
+def test_automatic_findings_and_coverage_through_portal(page, portal, monkeypatch):
+    stop = {**ENTRY, "kind":"Stop", "stop":110, "name":"SL", "side":"Sell", "role":"Exit", "position":2}
+    decisions = events([ENTRY], [ENTRY], [stop], [{**ENTRY, "logical":"chart/1/long"}], [])
+    facts = dict(allocated_fill=2, ticket_filled=1, leader_filled=2, allocation="CopyLeader 1/1")
+    def actual(minute, **terms):
+        at = CLOCK + timedelta(minutes=minute)
+        return order(id=20 + minute, generated=at, final=at + timedelta(seconds=2), **terms)
+    data = source(decisions, actual(0, state="Rejected", filled=0, price=None),
+                  actual(1, state="Cancelled", filled=1),
+                  actual(2, name="SL", role="Exit", side="Sell", kind="Stop", stop=110,
+                         state="Cancelled", filled=0, price=None, oco="pair"),
+                  actual(3, bindings=[binding(role="leader", **facts)]),
+                  actual(4, account="Follower", manual=True, quantity=1, filled=1, bindings=[binding(**facts)]))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: data)
+    page.goto(portal["url"] + "/#trade-audit")
+    page.get_by_role("button", name="Import past 24 hours").click()
+    panel = page.locator("#audit-automatic")
+    for label in ["Rejected order", "Partial fill", "Resting order cancelled", "Follower shortfall"]:
+        panel.get_by_label("Signal finding").select_option(label)
+        playwright.expect(panel.locator("tbody tr")).to_have_count(1)
+        playwright.expect(panel.locator("tbody tr")).to_contain_text(label)
+    panel.get_by_label("Signal account").select_option("Paper / Follower")
+    assert panel.locator("tbody tr td").all_text_contents()[5:8] == ["2", "1", "1"]
+    panel.locator("summary").click()
+    playwright.expect(panel).to_contain_text("Chart offline or unobserved")
 
 
 def test_import_review_download_and_reopen(page, portal):

@@ -19,6 +19,7 @@ namespace PowerLanguage.Function
         partial void AuditBegin();
         partial void AuditEnd(bool complete);
         partial void AuditOrder(object handle, int quantity, double? price, double? limit);
+        partial void AuditReversal(bool enabled);
         partial void AuditCloseOrder(object handle);
         partial void AuditNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode);
         partial void AuditReset();
@@ -168,8 +169,10 @@ namespace PowerLanguage.Function
                 }
                 catch (Exception error) { CaptureFault(error); }
             }
+            AuditReversal(true);
             AuditOrder(close, closeQuantity, null, null);
             AuditOrder(open, openQuantity, null, null);
+            AuditReversal(false);
             if (mirrorDecision)
             {
                 close.Send(WireName(close), closeQuantity);
