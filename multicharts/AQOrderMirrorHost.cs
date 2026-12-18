@@ -16,6 +16,13 @@ namespace PowerLanguage.Function
     // carries both repeated working orders and explicit strategy withdrawals.
     public partial class AQMultiAccountRouting
     {
+        partial void AuditBegin();
+        partial void AuditEnd(bool complete);
+        partial void AuditOrder(object handle, int quantity, double? price, double? limit);
+        partial void AuditReversal(bool enabled);
+        partial void AuditCloseOrder(object handle);
+        partial void AuditNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode);
+        partial void AuditReset();
         private readonly Dictionary<object, MirrorOrder> mirrorDefinitions = new Dictionary<object, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> mirrorFrame = new Dictionary<string, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> previousFrame = new Dictionary<string, MirrorOrder>();
@@ -117,7 +124,9 @@ namespace PowerLanguage.Function
         }
         public IOrderMarket MirrorMarketThisBar(Contracts contracts, string name, EOrderAction action, OrderExit exit = null)
         {
-            return Definition(signal.OrderCreator.MarketThisBar(Parameters(contracts, name, action, exit)), name, action, exit, MirrorKind.Market);
+            var order = Definition(signal.OrderCreator.MarketThisBar(Parameters(contracts, name, action, exit)), name, action, exit, MirrorKind.Market);
+            AuditCloseOrder(order);
+            return order;
         }
         public IOrderPriced MirrorStop(Contracts contracts, string name, EOrderAction action, OrderExit exit = null)
         {
@@ -135,6 +144,7 @@ namespace PowerLanguage.Function
         public void MirrorSend(IOrderMarket order, int quantity)
         {
             TryAuthor(order, quantity, null);
+            AuditOrder(order, quantity, null, null);
             if (mirrorDecision) order.Send(WireName(order), quantity);
             else order.Send(quantity);
         }
@@ -159,6 +169,10 @@ namespace PowerLanguage.Function
                 }
                 catch (Exception error) { CaptureFault(error); }
             }
+            AuditReversal(true);
+            AuditOrder(close, closeQuantity, null, null);
+            AuditOrder(open, openQuantity, null, null);
+            AuditReversal(false);
             if (mirrorDecision)
             {
                 close.Send(WireName(close), closeQuantity);
@@ -174,12 +188,14 @@ namespace PowerLanguage.Function
         public void MirrorSend(IOrderPriced order, double price, int quantity)
         {
             TryAuthor(order, quantity, price);
+            AuditOrder(order, quantity, price, null);
             if (mirrorDecision) order.Send(WireName(order), price, quantity);
             else order.Send(price, quantity);
         }
         public void MirrorSend(IOrderStopLimit order, double stopPrice, double limitPrice, int quantity)
         {
             TryAuthor(order, quantity, stopPrice, limitPrice);
+            AuditOrder(order, quantity, stopPrice, limitPrice);
             if (mirrorDecision) order.Send(WireName(order), stopPrice, limitPrice, quantity);
             else order.Send(stopPrice, limitPrice, quantity);
         }
@@ -194,6 +210,7 @@ namespace PowerLanguage.Function
         public void RecordNativeExitOnClose() { RecordNative(MirrorNativeKind.SessionExit, 0, ESpecOrdersMode.PerContract); }
         private void RecordNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode)
         {
+            AuditNative(kind, amount, mode);
             if (!mirrorDecision || mirrorRegistration == null) return;
             // Capture the exact Generate call, including zero. Only an actual
             // accepted matching native order can create a follower order; no
@@ -308,6 +325,7 @@ namespace PowerLanguage.Function
 
         public MirrorDecision BeginMirrorDecision()
         {
+            AuditBegin();
             mirrorFrame.Clear();
             nativeFrame.Clear();
             mirrorDecision = mirrorCaptureReady && mirrorRegistration != null && mirrorFault == null;
@@ -317,6 +335,7 @@ namespace PowerLanguage.Function
 
         private void EndMirrorDecision(bool complete)
         {
+            AuditEnd(complete);
             if (!mirrorDecision) return;
             mirrorDecision = false;
             if (!complete)
@@ -351,7 +370,46 @@ namespace PowerLanguage.Function
             owner.ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(mirrorRegistration == null ? 1000 : mirrorRegistration.PumpIntervalMs));
         }
 
+        public bool ExecutionEntryAllowed { get; private set; }
+        public bool ExecutionCutoff { get; private set; }
+
+        public void ObserveBreakoutLevels(double high, double low, bool holding)
+        {
+#if !AQ_ROUTING_TEST
+            if (guard != null) guard.ObserveSwings(high, low, holding);
+#endif
+        }
+
+        public bool AllowBreakout(bool buy, double price)
+        {
+#if !AQ_ROUTING_TEST
+            if (guard != null && !guard.Breakout(DateTime.UtcNow, buy, price))
+            {
+                if (ExecutionEntryAllowed) Status("Skipping pre-activation, used or already crossed breakout level.");
+                return false;
+            }
+#endif
+            return ExecutionEntryAllowed;
+        }
+
         public bool ServiceMirror(SignalObject owner, string destinations)
+        {
+            bool serviced = ServiceRouting(owner, destinations);
+#if AQ_ROUTING_TEST
+            ExecutionEntryAllowed = true;
+            return serviced;
+#else
+            var reason = owner.Environment.CalcReason;
+            if (reason == CalculationReason.LeftMouseClick || reason == CalculationReason.RightMouseClick)
+            {
+                ExecutionEntryAllowed = false;
+                return serviced;
+            }
+            return GuardCallback(owner, serviced);
+#endif
+        }
+
+        private bool ServiceRouting(SignalObject owner, string destinations)
         {
             mirrorCaptureReady = false;
             var reason = owner.Environment.CalcReason;
@@ -1590,7 +1648,7 @@ namespace PowerLanguage.Function
         private static bool NativeName(string name)
         { return name == "Stop Loss" || name == "Profit Target" || name == "End of Day Exit"; }
 
-        private static MirrorSourceIdentity SourceIdentity(MirrorSdkOrder order)
+        internal static MirrorSourceIdentity SourceIdentity(MirrorSdkOrder order)
         {
             return order.NativeChartId.GetValueOrDefault() > 0 && !string.IsNullOrWhiteSpace(order.NativeStrategyId) &&
                 !string.IsNullOrWhiteSpace(order.Workspace) && !string.IsNullOrWhiteSpace(order.Profile) && !string.IsNullOrWhiteSpace(order.Account) ?

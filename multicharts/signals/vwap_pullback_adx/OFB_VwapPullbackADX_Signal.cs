@@ -79,6 +79,8 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
+            ExecutionMaxGapTicks = 16;
             UseVolSizing = false;
             PositionSize = 1;
             MM_Capital_USD = 500000;
@@ -156,6 +158,8 @@ namespace PowerLanguage.Strategy
         [Input] public string SessionCalendarDirectory { get; set; }
         [Input] public int CloseBufferMinutes { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
+        [Input] public int ExecutionMaxGapTicks { get; set; }
 
         protected override void Create()
         {
@@ -186,7 +190,7 @@ namespace PowerLanguage.Strategy
         {
             if (Bars.Info.Resolution.Type != EResolution.Minute || Bars.Info.Resolution.Size != 1)
                 throw new ArgumentException("ORB VWAP Continuation requires a 1-minute chart. Set the chart interval to 1 Minute and recalculate.");
-            multiAccount.StartPicker(this);
+            multiAccount.StartPicker(this, ExecutionMaxGapTicks);
             ClearValidation();
             _lastCalculatedBar = -1;
             if (ShowTradeValidation && ValidationHistoryBars < 1)
@@ -454,7 +458,7 @@ namespace PowerLanguage.Strategy
                     longLatched, shortLatched, longSignal, shortSignal, validLong, validShort,
                     longStop, shortStop, longTarget, shortTarget, longDistance, shortDistance) : null;
                 string submissions = "";
-                if (position == 0 && entryAllowed && _tradesToday < MaxTradesPerDay)
+                if (multiAccount.ExecutionEntryAllowed && position == 0 && entryAllowed && _tradesToday < MaxTradesPerDay)
                 {
                     if (longSignal && validLong && TradeLongs && adxOK)
                     {

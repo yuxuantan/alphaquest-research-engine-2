@@ -22,6 +22,19 @@ namespace AlphaQuest.Twin
     // explicit close/next-market precedence before submitting native exits.
     public static class TwinOrderRouting
     {
+        // Filter parents before deriving entry-bar protection and follower
+        // requests. A price-data block must never remove a held exit.
+        public static void Guard(List<TwinOrder> orders, double position, string setup,
+            bool entriesAllowed, Func<bool, double, bool> breakout, bool cutoff)
+        {
+            orders.RemoveAll(order => order.Entry == null && (!entriesAllowed ||
+                order.Kind == "stop" && !breakout(order.Action == "Buy", order.Price)));
+            if (position != 0 && setup == "BO" && cutoff)
+                orders.Add(position > 0
+                    ? new TwinOrder("BO-LX", "BO-L", "Sell", "close", 0, 0)
+                    : new TwinOrder("BO-SX", "BO-S", "BuyToCover", "close", 0, 0));
+        }
+
         public static List<TwinOrder> Active(IList<TwinOrder> orders,double position,string setup)
         {
             var result=new List<TwinOrder>();
@@ -962,6 +975,8 @@ namespace PowerLanguage.Strategy
         {
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
+            AuditBrokerSymbol = string.Empty;
+            ExecutionMaxGapTicks = 16;
             UseBreakout = true;
             UseMomentum = true;
             Qty = 1;
@@ -1024,6 +1039,8 @@ namespace PowerLanguage.Strategy
         [Input] public bool ShowTradeValidation { get; set; }
         [Input] public int ValidationHistoryLimit { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
+        [Input] public string AuditBrokerSymbol { get; set; }
+        [Input] public int ExecutionMaxGapTicks { get; set; }
 
         protected override void Create()
         {
@@ -1058,7 +1075,7 @@ namespace PowerLanguage.Strategy
         protected override void StartCalc()
         {
             CloseValidationSearch();
-            multiAccount.StartPicker(this);
+            multiAccount.StartPicker(this, ExecutionMaxGapTicks);
             lastProcessedBar=-1;
             protectionSetup=null;
             validationReplay=ShowTradeValidation ? new AlphaQuest.Twin.ValidationReplay() : null;
@@ -1254,6 +1271,9 @@ namespace PowerLanguage.Strategy
                 var orders = core.Step(stamp, Bars.High[0], Bars.Low[0], Bars.Close[0],
                                        position, StrategyInfo.AvgEntryPrice, TotalTrades);
                 lastProcessedBar=Bars.CurrentBar;
+                multiAccount.ObserveBreakoutLevels(core.SwH, core.SwL, position != 0);
+                AlphaQuest.Twin.TwinOrderRouting.Guard(orders, position, protectionSetup,
+                    multiAccount.ExecutionEntryAllowed, multiAccount.AllowBreakout, multiAccount.ExecutionCutoff);
                 if(position==0)
                 {
                     protectionSetup=null;

@@ -2,6 +2,43 @@
 
 Choose **Trade audit** in the desktop sidebar or mobile navigation bar, then **Import past 24 hours**. The audit uses the retained MultiCharts Order and Position Tracker history across profiles and accounts. The window is 24 elapsed hours ending when the reader starts. The **Submitted / completed** column shows US Eastern time with EST or EDT for each timestamp. The audit window and downloaded timestamps use UTC. Each row represents one physical order with its cumulative contracts and average execution price.
 
+## Automatic expected vs actual
+
+**Import past 24 hours** captures the strategy decisions, retained orders and available mirror journals in one report. The recorder runs inside the chart process while the portal is closed. Capture uses the portal's Windows user and reads daily files under `%LOCALAPPDATA%\AlphaQuest\SignalAudit`. An optional manual CSV runs its own complete-plan checks. A saved audit contains the evidence available when it was made. Earlier periods without the recorder have unknown decision coverage.
+
+### Install on an isolated paper workspace
+
+1. From the repository root on the VPS, build the reader and a fresh recorder package. The second command prints its new package directory and checks the shared DLL, wrapper and each maintained signal against the local SDK.
+
+   ```powershell
+   .\scripts\build_multicharts_audit.ps1
+   .\scripts\build_multicharts_signal_audit.ps1 -Python .\.venv\Scripts\python.exe
+   ```
+
+2. In an isolated MultiCharts .NET installation or paper workspace with the study stopped, follow the [shared runtime installation](../multicharts/README.md#L519). The package root contains a versioned `AQOrderMirrorRuntime_*.dll`, the `AQMultiAccountRouting.cs` Function wrapper and the five signal sources. In PowerLanguage .NET Editor reference that DLL, System.Runtime.Serialization and System.IO.Compression on the Function, paste the wrapper and compile it. Reference the same runtime from each participating signal and compile its matching source. The `compile-check` subdirectory contains build checks only. Keep a single runtime version across cooperating studies. Installing a new version requires a coordinated study reload. Avoid replacing a loaded DLL or recompiling unrelated live studies.
+3. On a one-minute Relative Strength chart with its synchronized ES series, select the intended Paper Trader account. For the first check leave followers empty, preview off and order mirroring off. Set **MultiAccountInstanceId** to a unique, persistent 32-digit hexadecimal GUID for each signal instance. Retain an existing saved ID. For a new unbound paper chart, PowerShell `[guid]::NewGuid().ToString('N')` generates one. If the chart uses symbol mapping, set **AuditBrokerSymbol** to the exact dated broker contract. A blank input uses the chart symbol. Update this input at rollover. Save the workspace.
+4. Run the configured chart in real time with Auto Trading on the isolated paper account. Close the portal for at least two completed bars. Check the recorder directory for a new `.jsonl` file. Each calculation should have a begin and complete record with consecutive sequence numbers and the same run ID. Orders appear only on actionable decisions. Recalculated history, optimization and chart clicks do not provide live decision evidence.
+5. Open the local AlphaQuest portal in the same desktop session and click **Trade audit → Import past 24 hours**. Expand **Chart coverage** and check the account, dated contract, chart ID and Eastern timestamps. On the next qualifying decision compare the displayed signal, order ID, quantities and disposition with the paper chart and Order and Position Tracker. Download the JSON and reimport it through **Import saved capture**. The generated comparison is in `report.automatic`, original events in `evidence.capture.signal_log`, and retained-account history bounds in `evidence.capture.profiles`.
+
+### How to interpret the comparison
+
+- The five signals share a recorder around their managed market, stop, limit, stop-limit and reversal sends. It queues the intent before the underlying SDK Send. A background writer appends immutable snapshots. An interrupted write, lost sequence, incomplete calculation, restart, unsupported resolution or stale chart can leave a gap. A process crash can lose queued events. Any period outside observed intervals has unknown coverage. A chart with no evidence even in the preceding day may be absent from the inventory.
+- The ID combines the pinned chart, profile, account, strategy, contract, chart bar, instruction and logical identity. Repeated observations with the same run and sequence are deduplicated. Simultaneous charts with indistinguishable attribution and multiple physical candidates require review. Next-bar orders are checked through the next observed contiguous bar calculation. The due time shown is an upper bound. For this-close orders the displayed time is the decision time. Until the next calculation confirms the interval, an absent order can remain pending. A gap or an order spanning the cutoff prevents a confirmed in-window fill comparison.
+- A missing submission requires a complete decision, adjacent covered minute bars, an identified chart and account, a connected profile with the account listed, unrestricted SDK capture, and retained account history beginning by the decision. The reader takes the earliest retained generation time as evidence of the history range. This cannot establish broker activity that MultiCharts never received. A first-ever missed order on an empty account can therefore be unknown. Unexpected fills require a covered interval and a named strategy declaration. Manual or unattributed fills still appear in execution review.
+- The execution expectation for a market order is its requested quantity. A resting stop or limit has a submission expectation and a conditional fill. Reaffirming a working order across adjacent bars keeps its original decision. Unused cancelled protection can have zero fills. Native stop loss, profit target and session-close directives record the instruction, amount and position where available. Their activation and execution cannot be inferred from the directive alone. The audit associates observed native exits by strategy, name, contract, account and interval. A reversal reported as one combined order needs separate leg evidence.
+- Follower fill expectations use the journal's frozen allocation and recorded leader fills for the logical ticket. Review the allocation and physical IDs in **Evidence**. The follower order quantity can be unknown when only its execution allocation is established. Corrections, external intervention, missing links, legacy derived brackets and conflicting or incomplete ticket evidence limit coverage. A scope with no linked routes has unknown follower coverage.
+
+### Reproduce the controlled checks
+
+Run these from the repository root with the test environment on the VPS.
+
+```powershell
+$env:ALPHAQUEST_TEST_BROWSER_CHANNEL = 'chrome'
+.\build\audit-312\Scripts\python.exe -m pytest -q tests/test_multicharts_signals.py tests/test_multicharts_audit.py tests/test_multicharts_audit_review.py tests/test_multicharts_audit_browser.py
+```
+
+The Windows browser test runs the real Relative Strength CalcBar and shared Send wrapper with chart doubles. Historical warmup yields no live records. One simulated live decision on SIM 001 yields one RS.L intent for two contracts with mirroring disabled. The fixture withholds the retained order. Expect **Missing submission**, 2 expected, 0 submitted and 0 filled. A second portal fixture verifies rejection, a one-of-two partial fill, an unused OCO stop, a follower shortfall of one and an unobserved interval. These checks exercise the portal with controlled evidence. Installed study callbacks, real broker mappings, actual paper fills and live follower timing still require observation after deployment.
+
 ## On the MultiCharts VPS
 
 1. From this checkout, build the history reader in PowerShell.
@@ -15,7 +52,7 @@ Choose **Trade audit** in the desktop sidebar or mobile navigation bar, then **I
 
 The default reader path is `build/multicharts-audit/ReadMultiChartsAudit.exe` under the checkout. For a separately installed portal, set `ALPHAQUEST_MC_AUDIT_READER` to the absolute path of the built executable. For a custom vendor install, build with `-Installation <directory>` and set `ALPHAQUEST_MC_SDK` to that directory at runtime.
 
-If the portal runs elsewhere, capture on the VPS, then choose **Import a file or check expected executions → Import saved capture** in AlphaQuest. This PowerShell example creates a UTF-8 JSON file.
+For automatic auditing on another machine, download the full report from the VPS portal and use **Import a file or check expected executions → Import saved capture**. The standalone SDK reader in the following PowerShell example creates an orders-only UTF-8 JSON capture. The local portal adds the separate live recorder log.
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)

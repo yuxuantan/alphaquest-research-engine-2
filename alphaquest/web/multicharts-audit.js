@@ -46,12 +46,13 @@
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
     const expectedSummary = report.has_plan
       ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
-      : 'Missing expected orders unknown (no execution plan)';
+      : report.automatic ? '' : 'Missing expected orders unknown (no execution plan)';
     const routeSummary = view.orders.some(o => o.bindings.length)
       ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
-    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].join(' · ')));
+    panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].filter(Boolean).join(' · ')));
     panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
       ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
+    if (report.automatic) panel.append(evidence.automatic(report.automatic));
     for (const group of view.failures) {
       const details = el('details');
       details.append(el('summary', group.profile + ' / ' + (group.account || 'Account unknown') +
@@ -64,7 +65,8 @@
       panel.append(details);
     }
     panel.append(el('p', 'Matched orders agree with the recorded signal evidence. Quantities and prices are cumulative per order. ' +
-      (report.has_plan ? 'Expected executions were also checked.' : 'Missing executions require a supplied expectation or recorded route imbalance.')));
+      (report.has_plan ? 'Expected executions were also checked.' : report.automatic ? 'Live signal findings are shown separately.' :
+        'Missing executions require a supplied expectation or recorded route imbalance.')));
     for (const msg of report.warnings) panel.append(el('p', msg));
     if (report.conflicts?.length) {
       panel.append(el('h3', 'Conflicting source records'));

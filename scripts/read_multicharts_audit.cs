@@ -85,6 +85,10 @@ internal static class ReadMultiChartsAudit
                     role = source ? "leader" : "follower", instance = route.Instance, signal = ticket.Desired.BaseName ?? ticket.Desired.Name,
                     logical_order = ticket.Desired.Key, quantity = terms == null ? (int?)null : terms.Quantity,
                     intervention = ticket.External || ticket.Correction,
+                    allocation = trade.SizeDenominator == 0 ? "CopyLeader 1/1" :
+                        trade.Policy.QuantityMode + " " + trade.SizeNumerator + "/" + trade.SizeDenominator,
+                    leader_filled = ticket.LeaderFilled, follower_state = ticket.FollowerState.ToString(),
+                    follower_pending = !string.IsNullOrEmpty(ticket.Pending),
                     allocated_fill = ticket.External || ticket.Correction || trade.Detached || trade.External ||
                         trade.Skipped || trade.Correcting || trade.AwaitingJoin || trade.JoinApproved ||
                         ticket.HistoricalFilled != 0 || ticket.EntryCorrectionFilled != 0 ||
@@ -141,6 +145,7 @@ internal static class ReadMultiChartsAudit
                     filters.NoATMOrders || orders.StrategyIDFltr.CurrentValue != -1 || native.Count >= native.MaxCount)
                     throw new InvalidOperationException("MultiCharts returned a restricted order history.");
                 var profiles = manager.TradingProfiles.Select(p => new { name = p.Name, accounts = p.Accounts ?? new string[0],
+                    history_from = new Dictionary<string, string>(StringComparer.Ordinal),
                     retained_accounts = new SortedSet<string>(StringComparer.Ordinal), connection = p.ConnectionState.ToString() }).ToArray();
                 var inventory = profiles.ToDictionary(p => p.name);
                 if (profiles.Length == 0) throw new InvalidOperationException("No MultiCharts profiles in this Windows session.");
@@ -155,8 +160,15 @@ internal static class ReadMultiChartsAudit
                     if (item.BirthdayGMT == null || o.FinalDT.HasValue && item.DeathdayGMT == null)
                         throw new InvalidOperationException("MultiCharts returned an order without its UTC lifecycle time.");
                     var generated = DateTime.SpecifyKind(Convert.ToDateTime(item.BirthdayGMT), DateTimeKind.Utc);
+                    if (inventory.ContainsKey(o.Profile) && !string.IsNullOrEmpty(o.Account))
+                    {
+                        var history = inventory[o.Profile].history_from;
+                        string prior, current = Stamp(generated);
+                        if (!history.TryGetValue(o.Account, out prior) || string.CompareOrdinal(current, prior) < 0)
+                            history[o.Account] = current;
+                    }
                     var final = o.FinalDT.HasValue ? (DateTime?)DateTime.SpecifyKind(Convert.ToDateTime(item.DeathdayGMT), DateTimeKind.Utc) : null;
-                    if (generated >= end || final < start || o.FilledContracts == 0 && final >= end) continue;
+                    if (generated >= end || final < start) continue;
                     rows.Add(new { id = o.OrderID, profile = o.Profile, account = o.Account, strategy = o.StrategyName,
                         workspace = o.Workspace, name = o.Name, manual = o.IsManual, broker_id = o.BrokerBasedID,
                         oco = string.IsNullOrWhiteSpace(o.OCOGroupID) ? null : o.OCOGroupID,

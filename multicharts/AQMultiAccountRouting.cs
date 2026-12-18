@@ -36,6 +36,16 @@ namespace PowerLanguage.Function
 
         public void StartPicker(SignalObject owner)
         {
+            StartPicker(owner, null);
+        }
+
+        public void StartPicker(SignalObject owner, int? executionMaxGapTicks)
+        {
+#if !AQ_ROUTING_TEST
+            ReleaseExecution();
+            executionLimit = executionMaxGapTicks;
+#endif
+            AuditReset();
             mirrorIdentityReady = false;
             mirrorRetainedChecked = false;
             mirrorLastClosingBar = 0;
@@ -78,6 +88,9 @@ namespace PowerLanguage.Function
 
         protected override void StopCalc()
         {
+#if !AQ_ROUTING_TEST
+            ReleaseExecution();
+#endif
             SuspendMirrorPump();
             StopPicker();
             base.StopCalc();
@@ -85,6 +98,9 @@ namespace PowerLanguage.Function
 
         protected override void Destroy()
         {
+#if !AQ_ROUTING_TEST
+            ReleaseExecution();
+#endif
             StopPicker();
             ReleaseMirror();
             if (router != null) router.Release();
