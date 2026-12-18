@@ -370,7 +370,46 @@ namespace PowerLanguage.Function
             owner.ExecControl.RecalcLastBarAfter(TimeSpan.FromMilliseconds(mirrorRegistration == null ? 1000 : mirrorRegistration.PumpIntervalMs));
         }
 
+        public bool ExecutionEntryAllowed { get; private set; }
+        public bool ExecutionCutoff { get; private set; }
+
+        public void ObserveBreakoutLevels(double high, double low, bool holding)
+        {
+#if !AQ_ROUTING_TEST
+            if (guard != null) guard.ObserveSwings(high, low, holding);
+#endif
+        }
+
+        public bool AllowBreakout(bool buy, double price)
+        {
+#if !AQ_ROUTING_TEST
+            if (guard != null && !guard.Breakout(DateTime.UtcNow, buy, price))
+            {
+                if (ExecutionEntryAllowed) Status("Skipping pre-activation, used or already crossed breakout level.");
+                return false;
+            }
+#endif
+            return ExecutionEntryAllowed;
+        }
+
         public bool ServiceMirror(SignalObject owner, string destinations)
+        {
+            bool serviced = ServiceRouting(owner, destinations);
+#if AQ_ROUTING_TEST
+            ExecutionEntryAllowed = true;
+            return serviced;
+#else
+            var reason = owner.Environment.CalcReason;
+            if (reason == CalculationReason.LeftMouseClick || reason == CalculationReason.RightMouseClick)
+            {
+                ExecutionEntryAllowed = false;
+                return serviced;
+            }
+            return GuardCallback(owner, serviced);
+#endif
+        }
+
+        private bool ServiceRouting(SignalObject owner, string destinations)
         {
             mirrorCaptureReady = false;
             var reason = owner.Environment.CalcReason;
@@ -1609,7 +1648,7 @@ namespace PowerLanguage.Function
         private static bool NativeName(string name)
         { return name == "Stop Loss" || name == "Profit Target" || name == "End of Day Exit"; }
 
-        private static MirrorSourceIdentity SourceIdentity(MirrorSdkOrder order)
+        internal static MirrorSourceIdentity SourceIdentity(MirrorSdkOrder order)
         {
             return order.NativeChartId.GetValueOrDefault() > 0 && !string.IsNullOrWhiteSpace(order.NativeStrategyId) &&
                 !string.IsNullOrWhiteSpace(order.Workspace) && !string.IsNullOrWhiteSpace(order.Profile) && !string.IsNullOrWhiteSpace(order.Account) ?

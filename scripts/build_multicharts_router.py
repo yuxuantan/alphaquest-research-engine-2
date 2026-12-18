@@ -17,6 +17,8 @@ SOURCES = [
     "AQOrderMirrorDispatch.cs",
     "AQOrderMirrorAttribution.cs",
     "AQOrderMirrorHost.cs",
+    "AQExecutionGuard.cs",
+    "AQExecutionHost.cs",
     "AQSignalAudit.cs",
     "AQOrderMirrorFeed.cs",
     "AQOrderMirrorSdk.cs",
@@ -225,7 +227,9 @@ def main():
         source = path.read_bytes()
         manifest["sources"][str(path.relative_to(ROOT))] = hashlib.sha256(source).hexdigest()
         parts.append(f'\n#line 1 "{name}"\n')
-        code = source.decode("utf-8")
+        # Match the multiline insertion points on CRLF checkouts too. The
+        # manifest above still records the original source bytes.
+        code = source.decode("utf-8").replace("\r\n", "\n")
         if args.qualification_probe:
             code = code.replace("AlphaQuest.Mirroring", "AlphaQuest.Qualification.Mirroring")
             code = code.replace("PowerLanguage.Function", "AlphaQuest.Qualification")
@@ -248,7 +252,7 @@ def main():
                     raise RuntimeError("Qualification transmission switch insertion point changed")
                 code = code.replace(switch, """internal volatile bool QualificationAccountPending;
         private bool TransmissionEnabled { get { var setting = owner.GetType().GetProperty("QualificationTransmit"); return !QualificationAccountPending && setting != null && (bool)setting.GetValue(owner, null); } }""")
-                marker = "public bool ServiceMirror(SignalObject owner, string destinations)\n        {"
+                marker = "private bool ServiceRouting(SignalObject owner, string destinations)\n        {"
                 if code.count(marker) != 1:
                     raise RuntimeError("Qualification service guard insertion point changed")
                 code = code.replace(marker, """private readonly QualificationRoutingScope qualificationScope = new QualificationRoutingScope();
@@ -432,7 +436,7 @@ namespace AlphaQuest.RoutingQualification
         for signal in sorted((ROOT / "multicharts/signals").glob("*/*.cs")):
             original = signal.read_bytes()
             renamed = "AQQual_" + signal.stem.removeprefix("OFB_")
-            code = original.decode("utf-8").replace(signal.stem, renamed)
+            code = original.decode("utf-8").replace("\r\n", "\n").replace(signal.stem, renamed)
             # The native editor can compile existing and qualification signals
             # into one assembly. Isolate their file-local support namespaces too.
             for namespace in ("AlphaQuest.MarketCalendars", "AlphaQuest.Twin"):
@@ -450,7 +454,8 @@ namespace AlphaQuest.RoutingQualification
             target = args.output.parent / (renamed + ".cs")
             if target.exists():
                 raise FileExistsError(target)
-            target.write_text("// Generated isolated paper qualification copy; production strategy logic follows.\n" + code)
+            target.write_text("// Generated isolated paper qualification copy; production strategy logic follows.\n" + code,
+                              encoding="utf-8")
             manifest["signal_copies"][target.name] = {
                 "source": str(signal.relative_to(ROOT)), "source_sha256": hashlib.sha256(original).hexdigest(),
                 "copy_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),

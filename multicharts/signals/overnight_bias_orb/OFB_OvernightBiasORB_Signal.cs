@@ -39,6 +39,7 @@ namespace PowerLanguage.Strategy
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
         [Input] public string AuditBrokerSymbol { get; set; }
+        [Input] public int ExecutionMaxGapTicks { get; set; }
 
         private ADX adx;
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
@@ -62,6 +63,7 @@ namespace PowerLanguage.Strategy
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
             AuditBrokerSymbol = string.Empty;
+            ExecutionMaxGapTicks = 16;
             SessStart = 930; OREnd = 945; LastEntry = 1300; FlatTime = 1530; SessEnd = 1600;
             MaxTradesPerDay = 4;
             BiasLongMin = 0.67; BiasShortMax = 0.33;
@@ -94,7 +96,7 @@ namespace PowerLanguage.Strategy
 
         protected override void StartCalc()
         {
-            multiAccount.StartPicker(this);
+            multiAccount.StartPicker(this, ExecutionMaxGapTicks);
             while (validationEventDeletes.Count > 0) validationEventDeletes.Dequeue()();
             if (validationPanel != null) { validationPanel.Delete(); validationPanel = null; }
             observedPosition = 0;
@@ -223,7 +225,7 @@ namespace PowerLanguage.Strategy
                 bool rangeOK = averageRange == 0 || high - low <= BreakSkipMult * averageRange;
                 bool inWindow = hhmm > OREnd && hhmm <= LastEntry;
                 bool capOK = submissions < MaxTradesPerDay;
-                bool canWork = orDone && regimeOK && adxOK && atrOK && inWindow && side == 0 && capOK;
+                bool canWork = multiAccount.ExecutionEntryAllowed && orDone && regimeOK && adxOK && atrOK && inWindow && side == 0 && capOK;
                 bool longBreak = close > orHigh;
                 bool shortBreak = !longBreak && close < orLow;
                 string action = "";

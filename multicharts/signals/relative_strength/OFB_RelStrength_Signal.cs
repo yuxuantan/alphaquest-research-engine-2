@@ -34,6 +34,7 @@ namespace PowerLanguage.Strategy
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
         [Input] public string AuditBrokerSymbol { get; set; }
+        [Input] public int ExecutionMaxGapTicks { get; set; }
 
         private IOrderMarket longEntry, shortEntry, longFlat, shortFlat;
         private readonly double[] ranges = new double[60];
@@ -80,6 +81,7 @@ namespace PowerLanguage.Strategy
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
             AuditBrokerSymbol = string.Empty;
+            ExecutionMaxGapTicks = 16;
             DecideHHMM = 900;
             ZMin = 1.25;
             BetaDays = 20;
@@ -107,7 +109,7 @@ namespace PowerLanguage.Strategy
 
         protected override void StartCalc()
         {
-            multiAccount.StartPicker(this);
+            multiAccount.StartPicker(this, ExecutionMaxGapTicks);
             if (activeStopLine != null) activeStopLine.Delete();
             if (activeTargetLine != null) activeTargetLine.Delete();
             activeStopLine = activeTargetLine = null;
@@ -279,7 +281,7 @@ namespace PowerLanguage.Strategy
 
                 int submitted = 0;
                 bool protectionReady = (StopFrac <= 0 && TgtFrac <= 0) || averageRange > 0;
-                if (signal != 0 && side == 0 && entrySubmissionsToday == 0 && hhmm < FlatHHMM && protectionReady)
+                if (multiAccount.ExecutionEntryAllowed && signal != 0 && side == 0 && entrySubmissionsToday == 0 && hhmm < FlatHHMM && protectionReady)
                 {
                     if ((signal == 1 && TradeDir >= 0) || (signal == -1 && TradeDir <= 0))
                     {

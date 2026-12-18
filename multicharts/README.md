@@ -1,5 +1,9 @@
 # MultiCharts .NET signals
 
+The [December 16 execution safeguards](../docs/multicharts_execution_safeguards.md)
+are staged for paper verification. Review contract mapping, restart behavior,
+the Twin cutoff and manual-close recovery before using this build.
+
 Each C# signal lives in `multicharts/signals/<alphaquest_strategy_id>/`. The ID
 also identifies its Python strategy, and each signal header points to that
 source and its guide. [Shared routing function](AQMultiAccountRouting.cs)

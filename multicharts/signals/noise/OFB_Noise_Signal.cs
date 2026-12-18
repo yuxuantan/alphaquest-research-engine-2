@@ -33,6 +33,7 @@ namespace PowerLanguage.Strategy
         [Input] public bool showValidation { get; set; }
         [Input] public string MultiAccountInstanceId { get; set; }
         [Input] public string AuditBrokerSymbol { get; set; }
+        [Input] public int ExecutionMaxGapTicks { get; set; }
 
         private const int SlotCount = 22, SlotCapacity = 100, DrawingLimit = 480;
         private readonly double[,] history = new double[SlotCount, SlotCapacity];
@@ -50,6 +51,7 @@ namespace PowerLanguage.Strategy
             MultiAccountFollowers = string.Empty;
             MultiAccountInstanceId = string.Empty;
             AuditBrokerSymbol = string.Empty;
+            ExecutionMaxGapTicks = 16;
             LookbackDays = 20;
             VolatilityMultiplier = 1;
             EMALength = 20;
@@ -93,7 +95,7 @@ namespace PowerLanguage.Strategy
 
         protected override void StartCalc()
         {
-            multiAccount.StartPicker(this);
+            multiAccount.StartPicker(this, ExecutionMaxGapTicks);
             while (drawingDeletes.Count > 0) drawingDeletes.Dequeue()();
             if (Bars.Info.Resolution.Type != EResolution.Minute || Bars.Info.Resolution.Size != 15)
                 throw new ArgumentException("Noise requires a single close-stamped 15-minute chart series.");
@@ -185,7 +187,8 @@ namespace PowerLanguage.Strategy
                 double marketPosition = StrategyInfo.MarketPosition;
                 int side = Math.Sign(marketPosition), quantity = (int)Math.Abs(marketPosition);
                 bool entryTime = hhmm <= LastEntryTime && hhmm < FlatSignalTime;
-                bool mayEnter = ContractsPerTrade >= 1 && tradesToday < MaxTradesPerDay && stopsToday < MaxStopsPerDay;
+                bool mayEnter = multiAccount.ExecutionEntryAllowed && ContractsPerTrade >= 1 &&
+                    tradesToday < MaxTradesPerDay && stopsToday < MaxStopsPerDay;
                 bool longSignal = false, shortSignal = false;
                 string order = "";
                 bool window = hhmm >= FirstEvalTime && hhmm <= FlatSignalTime;

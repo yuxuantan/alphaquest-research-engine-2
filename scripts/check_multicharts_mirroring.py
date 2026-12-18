@@ -182,6 +182,7 @@ def main():
                         sorted((ROOT / "multicharts/signals").glob("*/*.cs")) + sorted(isolated.glob("AQQual_*.cs")),
                         output / "CombinedSignalQualification.dll", "", environment, library=True)
         sources = [ROOT / "multicharts" / name for name in ["AQMultiAccountRouting.cs", "AQOrderMirrorCore.cs", "AQOrderMirrorPump.cs", "AQOrderMirrorJournal.cs", "AQOrderMirrorHistory.cs", "AQOrderMirrorBinary.cs", "AQOrderMirrorDispatch.cs", "AQOrderMirrorAttribution.cs", "AQOrderMirrorContracts.cs", "AQOrderMirrorSdk.cs", "AQOrderMirrorFeed.cs", "AQOrderMirrorHost.cs", "AQOrderMirrorSettings.cs"]]
+        sources.extend(ROOT / "multicharts" / name for name in ("AQExecutionGuard.cs", "AQExecutionHost.cs"))
         sources.append(ROOT / "tests/multicharts_order_mirroring/SdkProgram.cs")
         compile_sources(args.dotnet, compiler, windows_references, sources, output / "SdkChecks.exe", "AQ_INSTALLED_SDK_TEST", environment)
         compile_sources(args.dotnet, compiler, windows_references,
