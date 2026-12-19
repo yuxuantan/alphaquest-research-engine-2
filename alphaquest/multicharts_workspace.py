@@ -61,6 +61,11 @@ class Historical:
                     block = unique(block, field, value)
             blocks.append(f"[{name}]\n{block}")
         result = "".join(blocks)
+        self.check_isolation(result)
+        return ("\n" + result).encode("latin1")
+
+    @staticmethod
+    def check_isolation(result):
         fields = VALUE.findall(result)
         for key, wanted in {"ATOn": "False", "NeedActivateAT": "False", "Confirm": "True",
                             "IsConnected": "False", "Profile": "", "CurProfile": "", "CurAccount": "",
@@ -69,7 +74,43 @@ class Historical:
                 raise ValueError("Unsafe historical chart settings")
         if "MCBroker" in result or any(k.endswith("LinkId") and v != "0" for k, v in fields):
             raise ValueError("Broker or chart link present")
-        return ("\n" + result).encode("latin1")
+        for key, wanted in ROUTING.items():
+            values = [dict(VALUE.findall(block)).get("Value") for name, block in sections(result)
+                      if name.endswith("\\Input_" + key)]
+            if values != [wanted, wanted]:
+                raise ValueError("Routing still present on the historical copy")
+
+    def audit_copy(self):
+        """Keep rolling chart history. Add one non-trading study to the isolated copy."""
+        self.check_isolation(self.template)
+        prefix = r"Wsp\Window_0\ChartManager\Strategy\SignalObject_"
+        blocks = dict(sections(self.template))
+        if (any(name.startswith(prefix) and name.split("\\")[4] != "SignalObject_0" for name in blocks)
+                or not re.fullmatch("[a-f0-9]{64}", self.chart.fingerprint)):
+            raise ValueError("Unexpected strategy identity")
+        helper = blocks.get(prefix + "0\\SignalHelper", "")
+        if dict(VALUE.findall(helper)).get("IOGEnabled", "0") != "0":
+            raise ValueError("Intrabar signal unsupported on the audit copy")
+        added = (f"[{prefix}1]\n\tIdName = '\x07s_AQExpectedTrades'\n\tStatus = '1'\n\n"
+                 f"[{prefix}1\\SignalHelper]\n{helper}")
+        for group in ("CustomInputHelperDT", "InputHelper"):
+            added += (f"[{prefix}1\\SignalHelper\\{group}\\Input_AuditKey]\n"
+                      f"\tValue = '{self.chart.fingerprint}'\n\n")
+        result = []
+        for name, block in blocks.items():
+            if name.endswith(r"\DataSeries\Request"):
+                values = dict(VALUE.findall(block))
+                if (values["RangeName"] != "BACK" or values["BackTypeName"] != "Days Back"
+                        or values["AnchorFinishDate"] != "0" or values["RequestOffline"] != "0"):
+                    raise ValueError("Audit copies require rolling online Days Back charts")
+            if name == prefix + "0" and dict(VALUE.findall(block)).get("Status", "1") != "1":
+                raise ValueError("Saved signal is disabled")
+            if dict(VALUE.findall(block)).get("AlertEnable") is not None:
+                block = unique(block, "AlertEnable", 0)
+            result.append(f"[{name}]\n{block}")
+            if name == prefix + "0":
+                result.append(added)
+        return ("\n" + unique("".join(result), "SignalObjectCount", 2)).encode("latin1")
 
 
 def extract(header, window, index, workspace, version):
@@ -141,7 +182,15 @@ def extract(header, window, index, workspace, version):
     study = next(Path(__file__).resolve().parents[1].glob(f"multicharts/signals/*/{signal}.cs"))
     chart.source_sha256 = hashlib.sha256(study.read_bytes()).hexdigest()
     chart.version = version
-    chart.fingerprint = hashlib.sha256(json.dumps(chart.model_dump(), sort_keys=True).encode()).hexdigest()
+    # A change to fill assumptions or warmup must also invalidate previous snapshots.
+    model = [value for name, value in parts if r"\StrategyHelper\StrategyProperties" in name
+             or name.endswith(r"\SignalObject_0\SignalHelper")]
+    for name, value in parts:
+        if name.endswith(r"\DataSeries\Request"):
+            data = dict(VALUE.findall(value))
+            model.append([data.get(k) for k in ("RangeName", "CapacityId", "BackTypeName", "AnchorFinishDate",
+                                                "RequestOffline", "StartDateId" if data["RangeName"] == "PERIOD" else "")])
+    chart.fingerprint = hashlib.sha256(json.dumps([chart.model_dump(), model], sort_keys=True).encode()).hexdigest()
     return Historical(chart, header + text)
 
 
