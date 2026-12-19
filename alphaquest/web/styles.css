@@ -2413,4 +2413,3 @@ dialog::backdrop {
 .audit-source { border-left: 2px solid var(--line); padding-left: 1rem; margin: 1rem 0; }
 #audit-performance pre, #audit-performance td p { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 60ch; }
 #audit-performance td details { min-width: 14rem; }
-

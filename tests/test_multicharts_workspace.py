@@ -82,10 +82,12 @@ def test_automatic_configuration_download_and_recalculate(tmp_path, monkeypatch)
     data = source(actual())
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: data)
     requests = []
+    payload_xlsx = workbook().xlsx
+
     def run(item, end, cached=False):
         requests.append(item.chart.account)
         assert end == data.end
-        return workbook().xlsx
+        return payload_xlsx
     monkeypatch.setattr(desktop, "export", run)
     api = "/api/multicharts-audits/"
     with TestClient(create_app(tmp_path / "audit.sqlite3")) as client:
@@ -96,7 +98,7 @@ def test_automatic_configuration_download_and_recalculate(tmp_path, monkeypatch)
         payload.update(confirmed_hash=digest, effective="2026-12-01T00:00:00Z")
         result = client.post(api + "capture", json=payload).json()
         assert result["performance"]["rows"][0]["finding"] == "Matched"
-        assert client.get(api+result["id"]+"/workbooks/0").content == base64.b64decode(workbook().xlsx)
+        assert client.get(api+result["id"]+"/workbooks/0").content == base64.b64decode(payload_xlsx)
         path.write_bytes(workspace(account="NewAccount"))
         conflict = client.post(api+"capture", json=payload).json()
         assert not conflict["performance"]["complete"] and len(requests) == 2
@@ -126,4 +128,3 @@ def test_disconnected_desktop_and_missing_chart(tmp_path, monkeypatch):
     report = desktop.collect(store, source(), path)
     assert "unavailable" in report.books[0].error
     assert not report.books[0].xlsx
-

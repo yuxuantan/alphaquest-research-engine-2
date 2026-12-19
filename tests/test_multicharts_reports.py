@@ -6,7 +6,11 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 import pytest
 
-from alphaquest.multicharts_workbook import Chart, Workbook, parse_book, STRATEGIES
+from fastapi.testclient import TestClient
+from alphaquest.app import create_app
+from alphaquest.multicharts_audit import Capture, reconcile
+from alphaquest.multicharts_workbook import Chart, Workbook, parse_book, STRATEGIES, PerformanceSource
+from test_multicharts_audit import capture, order, binding
 
 RS = "OFB_RelStrength_Signal"
 ENTRY = [1, 1, "EntryLong", "RS.L", "2026-12-07T06:00", 120, 2]
@@ -65,13 +69,6 @@ def test_open_position_and_bad_sources():
                    workbook().model_copy(update={"xlsx": "abcd"})]:
         with pytest.raises(ValueError):
             parse_book(source)
-
-
-from fastapi.testclient import TestClient
-from alphaquest.app import create_app
-from alphaquest.multicharts_audit import Capture, reconcile
-from alphaquest.multicharts_workbook import PerformanceSource
-from test_multicharts_audit import capture, order, binding
 
 
 def actual(**kw):
@@ -172,4 +169,3 @@ def test_bar_timestamp_and_combined_reversal():
     report = check({**entry, "strategy": "OFB_Noise_Signal"}, combined, books=[book])
     assert report["rows"][-1]["finding"] == "Combined reversal needs both legs"
     assert not report["totals"].get("Discrepancy")
-
