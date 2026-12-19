@@ -23,6 +23,12 @@ def workspace_path():
     return None
 
 
+def desktop_enabled():
+    # Only an operator-selected server path authorizes launching another MC process.
+    # Discovery and uploaded reports remain available without desktop automation.
+    return bool(os.environ.get("ALPHAQUEST_MC_AUDIT_WORKSPACE"))
+
+
 def snapshot(path):
     if path.suffix.lower() != ".wsp" or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
         raise ValueError("Missing or excessive saved .wsp workspace")
@@ -31,6 +37,9 @@ def snapshot(path):
     if path.stat().st_mtime_ns != before.st_mtime_ns:
         raise ValueError("Workspace changed during discovery")
     charts, issues = discover(raw, path.stem)
+    identities = [item.chart.instance for item in charts]
+    if len(set(identities)) != len(identities):
+        raise ValueError("Duplicate instance IDs in the saved workspace. Check chart identity.")
     return hashlib.sha256(raw).hexdigest(), datetime.fromtimestamp(before.st_mtime, timezone.utc), charts, issues
 
 
@@ -79,7 +88,11 @@ def versions(store, items, capture, effective, issues):
         until = None
         candidates = [(c.fingerprint, first.isoformat(), c.model_dump_json(), item.template.encode("latin1")), *history]
         selected = False
+        previous = None
         for fingerprint, start, configuration, template in candidates:
+            if previous == fingerprint:
+                continue
+            previous = fingerprint
             start = datetime.fromisoformat(start)
             if until and start >= until:
                 continue
@@ -114,7 +127,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
         raise ValueError("Another historical export is in progress")
     try:
         size = 0
-        abort = None
+        abort = None if desktop_enabled() else (
+            "Desktop export is off. Use a workbook or configure ALPHAQUEST_MC_AUDIT_WORKSPACE on an isolated paper desktop.")
         for item in versions(store, items, capture, effective if confirmed_hash else None, source.issues):
             c = item.chart
             if len(source.books) >= 64:
@@ -142,7 +156,11 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
                 if isinstance(exc, subprocess.TimeoutExpired) or any(t in book.error for t in
                         ("manual inspection", "desktop unavailable", "focus unavailable", "timed out")):
                     abort = "Desktop unavailable or export did not close safely. Inspect the historical window."
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        try:
+            unchanged = hashlib.sha256(path.read_bytes()).hexdigest() == digest
+        except OSError:
+            unchanged = False
+        if not unchanged:
             source.issues.append("Workspace changed during export. Review effective settings.")
             for book in source.books:
                 book.chart.effective = None

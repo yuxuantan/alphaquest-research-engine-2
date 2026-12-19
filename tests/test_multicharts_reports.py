@@ -150,3 +150,26 @@ def test_saved_performance_evidence_and_reimport(tmp_path):
         assert not report["performance"]["complete"]
         assert not report["performance"]["totals"].get("Discrepancy")
 
+
+
+def test_no_double_missing_or_price_claim_from_uncertain_scope():
+    report = check(books=[workbook(), workbook(instance="duplicate-chart")])
+    assert {r["finding"] for r in report["rows"]} == {"Ambiguous attribution"}
+    provisional = check(actual(), books=[workbook(effective=None)])["rows"][0]
+    assert provisional["status"] == "Needs review" and provisional["provisional"] == "Matched"
+    assert provisional["submitted"] == provisional["filled"] == 2
+    assert check(actual(state="Cancelled", filled=0))["rows"][0]["finding"] == "Unfilled order"
+
+
+def test_bar_timestamp_and_combined_reversal():
+    entry = actual(generated="2026-12-07T11:59:00Z", final="2026-12-07T11:59:00.500Z")
+    assert check(entry)["rows"][0]["seconds"] == -59.5
+    short = [2, 3, "EntryShort", "RevToShort", EXIT[4], 119, 2]
+    close = [*EXIT[:3], "LongRevExit", *EXIT[4:]]
+    book = workbook(ENTRY, close, short, opened=1, strategy="OFB_Noise_Signal")
+    combined = actual(id=18, name="RevToShort", strategy="OFB_Noise_Signal", side="Sell",
+                      quantity=4, filled=4, generated="2026-12-07T13:00:00Z", final="2026-12-07T13:00:02Z")
+    report = check({**entry, "strategy": "OFB_Noise_Signal"}, combined, books=[book])
+    assert report["rows"][-1]["finding"] == "Combined reversal needs both legs"
+    assert not report["totals"].get("Discrepancy")
+

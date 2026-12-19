@@ -117,6 +117,9 @@ def test_disconnected_desktop_and_missing_chart(tmp_path, monkeypatch):
     store = DatasetStore(tmp_path / "audit.sqlite3")
     assert desktop.collect(store, source(), path).issues
     path.write_bytes(workspace())
+    monkeypatch.delenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", raising=False)
+    assert "Desktop export is off" in desktop.collect(store, source(), path).books[0].error
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
     def offline(*a):
         raise ValueError("Interactive desktop unavailable")
     monkeypatch.setattr(desktop, "export", offline)

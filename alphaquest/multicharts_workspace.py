@@ -118,6 +118,8 @@ def extract(header, window, index, workspace, version):
         safe.append(f"[{name}]\n{value}")
     if not ROUTING.keys() <= inputs.keys() or len(series) != (2 if signal == "OFB_RelStrength_Signal" else 1):
         raise ValueError("Missing isolation inputs or unexpected data series")
+    if any(not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@# ._=-]{0,79}", data["Symbol"]) for data in series):
+        raise ValueError("Unsupported chart symbol")
     if any(v["ResolutionSizeId"] != series[0]["ResolutionSizeId"] for v in series):
         raise ValueError("Mismatched series resolution")
     text = "".join(safe).replace(f"[Wsp\\Window_{index}", "[Wsp\\Window_0")
@@ -134,7 +136,8 @@ def extract(header, window, index, workspace, version):
         profile=profile, account=accounts[0], strategy=signal, workspace=workspace, inputs=inputs,
         contract=contract, symbol=symbol, minutes=int(series[0]["ResolutionSizeId"]), series=series,
         tick=.25 if point else None, point_value={"MNQ": 2, "MES": 5, "NQ": 20, "ES": 50}[point[1]] if point else None,
-        mirroring=inputs["MultiAccountOrderMirroring"] == "True", followers=inputs["MultiAccountFollowers"])
+        mirroring=inputs["MultiAccountOrderMirroring"] == "True" and inputs["MultiAccountMirrorPreview"] != "True",
+        followers=inputs["MultiAccountFollowers"])
     study = next(Path(__file__).resolve().parents[1].glob(f"multicharts/signals/*/{signal}.cs"))
     chart.source_sha256 = hashlib.sha256(study.read_bytes()).hexdigest()
     chart.version = version

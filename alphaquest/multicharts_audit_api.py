@@ -82,7 +82,9 @@ def read_local():
         field = ".".join(map(str, error["loc"])) or "JSON output"
         raise HTTPException(503, f"Invalid VPS capture at {field}: {error['msg']}") from exc
     except subprocess.TimeoutExpired as exc:
-        raise HTTPException(503, "The MultiCharts reader timed out after 120 seconds.") from exc
+        raise HTTPException(503, "The MultiCharts reader timed out after 120 seconds. Check that the VPS desktop "
+                            "is connected and MultiCharts is responding. You can reopen a saved audit and "
+                            "recalculate its window using the original order evidence.") from exc
     except OSError as exc:
         raise HTTPException(503, f"Could not launch the MultiCharts reader: {exc.strerror}") from exc
     finally:
@@ -110,7 +112,7 @@ def save(store, capture, expected_csv, performance=None):
 
 
 @router.get("/configuration")
-def configuration():
+def configuration(request: Request):
     path = desktop.workspace_path()
     try:
         if not path:
@@ -118,7 +120,12 @@ def configuration():
         digest, modified, items, gaps = desktop.snapshot(path)
     except (ValueError, OSError) as exc:
         return dict(issues=[str(exc)], charts=[])
-    return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps,
+    with request.app.state.store.connect() as db:
+        versions = [dict(instance=i, effective=e, observed=t, fingerprint=f, chart=json.loads(c))
+                    for i,e,t,f,c in db.execute("""SELECT instance,effective,observed,fingerprint,configuration
+                        FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
+    return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions,
+                desktop_enabled=desktop.desktop_enabled(),
                 charts=[item.chart.model_dump(mode="json") for item in items])
 
 

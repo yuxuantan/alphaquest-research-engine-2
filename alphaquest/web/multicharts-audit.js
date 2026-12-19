@@ -17,7 +17,8 @@
   let busy = false;
   let mapping;
   function controls() {
-    for (const id of ['capture', 'history', 'file', 'plan', 'workbook', 'chart', 'effective']) get(id).disabled = busy;
+    for (const id of ['capture', 'history', 'file', 'plan', 'workbook', 'chart']) get(id).disabled = busy;
+    get('effective').disabled = busy || !mapping?.hash;
     get('import').disabled = busy || !get('file').files.length;
   }
   async function request(path, body) {
@@ -249,6 +250,9 @@
   }
   async function loadMapping() {
     mapping = await request('/configuration');
+    get('desktop').textContent = mapping.desktop_enabled
+      ? 'Import opens temporary backtest charts on the VPS. Keep its desktop connected and unlocked during export.'
+      : 'Desktop export is off. Attach an Excel backtest report below or select a trusted paper workspace on the server with ALPHAQUEST_MC_AUDIT_WORKSPACE.';
     const list = get('charts'), select = get('chart');
     list.replaceChildren();
     select.length = 1;
@@ -257,7 +261,21 @@
     for (const [i, c] of mapping.charts.entries()) {
       const title = [c.strategy, c.profile, c.account, c.contract, c.minutes + ' min', c.instance].join(' · ');
       select.add(new Option(title, String(i)));
-      list.append(el('p', title + (c.mirroring ? ' · ' + c.followers : ' · Mirroring off')));
+      const settings = el('details');
+      settings.append(el('summary', title + (c.mirroring ? ' · ' + c.followers : ' · Mirroring off')),
+        el('pre', JSON.stringify({inputs:c.inputs, series:c.series, fingerprint:c.fingerprint}, null, 2)));
+      list.append(settings);
+    }
+    if (mapping.versions?.length) {
+      const versions = el('details');
+      versions.append(el('summary', 'Saved configuration versions (' + mapping.versions.length + ')'));
+      for (const v of mapping.versions) {
+        const item = el('details');
+        item.append(el('summary', [v.instance, v.chart.account, 'From ' + eastern(v.effective),
+          'Observed ' + eastern(v.observed)].join(' · ')), el('pre', JSON.stringify(v.chart, null, 2)));
+        versions.append(item);
+      }
+      list.append(versions);
     }
     get('effective').disabled = !mapping.hash;
   }
@@ -266,7 +284,9 @@
     if (file.size > 16 * 1024 * 1024) throw Error('Workbook exceeds 16 MiB.');
     let chart = mapping?.charts[get('chart').value];
     if (chart) {
-      chart = {...chart, effective:stamp('effective') || stamp('valid')};
+      const latest = mapping.versions?.find(v => v.instance === chart.instance);
+      chart = {...chart, effective:stamp('effective') || stamp('valid') ||
+        (latest?.fingerprint === chart.fingerprint ? latest.effective : null)};
     } else {
       chart = {minutes:Number(get('minutes').value), effective:stamp('valid')};
       for (const key of ['strategy','instance','profile','account','zone','symbol','contract']) {
@@ -309,6 +329,7 @@
       await render(report);
       get('effective').value = '';
       get('workbook').value = '';
+      if (local) await loadMapping();
     });
   }
   get('capture').onclick = () => importAudit(true);

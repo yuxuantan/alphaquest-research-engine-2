@@ -5,6 +5,7 @@ import io
 import math
 import re
 import zipfile
+import zlib
 from datetime import datetime, timedelta, timezone
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -125,7 +126,7 @@ def parse_book(book):
     """The report time belongs to the chart. Excel serials contain no UTC offset."""
     try:
         return _parse(book)
-    except (ET.ParseError, zipfile.BadZipFile, KeyError, TypeError, IndexError, StopIteration,
+    except (ET.ParseError, zipfile.BadZipFile, zlib.error, KeyError, TypeError, IndexError, StopIteration,
             OverflowError, RuntimeError, ZoneInfoNotFoundError, OSError) as exc:
         raise ValueError("Invalid workbook, timezone or missing List of Trades / Settings information") from exc
 
@@ -184,6 +185,8 @@ def _parse(book):
             raise ValueError("Invalid, duplicated or excessive order rows")
         numbers.add(order)
         date, time = float(row["Date"]), float(row["Time"])
+        if not math.isfinite(time) or not math.isfinite(date) or (time >= 1 and int(date) != int(time)):
+            raise ValueError("Inconsistent Excel date columns")
         if date % 1 and abs(date % 1 - time % 1) > 1e-8:
             raise ValueError("Inconsistent date and time columns")
         at = clock(int(date) + time % 1, zone)

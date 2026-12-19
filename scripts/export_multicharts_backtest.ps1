@@ -16,12 +16,15 @@ public static class ReportDesktop {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L,T,R,B; }
     [DllImport("user32.dll")] public static extern bool GetMenuItemRect(IntPtr h,IntPtr m,int i,out Rect r);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point p);
     [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint data,UIntPtr extra);
     [DllImport("user32.dll")] public static extern IntPtr OpenInputDesktop(int a,bool b,int c);
     [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr d);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr h);
+    [DllImport("user32.dll",SetLastError=true)] public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, UIntPtr w, IntPtr l, uint flags, uint ms, out UIntPtr result);
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
     [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h,ref Point p);
@@ -51,6 +54,18 @@ function Assert-Interactive {
     $desktop=[ReportDesktop]::OpenInputDesktop(0,$false,257)
     if (!$desktop) { throw 'Interactive desktop unavailable or locked' }
     [void][ReportDesktop]::CloseDesktop($desktop)
+}
+function Assert-OtherHostsResponsive {
+    $session=(Get-Process -Id $PID).SessionId
+    foreach ($hostProcess in (Get-Process -Name MultiCharts64 -ErrorAction SilentlyContinue)) {
+        if ($hostProcess.SessionId -ne $session) {continue}
+        $h=$hostProcess.MainWindowHandle
+        [UIntPtr]$reply=[UIntPtr]::Zero
+        if (!$h -or [ReportDesktop]::IsHungAppWindow($h) -or
+            [ReportDesktop]::SendMessageTimeout($h,0,[UIntPtr]::Zero,[IntPtr]::Zero,2,2000,[ref]$reply) -eq [IntPtr]::Zero) {
+            throw 'Existing MultiCharts window needs manual inspection. No historical chart launched.'
+        }
+    }
 }
 function Wait-ReportElement([scriptblock]$read,[string]$label,[int]$seconds=12) {
     $until=[datetime]::UtcNow.AddSeconds($seconds)
@@ -112,6 +127,7 @@ if (Test-Path -LiteralPath $target) {throw 'Export already exists'}
 $title="MultiCharts x .NET - $stem"
 $exe=Join-Path $env:ProgramFiles 'TS Support\MultiCharts .NET64\MultiCharts64.exe'
 Assert-Interactive
+Assert-OtherHostsResponsive
 $proc=Start-Process -FilePath $exe -ArgumentList ('"'+$Workspace+'"') -WindowStyle Hidden -PassThru
 try {
     $frame=Wait-ReportElement {
@@ -167,8 +183,10 @@ try {
             if (![ReportDesktop]::GetMenuItemRect([IntPtr]::Zero,$menu,$i,[ref]$bounds)) {throw 'Report command bounds missing'}
             $point.X=($bounds.L+$bounds.R)/2
             $point.Y=($bounds.T+$bounds.B)/2
-            [void][ReportDesktop]::SetCursorPos($point.X,$point.Y)
-            if ([ReportDesktop]::WindowFromPoint($point) -ne $popup.Current.NativeWindowHandle -or
+            $position=New-Object ReportDesktop+Point
+            if (![ReportDesktop]::SetCursorPos($point.X,$point.Y) -or ![ReportDesktop]::GetCursorPos([ref]$position) -or
+                $point.X -ne $position.X -or $point.Y -ne $position.Y -or
+                [ReportDesktop]::WindowFromPoint($position) -ne [IntPtr]$popup.Current.NativeWindowHandle -or
                 [ReportDesktop]::GetForegroundWindow() -ne $hostHandle -or
                 [ReportDesktop]::GetMenuItemID($menu,$i) -ne $command) {throw 'Report menu lost focus'}
             [ReportDesktop]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
@@ -186,7 +204,7 @@ try {
         if ($fg -and $fg.Current.Name.StartsWith("Backtesting Strategy Performance Report : $Symbol - $Minutes Minute")) {$fg}
     } 'backtesting report' 20
     Write-Output 'Backtesting report opened'
-    if ([ReportDesktop]::GetForegroundWindow() -ne $report.Current.NativeWindowHandle) {throw 'Report lost focus'}
+    if ([ReportDesktop]::GetForegroundWindow() -ne [IntPtr]$report.Current.NativeWindowHandle) {throw 'Report lost focus'}
     [Windows.Forms.SendKeys]::SendWait('^s')
     $save=Wait-ReportElement {Get-Dialog 'Save As'} 'Excel Save As dialog'
     $edits=@($save.FindAll($desc,$all) | Where-Object {$_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in '1148','1001'})

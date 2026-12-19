@@ -93,6 +93,7 @@ window.auditPerformance = function (el, eastern, api, report, retry) {
     detail.append(el('summary', r.finding));
     if (r.number) detail.append(el('p', 'Workbook trade #' + r.trade + ' · order #' + r.number +
       ' · ' + r.signal + ' · ' + r.side + ' ' + r.quantity + ' at ' + r.price));
+    if (r.provisional) detail.append(el('p', 'Provisional result if this configuration applied at execution time — ' + r.provisional));
     for (const o of r.orders) detail.append(el('p', '#' + o.id + ' · ' + o.signal + ' · ' +
       o.side + ' ' + o.submitted + ' ' + o.symbol + ' · ' + o.kind + ' · ' + o.state +
       ' · submitted ' + time(o.generated) + ' · completed ' + time(o.final) + (o.reason ? ' · ' + o.reason : '')));

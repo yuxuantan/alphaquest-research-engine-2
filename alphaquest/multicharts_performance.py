@@ -13,7 +13,8 @@ def status(finding):
     if finding == "Pending":
         return "Pending"
     if finding in {"Wrong terms", "Rejected order", "Missing execution", "Unexpected execution",
-                   "Wrong direction", "Wrong quantity", "Partial fill", "Follower shortfall", "Excess follower fill"}:
+                   "Wrong direction", "Wrong quantity", "Partial fill", "Unfilled order",
+                   "Follower shortfall", "Excess follower fill"}:
         return "Discrepancy"
     return "Needs review"
 
@@ -25,7 +26,10 @@ def scope(chart, order):
         return False
     if order.workspace and chart.workspace and order.workspace != chart.workspace:
         return False
-    return not order.bindings or any(b.role == "leader" for b in order.bindings)
+    if order.bindings:
+        pinned = chart.inputs.get("MultiAccountInstanceId")
+        return any(b.role == "leader" and (not pinned or b.instance == pinned) for b in order.bindings)
+    return True
 
 
 def names(order):
@@ -37,6 +41,8 @@ def near(event, order, chart):
     at = datetime.fromisoformat(event["at"])
     left = at - timedelta(minutes=chart.minutes, seconds=1)
     right = at + timedelta(seconds=60)
+    if order.kind != "Market" and order.filled and order.final:
+        return left <= order.final < right
     return (left <= order.generated < right or order.final and left <= order.final < right or
             order.generated < left and not order.final and order.kind != "Market")
 
@@ -84,7 +90,7 @@ def compare_fill(row, chart, event, orders, capture):
                    dollars=delta * chart.point_value * filled if chart.point_value else None,
                    seconds=(max(o.final for o in orders) - at).total_seconds())
     if not filled:
-        return "Execution model difference" if risk_of_model_difference(event) else "Missing execution"
+        return "Execution model difference" if risk_of_model_difference(event) else "Unfilled order"
     if filled < qty:
         return "Partial fill"
     return "Matched"
@@ -92,7 +98,7 @@ def compare_fill(row, chart, event, orders, capture):
 
 def compare_reports(source, capture, orders, conflicts):
     issues = list(source.issues)
-    coverage, rows, proposed = [], [], []
+    coverage, rows, proposed, intervals = [], [], [], []
     owners, uses = defaultdict(list), Counter()
     if not source.books:
         issues.append("No historical strategy reports available.")
@@ -109,11 +115,14 @@ def compare_reports(source, capture, orders, conflicts):
             gaps.append("Invalid configuration interval")
         start = max(capture.start, chart.effective or capture.start)
         end = min(capture.end, chart.until or capture.end)
+        intervals.append((start, end))
         if not chart.effective:
             gaps.append("Configuration effective time unknown")
-        elif chart.effective > capture.start:
+        elif chart.effective > capture.start and not any(
+                b.chart.instance == chart.instance and b.chart.until == chart.effective for b in source.books):
             gaps.append("Configuration starts inside or after this window")
-        if end < capture.end:
+        if end < capture.end and not any(
+                b.chart.instance == chart.instance and b.chart.effective == end for b in source.books):
             gaps.append("Configuration ends inside or before this window")
         if not history_covers(capture, chart.profile, chart.account, start):
             gaps.append("Retained connected account history does not span the interval")
@@ -151,6 +160,15 @@ def compare_reports(source, capture, orders, conflicts):
             uses.update(matches)
             proposed.append((index, event, matches))
     # A report failure on one chart must not turn its fills into unexpected orders on another.
+    for i, book in enumerate(source.books):
+        c = book.chart
+        for j, peer in enumerate(source.books[:i]):
+            d = peer.chart
+            if ((c.profile, c.account, c.strategy) == (d.profile, d.account, d.strategy)
+                    and (not c.workspace or not d.workspace or c.workspace == d.workspace)
+                    and max(intervals[i][0], intervals[j][0]) < min(intervals[i][1], intervals[j][1])):
+                for n in (i, j):
+                    coverage[n]["issues"].append("Overlapping chart attribution")
     for key, indexes in owners.items():
         if len(indexes) > 1:
             for i in indexes:
@@ -171,19 +189,23 @@ def compare_reports(source, capture, orders, conflicts):
         if (any(uses[k] > 1 or len(owners[k]) > 1 for k in matches) or len(matches) > 1 and not split
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Ambiguous attribution"
-        elif not c.effective or not c.profile or not c.account or not c.contract or any(
+        elif not c.profile or not c.account or not c.contract or any(
                 k[:2] == (c.profile, c.account) for k in conflicts):
             finding = "Coverage unknown"
         elif evidence:
             finding = compare_fill(row, c, event, evidence, capture)
+            if not c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
+                                      for o in evidence):
+                row["provisional"] = finding
+                finding = "Coverage unknown"
             if finding == "Wrong quantity" and any(j == i and e["at"] == event["at"]
                                                    and e["role"] != event["role"] and e["side"] == event["side"]
                                                    for j, e, _ in proposed):
                 finding = "Combined reversal needs both legs"
         elif at + timedelta(seconds=60) > capture.end:
             finding = "Pending"
-        elif (capture.warnings or not history_covers(capture, c.profile, c.account, at - timedelta(minutes=c.minutes))
-              or at - timedelta(minutes=c.minutes) < capture.start
+        elif (not c.effective or capture.warnings or not history_covers(capture, c.profile, c.account, at - timedelta(minutes=c.minutes))
+              or at - timedelta(minutes=c.minutes) < intervals[i][0]
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
         elif any(scope(c, o) and o.filled and (near(event, o, c) or event["signal"] in names(o))
@@ -205,12 +227,13 @@ def compare_reports(source, capture, orders, conflicts):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < capture.start:
+        if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < intervals[i][0]
+                or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
         elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
               or not datetime.fromisoformat(info["start"]) <= o.final <= datetime.fromisoformat(info["end"])
               or any(key[:2] == k[:2] for key in conflicts) or o.symbol != c.contract
-              or not o.name or o.final + timedelta(minutes=c.minutes) >= capture.end):
+              or not o.name or o.final + timedelta(minutes=c.minutes) >= intervals[i][1]):
             finding = "Coverage unknown"
         elif any(r["book"] == i and r["finding"] in {"Timing or signal difference", "Ambiguous attribution"}
                  for r in rows):
@@ -220,7 +243,8 @@ def compare_reports(source, capture, orders, conflicts):
         rows.append(dict(book=i, signal=o.name, role=o.role, side=o.side, at=None, expected=None,
                          orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,
                          finding=finding, status=status(finding)))
-    followers = list(follower_rows(orders, capture, set()))
+    preview = {(e.instance, e.logical) for e in capture.signal_log.events if e.preview and e.logical} if capture.signal_log else set()
+    followers = list(follower_rows(orders, capture, preview))
     for row in followers:
         row["status"] = status(row["finding"])
     totals = Counter(r["status"] for r in rows)
