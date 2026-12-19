@@ -210,6 +210,7 @@ namespace PowerLanguage.Strategy
                             shortTrail = Math.Min(lower, emaValue);
                             longSignal = entryTime && LongTrade && close > upper && close > opening;
                             shortSignal = entryTime && ShortTrade && close < lower && close < opening;
+                            multiAccount.DecisionContext("Noise bands", "Upper", upper, "Lower", lower, "EMA", emaValue);
                             if (hhmm < FlatSignalTime)
                                 order = Submit(side, quantity, close, longTrail, shortTrail, longSignal, shortSignal, mayEnter);
                         }

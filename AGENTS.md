@@ -436,3 +436,17 @@ Aggregate skip rates over visited eligible opportunities and exit/override rates
 over admitted entries, excluding post-halt opportunities. Show counts, reasons,
 examples and actual risk percentages in IS and OOS; warnings add no eligibility
 gate. Use `tests/test_prop_trade_handling.py` and the saved-trade browser journey.
+
+# MultiCharts strategy notifications
+
+Keep one desktop AQTradeFillAlerts monitor for all accounts. New charts and
+strategies need no Telegram settings, credentials, custom senders or alert maps.
+For `multicharts/signals/<id>/OFB_*_Signal.cs` follow
+`multicharts/templates/SignalDecision.cs.txt` and `docs/multicharts_telegram_alerts.md`.
+Use standard named entries and exits, the shared decision and native wrappers
+and DecisionContext with values already used by the strategy. Preserve execution,
+protection and routing. Never invent a level or attribute an ambiguous fill.
+Build with `scripts/build_multicharts_signal_audit.ps1`, inspect the synthetic
+`notification-previews.json` and run `tests/test_multicharts_alerts.py` and
+`tests/test_multicharts_notification_context.py` plus the affected signal checks.
+Verify a paper round trip before deploying updated trading studies.

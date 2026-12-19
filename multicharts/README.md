@@ -1,5 +1,11 @@
 # MultiCharts .NET signals
 
+[Telegram fill alerts](../docs/multicharts_telegram_alerts.md) use one read-only
+indicator across all accounts. A new chart needs no Telegram setup. Basic fill
+alerts work with existing studies. For decision values on new signals use the
+[shared recording pattern](templates/SignalDecision.cs.txt) and the signal audit
+build, which checks order names and generates offline notification previews.
+
 The [December 16 execution safeguards](../docs/multicharts_execution_safeguards.md)
 are staged for paper verification. Review contract mapping, restart behavior,
 the Twin cutoff and manual-close recovery before using this build.

@@ -468,6 +468,7 @@ namespace PowerLanguage.Strategy
                             _activeStop = longStop;
                             _activeTarget = longTarget;
                             _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
+                            multiAccount.DecisionContext("Long pullback", "VWAP", _nyVwap, "ADX", adxValue, "Close", close);
                             multiAccount.MirrorSend(_longEntry, quantity);
                             multiAccount.MirrorSend(_longStop, _activeStop, quantity);
                             multiAccount.MirrorSend(_longTarget, _activeTarget, quantity);
@@ -487,6 +488,7 @@ namespace PowerLanguage.Strategy
                             _activeStop = shortStop;
                             _activeTarget = shortTarget;
                             _pendingEntrySession = UseEODFlat && !UseChartSessionExit ? (DateTime?)_sessionPlan.Day : null;
+                            multiAccount.DecisionContext("Short pullback", "VWAP", _nyVwap, "ADX", adxValue, "Close", close);
                             multiAccount.MirrorSend(_shortEntry, quantity);
                             multiAccount.MirrorSend(_shortStop, _activeStop, quantity);
                             multiAccount.MirrorSend(_shortTarget, _activeTarget, quantity);

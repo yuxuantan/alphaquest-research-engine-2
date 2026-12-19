@@ -1281,6 +1281,9 @@ namespace PowerLanguage.Strategy
                         if(order.Entry==null) protectionSetup=order.Name.StartsWith("MO-",StringComparison.Ordinal) ? "MO" : "BO";
                 }
                 orders=AlphaQuest.Twin.TwinOrderRouting.Active(orders,position,protectionSetup);
+                if (orders.Count > 0)
+                    multiAccount.DecisionContext(protectionSetup == "MO" ? "Momentum" : "Breakout",
+                        "ATR", core.AtrU, "Volume ratio", core.VolRatio, "Oscillator", core.SOscV);
                 double tick=ImmediateProtection ? AlphaQuest.Twin.TwinProtectionPlan.TickSize(Bars.Info.MinMove,Bars.Info.PriceScale) : 0;
                 if(ImmediateProtection && position==0 && protectionSetup!=null) PrepareImmediateProtection(orders,tick);
                 if (multiAccount.Active) RouteFollowerOrders(orders);

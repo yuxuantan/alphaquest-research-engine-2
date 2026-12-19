@@ -23,6 +23,16 @@ namespace PowerLanguage.Function
         partial void AuditCloseOrder(object handle);
         partial void AuditNative(MirrorNativeKind kind, double amount, ESpecOrdersMode mode);
         partial void AuditReset();
+        partial void AuditContext(string trigger, string label, double value, string second, double other,
+            string third, double last);
+
+        // Optional observation of values already calculated by the strategy.
+        // Builds without the recorder compile out the partial method.
+        public void DecisionContext(string trigger, string label, double value, string second = null,
+            double other = 0, string third = null, double last = 0)
+        {
+            AuditContext(trigger, label, value, second, other, third, last);
+        }
         private readonly Dictionary<object, MirrorOrder> mirrorDefinitions = new Dictionary<object, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> mirrorFrame = new Dictionary<string, MirrorOrder>();
         private readonly Dictionary<string, MirrorOrder> previousFrame = new Dictionary<string, MirrorOrder>();

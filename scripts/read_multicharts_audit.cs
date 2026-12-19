@@ -25,21 +25,40 @@ internal static class ReadMultiChartsAudit
         };
         try
         {
-            if (args.Length > 1) throw new ArgumentException("Optional argument: ISO 8601 UTC window end (Z).");
+            if (args.Length > 1) throw new ArgumentException("Optional argument: ISO 8601 UTC window end (Z) or --fills.");
+            bool fills = args.Length == 1 && args[0] == "--fills";
             DateTime end = DateTime.UtcNow;
-            if (args.Length == 1 && (!args[0].EndsWith("Z", StringComparison.Ordinal) ||
+            if (!fills && args.Length == 1 && (!args[0].EndsWith("Z", StringComparison.Ordinal) ||
                 !DateTime.TryParse(args[0], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out end) ||
                 end > DateTime.UtcNow)) throw new ArgumentException("Choose a UTC window ending in the past.");
             if (!Process.GetProcessesByName("MultiCharts64").Any(p => p.SessionId == Process.GetCurrentProcess().SessionId))
                 throw new InvalidOperationException("Open MultiCharts in the same Windows desktop session as the reader.");
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-            Console.WriteLine(new JavaScriptSerializer { MaxJsonLength = 67108864 }.Serialize(Capture(end)));
+            Console.WriteLine(new JavaScriptSerializer { MaxJsonLength = 67108864 }.Serialize(Capture(end, fills)));
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
     }
 
     static string Stamp(DateTime t) { return t.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture); }
+
+    // Supplementary information only. An unsupported broker field must not hide a fill.
+    static object FillTerms(Order order)
+    {
+        try
+        {
+            var info = order.Object as ITC_StrategyInfo;
+            if (info == null || order.IsManual) return null;
+            double value = info.BigPointValue;
+            return new {
+                chart = info.ChartID, strategy_id = Convert.ToString(info.ID, CultureInfo.InvariantCulture),
+                resolution = order.Resolution, currency = info.StrategyCurrency,
+                instrument_currency = info.CurrencyOf1stInstrument,
+                point_value = value > 0 && !double.IsInfinity(value) ? (double?)value : null
+            };
+        }
+        catch (Exception) { return null; }
+    }
 
     sealed class Ledger
     {
@@ -115,7 +134,7 @@ internal static class ReadMultiChartsAudit
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static object Capture(DateTime end)
+    static object Capture(DateTime end, bool fills)
     {
         DateTime start = end.AddHours(-24);
         var ledgers = new List<Ledger>();
@@ -150,11 +169,21 @@ internal static class ReadMultiChartsAudit
                 var inventory = profiles.ToDictionary(p => p.name);
                 if (profiles.Length == 0) throw new InvalidOperationException("No MultiCharts profiles in this Windows session.");
                 var rows = new List<object>();
+                var terms = new List<object>();
                 int count = native.Count;
                 for (int index = 0; index < count; index++)
                 {
                     var item = native.Item[index];
+                    // Alert polling needs no account-history inventory for old terminal orders.
+                    // Keep working orders of any age, including prior-day partial fills.
+                    object terminal = fills ? item.DeathdayGMT : null;
+                    if (terminal != null)
+                    {
+                        var death = DateTime.SpecifyKind(Convert.ToDateTime(terminal), DateTimeKind.Utc);
+                        if (death.Year >= 2000 && death < start) continue;
+                    }
                     var o = new Order(item);
+                    if (fills && o.FilledContracts == 0) continue;
                     if (inventory.ContainsKey(o.Profile) && !string.IsNullOrEmpty(o.Account))
                         inventory[o.Profile].retained_accounts.Add(o.Account);
                     if (item.BirthdayGMT == null || o.FinalDT.HasValue && item.DeathdayGMT == null)
@@ -169,6 +198,7 @@ internal static class ReadMultiChartsAudit
                     }
                     var final = o.FinalDT.HasValue ? (DateTime?)DateTime.SpecifyKind(Convert.ToDateTime(item.DeathdayGMT), DateTimeKind.Utc) : null;
                     if (generated >= end || final < start) continue;
+                    if (fills) terms.Add(FillTerms(o));
                     rows.Add(new { id = o.OrderID, profile = o.Profile, account = o.Account, strategy = o.StrategyName,
                         workspace = o.Workspace, name = o.Name, manual = o.IsManual, broker_id = o.BrokerBasedID,
                         oco = string.IsNullOrWhiteSpace(o.OCOGroupID) ? null : o.OCOGroupID,
@@ -180,7 +210,10 @@ internal static class ReadMultiChartsAudit
                         declaration = o.IsManual ? null : SignalDeclarations.Find(o.StrategyName, o.Name) });
                 }
                 if (count != native.Count) throw new InvalidOperationException("Order history changed during capture. Retry.");
-                return new { format = "alphaquest-multicharts-orders-v1", start = Stamp(start), end = Stamp(end),
+                if (fills) return new { format = "alphaquest-multicharts-fills-v2", terms,
+                    start = Stamp(start), end = Stamp(end), captured = Stamp(DateTime.UtcNow), profiles, warnings, rows };
+                return new { format = "alphaquest-multicharts-orders-v1",
+                    start = Stamp(start), end = Stamp(end),
                     captured = Stamp(DateTime.UtcNow), profiles, warnings, rows };
             }
         }

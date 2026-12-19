@@ -16,6 +16,7 @@ namespace PowerLanguage.Function
         {
             public string run, at, bar, instance, profile, account, strategy, symbol, contract, action;
             public string name, wire, logical, kind, side, role, timing, mode;
+            public string trigger, diagnostics;
             public int sequence, number, minutes, quantity, position;
             public double? stop, limit, amount;
             public bool legacy, reversal, preview, mirroring;
@@ -35,6 +36,28 @@ namespace PowerLanguage.Function
         }
 
         partial void AuditCloseOrder(object handle) { auditAtClose.Add(handle); }
+
+        partial void AuditContext(string trigger, string label, double value, string second, double other,
+            string third, double last)
+        {
+            if (auditFrame == null) return;
+            try
+            {
+                var items = new List<string>(3);
+                AddMetric(items, label, value);
+                AddMetric(items, second, other);
+                AddMetric(items, third, last);
+                auditFrame.trigger = trigger;
+                auditFrame.diagnostics = string.Join(" | ", items);
+            }
+            catch (Exception) { auditFrame.trigger = auditFrame.diagnostics = null; }
+        }
+
+        private static void AddMetric(List<string> items, string label, double value)
+        {
+            if (!string.IsNullOrWhiteSpace(label) && !double.IsNaN(value) && !double.IsInfinity(value))
+                items.Add(label + " " + value.ToString("0.########", CultureInfo.InvariantCulture));
+        }
 
         partial void AuditReversal(bool enabled)
         {

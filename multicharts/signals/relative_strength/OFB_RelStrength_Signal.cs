@@ -289,6 +289,7 @@ namespace PowerLanguage.Strategy
                         // fill. Native specials resolve from that actual fill, not Close.
                         stopDistance = StopFrac > 0 ? StopFrac * averageRange : 0;
                         targetDistance = TgtFrac > 0 ? TgtFrac * averageRange : 0;
+                        multiAccount.DecisionContext("NQ vs ES", "Z", z, "Beta", beta, "Residual bp", residual);
                         PrepareProtection();
                         multiAccount.MirrorSend(signal == 1 ? longEntry : shortEntry, NumContracts);
                         // One decision per day already consumes the entry opportunity,

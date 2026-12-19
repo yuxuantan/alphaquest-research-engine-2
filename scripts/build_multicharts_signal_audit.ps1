@@ -27,7 +27,13 @@ Compile-StudyLibrary $wrapper $functionDll @("/r:$runtime")
 $signals = Get-ChildItem (Join-Path $root 'multicharts\signals') -Recurse -Filter 'OFB_*_Signal.cs'
 foreach ($signal in $signals) {
     $source = Join-Path $output $signal.Name
+    if (Test-Path -LiteralPath $source) { throw "Duplicate signal name $($signal.Name)" }
     Copy-Item -LiteralPath $signal.FullName -Destination $source
     Compile-StudyLibrary $source (Join-Path $check.FullName ($signal.BaseName + '.dll')) @("/r:$runtime", "/r:$functionDll")
 }
+Push-Location -LiteralPath $root
+try {
+    & $Python -m alphaquest.multicharts_alert_contract $output (Join-Path $output 'notification-previews.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Signal notification compatibility check failed.' }
+} finally { Pop-Location }
 Write-Output "Compiled $($signals.Count) signals against $runtime"
