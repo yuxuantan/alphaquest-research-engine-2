@@ -1,9 +1,11 @@
-"""Server-local report generation. Only a locally configured WSP can launch the desktop."""
+"""Prefer local simulated positions. Only an explicitly configured WSP can launch Excel export."""
 import base64
 import hashlib
+import io
 import os
 import subprocess
 import tempfile
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -11,6 +13,7 @@ from uuid import uuid4
 
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
 from .multicharts_workspace import discover, Historical
+from .multicharts_positions import read_snapshot, parse_positions
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -41,6 +44,31 @@ def snapshot(path):
     if len(set(identities)) != len(identities):
         raise ValueError("Duplicate instance IDs in the saved workspace. Check chart identity.")
     return hashlib.sha256(raw).hexdigest(), datetime.fromtimestamp(before.st_mtime, timezone.utc), charts, issues
+
+
+def setup_bundle(items):
+    """Generated only from the local mapping, never a path or template supplied by a client."""
+    if not items:
+        raise ValueError("No mapped charts")
+    result = io.BytesIO()
+    with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.write(ROOT / "multicharts/AQExpectedTrades.cs", "AQExpectedTrades.cs")
+        archive.write(ROOT / "docs/multicharts_positions.md", "Setup.md")
+        for item in items:
+            chart = item.chart
+            archive.writestr(f"Audit_{chart.strategy}_{chart.fingerprint[:16]}.wsp", item.audit_copy())
+    return result.getvalue()
+
+
+def position_status(chart):
+    try:
+        data = read_snapshot(chart)
+        if data is None:
+            return dict(issue="Waiting for the audit chart")
+        parsed = parse_positions(chart, data)
+        return dict(start=parsed["start"], end=parsed["end"], executions=len(parsed["events"]))
+    except (ValueError, OSError, KeyError, OverflowError, StopIteration) as exc:
+        return dict(issue=str(exc)[:220] or "Incomplete SDK snapshot")
 
 
 def export(item, cutoff, cached=False):
@@ -128,7 +156,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
     try:
         size = 0
         abort = None if desktop_enabled() else (
-            "Desktop export is off. Use a workbook or configure ALPHAQUEST_MC_AUDIT_WORKSPACE on an isolated paper desktop.")
+            "SDK snapshot missing. Open the matching audit copy with AQExpectedTrades installed, "
+            "or attach a workbook. Desktop export is off.")
         for item in versions(store, items, capture, effective if confirmed_hash else None, source.issues):
             c = item.chart
             if len(source.books) >= 64:
@@ -136,6 +165,17 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
                 break
             book = Workbook(chart=c)
             source.books.append(book)
+            try:
+                positions = read_snapshot(c)
+                if positions is not None:
+                    size += len(positions.encode())
+                    if size > 48 * 1024 * 1024:
+                        raise ValueError("Combined evidence limit exceeded")
+                    book.positions = positions
+                    continue
+            except (OSError, ValueError) as exc:
+                book.error = f"SDK position history unavailable. {str(exc)[:200]}"
+                continue
             if abort:
                 book.error = abort
                 continue

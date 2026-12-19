@@ -46,6 +46,7 @@ class Workbook(Record):
     chart: Chart
     error: str = ""
     xlsx: str = Field(default="", max_length=LIMIT * 4 // 3 + 4)
+    positions: str = Field(default="", max_length=LIMIT, exclude_if=lambda v: not v)
 
 
 class PerformanceSource(Record):
@@ -60,6 +61,12 @@ def clock(serial, zone):
     if abs(round(value) - value) > .001:
         raise ValueError("Subsecond or unsupported Excel date")
     local = datetime(1899, 12, 30) + timedelta(seconds=round(value))
+    return chart_clock(local, zone)
+
+
+def chart_clock(local, zone):
+    if local.tzinfo is not None:
+        raise ValueError("Expected a local chart time")
     first = local.replace(tzinfo=zone)
     if first.utcoffset() != first.replace(fold=1).utcoffset():
         raise ValueError("Ambiguous or nonexistent local report timestamp")
@@ -125,9 +132,16 @@ def same_value(a, b):
 def parse_book(book):
     """The report time belongs to the chart. Excel serials contain no UTC offset."""
     try:
+        if book.positions:
+            from .multicharts_positions import parse_positions
+            if book.error or book.xlsx:
+                raise ValueError("Conflicting sources for one chart")
+            return parse_positions(book.chart, book.positions)
         return _parse(book)
     except (ET.ParseError, zipfile.BadZipFile, zlib.error, KeyError, TypeError, IndexError, StopIteration,
             OverflowError, RuntimeError, ZoneInfoNotFoundError, OSError) as exc:
+        if book.positions:
+            raise ValueError("Invalid or incomplete SDK position history") from exc
         raise ValueError("Invalid workbook, timezone or missing List of Trades / Settings information") from exc
 
 

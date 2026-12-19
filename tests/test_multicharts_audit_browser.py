@@ -19,6 +19,53 @@ def isolated_audit_workspace(monkeypatch):
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
 
 
+def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
+    from zipfile import ZipFile
+    from alphaquest import multicharts_export as desktop
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_workspace import workspace
+    from test_multicharts_positions import history
+    from test_multicharts_reports import source as retained, actual
+
+    path = tmp_path / "Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(desktop, "export", lambda *a: pytest.fail("desktop automation"))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: retained(actual()))
+    chart = desktop.snapshot(path)[2][0].chart
+    page.goto(portal["url"] + "/#trade-audit")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("0 of 1")
+    with page.expect_download() as setup:
+        page.locator("#audit-bundle").click()
+    with ZipFile(setup.value.path()) as package:
+        assert "AQExpectedTrades.cs" in package.namelist()
+        assert chart.fingerprint.encode() in package.read(next(n for n in package.namelist() if n.endswith(".wsp")))
+    page.locator("#audit-configuration > summary").click()
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    page.get_by_role("button", name="Import past 24 hours").click()
+    panel = page.locator("#audit-performance")
+    playwright.expect(panel).to_contain_text("SDK snapshot missing")
+    playwright.expect(panel.locator(".audit-metrics")).to_contain_text("Unknown")
+    original = page.locator("#audit-history").input_value()
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(history(chart.fingerprint).encode())
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: pytest.fail("new capture"))
+    page.get_by_role("button", name="Recalculate this window").click()
+    playwright.expect(panel).to_contain_text("MultiCharts SDK positions")
+    playwright.expect(panel).to_contain_text("Matched")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("1 of 1")
+    assert panel.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "2"]
+    assert not panel.get_by_text("Download Excel workbook").count()
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    saved = json.loads(download.value.path().read_bytes())
+    assert saved["evidence"]["performance"]["books"][0]["positions"] == history(chart.fingerprint)
+    page.locator("#audit-history").select_option(original)
+    playwright.expect(panel).to_contain_text("SDK snapshot missing")
+
+
 def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
     import base64
     from test_multicharts_workspace import workspace

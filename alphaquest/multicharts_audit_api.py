@@ -92,8 +92,8 @@ def read_local():
 
 
 def save(store, capture, expected_csv, performance=None):
-    if performance and sum(len(b.xlsx) for b in performance.books) > 48 * 1024 * 1024:
-        raise HTTPException(422, "Combined workbook evidence exceeds 48 MiB of encoded data.")
+    if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
+        raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
         report = reconcile(capture, expected_csv, performance)
     except (csv.Error, ValueError) as exc:
@@ -102,7 +102,8 @@ def save(store, capture, expected_csv, performance=None):
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
-        version = "multicharts-performance-v1"
+        version = ("multicharts-positions-v1" if any(b.positions for b in performance.books)
+                   else "multicharts-performance-v1")
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
@@ -126,7 +127,26 @@ def configuration(request: Request):
                         FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions,
                 desktop_enabled=desktop.desktop_enabled(),
+                positions=[desktop.position_status(item.chart) for item in items],
                 charts=[item.chart.model_dump(mode="json") for item in items])
+
+
+@router.get("/audit-charts.zip")
+def audit_charts(digest: str):
+    path = desktop.workspace_path()
+    if not path:
+        raise HTTPException(404, "No local workspace configured")
+    try:
+        actual, _, items, issues = desktop.snapshot(path)
+        if actual != digest:
+            raise ValueError("Workspace changed. Refresh the chart mapping.")
+        if issues:
+            raise ValueError("Check unsupported charts before setup. " + "; ".join(issues))
+        data = desktop.setup_bundle(items)
+    except (ValueError, KeyError, OSError) as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="AlphaQuest-audit-charts.zip"', "Cache-Control": "no-store"})
 
 
 @router.post("/capture")
@@ -201,7 +221,7 @@ def workbook(request: Request, key: str, index: int):
         row = db.execute("SELECT evidence,report FROM multicharts_audits WHERE id=?", (key,)).fetchone()
     if row and index >= 0:
         books = json.loads(row[0]).get("performance", {}).get("books", [])
-        if index < len(books) and json.loads(row[1])["performance"]["coverage"][index].get("sha256"):
+        if index < len(books) and books[index].get("xlsx") and json.loads(row[1])["performance"]["coverage"][index].get("sha256"):
             return Response(base64.b64decode(books[index]["xlsx"]),
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 headers={"Content-Disposition": f'attachment; filename="backtest-{key[:10]}-{index+1}.xlsx"'})

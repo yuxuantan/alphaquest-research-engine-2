@@ -104,6 +104,15 @@
             <div class="report-downloads"><button class="button primary" id="audit-capture" type="button">Import past 24 hours</button>
               <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label></div>
             <p id="audit-desktop">Checking the historical report source…</p>
+            <details id="audit-setup" hidden><summary>Set up automatic expected trades</summary>
+              <p>Install AQExpectedTrades once in the MultiCharts .NET PowerLanguage Editor as a Signal.
+                Open each supplied audit workspace on an isolated paper desktop and leave Auto Trading off.
+                Keep these copies open to refresh simulated trade history at bar close. The portal can be closed.</p>
+              <p><a id="audit-bundle">Download audit charts, signal and setup guide</a></p>
+              <p>Check the first result against a historical Strategy Performance Report. After settings change,
+                replace the affected copy and confirm the date in Strategy mapping. Recalculate an audit chart to rebuild its history.</p>
+              <div id="audit-sources"></div>
+            </details>
             <details id="audit-configuration"><summary>Strategy mapping and configuration history</summary>
               <div id="audit-charts"></div>
               <p>Confirm when these saved settings took effect if you know the date. Otherwise the first observation starts coverage. Earlier comparisons remain provisional.</p>

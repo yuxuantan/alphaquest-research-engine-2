@@ -2,11 +2,17 @@
 
 Choose **Trade audit** in the desktop sidebar or mobile navigation bar, then **Import past 24 hours**. The audit uses the retained MultiCharts Order and Position Tracker history across profiles and accounts. The window is 24 elapsed hours ending when the reader starts. The **Submitted / completed** column shows US Eastern time with EST or EDT for each timestamp. The audit window and downloaded timestamps use UTC. Each row represents one physical order with its cumulative contracts and average execution price.
 
+## Automatic expected trades
+
+**Trade audit → Set up automatic expected trades** downloads one passive MultiCharts .NET signal and rolling, isolated audit copies built from the current saved workspace. Follow [the setup and paper verification guide](multicharts_positions.md). Once the copies are running, **Import past 24 hours** reads their rebuilt position histories and retained account orders. This works without desktop export. Coverage names the source, calculation range, any gaps and in-window execution count per chart. A missing history never establishes zero expected trades.
+
+The installed COM server allowed status and title queries but rejected Workspaces with 0x80070005. This implementation uses the chart SDK's StrategyInfo.Signals and Positions collections. It never requires COM control of an active workspace. Old Excel downloads, workbook uploads and expected-execution CSVs remain supported. An explicitly configured desktop export runs only for missing snapshots. An invalid snapshot is reported for investigation.
+
 ## Historical Strategy Performance Reports
 
-The portal's primary comparison uses the **List of Trades** in MultiCharts .NET 17 historical backtest workbooks. A backtest execution represents what the simulator filled under the supplied settings. Only separate live evidence can establish what the running chart actually instructed. The comparison works without a decision recorder or an AlphaQuest strategy replay.
+The Excel comparison uses the **List of Trades** in MultiCharts .NET 17 historical backtest workbooks. A backtest execution represents what the simulator filled under the supplied settings. Only separate live evidence can establish what the running chart actually instructed. The comparison works without a decision recorder or an AlphaQuest strategy replay.
 
-### First use on the VPS
+### Optional Excel export on the VPS
 
 1. Build the read-only order reader as described below. Run this checkout's web portal as the same desktop user as MultiCharts. The default discovery path is `%USERPROFILE%\Desktop\Live.wsp`. **Desktop export is opt-in pending paper qualification**. On an isolated paper desktop set `$env:ALPHAQUEST_MC_AUDIT_WORKSPACE = 'C:\path\Paper.wsp'` to a trusted saved file **before** starting the portal. With the variable unset, the portal discovers the default mapping and accepts workbook imports without launching MultiCharts. Use a private portal. A capture can open application windows and download account-level data.
 2. Save the intended chart settings in MultiCharts. Unsaved changes are invisible. Expand **Strategy mapping and configuration history**. Review the saved signal, profile, full broker account, series, resolution, dated contract and routing inputs for each instance. The profile comes from the strategy's broker configuration. A chart trading panel can display another account.

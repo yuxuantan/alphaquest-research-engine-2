@@ -250,9 +250,21 @@
   }
   async function loadMapping() {
     mapping = await request('/configuration');
-    get('desktop').textContent = mapping.desktop_enabled
-      ? 'Import opens temporary backtest charts on the VPS. Keep its desktop connected and unlocked during export.'
-      : 'Desktop export is off. Attach an Excel backtest report below or select a trusted paper workspace on the server with ALPHAQUEST_MC_AUDIT_WORKSPACE.';
+    const sources = mapping.positions || [];
+    const ready = sources.filter(s => s.end).length;
+    get('desktop').textContent = (mapping.charts.length
+      ? ready + ' of ' + mapping.charts.length + ' chart histories readable. Import checks their time coverage.'
+      : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
+      (mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
+    get('setup').hidden = !mapping.hash || !mapping.charts.length;
+    get('setup').open = !mapping.desktop_enabled && ready < mapping.charts.length;
+    get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
+    get('sources').replaceChildren();
+    for (const [i, source] of sources.entries()) {
+      const c = mapping.charts[i];
+      get('sources').append(el('p', c.strategy + ' · ' + c.account + ' · ' + c.fingerprint.slice(0, 16) +
+        ' · ' + (source.issue || 'Calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions')));
+    }
     const list = get('charts'), select = get('chart');
     list.replaceChildren();
     select.length = 1;

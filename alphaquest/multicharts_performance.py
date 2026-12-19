@@ -208,8 +208,8 @@ def compare_reports(source, capture, orders, conflicts):
               or at - timedelta(minutes=c.minutes) < intervals[i][0]
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
-        elif any(scope(c, o) and o.filled and (near(event, o, c) or event["signal"] in names(o))
-                 for o in orders.values()):
+        elif any(scope(c, o) and o.filled and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
+                 for k, o in orders.items()):
             finding = "Timing or signal difference"
         elif risk_of_model_difference(event):
             finding = "Execution model difference"
@@ -232,6 +232,7 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Coverage unknown"
         elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
               or not datetime.fromisoformat(info["start"]) <= o.final <= datetime.fromisoformat(info["end"])
+              or info.get("source") and o.final + timedelta(minutes=c.minutes) > datetime.fromisoformat(info["end"])
               or any(key[:2] == k[:2] for key in conflicts) or o.symbol != c.contract
               or not o.name or o.final + timedelta(minutes=c.minutes) >= intervals[i][1]):
             finding = "Coverage unknown"

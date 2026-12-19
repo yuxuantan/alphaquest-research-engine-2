@@ -37,35 +37,37 @@ window.auditPerformance = function (el, eastern, api, report, retry) {
   top.append(el('h2', 'Expected vs actual executions'), retryButton);
   const summary = el('div');
   summary.className = 'audit-metrics';
+  const validated = result.coverage.filter(c => c.sha256).length;
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
-    const item = pair(name === 'Expected' ? result.expected : result.totals[name] || 0, name);
+    const item = pair(name === 'Expected' ? (validated ? result.expected : 'Unknown') : result.totals[name] || 0, name);
     item.dataset.finding = name;
     summary.append(item);
   }
   const status = el('strong', result.complete ? 'Chart coverage available' : 'Incomplete audit');
   status.className = result.complete ? 'coverage-ok' : 'coverage-gap';
   box.append(top, el('p', time(report.start) + ' – ' + time(report.end)), status,
-    el('p', result.origin + ' · ' + result.coverage.filter(c => c.sha256).length + ' of ' +
-      result.coverage.length + ' reports validated. Counts cover leader comparisons. Follower results are separate.'), summary);
+    el('p', result.origin + ' · ' + validated + ' of ' + result.coverage.length +
+      ' histories validated. Expected counts cover available leader history only. Follower results are separate.'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
   const coverage = el('details');
   coverage.open = !result.complete;
-  coverage.append(el('summary', 'Report coverage and source workbooks'));
+  coverage.append(el('summary', 'Report coverage and source evidence'));
   for (const [i, info] of result.coverage.entries()) {
     const c = info.chart;
     const row = el('div');
     row.className = 'audit-source';
     row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
-      el('p', info.sha256 ? time(info.start) + ' – ' + time(info.end) + ' · ' + info.events + ' in-window executions' : 'No usable report'));
+      el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
+        ' · ' + info.events + ' in-window executions' : 'Expected history unavailable'));
     for (const issue of info.issues) row.append(el('p', issue));
-    if (info.sha256) {
+    if (info.sha256 && !info.source) {
       const link = el('a', 'Download Excel workbook');
       link.href = api + '/' + report.id + '/workbooks/' + i;
       row.append(link);
     }
     const detail = el('details');
     detail.append(el('summary', 'Configuration and source hashes'), el('pre', JSON.stringify({
-      chart:c, settings:info.settings, workbook_sha256:info.sha256, workspace_sha256:result.workspace_sha256
+      chart:c, settings:info.settings, source_sha256:info.sha256, workspace_sha256:result.workspace_sha256
     }, null, 2)));
     row.append(detail);
     coverage.append(row);
@@ -91,7 +93,7 @@ window.auditPerformance = function (el, eastern, api, report, retry) {
   function evidence(r) {
     const detail = el('details');
     detail.append(el('summary', r.finding));
-    if (r.number) detail.append(el('p', 'Workbook trade #' + r.trade + ' · order #' + r.number +
+    if (r.number) detail.append(el('p', 'Simulated trade #' + r.trade + ' · execution #' + r.number +
       ' · ' + r.signal + ' · ' + r.side + ' ' + r.quantity + ' at ' + r.price));
     if (r.provisional) detail.append(el('p', 'Provisional result if this configuration applied at execution time — ' + r.provisional));
     for (const o of r.orders) detail.append(el('p', '#' + o.id + ' · ' + o.signal + ' · ' +
