@@ -1,0 +1,127 @@
+"use strict";
+
+window.auditPerformance = function (el, eastern, api, report, retry) {
+  const result = report.performance;
+  const box = el('section');
+  box.id = 'audit-performance';
+  const format = value => value == null ? '—' : typeof value === 'number'
+    ? String(Number(value.toFixed(4))) : String(value);
+  const time = value => value ? eastern(value) : '—';
+  const chart = r => result.coverage[r.book].chart;
+  const account = c => c.profile + ' / ' + c.account;
+  function table(headers, rows) {
+    const wrap = el('div'), grid = el('table');
+    wrap.className = 'table-scroll';
+    grid.className = 'data-table';
+    const header = grid.createTHead().insertRow();
+    for (const name of headers) header.append(el('th', name));
+    const body = grid.createTBody();
+    for (const row of rows) {
+      const tr = body.insertRow();
+      tr.dataset.finding = row.status || '';
+      for (const value of row.cells) tr.insertCell().append(value instanceof Node ? value : format(value));
+    }
+    wrap.append(grid);
+    return wrap;
+  }
+  function pair(first, second) {
+    const p = el('div');
+    p.append(el('strong', first), el('div', second));
+    return p;
+  }
+  const top = el('div');
+  top.className = 'report-downloads';
+  const retryButton = el('button', 'Recalculate this window');
+  retryButton.className = 'button secondary';
+  retryButton.onclick = retry;
+  top.append(el('h2', 'Expected vs actual executions'), retryButton);
+  const summary = el('div');
+  summary.className = 'audit-metrics';
+  for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
+    const item = pair(name === 'Expected' ? result.expected : result.totals[name] || 0, name);
+    item.dataset.finding = name;
+    summary.append(item);
+  }
+  const status = el('strong', result.complete ? 'Chart coverage available' : 'Incomplete audit');
+  status.className = result.complete ? 'coverage-ok' : 'coverage-gap';
+  box.append(top, el('p', time(report.start) + ' – ' + time(report.end)), status,
+    el('p', result.origin + ' · ' + result.coverage.filter(c => c.sha256).length + ' of ' +
+      result.coverage.length + ' reports validated. Counts cover leader comparisons. Follower results are separate.'), summary);
+  for (const msg of result.issues) box.append(el('p', msg));
+  const coverage = el('details');
+  coverage.open = !result.complete;
+  coverage.append(el('summary', 'Report coverage and source workbooks'));
+  for (const [i, info] of result.coverage.entries()) {
+    const c = info.chart;
+    const row = el('div');
+    row.className = 'audit-source';
+    row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
+      el('p', info.sha256 ? time(info.start) + ' – ' + time(info.end) + ' · ' + info.events + ' in-window executions' : 'No usable report'));
+    for (const issue of info.issues) row.append(el('p', issue));
+    if (info.sha256) {
+      const link = el('a', 'Download Excel workbook');
+      link.href = api + '/' + report.id + '/workbooks/' + i;
+      row.append(link);
+    }
+    const detail = el('details');
+    detail.append(el('summary', 'Configuration and source hashes'), el('pre', JSON.stringify({
+      chart:c, settings:info.settings, workbook_sha256:info.sha256, workspace_sha256:result.workspace_sha256
+    }, null, 2)));
+    row.append(detail);
+    coverage.append(row);
+  }
+  box.append(coverage);
+  const filters = el('div'), body = el('div');
+  filters.className = 'audit-filters';
+  const choices = [];
+  function select(label, read, values) {
+    const field = el('label', label), input = el('select');
+    input.add(new Option('All', ''));
+    for (const v of new Set(values || result.rows.map(read))) input.add(new Option(v, v));
+    input.onchange = draw;
+    field.append(input);
+    filters.append(field);
+    choices.push([input, read]);
+  }
+  select('Comparison status', r => r.status, ['Matched','Discrepancy','Needs review','Pending']);
+  select('Comparison account', r => account(chart(r)));
+  select('Comparison strategy', r => chart(r).strategy);
+  select('Finding', r => r.finding);
+  const quality = el('details');
+  function evidence(r) {
+    const detail = el('details');
+    detail.append(el('summary', r.finding));
+    if (r.number) detail.append(el('p', 'Workbook trade #' + r.trade + ' · order #' + r.number +
+      ' · ' + r.signal + ' · ' + r.side + ' ' + r.quantity + ' at ' + r.price));
+    for (const o of r.orders) detail.append(el('p', '#' + o.id + ' · ' + o.signal + ' · ' +
+      o.side + ' ' + o.submitted + ' ' + o.symbol + ' · ' + o.kind + ' · ' + o.state +
+      ' · submitted ' + time(o.generated) + ' · completed ' + time(o.final) + (o.reason ? ' · ' + o.reason : '')));
+    if (!r.orders.length) detail.append(el('p', 'No uniquely linked execution. Check account history, chart settings and timing.'));
+    if (r.finding === 'Execution model difference') detail.append(el('p', 'A simulated stop or limit fill does not establish an actual trigger. Check intrabar prices and order history.'));
+    if (r.finding === 'Missing execution') detail.append(el('p', 'The backtest expected a fill. Check automation, the connection and optional decision evidence for the cause.'));
+    return detail;
+  }
+  function draw() {
+    const rows = result.rows.filter(r => choices.every(([input, read]) => !input.value || input.value === read(r)));
+    body.replaceChildren(rows.length ? table(['Expected time (Eastern)', 'Account / strategy', 'Signal', 'Expected',
+      'Submitted', 'Filled', 'Finding and evidence'], rows.map(r => ({status:r.status, cells:[
+      time(r.at), pair(chart(r).account, chart(r).profile + ' · ' + chart(r).strategy),
+      pair(r.signal || 'Unknown', [r.role, r.side, chart(r).contract].join(' · ')),
+      r.expected, r.submitted, r.filled, evidence(r)]}))) : el('p', 'No comparisons in this view.'));
+    quality.replaceChildren(el('summary', 'Execution quality for filtered comparisons'),
+      el('p', 'Positive values mean worse prices. Dollars use filled contracts. Time is completion minus the simulated bar timestamp, not broker latency.'),
+      table(['Account', 'Signal', 'Expected price', 'Actual price', 'Points', 'Ticks', 'USD', 'Seconds'],
+        rows.filter(r => r.actual_price != null).map(r => ({cells:[chart(r).account, r.signal, r.price, r.actual_price,
+          r.difference, r.ticks, r.dollars, r.seconds]}))));
+  }
+  draw();
+  box.append(filters, body, quality);
+  const routes = el('details');
+  routes.open = result.followers.some(r => r.status === 'Discrepancy');
+  routes.append(el('summary', 'Mirroring · ' + result.followers.length + ' historical tickets'));
+  if (result.followers.length) routes.append(table(['Follower','Signal','Allocated','Submitted','Filled','Finding','Journal evidence'],
+    result.followers.map(r => ({status:r.status, cells:[account(r),r.signal,r.expected_fill,r.submitted,r.filled,r.finding,r.evidence]}))));
+  else routes.append(el('p', 'No linked follower tickets in the retained history.'));
+  box.append(routes);
+  return box;
+};

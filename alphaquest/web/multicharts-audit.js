@@ -15,8 +15,9 @@
   });
   const eastern = value => value ? easternClock.format(new Date(value)) : 'Open';
   let busy = false;
+  let mapping;
   function controls() {
-    for (const id of ['capture', 'history', 'file', 'plan']) get(id).disabled = busy;
+    for (const id of ['capture', 'history', 'file', 'plan', 'workbook', 'chart', 'effective']) get(id).disabled = busy;
     get('import').disabled = busy || !get('file').files.length;
   }
   async function request(path, body) {
@@ -43,16 +44,25 @@
     panel.replaceChildren(el('h2', 'Execution review'), el('p', utc(report.start) + ' to ' + utc(report.end)),
       el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
+    if (report.performance) {
+      panel.prepend(window.auditPerformance(el, eastern, api, report, () => importAudit(true, report.id)));
+    } else {
+      const recalc = el('button', 'Recalculate this window');
+      recalc.className = 'button secondary';
+      recalc.onclick = () => importAudit(true, report.id);
+      panel.append(recalc);
+    }
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
     const expectedSummary = report.has_plan
       ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
-      : report.automatic ? '' : 'Missing expected orders unknown (no execution plan)';
+      : report.automatic || report.performance ? '' : 'Missing expected orders unknown (no execution plan)';
     const routeSummary = view.orders.some(o => o.bindings.length)
       ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
     panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].filter(Boolean).join(' · ')));
     panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
       ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
-    if (report.automatic) panel.append(evidence.automatic(report.automatic));
+    if (report.automatic && (!report.performance || report.automatic.rows.length || report.automatic.coverage.length))
+      panel.append(evidence.automatic(report.automatic));
     for (const group of view.failures) {
       const details = el('details');
       details.append(el('summary', group.profile + ' / ' + (group.account || 'Account unknown') +
@@ -65,7 +75,7 @@
       panel.append(details);
     }
     panel.append(el('p', 'Matched orders agree with the recorded signal evidence. Quantities and prices are cumulative per order. ' +
-      (report.has_plan ? 'Expected executions were also checked.' : report.automatic ? 'Live signal findings are shown separately.' :
+      (report.performance ? 'Historical comparisons are shown separately above.' : report.has_plan ? 'Expected executions were also checked.' : report.automatic ? 'Live signal findings are shown separately.' :
         'Missing executions require a supplied expectation or recorded route imbalance.')));
     for (const msg of report.warnings) panel.append(el('p', msg));
     if (report.conflicts?.length) {
@@ -237,20 +247,68 @@
       busy = false; controls();
     }
   }
-  async function importAudit(local) {
-    await run(local ? 'Reading MultiCharts order history…' : 'Checking saved capture…', async () => {
+  async function loadMapping() {
+    mapping = await request('/configuration');
+    const list = get('charts'), select = get('chart');
+    list.replaceChildren();
+    select.length = 1;
+    if (mapping.workspace) list.append(el('p', mapping.workspace + ' · last saved ' + eastern(mapping.modified)));
+    for (const msg of mapping.issues) list.append(el('p', msg));
+    for (const [i, c] of mapping.charts.entries()) {
+      const title = [c.strategy, c.profile, c.account, c.contract, c.minutes + ' min', c.instance].join(' · ');
+      select.add(new Option(title, String(i)));
+      list.append(el('p', title + (c.mirroring ? ' · ' + c.followers : ' · Mirroring off')));
+    }
+    get('effective').disabled = !mapping.hash;
+  }
+  const stamp = id => get(id).value ? new Date(get(id).value + 'Z').toISOString() : null;
+  async function upload(file) {
+    if (file.size > 16 * 1024 * 1024) throw Error('Workbook exceeds 16 MiB.');
+    let chart = mapping?.charts[get('chart').value];
+    if (chart) {
+      chart = {...chart, effective:stamp('effective') || stamp('valid')};
+    } else {
+      chart = {minutes:Number(get('minutes').value), effective:stamp('valid')};
+      for (const key of ['strategy','instance','profile','account','zone','symbol','contract']) {
+        chart[key] = get(key).value.trim();
+        if (!chart[key]) throw Error('Enter the workbook mapping or choose a saved chart.');
+      }
+    }
+    const xlsx = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(Error('Cannot read the selected workbook.'));
+      reader.readAsDataURL(file);
+    });
+    return {books:[{chart, xlsx}]};
+  }
+  async function importAudit(local, prior) {
+    await run(local ? 'Checking order evidence and generating strategy reports. This may take several minutes…' : 'Checking saved capture…', async () => {
       const plan = get('plan').files[0];
+      const book = get('workbook').files[0];
       let payload = {expected_csv: plan ? await plan.text() : ''};
+      if (book) payload.performance = await upload(book);
+      if (local) {
+        payload.generate = !book;
+        if (prior) payload.recalculate = prior;
+        if (!book && stamp('effective')) {
+          payload.confirmed_hash = mapping?.hash;
+          payload.effective = stamp('effective');
+        }
+      }
       if (!local) {
         const file = get('file').files[0];
         if (file.size > 64 * 1024 * 1024) throw Error('Capture exceeds 64 MiB.');
         const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
         payload.capture = data.evidence?.capture || data;
         if (!plan && data.evidence) payload.expected_csv = data.evidence.expected_csv;
+        if (!book && data.evidence?.performance) payload.performance = data.evidence.performance;
       }
       const report = await request(local ? '/capture' : '/import', payload);
       await history(report.id);
       await render(report);
+      get('effective').value = '';
+      get('workbook').value = '';
     });
   }
   get('capture').onclick = () => importAudit(true);
@@ -260,7 +318,7 @@
     if (get('history').value) await render(await request('/' + get('history').value));
   });
   function navigate() {
-    if (location.hash === '#trade-audit') run('Loading saved audits…', () => history());
+    if (location.hash === '#trade-audit') run('Loading saved audits…', () => Promise.all([history(), loadMapping()]));
   }
   window.addEventListener('hashchange', navigate);
   navigate();

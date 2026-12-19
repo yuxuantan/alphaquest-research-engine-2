@@ -14,6 +14,51 @@ from test_multicharts_audit import binding, capture, order
 from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 
+@pytest.fixture(autouse=True)
+def isolated_audit_workspace(monkeypatch):
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
+
+
+def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
+    import base64
+    from test_multicharts_workspace import workspace
+    from test_multicharts_reports import source as retained, actual, workbook
+    path = tmp_path / "Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: retained(actual(state="Rejected", filled=0)))
+    book = workbook()
+    monkeypatch.setattr("alphaquest.multicharts_export.export", lambda item, end: book.xlsx)
+    page.goto(portal["url"] + "/#trade-audit")
+    page.locator("#audit-configuration summary").click()
+    playwright.expect(page.locator("#audit-charts")).to_contain_text("Primary")
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    page.get_by_role("button", name="Import past 24 hours").click()
+    result = page.locator("#audit-performance")
+    playwright.expect(result).to_contain_text("Rejected order")
+    playwright.expect(result).to_contain_text("Execution model difference")
+    assert result.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "0"]
+    page.get_by_label("Comparison status").select_option("Discrepancy")
+    playwright.expect(result.locator("table").first.locator("tbody tr")).to_have_count(1)
+    with page.expect_download() as download:
+        result.get_by_role("link", name="Download Excel workbook").click()
+    assert download.value.path().read_bytes() == base64.b64decode(book.xlsx)
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    saved = json.loads(download.value.path().read_bytes())
+    key = saved["report"]["id"]
+    page.get_by_text("Import a file or check expected executions").click()
+    page.locator("#audit-chart").select_option("0")
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    page.locator("#audit-workbook").set_input_files(dict(name="audit.xlsx", mimeType="application/octet-stream",
+                                                       buffer=base64.b64decode(book.xlsx)))
+    page.get_by_role("button", name="Recalculate this window").click()
+    playwright.expect(result).to_contain_text("Uploaded backtest")
+    page.locator("#audit-history").select_option(key)
+    playwright.expect(result).to_contain_text("Saved MultiCharts workspace")
+    playwright.expect(result).to_contain_text("Rejected order")
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows CLR chart doubles")
 def test_live_relative_strength_without_mirroring(page, portal, tmp_path, monkeypatch):
     # Exercise actual CalcBar and MirrorSend. The isolated account deliberately retains no order.

@@ -40,6 +40,7 @@
     <script src="/static/backtests.js?v=ASSET_VERSION" defer></script>
     <script src="/static/trade_import.js?v=ASSET_VERSION" defer></script>
     <script src="/static/multicharts-audit-evidence.js?v=ASSET_VERSION" defer></script>
+    <script src="/static/multicharts-performance.js?v=ASSET_VERSION" defer></script>
     <script src="/static/multicharts-audit.js?v=ASSET_VERSION" defer></script>
     <script src="/static/market-benchmark.js?v=ASSET_VERSION" defer></script>
     <script src="/static/reports.js?v=ASSET_VERSION" defer></script>
@@ -98,18 +99,40 @@
       <main id="main-content" tabindex="-1">
         <section id="trade-audit-screen" aria-labelledby="audit-heading" hidden>
           <div class="page-heading"><div><h1 id="audit-heading">MultiCharts trade audit</h1>
-            <p>Compare live strategy decisions with submitted orders and fills across accounts for the past 24 hours.</p></div></div>
+            <p>Compare historical MultiCharts strategy executions with retained orders and fills across accounts.</p></div></div>
           <section class="panel">
             <div class="report-downloads"><button class="button primary" id="audit-capture" type="button">Import past 24 hours</button>
               <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label></div>
+            <p>Import opens temporary backtest charts on the VPS. Keep the desktop connected and unlocked during export.</p>
+            <details id="audit-configuration"><summary>Strategy mapping and configuration history</summary>
+              <div id="audit-charts"></div>
+              <p>Confirm when these saved settings took effect if you know the date. Otherwise the first observation starts coverage. Earlier comparisons remain provisional.</p>
+              <label>Configuration valid from (UTC)<input type="datetime-local" id="audit-effective"></label>
+            </details>
             <details><summary>Import a file or check expected executions</summary>
               <div class="backtest-fields">
                 <label>VPS capture or downloaded audit (JSON)<input type="file" id="audit-file" accept=".json"></label>
+                <label>Historical Strategy Performance Report (optional XLSX)<input type="file" id="audit-workbook" accept=".xlsx"></label>
+                <label>Report chart<select id="audit-chart"><option value="">Select saved chart or enter mapping</option></select></label>
                 <label>Expected executions (optional CSV)<input type="file" id="audit-plan" accept=".csv"></label>
                 <p>Supply one row per expected execution for the audited accounts. Use the exact profile, account, strategy and signal. The UTC range applies to order submission.</p>
                 <code>profile,account,strategy,signal,symbol,side,quantity,from_utc,until_utc</code>
                 <button class="button secondary" id="audit-import" type="button" disabled>Import saved capture</button>
               </div>
+              <p>A selected Excel file replaces automatic report generation for this import. Only its mapped chart is compared.</p>
+              <details><summary>Enter workbook mapping manually</summary>
+                <div class="backtest-fields">
+                  <label>Strategy name<input id="audit-strategy" placeholder="OFB_RelStrength_Signal"></label>
+                  <label>Chart ID<input id="audit-instance"></label>
+                  <label>Broker profile<input id="audit-profile"></label>
+                  <label>Full account<input id="audit-account"></label>
+                  <label>Chart symbol<input id="audit-symbol"></label>
+                  <label>Broker contract<input id="audit-contract"></label>
+                  <label>Bar minutes<input type="number" min="1" max="1440" value="1" id="audit-minutes"></label>
+                  <label>Chart time zone<input value="America/Chicago" id="audit-zone"></label>
+                  <label>Mapping valid from (UTC)<input type="datetime-local" id="audit-valid"></label>
+                </div>
+              </details>
             </details>
             <p id="audit-status" role="status" aria-live="polite"></p>
           </section>
