@@ -120,3 +120,19 @@ def test_open_short_and_empty_snapshot():
     report = parse_book(book)
     assert report["events"][0]["side"] == "Sell" and report["open_trades"] == [1]
 
+
+def test_paper_cross_check_compares_prices_and_preserves_snapshot():
+    from alphaquest.multicharts_positions import cross_check
+    from test_multicharts_reports import ENTRY, EXIT
+
+    book = simulated()
+    original = book.model_dump_json()
+    changed = workbook([*ENTRY[:5], 120.25, 2], EXIT)
+    comparison = cross_check(book, changed.xlsx)
+    assert comparison["matched"] == comparison["sdk_only"] == comparison["excel_only"] == 1
+    assert comparison["sdk_examples"][0]["price"] == 120
+    assert comparison["excel_examples"][0]["price"] == 120.25
+    assert book.model_dump_json() == original
+    with pytest.raises(ValueError, match="automation off"):
+        cross_check(book, workbook(enabled="On").xlsx)
+

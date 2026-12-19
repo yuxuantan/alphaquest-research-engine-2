@@ -1,6 +1,6 @@
 "use strict";
 
-window.auditPerformance = function (el, eastern, api, report, retry) {
+window.auditPerformance = function (el, eastern, api, report, retry, check) {
   const result = report.performance;
   const box = el('section');
   box.id = 'audit-performance';
@@ -64,6 +64,37 @@ window.auditPerformance = function (el, eastern, api, report, retry) {
       const link = el('a', 'Download Excel workbook');
       link.href = api + '/' + report.id + '/workbooks/' + i;
       row.append(link);
+    }
+    if (info.source && info.sha256) {
+      const label = el('label', 'Check saved SDK history against Excel (.xlsx)');
+      const file = el('input'), output = el('div');
+      file.type = 'file';
+      file.accept = '.xlsx';
+      output.setAttribute('aria-live', 'polite');
+      label.append(file);
+      row.append(label, output);
+      file.onchange = async () => {
+        if (!file.files.length) return;
+        file.disabled = true;
+        output.textContent = 'Checking the common history…';
+        try {
+          const x = await check(i, file.files[0]);
+          const different = x.sdk_only + x.excel_only;
+          const verdict = el('strong', different ? 'Executions differ' :
+            x.matched ? 'Executions agree' : 'No executions to verify');
+          verdict.className = !different && x.matched ? 'coverage-ok' : 'coverage-gap';
+          output.replaceChildren(verdict, el('p', time(x.start) + ' – ' + time(x.end) + ' · ' +
+            x.matched + ' identical · ' + x.sdk_only + ' SDK only · ' + x.excel_only + ' Excel only'));
+          if (different) output.append(el('pre', JSON.stringify({
+            first_10_sdk_only:x.sdk_examples, first_10_excel_only:x.excel_examples
+          }, null, 2)));
+        } catch (error) {
+          output.textContent = error.message;
+        } finally {
+          file.value = '';
+          file.disabled = false;
+        }
+      };
     }
     const detail = el('details');
     detail.append(el('summary', 'Configuration and source hashes'), el('pre', JSON.stringify({

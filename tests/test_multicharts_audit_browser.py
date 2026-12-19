@@ -20,12 +20,13 @@ def isolated_audit_workspace(monkeypatch):
 
 
 def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
+    import base64
     from zipfile import ZipFile
     from alphaquest import multicharts_export as desktop
     from alphaquest.multicharts_positions import snapshot_path
     from test_multicharts_workspace import workspace
     from test_multicharts_positions import history
-    from test_multicharts_reports import source as retained, actual
+    from test_multicharts_reports import source as retained, actual, workbook
 
     path = tmp_path / "Test.wsp"
     path.write_bytes(workspace(account="Primary"))
@@ -58,6 +59,9 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     playwright.expect(page.locator("#audit-desktop")).to_contain_text("1 of 1")
     assert panel.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "2"]
     assert not panel.get_by_text("Download Excel workbook").count()
+    panel.get_by_label("Check saved SDK history against Excel").set_input_files(
+        dict(name="check.xlsx", mimeType="application/octet-stream", buffer=base64.b64decode(workbook().xlsx)))
+    playwright.expect(panel).to_contain_text("2 identical · 0 SDK only · 0 Excel only")
     with page.expect_download() as download:
         page.get_by_role("link", name="Download report and source evidence").click()
     saved = json.loads(download.value.path().read_bytes())

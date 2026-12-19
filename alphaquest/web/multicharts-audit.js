@@ -46,7 +46,8 @@
       el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
     if (report.performance) {
-      panel.prepend(window.auditPerformance(el, eastern, api, report, () => importAudit(true, report.id)));
+      panel.prepend(window.auditPerformance(el, eastern, api, report, () => importAudit(true, report.id),
+        async (index, file) => request('/' + report.id + '/positions/' + index + '/check', {xlsx:await readWorkbook(file)})));
     } else {
       const recalc = el('button', 'Recalculate this window');
       recalc.className = 'button secondary';
@@ -292,8 +293,16 @@
     get('effective').disabled = !mapping.hash;
   }
   const stamp = id => get(id).value ? new Date(get(id).value + 'Z').toISOString() : null;
-  async function upload(file) {
+  async function readWorkbook(file) {
     if (file.size > 16 * 1024 * 1024) throw Error('Workbook exceeds 16 MiB.');
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(Error('Cannot read the selected workbook.'));
+      reader.readAsDataURL(file);
+    });
+  }
+  async function upload(file) {
     let chart = mapping?.charts[get('chart').value];
     if (chart) {
       const latest = mapping.versions?.find(v => v.instance === chart.instance);
@@ -306,13 +315,7 @@
         if (!chart[key]) throw Error('Enter the workbook mapping or choose a saved chart.');
       }
     }
-    const xlsx = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]);
-      reader.onerror = () => reject(Error('Cannot read the selected workbook.'));
-      reader.readAsDataURL(file);
-    });
-    return {books:[{chart, xlsx}]};
+    return {books:[{chart, xlsx:await readWorkbook(file)}]};
   }
   async function importAudit(local, prior) {
     await run(local ? 'Checking order evidence and generating strategy reports. This may take several minutes…' : 'Checking saved capture…', async () => {

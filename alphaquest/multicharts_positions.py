@@ -3,12 +3,13 @@ import hashlib
 import math
 import os
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .multicharts_audit import stamp
-from .multicharts_workbook import LIMIT, STRATEGIES, chart_clock, same_value
+from .multicharts_workbook import LIMIT, STRATEGIES, Workbook, chart_clock, parse_book, same_value
 from .multicharts_workspace import ROUTING
 
 
@@ -110,3 +111,28 @@ def parse_positions(chart, text):
                 source="MultiCharts SDK positions", settings=dict(inputs=inputs, sessions=sessions,
                 closed_trades=int(header[5]), open_lots=int(header[6]), auto_trading=False),
                 sha256=hashlib.sha256(text.encode()).hexdigest())
+
+
+def cross_check(book, xlsx):
+    """Compare the immutable simulated history against an independent historical export."""
+    if not book.positions:
+        raise ValueError("This chart has no SDK history")
+    sdk = parse_book(book)
+    excel = parse_book(Workbook(chart=book.chart, xlsx=xlsx))
+    start = max(sdk["start"], excel["start"])
+    end = min(sdk["end"], excel["end"])
+    if start >= end:
+        raise ValueError("No common history in these two sources")
+    fields = ("at", "signal", "role", "side", "quantity", "price")
+
+    def executions(report):
+        return Counter(tuple(e[field] for field in fields) for e in report["events"] if start <= e["at"] <= end)
+
+    def examples(diff):
+        return [dict(zip(fields, leg)) for leg in sorted(diff.elements())[:10]]
+
+    left, right = executions(sdk), executions(excel)
+    return dict(start=start, end=end, matched=(left & right).total(),
+                sdk_only=(left - right).total(), excel_only=(right - left).total(),
+                sdk_examples=examples(left - right), excel_examples=examples(right - left),
+                sdk_sha256=sdk["sha256"], excel_sha256=excel["sha256"])

@@ -19,7 +19,8 @@ from .multicharts_audit import Capture, Record, reconcile
 from .multicharts_audit_trace import attach_broker_events
 from .multicharts_audit_review import investigation
 from .multicharts_signals import read_decisions
-from .multicharts_workbook import PerformanceSource
+from .multicharts_workbook import LIMIT, PerformanceSource, Workbook
+from .multicharts_positions import cross_check
 from . import multicharts_export as desktop
 
 router = APIRouter(prefix="/api/multicharts-audits")
@@ -34,6 +35,10 @@ class Options(Record):
 
 class Import(Options):
     capture: Capture
+
+
+class ExcelCheck(Record):
+    xlsx: str = Field(min_length=1, max_length=LIMIT * 4 // 3 + 4)
 
 
 class Local(Options):
@@ -226,6 +231,19 @@ def workbook(request: Request, key: str, index: int):
                 media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 headers={"Content-Disposition": f'attachment; filename="backtest-{key[:10]}-{index+1}.xlsx"'})
     raise HTTPException(404, "No validated workbook for this chart")
+
+
+@router.post("/{key}/positions/{index}/check")
+def check_positions(request: Request, key: str, index: int, payload: ExcelCheck):
+    with request.app.state.store.connect() as db:
+        row = db.execute("SELECT evidence FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+    books = (json.loads(row[0]).get("performance") or {}).get("books", []) if row else []
+    if not 0 <= index < len(books):
+        raise HTTPException(404, "Unknown saved chart")
+    try:
+        return cross_check(Workbook.model_validate(books[index]), payload.xlsx)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/{key}/notes")
