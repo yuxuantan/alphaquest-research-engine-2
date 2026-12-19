@@ -18,6 +18,7 @@ from .multicharts_audit import Capture, Record, reconcile
 from .multicharts_audit_trace import attach_broker_events
 from .multicharts_audit_review import investigation
 from .multicharts_signals import read_decisions
+from .multicharts_workbook import PerformanceSource
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -26,6 +27,7 @@ VERSION = "issued-signal-audit-v1"
 
 class Options(Record):
     expected_csv: str = Field(default="", max_length=4_000_000)
+    performance: PerformanceSource | None = None
 
 
 class Import(Options):
@@ -78,13 +80,18 @@ def read_local():
         capture_lock.release()
 
 
-def save(store, capture, expected_csv):
+def save(store, capture, expected_csv, performance=None):
+    if performance and sum(len(b.xlsx) for b in performance.books) > 48 * 1024 * 1024:
+        raise HTTPException(422, "Combined workbook evidence exceeds 48 MiB of encoded data.")
     try:
-        report = reconcile(capture, expected_csv)
+        report = reconcile(capture, expected_csv, performance)
     except (csv.Error, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     evidence = {"capture": capture.model_dump(mode="json"), "expected_csv": expected_csv}
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
+    if performance is not None:
+        evidence["performance"] = performance.model_dump(mode="json")
+        version = "multicharts-performance-v1"
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
@@ -95,12 +102,12 @@ def save(store, capture, expected_csv):
 
 @router.post("/capture")
 def capture_local(request: Request, options: Options):
-    return save(request.app.state.store, read_local(), options.expected_csv)
+    return save(request.app.state.store, read_local(), options.expected_csv, options.performance)
 
 
 @router.post("/import")
 def import_capture(request: Request, payload: Import):
-    return save(request.app.state.store, payload.capture, payload.expected_csv)
+    return save(request.app.state.store, payload.capture, payload.expected_csv, payload.performance)
 
 
 @router.get("")

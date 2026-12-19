@@ -1,0 +1,231 @@
+"""Compare chart backtest fills with retained orders, independently of live decisions."""
+from collections import Counter, defaultdict
+from datetime import datetime, timedelta
+
+from .multicharts_audit import stamp
+from .multicharts_signals import follower_rows, history_covers
+from .multicharts_workbook import parse_book
+
+
+def status(finding):
+    if finding in {"Matched", "No follower fill due"}:
+        return "Matched"
+    if finding == "Pending":
+        return "Pending"
+    if finding in {"Wrong terms", "Rejected order", "Missing execution", "Unexpected execution",
+                   "Wrong direction", "Wrong quantity", "Partial fill", "Follower shortfall", "Excess follower fill"}:
+        return "Discrepancy"
+    return "Needs review"
+
+
+def scope(chart, order):
+    if order.manual or order.profile != chart.profile or order.strategy != chart.strategy:
+        return False
+    if order.account and order.account != chart.account:
+        return False
+    if order.workspace and chart.workspace and order.workspace != chart.workspace:
+        return False
+    return not order.bindings or any(b.role == "leader" for b in order.bindings)
+
+
+def names(order):
+    return {order.name, *(b.signal for b in order.bindings if b.role == "leader")}
+
+
+def near(event, order, chart):
+    # MC reports the bar clock. A resting order can have been placed much earlier.
+    at = datetime.fromisoformat(event["at"])
+    left = at - timedelta(minutes=chart.minutes, seconds=1)
+    right = at + timedelta(seconds=60)
+    return (left <= order.generated < right or order.final and left <= order.final < right or
+            order.generated < left and not order.final and order.kind != "Market")
+
+
+def risk_of_model_difference(event):
+    # A historical emulator fill does not prove a resting instruction traded through.
+    return event["signal"] not in {"RS.L", "RS.S", "RS.LF", "RS.SF", "NoiseLong", "NoiseShort",
+                                   "Long", "Short", "EOD.L", "EOD.S", "MO-L", "MO-S", "XL", "XS",
+                                   "ORB_L", "ORB_S", "RevToLong", "RevToShort", "LongRevExit", "ShortRevExit",
+                                   "LongEMAExit", "ShortEMAExit", "FlatLong1430", "FlatShort1430"}
+
+
+def order_detail(o):
+    return dict(id=o.id, broker_id=o.broker_id, generated=stamp(o.generated), final=stamp(o.final),
+                state=o.state, submitted=o.quantity, filled=o.filled, price=o.price, symbol=o.symbol,
+                signal=o.name, side=o.side, kind=o.kind, account=o.account, role=o.role,
+                reason=o.broker_event.detail if o.broker_event else None)
+
+
+def compare_fill(row, chart, event, orders, capture):
+    at = datetime.fromisoformat(event["at"])
+    qty = event["quantity"]
+    submitted = sum(o.quantity for o in orders)
+    filled = sum(o.filled for o in orders)
+    row.update(submitted=submitted, filled=filled)
+    if any(not o.account or not o.symbol for o in orders):
+        return "Ambiguous attribution"
+    if any(o.final and o.final >= capture.end or o.generated < capture.start for o in orders):
+        return "Boundary order"
+    if any(o.state in {"Rejected", "Ignored"} for o in orders):
+        return "Rejected order"
+    if any(o.side != event["side"] for o in orders):
+        return "Wrong direction"
+    if any(o.symbol != chart.contract or o.role != event["role"] for o in orders):
+        return "Wrong terms"
+    if submitted != qty or any(o.filled > o.quantity for o in orders):
+        return "Wrong quantity"
+    if any(not o.final for o in orders):
+        return "Pending"
+    if filled and all(o.price is not None for o in orders if o.filled):
+        price = sum((o.price or 0) * o.filled for o in orders) / filled
+        delta = (price - event["price"]) * (1 if event["side"] == "Buy" else -1)
+        row.update(actual_price=price, difference=delta,
+                   ticks=delta / chart.tick if chart.tick else None,
+                   dollars=delta * chart.point_value * filled if chart.point_value else None,
+                   seconds=(max(o.final for o in orders) - at).total_seconds())
+    if not filled:
+        return "Execution model difference" if risk_of_model_difference(event) else "Missing execution"
+    if filled < qty:
+        return "Partial fill"
+    return "Matched"
+
+
+def compare_reports(source, capture, orders, conflicts):
+    issues = list(source.issues)
+    coverage, rows, proposed = [], [], []
+    owners, uses = defaultdict(list), Counter()
+    if not source.books:
+        issues.append("No historical strategy reports available.")
+    if capture.warnings:
+        issues.append("Reader warnings restrict conclusions about absent executions.")
+    for index, book in enumerate(source.books):
+        chart = book.chart
+        info = dict(chart=chart.model_dump(mode="json"), issues=[], events=0)
+        coverage.append(info)
+        gaps = info["issues"]
+        if not chart.profile or not chart.account or not chart.contract:
+            gaps.append("Incomplete account or contract mapping")
+        if chart.until and chart.effective and chart.until <= chart.effective:
+            gaps.append("Invalid configuration interval")
+        start = max(capture.start, chart.effective or capture.start)
+        end = min(capture.end, chart.until or capture.end)
+        if not chart.effective:
+            gaps.append("Configuration effective time unknown")
+        elif chart.effective > capture.start:
+            gaps.append("Configuration starts inside or after this window")
+        if end < capture.end:
+            gaps.append("Configuration ends inside or before this window")
+        if not history_covers(capture, chart.profile, chart.account, start):
+            gaps.append("Retained connected account history does not span the interval")
+        if any(k[:2] == (chart.profile, chart.account) for k in conflicts):
+            gaps.append("Conflicting retained order records")
+        for key, o in orders.items():
+            if scope(chart, o) and start <= (o.final or o.generated) < end:
+                owners[key].append(index)
+        try:
+            report = parse_book(book)
+        except ValueError as exc:
+            gaps.append(str(exc)[:320])
+            continue
+        lo, hi = map(datetime.fromisoformat, (report["start"], report["end"]))
+        info.update({k: v for k, v in report.items() if k != "events"})
+        if lo > start:
+            gaps.append("Report begins after the interval started")
+        if hi < end - timedelta(minutes=chart.minutes):
+            gaps.append("Report ends early or data is stale")
+        if report["open_trades"]:
+            gaps.append("Open simulated position at the report cutoff")
+        if chart.mirroring and not any(b.instance == chart.instance and b.role == "leader"
+                                       for o in orders.values() for b in o.bindings):
+            gaps.append("No historical follower allocation linked to this chart")
+        for event in report["events"]:
+            at = datetime.fromisoformat(event["at"])
+            if not start <= at < end:
+                continue
+            info["events"] += 1
+            matches = [k for k, o in orders.items() if scope(chart, o)
+                       and event["signal"] in names(o) and near(event, o, chart)]
+            executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
+            if executed:
+                matches = executed
+            uses.update(matches)
+            proposed.append((index, event, matches))
+    # A report failure on one chart must not turn its fills into unexpected orders on another.
+    for key, indexes in owners.items():
+        if len(indexes) > 1:
+            for i in indexes:
+                coverage[i]["issues"].append("Overlapping chart attribution")
+    for info in coverage:
+        info["issues"] = list(dict.fromkeys(info["issues"]))
+    for i, event, matches in proposed:
+        c = source.books[i].chart
+        info = coverage[i]
+        at = datetime.fromisoformat(event["at"])
+        evidence = [orders[k] for k in matches]
+        row = dict(book=i, expected=event["quantity"], **event, orders=[order_detail(o) for o in evidence],
+                   submitted=None, filled=None)
+        # Combine split fills only with one exact routing identity and the right total.
+        logical = [{(b.instance, b.logical_order) for b in o.bindings if b.role == "leader"} for o in evidence]
+        split = (logical and len(logical[0]) == 1 and all(v == logical[0] for v in logical)
+                 and sum(o.quantity for o in evidence) == event["quantity"])
+        if (any(uses[k] > 1 or len(owners[k]) > 1 for k in matches) or len(matches) > 1 and not split
+                or "Overlapping chart attribution" in info["issues"]):
+            finding = "Ambiguous attribution"
+        elif not c.effective or not c.profile or not c.account or not c.contract or any(
+                k[:2] == (c.profile, c.account) for k in conflicts):
+            finding = "Coverage unknown"
+        elif evidence:
+            finding = compare_fill(row, c, event, evidence, capture)
+            if finding == "Wrong quantity" and any(j == i and e["at"] == event["at"]
+                                                   and e["role"] != event["role"] and e["side"] == event["side"]
+                                                   for j, e, _ in proposed):
+                finding = "Combined reversal needs both legs"
+        elif at + timedelta(seconds=60) > capture.end:
+            finding = "Pending"
+        elif (capture.warnings or not history_covers(capture, c.profile, c.account, at - timedelta(minutes=c.minutes))
+              or at - timedelta(minutes=c.minutes) < capture.start
+              or any(not o.account and event["signal"] in names(o) for o in orders.values())):
+            finding = "Coverage unknown"
+        elif any(scope(c, o) and o.filled and (near(event, o, c) or event["signal"] in names(o))
+                 for o in orders.values()):
+            finding = "Timing or signal difference"
+        elif risk_of_model_difference(event):
+            finding = "Execution model difference"
+        else:
+            finding = "Missing execution"
+            row.update(submitted=0, filled=0)
+        row.update(finding=finding, status=status(finding))
+        rows.append(row)
+    for k, o in orders.items():
+        if uses[k] or not o.filled or o.manual or not o.strategy:
+            continue
+        indices = owners[k]
+        if len(indices) != 1:
+            issues.append(f"#{o.id} {o.strategy} has no unique historical chart mapping.")
+            continue
+        i = indices[0]
+        c, info = source.books[i].chart, coverage[i]
+        if not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < capture.start:
+            finding = "Coverage unknown"
+        elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
+              or not datetime.fromisoformat(info["start"]) <= o.final <= datetime.fromisoformat(info["end"])
+              or any(key[:2] == k[:2] for key in conflicts) or o.symbol != c.contract
+              or not o.name or o.final + timedelta(minutes=c.minutes) >= capture.end):
+            finding = "Coverage unknown"
+        elif any(r["book"] == i and r["finding"] in {"Timing or signal difference", "Ambiguous attribution"}
+                 for r in rows):
+            finding = "Ambiguous attribution"
+        else:
+            finding = "Unexpected execution"
+        rows.append(dict(book=i, signal=o.name, role=o.role, side=o.side, at=None, expected=None,
+                         orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,
+                         finding=finding, status=status(finding)))
+    followers = list(follower_rows(orders, capture, set()))
+    for row in followers:
+        row["status"] = status(row["finding"])
+    totals = Counter(r["status"] for r in rows)
+    return dict(origin=source.origin, workspace_sha256=source.workspace_sha256,
+                coverage=coverage, issues=list(dict.fromkeys(issues)), rows=rows, followers=followers,
+                complete=bool(coverage) and not issues and not any(info["issues"] for info in coverage)
+                and not any(r["status"] == "Needs review" for r in rows + followers),
+                expected=len(proposed), totals=dict(totals))

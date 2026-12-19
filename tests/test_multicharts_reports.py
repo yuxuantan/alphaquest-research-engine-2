@@ -65,3 +65,88 @@ def test_open_position_and_bad_sources():
                    workbook().model_copy(update={"xlsx": "abcd"})]:
         with pytest.raises(ValueError):
             parse_book(source)
+
+
+from fastapi.testclient import TestClient
+from alphaquest.app import create_app
+from alphaquest.multicharts_audit import Capture, reconcile
+from alphaquest.multicharts_workbook import PerformanceSource
+from test_multicharts_audit import capture, order, binding
+
+
+def actual(**kw):
+    return order(**dict(dict(strategy=RS, name="RS.L", price=120.5), **kw))
+
+
+def source(*orders):
+    data = capture(*orders)
+    data["profiles"][0]["history_from"] = {k: data["start"] for k in ["Primary", "Follower"]}
+    return Capture.model_validate(data)
+
+
+def check(*orders, books=None):
+    return reconcile(source(*orders), performance=PerformanceSource(books=books or [workbook()]))["performance"]
+
+
+@pytest.mark.parametrize("updates, finding", [
+    ({}, "Matched"), (dict(state="Rejected", filled=0), "Rejected order"),
+    (dict(state="Cancelled", filled=1), "Partial fill"),
+    (dict(quantity=1, filled=1), "Wrong quantity"), (dict(side="Sell"), "Wrong direction"),
+    (dict(symbol="MNQH7"), "Wrong terms"), (dict(final=None, filled=0), "Pending"),
+    (dict(generated="2026-12-06T23:00:00Z"), "Boundary order")])
+def test_reconciliation(updates, finding):
+    rows = check(actual(**updates))["rows"]
+    assert rows[0]["finding"] == finding
+    if finding == "Matched":
+        assert [rows[0][k] for k in ["submitted", "filled", "ticks", "dollars", "seconds"]] == [2, 2, 2, 2, 4]
+
+
+def test_missing_unknown_unexpected_and_resting():
+    result = check()
+    assert [r["finding"] for r in result["rows"]] == ["Missing execution", "Execution model difference"]
+    gap = source()
+    gap.profiles[0].connection = "Disconnected"
+    report = reconcile(gap, performance=PerformanceSource(books=[workbook()]))["performance"]
+    assert not report["complete"]
+    assert all(r["status"] == "Needs review" for r in report["rows"])
+    assert check(books=[workbook(effective=None)])["rows"][0]["finding"] == "Coverage unknown"
+    assert check(actual(), books=[workbook(), workbook(instance="second")])["rows"][0]["finding"] == "Ambiguous attribution"
+    assert check(actual(), actual(id=18))["rows"][0]["finding"] == "Ambiguous attribution"
+    stopped = actual(id=18, name="Stop Loss", role="Exit", kind="Stop", side="Sell", price=119,
+                     generated="2026-12-07T12:01:00Z", final="2026-12-07T13:00:03Z")
+    sibling = {**stopped, "id": 19, "name": "Profit Target", "kind": "Limit", "state": "Cancelled", "filled": 0}
+    extra = actual(id=20, name="RS.S", generated="2026-12-07T18:00:00Z", final="2026-12-07T18:00:02Z")
+    result = check(actual(), actual(), stopped, sibling, extra)
+    assert result["totals"] == {"Matched": 2, "Discrepancy": 1}
+    assert result["rows"][-1]["finding"] == "Unexpected execution"
+    assert check(actual(), stopped, sibling)["complete"]
+    assert not check(actual(), books=[workbook(end="2026-12-07T16:00")])["complete"]
+
+
+def test_overnight_and_split_and_mirrored():
+    early = [*ENTRY[:4], "2026-12-06T06:00", 120, 2]
+    rows = check(books=[workbook(early, EXIT)])["rows"]
+    assert len(rows) == 1 and rows[0]["role"] == "Exit"
+    facts = dict(allocated_fill=2, ticket_filled=1, leader_filled=2, allocation="CopyLeader 1/1", signal="RS.L")
+    split = actual(quantity=1, filled=1, bindings=[binding(role="leader", **facts)])
+    follower = actual(id=19, account="Follower", manual=True, quantity=1, filled=1, bindings=[binding(**facts)])
+    report = check(split, {**split, "id": 18}, follower)
+    assert report["rows"][0]["finding"] == "Matched"
+    assert report["followers"][0]["finding"] == "Follower shortfall"
+
+
+def test_saved_performance_evidence_and_reimport(tmp_path):
+    with TestClient(create_app(tmp_path/"audit.sqlite3")) as client:
+        api = "/api/multicharts-audits/"
+        data = dict(capture=source(actual()).model_dump(mode="json"),
+                    performance=PerformanceSource(books=[workbook()]).model_dump(mode="json"))
+        audit = client.post(api+"import", json=data).json()
+        assert audit["performance"]["totals"]["Matched"] == 1
+        saved = client.get(api+audit["id"]+"?download=true").json()
+        assert saved["evidence"]["performance"] == data["performance"]
+        assert client.post(api+"import", json=saved["evidence"]).json() == audit
+        data["performance"]["books"][0]["xlsx"] = "invalid"
+        report = client.post(api+"import", json=data).json()
+        assert not report["performance"]["complete"]
+        assert not report["performance"]["totals"].get("Discrepancy")
+
