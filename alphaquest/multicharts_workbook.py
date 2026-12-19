@@ -35,6 +35,8 @@ class Chart(Record):
     effective: AwareDatetime | None = None
     until: AwareDatetime | None = None
     fingerprint: str = ""
+    source_sha256: str = ""
+    version: str = ""
     tick: float | None = Field(default=None, gt=0)
     point_value: float | None = Field(default=None, gt=0)
 

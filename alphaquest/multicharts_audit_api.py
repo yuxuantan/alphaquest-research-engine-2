@@ -1,4 +1,5 @@
 """Local read-only capture, import and immutable report retrieval."""
+import base64
 import csv
 import hashlib
 import json
@@ -12,13 +13,14 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import Field, ValidationError
+from pydantic import AwareDatetime, Field, ValidationError
 
 from .multicharts_audit import Capture, Record, reconcile
 from .multicharts_audit_trace import attach_broker_events
 from .multicharts_audit_review import investigation
 from .multicharts_signals import read_decisions
 from .multicharts_workbook import PerformanceSource
+from . import multicharts_export as desktop
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -32,6 +34,13 @@ class Options(Record):
 
 class Import(Options):
     capture: Capture
+
+
+class Local(Options):
+    generate: bool = False
+    confirmed_hash: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
+    effective: AwareDatetime | None = None
+    recalculate: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
 
 
 class ReviewNote(Record):
@@ -100,9 +109,47 @@ def save(store, capture, expected_csv, performance=None):
     return report
 
 
+@router.get("/configuration")
+def configuration():
+    path = desktop.workspace_path()
+    try:
+        if not path:
+            raise ValueError("No local workspace configured")
+        digest, modified, items, gaps = desktop.snapshot(path)
+    except (ValueError, OSError) as exc:
+        return dict(issues=[str(exc)], charts=[])
+    return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps,
+                charts=[item.chart.model_dump(mode="json") for item in items])
+
+
 @router.post("/capture")
-def capture_local(request: Request, options: Options):
-    return save(request.app.state.store, read_local(), options.expected_csv, options.performance)
+def capture_local(request: Request, options: Local):
+    store = request.app.state.store
+    if options.effective and (not options.confirmed_hash or options.effective > datetime.now(timezone.utc)):
+        raise HTTPException(422, "Confirm the saved configuration and its effective time in the past.")
+    if options.recalculate:
+        with store.connect() as db:
+            row = db.execute("SELECT evidence FROM multicharts_audits WHERE id=?", (options.recalculate,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Unknown prior audit")
+        saved = json.loads(row[0])
+        capture = Capture.model_validate(saved["capture"])
+        if not options.expected_csv:
+            options.expected_csv = saved["expected_csv"]
+    else:
+        capture = read_local()
+    performance = options.performance
+    if options.generate and performance is None:
+        path = desktop.workspace_path()
+        if not path:
+            performance = PerformanceSource(issues=["Desktop export unavailable. Upload a historical workbook."])
+        else:
+            try:
+                performance = desktop.collect(store, capture, path,
+                    confirmed_hash=options.confirmed_hash, effective=options.effective)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from exc
+    return save(store, capture, options.expected_csv, performance)
 
 
 @router.post("/import")
@@ -139,6 +186,19 @@ def review(request: Request, key: str):
     if row is None:
         raise HTTPException(404, "Unknown MultiCharts audit")
     return {**investigation(json.loads(row[0]), json.loads(row[1])), "notes": history}
+
+
+@router.get("/{key}/workbooks/{index}")
+def workbook(request: Request, key: str, index: int):
+    with request.app.state.store.connect() as db:
+        row = db.execute("SELECT evidence,report FROM multicharts_audits WHERE id=?", (key,)).fetchone()
+    if row and index >= 0:
+        books = json.loads(row[0]).get("performance", {}).get("books", [])
+        if index < len(books) and json.loads(row[1])["performance"]["coverage"][index].get("sha256"):
+            return Response(base64.b64decode(books[index]["xlsx"]),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f'attachment; filename="backtest-{key[:10]}-{index+1}.xlsx"'})
+    raise HTTPException(404, "No validated workbook for this chart")
 
 
 @router.post("/{key}/notes")

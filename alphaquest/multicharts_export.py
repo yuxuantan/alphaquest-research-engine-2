@@ -1,0 +1,151 @@
+"""Server-local report generation. Only a locally configured WSP can launch the desktop."""
+import base64
+import hashlib
+import os
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock
+from uuid import uuid4
+
+from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
+from .multicharts_workspace import discover, Historical
+
+ROOT = Path(__file__).resolve().parents[1]
+desktop_lock = Lock()
+
+
+def workspace_path():
+    value = os.environ.get("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(Path.home()/"Desktop"/"Live.wsp") if os.name == "nt" else "")
+    if value:
+        return Path(value)
+    return None
+
+
+def snapshot(path):
+    if path.suffix.lower() != ".wsp" or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
+        raise ValueError("Missing or excessive saved .wsp workspace")
+    before = path.stat()
+    raw = path.read_bytes()
+    if path.stat().st_mtime_ns != before.st_mtime_ns:
+        raise ValueError("Workspace changed during discovery")
+    charts, issues = discover(raw, path.stem)
+    return hashlib.sha256(raw).hexdigest(), datetime.fromtimestamp(before.st_mtime, timezone.utc), charts, issues
+
+
+def export(item, cutoff, cached=False):
+    if os.name != "nt":
+        raise ValueError("Excel export requires the MultiCharts Windows desktop")
+    template = item.render(cutoff, cached)
+    with tempfile.TemporaryDirectory(prefix="aq-chart-", ignore_cleanup_errors=True) as tmp:
+        path = Path(tmp) / f"AQHistoric_{uuid4().hex}.wsp"
+        path.write_bytes(template)
+        command = [str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
+                   "-NoProfile", "-NonInteractive", "-File", str(ROOT/"scripts/export_multicharts_backtest.ps1"),
+                   "-Workspace", str(path), "-Digest", hashlib.sha256(template).hexdigest(),
+                   "-Symbol", item.chart.symbol, "-Minutes", str(item.chart.minutes)]
+        result = subprocess.run(command, capture_output=True, timeout=280, creationflags=subprocess.CREATE_NO_WINDOW)
+        if result.returncode:
+            error = result.stderr.decode("utf-8", "replace").strip().splitlines()
+            raise ValueError(error[0][:250] if error else "MultiCharts failed to generate the report")
+        report = path.with_suffix(".xlsx")
+        if not report.is_file() or report.stat().st_size > LIMIT:
+            raise ValueError("Missing or excessive Excel export")
+        return base64.b64encode(report.read_bytes()).decode("ascii")
+
+
+def versions(store, items, capture, effective, issues):
+    """Keep trusted templates in the local catalogue only. Uploads never enter this table."""
+    now = datetime.now(timezone.utc)
+    for item in items:
+        c = item.chart
+        with store.connect() as db:
+            history = db.execute("""SELECT fingerprint,effective,configuration,historical_template
+                FROM multicharts_chart_versions WHERE workspace=? AND instance=? ORDER BY rowid DESC""",
+                (c.workspace, c.instance)).fetchall()
+            unchanged = history and history[0][0] == c.fingerprint
+            first = effective or (datetime.fromisoformat(history[0][1]) if unchanged else now)
+            if not unchanged or first != datetime.fromisoformat(history[0][1]):
+                db.execute("""INSERT INTO multicharts_chart_versions
+                    (workspace,instance,fingerprint,effective,observed,configuration,historical_template)
+                    VALUES(?,?,?,?,?,?,?)""", (c.workspace, c.instance, c.fingerprint, first.isoformat(),
+                    now.isoformat(), c.model_dump_json(), item.template.encode("latin1")))
+        # Unknown transition times are not an instruction to silently extend the old mapping.
+        if history and not unchanged and not effective:
+            issues.append(f"{c.instance} settings changed. Confirm the effective date before attribution.")
+            yield item
+            continue
+        until = None
+        candidates = [(c.fingerprint, first.isoformat(), c.model_dump_json(), item.template.encode("latin1")), *history]
+        selected = False
+        for fingerprint, start, configuration, template in candidates:
+            start = datetime.fromisoformat(start)
+            if until and start >= until:
+                continue
+            if start < capture.end and (not until or capture.start < until):
+                chart = Chart.model_validate_json(configuration)
+                chart.effective, chart.until = start, until
+                if chart.source_sha256 != c.source_sha256 or chart.version != c.version:
+                    issues.append(f"{chart.instance} historical study version unavailable")
+                else:
+                    yield Historical(chart, template.decode("latin1"))
+                selected = True
+            until = start
+            if start <= capture.start:
+                break
+        if not selected:
+            yield item  # provisional only, with unknown effective date
+
+
+def collect(store, capture, path, *, confirmed_hash=None, effective=None):
+    source = PerformanceSource(origin="Saved MultiCharts workspace")
+    try:
+        digest, _, items, gaps = snapshot(path)
+    except (ValueError, OSError) as exc:
+        source.issues.append(str(exc))
+        return source
+    source.workspace_sha256 = digest
+    source.issues.extend(gaps)
+    if confirmed_hash and confirmed_hash != digest:
+        source.issues.append("Saved workspace changed since configuration review. Refresh the mapping.")
+        return source
+    if not desktop_lock.acquire(blocking=False):
+        raise ValueError("Another historical export is in progress")
+    try:
+        size = 0
+        abort = None
+        for item in versions(store, items, capture, effective if confirmed_hash else None, source.issues):
+            c = item.chart
+            if len(source.books) >= 64:
+                source.issues.append("More than 64 chart versions in this window")
+                break
+            book = Workbook(chart=c)
+            source.books.append(book)
+            if abort:
+                book.error = abort
+                continue
+            try:
+                try:
+                    data = export(item, min(c.until or capture.end, capture.end))
+                except ValueError as exc:
+                    if "Report disabled or history unavailable" not in str(exc):
+                        raise
+                    data = export(item, min(c.until or capture.end, capture.end), cached=True)
+                    source.issues.append(f"{c.instance} used a cached history request. Verify bar continuity.")
+                size += len(data)
+                if size > 48 * 1024 * 1024:
+                    raise ValueError("Combined workbook limit exceeded")
+                book.xlsx = data
+            except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as exc:
+                book.error = str(exc)[:300]
+                if isinstance(exc, subprocess.TimeoutExpired) or any(t in book.error for t in
+                        ("manual inspection", "desktop unavailable", "focus unavailable", "timed out")):
+                    abort = "Desktop unavailable or export did not close safely. Inspect the historical window."
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            source.issues.append("Workspace changed during export. Review effective settings.")
+            for book in source.books:
+                book.chart.effective = None
+    finally:
+        desktop_lock.release()
+    return source
