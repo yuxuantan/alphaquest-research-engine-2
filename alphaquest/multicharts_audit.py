@@ -131,6 +131,8 @@ class SignalEvent(Record):
     limit: float | None = None
     amount: float | None = None
     mode: str | None = None
+    trigger: str | None = Field(default=None, exclude_if=lambda v: v is None)
+    diagnostics: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SignalLog(Record):

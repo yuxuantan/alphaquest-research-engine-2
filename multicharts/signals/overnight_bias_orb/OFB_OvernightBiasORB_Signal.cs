@@ -236,6 +236,8 @@ namespace PowerLanguage.Strategy
                     int sign = isLong ? 1 : -1;
                     stopPrice = close - sign * stopPoints;
                     targetPrice = close + sign * stopPoints * TakeProfitRR;
+                    multiAccount.DecisionContext(isLong ? "Bullish overnight bias" : "Bearish overnight bias",
+                        "OR high", orHigh, "OR low", orLow, "ADX", adxValue);
                     multiAccount.MirrorSend((isLong ? longEntry : shortEntry), NumContracts);
                     multiAccount.MirrorSend((isLong ? longFillStop : shortFillStop), stopPrice, NumContracts);
                     multiAccount.MirrorSend((isLong ? longFillTarget : shortFillTarget), targetPrice, NumContracts);

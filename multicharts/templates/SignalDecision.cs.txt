@@ -1,0 +1,24 @@
+// OFB_<Strategy>_Signal.cs — excerpts for the existing AQMultiAccountRouting host.
+// Keep the existing StartPicker, ServiceMirror, execution guards and account inputs.
+// Use the strategy's real calculations, exit semantics and execution timing.
+
+// Create()
+longEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "LongEntry", EOrderAction.Buy);
+longStop = multiAccount.MirrorStop(Contracts.UserSpecified, "LongSL", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+longTarget = multiAccount.MirrorLimit(Contracts.UserSpecified, "LongTP", EOrderAction.Sell, OrderExit.FromEntry(longEntry));
+
+// CalcBar() after service and completed-bar checks
+using (var mirrorDecision = multiAccount.BeginMirrorDecision())
+{
+    if (multiAccount.ExecutionEntryAllowed && entryCondition && quantity > 0)
+    {
+        // Pass values the strategy already used. No network, formatting or extra indicator reads.
+        multiAccount.DecisionContext("Range breakout", "ADX", adxValue, "Range high", rangeHigh);
+        multiAccount.MirrorSend(longEntry, quantity);
+        // Only include these orders when the strategy actually submits this bracket.
+        multiAccount.MirrorSend(longStop, stopPrice, quantity);
+        multiAccount.MirrorSend(longTarget, targetPrice, quantity);
+    }
+    // Existing management, protection and exit logic belongs in this same decision.
+    mirrorDecision.Complete();
+}
