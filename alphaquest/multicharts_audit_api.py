@@ -145,6 +145,8 @@ def save(store, capture, expected_csv, performance=None):
         raise HTTPException(422, str(exc)) from exc
     evidence = {"capture": capture.model_dump(mode="json"), "expected_csv": expected_csv}
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
+    if any(row["basis"] == "Manual position close" for row in report["rows"]):
+        version += "-manual-close-v1"
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
         version = ("multicharts-positions-v2" if any(b.positions for b in performance.books)

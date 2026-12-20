@@ -83,6 +83,21 @@
       panel.append(recalc);
     }
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
+    const manual = report.rows.filter(r => r.basis === 'Manual position close');
+    if (manual.length) {
+      panel.append(el('h3', 'Manual position closes'),
+        el('p', 'Possible entries balance the observed close on the same account and contract. Opening inventory and individual lot allocations remain unverified.'));
+      for (const r of manual) {
+        const detail = el('details');
+        detail.append(el('summary', r.profile + ' / ' + r.account + ' · #' + r.order_id + ' · ' +
+          r.side + ' ' + r.filled + ' ' + r.symbol + ' · ' + eastern(r.final) + ' · ' +
+          (r.possible_entries ? r.possible_entries.length + ' possible entries' : 'Attribution unknown')));
+        for (const entry of r.possible_entries || []) detail.append(el('p', '#' + entry.order_id + ' · ' +
+          entry.strategy + ' · ' + entry.signal + ' × ' + entry.filled + ' · ' + eastern(entry.final)));
+        detail.append(el('p', 'This manual order does not satisfy an expected strategy exit.'));
+        panel.append(detail);
+      }
+    }
     const expectedSummary = report.has_plan
       ? view.missing + ' missing expected orders · ' + view.ambiguous + ' ambiguous expectations'
       : report.automatic || report.performance ? '' : 'Missing expected orders unknown (no execution plan)';
@@ -240,7 +255,8 @@
           td.append(el('strong', title), el('div', detail));
         };
         cell(r.account?.trim() || 'Account unknown', r.profile + ' · #' + r.order_id);
-        cell(r.signal || 'Unattributed', [r.strategy, r.workspace, r.basis].filter(Boolean).join(' · '));
+        cell(r.signal || (r.basis === 'Manual position close' ? 'Close Position' : 'Unattributed'),
+          [r.strategy, r.workspace, r.basis].filter(Boolean).join(' · '));
         cell(eastern(r.generated), eastern(r.final));
         cell(r.side + ' ' + r.filled + ' / ' + r.quantity + ' ' + (r.symbol || '—'),
           [r.role, r.state, r.price == null ? null : '@ ' + r.price].filter(Boolean).join(' · '));

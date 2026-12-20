@@ -91,3 +91,34 @@ def test_freshness_at_regular_close(end, last, session, stale):
     info = reconcile(capture, performance=PerformanceSource(books=[book]))["performance"]["coverage"][0]
     assert ("Report ends early or data is stale" in info["issues"]) == stale
     assert ("session_close" in info) != stale
+
+
+def flatten(**fields):
+    return actual(**dict(dict(id=20, broker_id="X", manual=True, name="Close Position",
+        strategy="Manual Trading", role="Exit", side="Sell", quantity=3, filled=3, declaration=None,
+        generated="2026-12-07T12:02:00Z", final="2026-12-07T12:02:01Z"), **fields))
+
+
+def test_manual_close_contributors_do_not_satisfy_a_strategy_exit():
+    second = actual(id=19, broker_id="Y", name="MO-L", strategy="Twin", quantity=1, filled=1,
+                    generated="2026-12-07T12:01:00Z", final="2026-12-07T12:01:01Z")
+    report = reconcile(source(flatten(), second, actual(), actual()), performance=PerformanceSource(books=[workbook()]))
+    manual = report["rows"][-1]
+    assert manual["basis"] == "Manual position close" and manual["status"] == "Needs review"
+    assert manual["signal"] is None and manual["strategy"] is None
+    assert [(e["order_id"], e["filled"]) for e in manual["possible_entries"]] == [(17, 2), (19, 1)]
+    assert report["performance"]["rows"][1]["orders"] == []
+
+
+@pytest.mark.parametrize("change", [dict(account="Follower"), dict(symbol="MESZ6"),
+    dict(quantity=3, filled=3), dict(side="Sell"), dict(generated="2026-12-06T23:59:00Z"),
+    dict(state="Cancelled", quantity=4), dict(final="2026-12-07T12:02:00Z")])
+def test_manual_close_fails_closed_on_incomplete_inventory(change):
+    report = reconcile(source(actual(**change), flatten(quantity=2, filled=2)))
+    assert "possible_entries" not in next(r for r in report["rows"] if r["order_id"] == 20)
+
+
+def test_router_manual_exit_is_not_desktop_flatten():
+    from test_multicharts_audit import binding
+    report = reconcile(source(actual(), flatten(quantity=2, filled=2, bindings=[binding()])))
+    assert report["rows"][-1]["basis"] == "Router follower"

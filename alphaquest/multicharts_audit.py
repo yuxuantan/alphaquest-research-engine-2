@@ -275,6 +275,61 @@ def compare_plan(rows, source, start, end, associations=None):
     return findings
 
 
+def annotate_manual_closes(capture, seen, conflicts, rows):
+    """Identify plausible flattening of complete observed positions, without assigning a signal."""
+    from .multicharts_signals import history_covers
+
+    def is_close(o):
+        return (o.manual and o.name == "Close Position" and not o.bindings and not o.broker_event
+                and o.role == "Exit" and o.filled and o.account and o.symbol)
+
+    scopes = {(o.profile, o.account, o.symbol) for o in seen.values() if is_close(o)}
+    if not scopes:
+        return
+    blocked = {key[:2] for key in conflicts}
+    grouped = defaultdict(list)
+    for o in seen.values():
+        if o.filled:
+            if not o.symbol or not o.account:
+                blocked.add((o.profile, o.account or ""))
+            grouped[o.profile, o.account, o.symbol].append(o)
+    by_order = {(r["profile"], r["account"], r["order_id"], r["generated"]): r for r in rows}
+    for profile, account, symbol in scopes:
+        entries = []
+        trusted = (not capture.warnings and (profile, account) not in blocked and (profile, "") not in blocked
+                   and history_covers(capture, profile, account, capture.start))
+        fills = grouped[profile, account, symbol]
+        completions = Counter(o.final for o in fills)
+        for o in sorted(fills, key=lambda item: item.final or item.generated):
+            row = by_order.get((profile, account, o.id, stamp(o.generated)))
+            trusted = (trusted and row is not None and row["in_window"] and o.state == "Filled"
+                       and o.filled == o.quantity and o.side in {"Buy", "Sell"} and bool(o.broker_id)
+                       and not o.broker_event and not any(b.role != "leader" or b.intervention for b in o.bindings))
+            if is_close(o) and row:
+                row["basis"] = "Manual position close"
+                if (trusted and completions[o.final] == 1 and entries
+                        and all(e.final < o.generated and e.side != o.side for e in entries)
+                        and sum(e.filled for e in entries) == o.filled):
+                    row["possible_entries"] = [dict(order_id=e.id, signal=e.name, strategy=e.strategy,
+                        filled=e.filled, final=stamp(e.final)) for e in entries]
+                    entries.clear()
+                else:
+                    trusted = False
+            elif not trusted or o.manual or not o.strategy or not o.name:
+                trusted = False
+            elif o.role == "Entry" and (not entries or o.side == entries[0].side):
+                entries.append(o)
+            elif o.role == "Exit":
+                closed = [e for e in entries if e.strategy == o.strategy and e.workspace == o.workspace
+                          and e.side != o.side and e.final < o.final]
+                if sum(e.filled for e in closed) != o.filled:
+                    trusted = False
+                else:
+                    entries = [e for e in entries if e not in closed]
+            else:
+                trusted = False
+
+
 def reconcile(capture: Capture, expected_csv="", performance=None):
     start, end = capture.start, capture.end
     if start >= end or capture.captured < end:
@@ -317,6 +372,7 @@ def reconcile(capture: Capture, expected_csv="", performance=None):
                     status="Review route intervention" if b.route_review else "Follower quantity discrepancy")
     rows.sort(key=lambda r: (r["final"] or r["generated"], r["profile"], r["account"] or "", r["order_id"]))
     findings = compare_plan(rows, expected_csv, start, end) if expected_csv else []
+    annotate_manual_closes(capture, seen, conflicts, rows)
     for row in rows:
         for name in ("evidence_gaps", "discrepancies"):
             row[name] = list(dict.fromkeys(row[name]))
