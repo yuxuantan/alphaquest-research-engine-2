@@ -88,6 +88,8 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
         ' · ' + (overlaps(info) ? info.events + ' in-window executions' : 'Outside selected range') : 'Expected history unavailable'));
     for (const issue of info.issues) row.append(el('p', issue));
+    if (info.session_close) row.append(el('p', 'History reaches the regular CME close at ' +
+      time(info.session_close) + '. The selected window ends during a scheduled break.'));
     if (info.sha256 && !info.source) {
       const link = el('a', 'Download Excel workbook');
       link.href = api + '/' + report.id + '/workbooks/' + i;

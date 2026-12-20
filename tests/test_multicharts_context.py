@@ -1,3 +1,4 @@
+from datetime import datetime
 from zoneinfo import ZoneInfo
 import pytest
 
@@ -67,3 +68,26 @@ def test_automation_at_submission_requires_linked_observations(tmp_path, mode, f
     assert row["finding"] == finding
     assert (row["status"] == "Discrepancy") == (mode == "active")
     assert result["desktop"]["sessions"][0]["accepted"]["line"] == 2
+
+
+@pytest.mark.parametrize("end,last,session,stale", [
+    ("2026-12-19T05:00Z", "2026-12-18T16:00", "Default", False),
+    ("2026-12-19T05:00Z", "2026-12-18T15:59", "Default", True),
+    ("2026-12-20T23:00Z", "2026-12-18T16:00", "Default", False),
+    ("2026-12-20T23:01Z", "2026-12-18T16:00", "Default", True),
+    ("2026-12-19T05:00Z", "2026-12-18T16:00", "Custom", True),
+    ("2026-12-17T22:45Z", "2026-12-17T16:00", "Default", False),
+    ("2026-03-08T22:00Z", "2026-03-06T16:00", "Default", False),
+])
+def test_freshness_at_regular_close(end, last, session, stale):
+    from alphaquest.multicharts_performance import regular_close
+    capture = source()
+    capture.end = capture.captured = datetime.fromisoformat(end)
+    book = workbook(end=last, series=[dict(Exchange="CME", Symbol="MNQZ6", FieldName="Trade",
+                                           SessionsName=session, SessionsId="0")])
+    if end.startswith("2026-03"):
+        assert regular_close(book.chart, capture.end).isoformat() == "2026-03-06T16:00:00-06:00"
+        return
+    info = reconcile(capture, performance=PerformanceSource(books=[book]))["performance"]["coverage"][0]
+    assert ("Report ends early or data is stale" in info["issues"]) == stale
+    assert ("session_close" in info) != stale

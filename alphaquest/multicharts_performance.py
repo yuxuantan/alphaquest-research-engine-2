@@ -1,11 +1,13 @@
 """Compare chart backtest fills with retained orders, independently of live decisions."""
+import re
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from .multicharts_audit import stamp
 from .multicharts_context import automation
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
+from .session_calendar import CT
 
 
 # MirrorMarketNextBar declarations. This-bar exits and resting triggers retain
@@ -23,6 +25,25 @@ NEXT_BAR = {
 def next_bar_open(chart, event):
     if event["signal"] in NEXT_BAR.get(chart.strategy, ()):
         return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
+
+
+def regular_close(chart, end):
+    """Last required close during a regular CME equity-index session break."""
+    series = chart.series[0] if chart.series else {}
+    if (series.get("Exchange") != "CME" or series.get("SessionsName") != "Default"
+            or series.get("SessionsId") != "0" or series.get("FieldName") != "Trade"
+            or series.get("Symbol") != chart.contract
+            or not re.fullmatch(r"M?(?:NQ|ES)(?:[HMUZ]\d{1,4})?", chart.contract)):
+        return None
+    local = end.astimezone(CT)
+    day = local.date()
+    if day.weekday() >= 5:
+        if day.weekday() == 6 and local.time() > time(17):
+            return None
+        day -= timedelta(days=day.weekday() - 4)
+    elif local.time() < time(16) or (day.weekday() < 4 and local.time() > time(17)):
+        return None
+    return datetime.combine(day, time(16), CT)
 
 
 def status(finding):
@@ -163,7 +184,10 @@ def compare_reports(source, capture, orders, conflicts):
         info.update({k: v for k, v in report.items() if k != "events"})
         if lo > start:
             gaps.append("Report begins after the interval started")
-        if hi < end - timedelta(minutes=chart.minutes):
+        close = regular_close(chart, end)
+        if close and hi >= close and hi < end:
+            info["session_close"] = stamp(close)
+        elif hi < end - timedelta(minutes=chart.minutes) or (close and hi < close):
             gaps.append("Report ends early or data is stale")
         if report["open_trades"]:
             gaps.append("Open simulated position at the report cutoff")
