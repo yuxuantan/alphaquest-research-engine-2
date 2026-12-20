@@ -19,6 +19,72 @@ def isolated_audit_workspace(monkeypatch):
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
 
 
+def test_custom_dates_and_saved_window(page, portal, monkeypatch, tmp_path):
+    from alphaquest import multicharts_export as desktop
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_workspace import workspace
+    from test_multicharts_positions import history
+    from test_multicharts_reports import source as retained, actual
+
+    path = tmp_path / "Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    chart = desktop.snapshot(path)[2][0].chart
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(history(chart.fingerprint).encode())
+    calls = []
+
+    def reader(start, end):
+        calls.append((start, end))
+        data = retained(actual())
+        data.start, data.end, data.captured = start, end, end
+        data.profiles[0].history_from["Primary"] = start
+        return data
+
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", reader)
+    page.goto(portal["url"] + "/#trade-audit")
+    period = page.get_by_label("Audit range")
+    playwright.expect(period).to_have_value("24h")
+    period.select_option("custom")
+    page.get_by_label("From (Eastern)").fill("2026-12-06")
+    through = page.get_by_label("Through (Eastern)")
+    through.fill("2026-12-05")
+    button = page.get_by_role("button", name="Import date range")
+    button.click()
+    assert not through.evaluate("el => el.validity.valid") and not calls
+    through.fill("2026-12-07")
+    page.locator("#audit-configuration > summary").click()
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    button.click()
+    result = page.locator("#audit-performance")
+    playwright.expect(result).to_contain_text("MultiCharts SDK positions")
+    playwright.expect(result).to_contain_text("2 in-window executions")
+    assert len(calls) == 1
+    assert calls[0] == tuple(datetime(2026, 12, day, 5, tzinfo=timezone.utc) for day in (6, 8))
+    saved = page.locator("#audit-history option:checked")
+    playwright.expect(saved).to_contain_text("12/06/2026")
+    playwright.expect(saved).to_contain_text("12/07/2026 ET")
+    period.select_option("7d")
+    playwright.expect(through).to_be_hidden()
+    playwright.expect(page.get_by_role("button", name="Import past 7 days")).to_be_enabled()
+    with page.expect_response("**/api/multicharts-audits/capture") as response:
+        page.get_by_role("button", name="Recalculate this window").click()
+    assert response.value.ok and "period" not in response.value.request.post_data_json
+    playwright.expect(result).to_contain_text("2 in-window executions")
+    assert len(calls) == 1
+    page.set_viewport_size({"width": 390, "height": 840})
+    period.select_option("custom")
+    assert page.locator("#audit-range").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.get_by_label("From (Eastern)").fill("2026-11-01")
+    through.fill("2026-11-01")
+    button.click()
+    playwright.expect(result).to_contain_text("Outside selected range")
+    playwright.expect(result.locator(".audit-metrics")).to_contain_text("Unknown")
+    assert calls[-1][1] - calls[-1][0] == timedelta(hours=25)
+
+
 def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     import base64
     from zipfile import ZipFile

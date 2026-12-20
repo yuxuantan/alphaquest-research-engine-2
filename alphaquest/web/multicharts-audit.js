@@ -14,10 +14,38 @@
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
   });
   const eastern = value => value ? easternClock.format(new Date(value)) : 'Open';
+  const easternDate = new Intl.DateTimeFormat('en-US', {
+    timeZone:'America/New_York', month:'2-digit', day:'2-digit', year:'numeric'
+  });
+  function savedRange({start, end}) {
+    if (!start) return eastern(end);
+    const midnight = value => easternDate.format(Date.parse(value)) !== easternDate.format(Date.parse(value) - 1);
+    if (midnight(start) && midnight(end)) {
+      const first = easternDate.format(new Date(start));
+      const last = easternDate.format(new Date(Date.parse(end) - 1));
+      return (first === last ? first : first + ' – ' + last) + ' ET';
+    }
+    return eastern(start) + ' – ' + eastern(end);
+  }
+  const customDates = () => get('period').value === 'custom';
+  function updateRange() {
+    const custom = customDates();
+    const parts = Object.fromEntries(easternClock.formatToParts(new Date()).map(p => [p.type, p.value]));
+    for (const input of [get('from'), get('through')]) {
+      input.parentElement.hidden = !custom;
+      input.max = [parts.year, parts.month, parts.day].join('-');
+      input.disabled = busy || !custom;
+    }
+    get('through').min = get('from').value || '2000-01-01';
+    get('date-hint').hidden = !custom;
+    get('capture').textContent = custom ? 'Import date range' :
+      'Import ' + get('period').selectedOptions[0].text.replace(' (Eastern)', '').toLowerCase();
+  }
   let busy = false;
   let mapping;
   function controls() {
-    for (const id of ['capture', 'history', 'file', 'plan', 'workbook', 'chart']) get(id).disabled = busy;
+    for (const id of ['period', 'capture', 'history', 'file', 'plan', 'workbook', 'chart']) get(id).disabled = busy;
+    updateRange();
     get('effective').disabled = busy || !mapping?.hash;
     get('import').disabled = busy || !get('file').files.length;
   }
@@ -33,7 +61,7 @@
   async function history(selected) {
     const list = await request('');
     get('history').replaceChildren(new Option('Choose an audit', ''));
-    for (const r of list) get('history').add(new Option(utc(r.end) + ' · ' + r.id.slice(0, 8), r.id));
+    for (const r of list) get('history').add(new Option(savedRange(r) + ' · ' + r.id.slice(0, 8), r.id));
     get('history').value = selected || '';
   }
   async function render(report) {
@@ -42,7 +70,7 @@
     const sources = new Map(view.orders.filter(o => o.row != null).map(o => [report.rows[o.row], o]));
     const panel = get('report');
     panel.hidden = false;
-    panel.replaceChildren(el('h2', 'Execution review'), el('p', utc(report.start) + ' to ' + utc(report.end)),
+    panel.replaceChildren(el('h2', 'Execution review'), el('p', savedRange(report)),
       el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
     if (report.performance) {
@@ -326,6 +354,13 @@
       if (local) {
         payload.generate = !book;
         if (prior) payload.recalculate = prior;
+        else {
+          if (get('period').value !== '24h') payload.period = get('period').value;
+          if (customDates()) {
+            payload.from_date = get('from').value;
+            payload.through_date = get('through').value;
+          }
+        }
         if (!book && stamp('effective')) {
           payload.confirmed_hash = mapping?.hash;
           payload.effective = stamp('effective');
@@ -347,7 +382,12 @@
       if (local) await loadMapping();
     });
   }
-  get('capture').onclick = () => importAudit(true);
+  get('period').onchange = updateRange;
+  get('from').onchange = updateRange;
+  get('range').onsubmit = event => {
+    event.preventDefault();
+    importAudit(true);
+  };
   get('import').onclick = () => importAudit(false);
   get('file').onchange = controls;
   get('history').onchange = () => run('Loading audit…', async () => {

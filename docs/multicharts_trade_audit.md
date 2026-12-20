@@ -1,6 +1,12 @@
-# Daily MultiCharts trade audit
+# MultiCharts trade audit
 
-Choose **Trade audit** in the desktop sidebar or mobile navigation bar, then **Import past 24 hours**. The audit uses the retained MultiCharts Order and Position Tracker history across profiles and accounts. The window is 24 elapsed hours ending when the reader starts. The **Submitted / completed** column shows US Eastern time with EST or EDT for each timestamp. The audit window and downloaded timestamps use UTC. Each row represents one physical order with its cumulative contracts and average execution price.
+Choose **Trade audit** in the desktop sidebar or mobile navigation bar. Select **Audit range**, then use the import button. The audit reads retained MultiCharts Order and Position Tracker history across profiles and accounts. Each row represents one physical order with its cumulative contracts and average execution price.
+
+- **Past 24 hours** remains the default. **Past 7 days** and **Past 30 days** cover 168 and 720 elapsed hours respectively, ending at import time.
+- **Today** starts at midnight US Eastern and ends at import time. **Yesterday** covers the preceding Eastern calendar day.
+- **Custom dates** includes both **From** and **Through**. Select the same date twice for one day. For example, December 14 through December 15, 2026 covers midnight December 14 up to, but excluding, midnight December 16 Eastern. If the last date is today, coverage stops at import time. Future dates are rejected. An Eastern date can span 23 or 25 hours when daylight saving changes.
+
+The portal displays Eastern time. JSON downloads and CSV plan bounds use UTC. An order crossing either boundary remains visible for review. **Saved audits**, **Recalculate this window** and imported captures preserve their original bounds regardless of the current selector. Start a new import to change the range. The same selection applies when attaching an Excel report. A wider selection cannot restore expired orders or extend a strategy chart's available history. Review the coverage dates for each chart and account.
 
 ## Automatic expected trades
 
@@ -101,7 +107,7 @@ $file = Join-Path (Get-Location) ('mc-audit-' + [guid]::NewGuid() + '.json')
 [IO.File]::WriteAllText($file, $capture)
 ```
 
-The reader also accepts a historical UTC end such as `2026-12-08T00:00:00Z`. That selects an earlier window from the history retained **today**. The report records the capture time separately. Journal episode totals describe the state observed at capture.
+Rebuild the reader with `scripts/build_multicharts_audit.ps1` when upgrading to date ranges. Two UTC arguments specify the inclusive start and exclusive end. For example, run `& .\build\multicharts-audit\ReadMultiChartsAudit.exe 2026-12-14T05:00:00Z 2026-12-16T05:00:00Z` for the two Eastern days above. A single UTC end still selects the preceding 24 hours. The report records the capture time separately. Journal episode totals describe the state observed at capture.
 
 ## Reading the result
 

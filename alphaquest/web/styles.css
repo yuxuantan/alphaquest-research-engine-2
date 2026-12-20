@@ -2371,6 +2371,12 @@ dialog::backdrop {
   padding: clamp(16px, 2vw, 28px);
 }
 #trade-audit-screen .report-downloads { align-items: end; }
+#audit-range label:not([hidden]) { display: grid; gap: 6px; min-width: 0; }
+#audit-range label:last-child { flex: 1 1 300px; }
+#audit-range :is(input, select) { width: 100%; min-width: 0; }
+@media (max-width: 620px) {
+  #audit-range > * { flex: 1 1 100%; }
+}
 #trade-audit-screen details { margin: 14px 0; }
 #trade-audit-screen summary { cursor: pointer; }
 #trade-audit-screen code { overflow-wrap: anywhere; }

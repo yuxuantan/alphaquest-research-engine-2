@@ -101,8 +101,21 @@
           <div class="page-heading"><div><h1 id="audit-heading">MultiCharts trade audit</h1>
             <p>Compare historical MultiCharts strategy executions with retained orders and fills across accounts.</p></div></div>
           <section class="panel">
-            <div class="report-downloads"><button class="button primary" id="audit-capture" type="button">Import past 24 hours</button>
-              <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label></div>
+            <form class="report-downloads" id="audit-range">
+              <label>Audit range<select id="audit-period">
+                <option value="24h">Past 24 hours</option>
+                <option value="today">Today (Eastern)</option>
+                <option value="yesterday">Yesterday (Eastern)</option>
+                <option value="7d">Past 7 days</option>
+                <option value="30d">Past 30 days</option>
+                <option value="custom">Custom dates</option>
+              </select></label>
+              <label hidden>From (Eastern)<input type="date" id="audit-from" min="2000-01-01" disabled required></label>
+              <label hidden>Through (Eastern)<input type="date" id="audit-through" min="2000-01-01" disabled required></label>
+              <button class="button primary" id="audit-capture" type="submit">Import past 24 hours</button>
+              <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label>
+            </form>
+            <p id="audit-date-hint" hidden>Both dates are included. Today ends at import time. Saved audits keep their original range.</p>
             <p id="audit-desktop">Checking the historical report source…</p>
             <details id="audit-setup" hidden><summary>Set up automatic expected trades</summary>
               <p>Install AQExpectedTrades once in the MultiCharts .NET PowerLanguage Editor as a Signal.

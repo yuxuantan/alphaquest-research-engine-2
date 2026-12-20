@@ -37,17 +37,23 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   top.append(el('h2', 'Expected vs actual executions'), retryButton);
   const summary = el('div');
   summary.className = 'audit-metrics';
-  const validated = result.coverage.filter(c => c.sha256).length;
+  const overlaps = c => {
+    if (!c.sha256) return false;
+    const start = Math.max(Date.parse(report.start), Date.parse(c.chart.effective || report.start));
+    const end = Math.min(Date.parse(report.end), Date.parse(c.chart.until || report.end));
+    return start < end && Date.parse(c.start) < end && Date.parse(c.end) >= start;
+  };
+  const available = result.coverage.filter(overlaps).length;
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
-    const item = pair(name === 'Expected' ? (validated ? result.expected : 'Unknown') : result.totals[name] || 0, name);
+    const item = pair(name === 'Expected' ? (available ? result.expected : 'Unknown') : result.totals[name] || 0, name);
     item.dataset.finding = name;
     summary.append(item);
   }
   const status = el('strong', result.complete ? 'Chart coverage available' : 'Incomplete audit');
   status.className = result.complete ? 'coverage-ok' : 'coverage-gap';
-  box.append(top, el('p', time(report.start) + ' – ' + time(report.end)), status,
-    el('p', result.origin + ' · ' + validated + ' of ' + result.coverage.length +
-      ' histories validated. Expected counts cover available leader history only. Follower results are separate.'), summary);
+  box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
+    el('p', result.origin + ' · ' + available + ' of ' + result.coverage.length +
+      ' chart histories overlap this range. Expected counts cover available leader history only. Follower results are separate.'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
   const coverage = el('details');
   coverage.open = !result.complete;
@@ -58,7 +64,7 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     row.className = 'audit-source';
     row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
-        ' · ' + info.events + ' in-window executions' : 'Expected history unavailable'));
+        ' · ' + (overlaps(info) ? info.events + ' in-window executions' : 'Outside selected range') : 'Expected history unavailable'));
     for (const issue of info.issues) row.append(el('p', issue));
     if (info.sha256 && !info.source) {
       const link = el('a', 'Download Excel workbook');
