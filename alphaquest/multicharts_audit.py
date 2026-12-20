@@ -3,7 +3,7 @@ import csv
 import io
 import math
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictInt
@@ -277,8 +277,8 @@ def compare_plan(rows, source, start, end, associations=None):
 
 def reconcile(capture: Capture, expected_csv="", performance=None):
     start, end = capture.start, capture.end
-    if end - start != timedelta(hours=24) or capture.captured < end:
-        raise ValueError("Capture must cover 24 elapsed hours ending by its capture time")
+    if start >= end or capture.captured < end:
+        raise ValueError("Capture must have a positive window ending by its capture time")
     seen, rows, duplicates = {}, [], 0
     conflicts = set()
     routes = {}

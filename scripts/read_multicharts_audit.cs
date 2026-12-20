@@ -25,19 +25,29 @@ internal static class ReadMultiChartsAudit
         };
         try
         {
-            if (args.Length > 1) throw new ArgumentException("Optional argument: ISO 8601 UTC window end (Z) or --fills.");
+            if (args.Length > 2) throw new ArgumentException("Pass UTC start and end (Z), a UTC end, or --fills.");
             bool fills = args.Length == 1 && args[0] == "--fills";
-            DateTime end = DateTime.UtcNow;
-            if (!fills && args.Length == 1 && (!args[0].EndsWith("Z", StringComparison.Ordinal) ||
-                !DateTime.TryParse(args[0], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out end) ||
-                end > DateTime.UtcNow)) throw new ArgumentException("Choose a UTC window ending in the past.");
+            DateTime now = DateTime.UtcNow;
+            DateTime end = fills || args.Length == 0 ? now : ParseUtc(args[args.Length - 1]);
+            DateTime start = args.Length == 2 ? ParseUtc(args[0]) : end.AddHours(-24);
+            if (start.Year < 2000 || start >= end || end > now)
+                throw new ArgumentException("Choose a positive UTC interval from 2000 onward ending by now.");
             if (!Process.GetProcessesByName("MultiCharts64").Any(p => p.SessionId == Process.GetCurrentProcess().SessionId))
                 throw new InvalidOperationException("Open MultiCharts in the same Windows desktop session as the reader.");
             Console.OutputEncoding = new System.Text.UTF8Encoding(false);
-            Console.WriteLine(new JavaScriptSerializer { MaxJsonLength = 67108864 }.Serialize(Capture(end, fills)));
+            Console.WriteLine(new JavaScriptSerializer { MaxJsonLength = 67108864 }.Serialize(Capture(start, end, fills)));
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+    }
+
+    static DateTime ParseUtc(string value)
+    {
+        DateTime result;
+        if (!value.EndsWith("Z", StringComparison.Ordinal) ||
+            !DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out result))
+            throw new ArgumentException("Use ISO 8601 UTC timestamps ending in Z.");
+        return result;
     }
 
     static string Stamp(DateTime t) { return t.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture); }
@@ -134,9 +144,8 @@ internal static class ReadMultiChartsAudit
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static object Capture(DateTime end, bool fills)
+    static object Capture(DateTime start, DateTime end, bool fills)
     {
-        DateTime start = end.AddHours(-24);
         var ledgers = new List<Ledger>();
         var warnings = new List<string>();
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

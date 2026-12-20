@@ -5,17 +5,18 @@ import hashlib
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from threading import Lock
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import AwareDatetime, Field, ValidationError
 
-from .multicharts_audit import Capture, Record, reconcile
+from .multicharts_audit import Capture, Record, reconcile, stamp
 from .multicharts_audit_trace import attach_broker_events
 from .multicharts_audit_review import investigation
 from .multicharts_signals import read_decisions
@@ -43,6 +44,9 @@ class ExcelCheck(Record):
 
 class Local(Options):
     generate: bool = False
+    period: Literal["24h", "today", "yesterday", "7d", "30d", "custom"] = "24h"
+    from_date: date | None = None
+    through_date: date | None = None
     confirmed_hash: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
     effective: AwareDatetime | None = None
     recalculate: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
@@ -66,7 +70,34 @@ def encode(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
-def read_local():
+def capture_bounds(options: Local, now: datetime):
+    """Resolve inclusive Eastern dates to a half-open UTC interval once per request."""
+    if options.period != "custom" and (options.from_date or options.through_date):
+        raise ValueError("Dates are only valid for a custom range.")
+    if options.period == "24h":
+        return ()  # The reader owns the default cutoff, including subsecond precision.
+    if options.recalculate:
+        raise ValueError("Recalculation uses the saved interval. Start a new import to change dates.")
+    if options.period in {"7d", "30d"}:
+        return now - timedelta(days=7 if options.period == "7d" else 30), now
+    eastern = ZoneInfo("America/New_York")
+    today = now.astimezone(eastern).date()
+    if options.period == "custom":
+        first, last = options.from_date, options.through_date
+        if not first or not last:
+            raise ValueError("Choose both the first and last Eastern date.")
+        if not date(2000, 1, 1) <= first <= last <= today:
+            raise ValueError("Choose an ordered date range from 2000 through today (Eastern).")
+    else:
+        first = last = today if options.period == "today" else today - timedelta(days=1)
+    start = datetime.combine(first, time.min, eastern).astimezone(timezone.utc)
+    end = datetime.combine(last + timedelta(days=1), time.min, eastern).astimezone(timezone.utc)
+    if start >= now:
+        raise ValueError("No elapsed time yet in the requested range.")
+    return start, min(end, now)
+
+
+def read_local(start=None, end=None):
     default = Path(__file__).resolve().parents[1] / "build/multicharts-audit/ReadMultiChartsAudit.exe"
     reader = Path(os.environ.get("ALPHAQUEST_MC_AUDIT_READER", default))
     if os.name != "nt" or not reader.is_file():
@@ -74,11 +105,19 @@ def read_local():
     if not capture_lock.acquire(blocking=False):
         raise HTTPException(409, "A MultiCharts capture is already running.")
     try:
-        result = subprocess.run([str(reader.resolve())], capture_output=True, timeout=120,
+        args = [str(reader.resolve())]
+        if start is not None:
+            args.extend([stamp(start), stamp(end)])
+        result = subprocess.run(args, capture_output=True, timeout=120,
                                 creationflags=subprocess.CREATE_NO_WINDOW, check=False)
         if result.returncode:
-            raise HTTPException(503, result.stderr.decode("utf-8", "replace").strip()[:1024] or "MultiCharts reader failed.")
+            reason = result.stderr.decode("utf-8", "replace").strip()[:1024]
+            if start is not None and "Optional argument:" in reason:
+                reason = "Rebuild the VPS reader with scripts/build_multicharts_audit.ps1 for date range support."
+            raise HTTPException(503, reason or "MultiCharts reader failed.")
         capture = Capture.model_validate_json(result.stdout)
+        if start is not None and (capture.start, capture.end) != (start, end):
+            raise HTTPException(503, "The VPS reader returned a different interval. Rebuild it before retrying.")
         capture.signal_log = read_decisions(capture)
         attach_broker_events(capture)
         return capture
@@ -157,6 +196,10 @@ def audit_charts(digest: str):
 @router.post("/capture")
 def capture_local(request: Request, options: Local):
     store = request.app.state.store
+    try:
+        bounds = capture_bounds(options, datetime.now(timezone.utc))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     if options.effective and (not options.confirmed_hash or options.effective > datetime.now(timezone.utc)):
         raise HTTPException(422, "Confirm the saved configuration and its effective time in the past.")
     if options.recalculate:
@@ -169,7 +212,7 @@ def capture_local(request: Request, options: Local):
         if not options.expected_csv:
             options.expected_csv = saved["expected_csv"]
     else:
-        capture = read_local()
+        capture = read_local(*bounds)
     performance = options.performance
     if options.generate and performance is None:
         path = desktop.workspace_path()
@@ -192,8 +235,9 @@ def import_capture(request: Request, payload: Import):
 @router.get("")
 def recent(request: Request):
     with request.app.state.store.connect() as db:
-        return [dict(id=key, end=end) for key, end in db.execute(
-            "SELECT id,window_end FROM multicharts_audits ORDER BY window_end DESC,rowid DESC")]
+        return [dict(id=key, start=start, end=end) for key, start, end in db.execute(
+            """SELECT id,json_extract(report,'$.start'),window_end FROM multicharts_audits
+               ORDER BY window_end DESC,rowid DESC""")]
 
 
 @router.get("/{key}")
