@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from .multicharts_audit import stamp
+from .multicharts_context import automation
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
 
@@ -127,6 +128,8 @@ def compare_reports(source, capture, orders, conflicts):
         info = dict(chart=chart.model_dump(mode="json"), issues=[], events=0)
         coverage.append(info)
         gaps = info["issues"]
+        if source.desktop and not any(s.book == index for s in source.desktop.sessions):
+            gaps.append("No chart-linked automation session in retained traces")
         if not chart.profile or not chart.account or not chart.contract:
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
@@ -218,6 +221,7 @@ def compare_reports(source, capture, orders, conflicts):
             row["due_at"] = stamp(due)
             row["opening_match"] = bool(matches) and all((i, k, due) in opening_claims for k in matches)
         if source.desktop:
+            row["automation"] = automation(source.desktop, i, due or at - timedelta(minutes=c.minutes), due or at)
             # A profile object is not a chart ID. Show evidence of a conflicting
             # instrument without changing the symbol of the simulated fill.
             switches = [j for j, change in enumerate(source.desktop.changes)
@@ -261,6 +265,15 @@ def compare_reports(source, capture, orders, conflicts):
         else:
             finding = "Missing execution"
             row.update(submitted=0, filled=0)
+        if source.desktop:
+            state = row["automation"]
+            if state["state"] == "Active" and state["contract"] != c.contract:
+                if not evidence or row.get("provisional") == "Wrong terms":
+                    finding = "Live contract differs"
+            elif not evidence and state["state"] == "Inactive":
+                finding = "Automation inactive"
+            elif finding == "Missing execution" and state["state"] != "Active":
+                finding = "Automation unknown"
         row.update(finding=finding, status=status(finding))
         rows.append(row)
     for k, o in orders.items():
@@ -286,7 +299,13 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Ambiguous attribution"
         else:
             finding = "Unexpected execution"
-        rows.append(dict(book=i, signal=o.name, role=o.role, side=o.side, at=None, expected=None,
+        context = {}
+        if source.desktop:
+            state = automation(source.desktop, i, o.generated, o.generated)
+            context["automation"] = state
+            if state.get("contract") == o.symbol and o.symbol != c.contract and finding == "Coverage unknown":
+                finding = "Live contract differs"
+        rows.append(dict(book=i, signal=o.name, role=o.role, side=o.side, at=None, expected=None, **context,
                          orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,
                          finding=finding, status=status(finding)))
     preview = {(e.instance, e.logical) for e in capture.signal_log.events if e.preview and e.logical} if capture.signal_log else set()

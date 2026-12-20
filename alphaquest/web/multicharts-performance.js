@@ -59,11 +59,22 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   const desktop = result.desktop;
   if (desktop) {
     const timeline = el('details');
-    timeline.append(el('summary', 'Desktop history · ' + desktop.changes.length + ' contract changes'));
+    const sessions = desktop.sessions || [];
+    const linked = sessions.filter(s => s.book != null).length;
+    timeline.append(el('summary', 'Desktop history · ' + desktop.changes.length + ' contract changes · ' +
+      linked + ' of ' + sessions.length + ' automation sessions linked'));
     for (const warning of desktop.warnings) timeline.append(el('p', warning));
     timeline.append(el('p', 'Retained account changes can explain a different contract. They do not establish the settings of an individual chart.'));
     if (desktop.changes.length) timeline.append(table(['Time (Eastern)', 'Account', 'From', 'To', 'Profile object', 'Source'],
       desktop.changes.map(e => ({cells:[time(e.at), account(e), e.previous, e.contract, e.object_id, e.file + ' line ' + e.line]}))));
+    if (sessions.length) timeline.append(el('p', 'A controller start and its last observation bound the evidence. A missing stop leaves the end unknown. Unlinked sessions cannot identify a chart.'),
+      table(['Account / strategy', 'Contract', 'Started (Eastern)', 'Last seen (Eastern)', 'Stopped (Eastern)', 'Link', 'Controller / source'],
+        sessions.map(s => {
+          const c = result.coverage[s.book]?.chart;
+          return {cells:[c ? pair(account(c), c.strategy) : 'Unlinked', s.contract + ' · ' + s.minutes + 'm',
+            time(s.start.at), time(s.last.at), time(s.stop?.at), s.order_id ? '#' + s.order_id : '—',
+            pair(s.controller, s.start.file + ' line ' + s.start.line)]};
+        })));
     box.append(timeline);
   }
   const coverage = el('details');
@@ -141,6 +152,15 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   function evidence(r) {
     const detail = el('details');
     detail.append(el('summary', r.finding));
+    const state = r.automation;
+    if (state) {
+      const session = desktop.sessions[state.session];
+      const resumed = desktop.sessions[state.resumed];
+      detail.append(el('p', 'Automation · ' + state.state +
+        (session ? ' · controller ' + session.controller + ' linked by #' + session.order_id : '') +
+        (resumed ? ' · stopped ' + time(session.stop.at) + ' · resumed ' + time(resumed.start.at) : '') +
+        (state.contract ? ' · live ' + state.contract + ' · simulated ' + chart(r).contract : '')));
+    }
     const change = desktop?.changes[r.contract_change];
     if (change) detail.append(el('p', 'Account contract changed from ' + change.previous + ' to ' +
       change.contract + ' at ' + time(change.at) + '. Verify the earlier chart settings.'));

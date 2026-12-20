@@ -1,4 +1,5 @@
 from zoneinfo import ZoneInfo
+import pytest
 
 from alphaquest.multicharts_audit import reconcile
 from alphaquest.multicharts_context import desktop_history
@@ -31,3 +32,38 @@ def test_account_change_is_a_hint_not_a_chart_mapping(tmp_path):
     row = result["rows"][0]
     assert row["contract_change"] == 0 and row["provisional"] == "Wrong terms"
     assert row["status"] == "Needs review" and result["desktop"]["changes"][0]["file"] == path.name
+
+
+@pytest.mark.parametrize("mode,finding", [
+    ("active", "Missing execution"), ("inactive", "Automation inactive"),
+    ("unlinked", "Automation unknown"), ("reused", "Automation unknown"),
+    ("other_account", "Automation unknown"), ("truncated", "Automation unknown"),
+])
+def test_automation_at_submission_requires_linked_observations(tmp_path, mode, finding):
+    folder = tmp_path / "17/Logs/TradingServer"
+    folder.mkdir(parents=True)
+    path = folder / "ATOrderController_AB_42_Trace.txt"
+    start = 'A0-2844-07.12.2026/05:40:00.000 87;101;{{"MNQZ6";"CME"};"1 Minute"};100;5\n'
+    accepted = '00-2844-07.12.2026/05:41:00.000 [id=101] ON ORDER ACCEPTED : IntID=8 B_ID=17 FEB_ID=-1\n'
+    stop = '00-2844-07.12.2026/05:50:00.000 [id=101] CActionManager::Stop(true)\n'
+    pulse = 'AZ-1478-07.12.2026/06:04:00.000 101;1442;122.5;121;60000;1392\n'
+    again = start.replace("05:40", "06:01") + accepted.replace("05:41", "06:02").replace("B_ID=17", "B_ID=18")
+    data = start + accepted
+    if mode == "active":
+        data += pulse
+    elif mode != "truncated":
+        data += stop + (again.replace("101", "102") if mode == "reused" else again)
+    if mode == "unlinked":
+        data = data.replace("B_ID=18", "B_ID=99")
+    path.write_text(data, encoding="utf-8")
+    common = dict(kind="Stop", state="Cancelled", filled=0, name="Protect", role="Exit")
+    capture = source(actual(**common, generated="2026-12-07T11:41:00Z"),
+                     actual(**common, generated="2026-12-07T12:02:00Z", final="2026-12-07T12:04:00Z",
+                            id=18, account="Follower" if mode == "other_account" else "Primary"))
+    perf = PerformanceSource(books=[workbook(workspace="Test")])
+    perf.desktop = desktop_history(capture, perf.books, tmp_path, CENTRAL)
+    result = reconcile(capture, performance=perf)["performance"]
+    row = result["rows"][0]
+    assert row["finding"] == finding
+    assert (row["status"] == "Discrepancy") == (mode == "active")
+    assert result["desktop"]["sessions"][0]["accepted"]["line"] == 2
