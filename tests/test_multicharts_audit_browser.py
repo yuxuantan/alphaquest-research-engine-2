@@ -136,6 +136,56 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     playwright.expect(panel).to_contain_text("SDK snapshot missing")
 
 
+def test_desktop_timeline_and_manual_close(page, portal, monkeypatch, tmp_path):
+    from alphaquest import multicharts_export as desktop
+    from alphaquest.multicharts_context import desktop_history
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_context import CENTRAL, flatten
+    from test_multicharts_reports import actual, source as retained
+    from test_multicharts_positions import history
+    from test_multicharts_workspace import workspace
+
+    path = tmp_path / "Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    chart = desktop.snapshot(path)[2][0].chart
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(history(chart.fingerprint).encode())
+    folder = tmp_path / "17/Logs"
+    (folder / "TradingServer").mkdir(parents=True)
+    (folder / "MultiCharts64").mkdir()
+    (folder / "TradingServer/ATOrderController_AB_42_Trace.txt").write_text(
+        'A0-2844-07.12.2026/05:40:00.000 87;101;{{"MNQZ6";"CME"};"1 Minute"};100;5\n'
+        '00-2844-07.12.2026/05:59:00.100 [id=101] ON ORDER ACCEPTED : IntID=8 B_ID=17 FEB_ID=-1\n'
+        '00-2844-07.12.2026/06:03:00.000 [id=101] CActionManager::Stop(true)\n')
+    (folder / "MultiCharts64/ATCenterProxy_AB_42_Trace.txt").write_text(
+        "00-2CCC-07.12.2026/05:33:22.031 CProfile::_flush_new_state old=Sym=MESH7PaperMES0CME46465; Acc=Primary; "
+        "new=Sym=MNQZ6PaperMNQ0CME46465; Acc=Primary; this=0xAA\n")
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.desktop_history",
+                        lambda c, books: desktop_history(c, books, tmp_path, CENTRAL))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: retained(
+        actual(generated="2026-12-07T11:59:00.100Z", final="2026-12-07T11:59:00.200Z"),
+        flatten(quantity=2, filled=2)))
+    page.goto(portal["url"] + "/#trade-audit")
+    page.get_by_role("button", name="Import past 24 hours").click()
+    panel = page.locator("#audit-performance")
+    panel.get_by_text("Desktop history", exact=False).first.click()
+    playwright.expect(panel).to_contain_text("1 of 1 automation sessions linked")
+    playwright.expect(panel.get_by_text("MESH7", exact=True)).to_be_visible()
+    panel.locator("tr").filter(has_text="RS.L").locator("summary").first.click()
+    playwright.expect(panel.get_by_text("Automation · Active", exact=False)).to_be_visible()
+    playwright.expect(panel.get_by_text("Next-bar open", exact=False)).to_contain_text("06:59:00 EST")
+    page.get_by_text("1 possible entry", exact=False).click()
+    playwright.expect(page.get_by_text("#17 · OFB_RelStrength_Signal · RS.L × 2", exact=False)).to_be_visible()
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    saved = json.loads(download.value.path().read_bytes())
+    assert saved["evidence"]["performance"]["desktop"]["sessions"][0]["order_id"] == 17
+    assert saved["report"]["rows"][-1]["possible_entries"][0]["order_id"] == 17
+
+
 def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
     import base64
     from test_multicharts_workspace import workspace

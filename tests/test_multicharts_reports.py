@@ -100,6 +100,17 @@ def test_adjacent_next_bar_entries_reserve_the_open_without_hiding_duplicates():
     assert check(first, second, duplicate, books=[book])["rows"][2]["finding"] == "Ambiguous attribution"
 
 
+def test_next_bar_window_uses_the_open_and_preserves_close_evidence():
+    capture = source(actual(generated="2026-12-07T11:59:00Z", final="2026-12-07T11:59:00.500Z"))
+    capture.end = datetime.fromisoformat("2026-12-07T12:00:00Z")
+    perf = PerformanceSource(books=[workbook()])
+    row, = reconcile(capture, performance=perf)["performance"]["rows"]
+    assert row["finding"] == "Matched" and row["at"] == "2026-12-07T12:00:00Z"
+    assert row["due_at"] == "2026-12-07T11:59:00Z"
+    capture.start, capture.end = capture.end, capture.captured
+    assert [r["signal"] for r in reconcile(capture, performance=perf)["performance"]["rows"]] == ["Stop Loss"]
+
+
 @pytest.mark.parametrize("updates, finding", [
     ({}, "Matched"), (dict(state="Rejected", filled=0), "Rejected order"),
     (dict(state="Cancelled", filled=1), "Partial fill"),

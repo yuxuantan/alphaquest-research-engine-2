@@ -91,7 +91,8 @@
         const detail = el('details');
         detail.append(el('summary', r.profile + ' / ' + r.account + ' · #' + r.order_id + ' · ' +
           r.side + ' ' + r.filled + ' ' + r.symbol + ' · ' + eastern(r.final) + ' · ' +
-          (r.possible_entries ? r.possible_entries.length + ' possible entries' : 'Attribution unknown')));
+          (r.possible_entries?.length === 1 ? '1 possible entry' :
+            r.possible_entries ? r.possible_entries.length + ' possible entries' : 'Attribution unknown')));
         for (const entry of r.possible_entries || []) detail.append(el('p', '#' + entry.order_id + ' · ' +
           entry.strategy + ' · ' + entry.signal + ' × ' + entry.filled + ' · ' + eastern(entry.final)));
         detail.append(el('p', 'This manual order does not satisfy an expected strategy exit.'));

@@ -102,16 +102,11 @@ def read_changes(path, capture, scopes, history, zone):
 
 def controller_sessions(path, capture, books, orders, zone):
     """Join only inside a single controller lifetime. MC reuses IDs on restart."""
-    active, pulses, links = {}, {}, defaultdict(dict)
+    active, links = {}, defaultdict(dict)
 
     def finish(controller, stop=None):
         session = active.pop(controller)
         session.stop = stop
-        if controller in pulses:
-            n, line = pulses.pop(controller)
-            last = Observation(**observation(path, n, line, zone))
-            if last.at <= capture.captured and last.at > session.last.at:
-                session.last = last
         candidates = links.pop(controller, {})
         if len(candidates) == 1 and None not in candidates:
             session.book, (session.order_id, session.accepted) = next(iter(candidates.items()))
@@ -121,7 +116,10 @@ def controller_sessions(path, capture, books, orders, zone):
         if line.startswith("AZ-"):
             pulse = PULSE.search(line)
             if pulse and pulse[1] in active:
-                pulses[pulse[1]] = (n, line)
+                session = active[pulse[1]]
+                point = Observation(**observation(path, n, line, zone))
+                if session.last.at < point.at < capture.end:
+                    session.last = point
         elif line.startswith("A0-") and (start := START.search(line)):
             point = Observation(**observation(path, n, line, zone))
             if start[1] in active:
@@ -131,13 +129,14 @@ def controller_sessions(path, capture, books, orders, zone):
                     minutes=int(start[3]), start=point, last=point)
         elif (end := END.search(line)) and end[1] in active:
             point = Observation(**observation(path, n, line, zone))
-            yield finish(end[1], point if point.at <= capture.captured else None)
+            yield finish(end[1], point if point.at < capture.end else None)
         elif (accept := ACCEPT.search(line)) and accept[1] in active and accept[2] in orders:
             session = active[accept[1]]
             point = Observation(**observation(path, n, line, zone))
-            if not session.start.at <= point.at <= capture.captured:
+            if not session.start.at <= point.at < capture.end:
                 continue
-            session.last = point
+            if point.at > session.last.at:
+                session.last = point
             for order in orders[accept[2]]:
                 if order.symbol != session.contract or abs((order.generated - point.at).total_seconds()) > 5:
                     continue
@@ -147,7 +146,7 @@ def controller_sessions(path, capture, books, orders, zone):
                            == (order.profile, order.account, order.workspace, order.strategy)
                            and (not b.chart.until or order.generated < b.chart.until)
                            and (not order.bindings or any(x.role == "leader" and
-                                x.instance == b.chart.inputs.get("MultiAccountInstanceId", x.instance)
+                                x.instance == (b.chart.inputs.get("MultiAccountInstanceId") or x.instance)
                                 for x in order.bindings))]
                 if not matches:
                     links[accept[1]][None] = None

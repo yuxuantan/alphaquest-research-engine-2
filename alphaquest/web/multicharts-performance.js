@@ -56,6 +56,9 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     el('p', result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range. Expected counts cover available leader history only. Follower results are separate.'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
+  const provisional = result.rows.filter(r => r.provisional === 'Matched').length;
+  if (provisional) box.append(el('p', 'Provisional matches under Needs review · ' + provisional +
+    '. The orders agree with the simulation, but historical chart settings remain unverified.'));
   const desktop = result.desktop;
   if (desktop) {
     const timeline = el('details');

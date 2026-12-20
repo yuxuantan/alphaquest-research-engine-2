@@ -51,7 +51,7 @@ def test_automation_at_submission_requires_linked_observations(tmp_path, mode, f
     again = start.replace("05:40", "06:01") + accepted.replace("05:41", "06:02").replace("B_ID=17", "B_ID=18")
     data = start + accepted
     if mode == "active":
-        data += pulse
+        data += pulse + pulse.replace("07.12", "08.12") + stop.replace("07.12", "08.12")
     elif mode != "truncated":
         data += stop + (again.replace("101", "102") if mode == "reused" else again)
     if mode == "unlinked":
@@ -68,6 +68,9 @@ def test_automation_at_submission_requires_linked_observations(tmp_path, mode, f
     assert row["finding"] == finding
     assert (row["status"] == "Discrepancy") == (mode == "active")
     assert result["desktop"]["sessions"][0]["accepted"]["line"] == 2
+    if mode == "active":
+        assert result["desktop"]["sessions"][0]["last"]["line"] == 3
+        assert result["desktop"]["sessions"][0]["stop"] is None
 
 
 @pytest.mark.parametrize("end,last,session,stale", [

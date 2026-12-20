@@ -39,6 +39,61 @@ If a desktop export failed, reconnect and recalculate. Alternatively, export a h
 - Each entry and exit belongs to the half-open UTC audit window independently. A candidate needs the same profile, account, strategy and signal or linked leader ticket. Matching allows one bar plus one second before the simulated timestamp through 60 seconds after it. A resting fill uses completion time. Competing executions need review. Aggregation requires a single shared leader ticket with matching total size. A combined reversal without verifiable legs needs review. Quantities crossing the boundary cannot be assigned from a cumulative SDK fill alone.
 - An expected market fill without execution requires covered account history, configuration, report and elapsed matching time. A simulated resting fill alone does not prove a broker trigger. An unused cancelled OCO leg does not create an expected execution. Partial fills, rejections, wrong direction and wrong terms have separate findings. Unexpected executions require unique chart attribution and report coverage. Manual and unattributed orders remain available for execution review. An account with no retained history can have unknown coverage.
 
+### Execution context in new reports
+
+Run **Import past 24 hours** or select a date range. To investigate an existing
+capture with the updated rules, open it and choose **Recalculate this window**.
+AlphaQuest reuses the retained orders and reads the available chart histories
+and desktop traces again. The original report stays available. **Download report
+and source evidence** includes the normalized trace records, filenames, line
+numbers and SHA-256 digests. Reopening a saved report requires no local logs.
+
+- **Expected time** uses the opening time for the maintained strategies' named
+  next-bar market orders. Subtract one chart interval from the simulated bar
+  timestamp. The opening time determines window membership. The finding shows
+  both timestamps in Eastern time. An order generated from one second before
+  until three seconds after the open takes priority over an overlapping adjacent
+  bar. Duplicate candidates at the same open still need review. Execution
+  quality measures completion relative to the displayed time. Downloads keep
+  the original bar difference in `seconds` and add `seconds_from_due`.
+- **Desktop history** reads the installed MultiCharts .NET64 version directories
+  under `%LOCALAPPDATA%\TS Support\MultiCharts .NET64`. In
+  `Logs\MultiCharts64\ATCenterProxy_*_Trace.txt`, profile changes must retain
+  the same full account and identify the feed using the profile name. The
+  object ID belongs to that desktop process. A change gives account context
+  only. AlphaQuest never rewrites a simulated price, contract or effective date
+  from a profile change.
+- **Automation** uses `Logs\TradingServer\ATOrderController_*_Trace.txt` for
+  controller starts, activity and stops. The reader uses the VPS local time
+  zone. Changing that zone after recording can invalidate the timestamps.
+  A controller must have an accepted order with the retained MultiCharts ID,
+  contract and generation time within five seconds, and a unique matching
+  profile, account, workspace, strategy and bar duration. Check the linked
+  order ID in the timeline. Controller activity alone cannot prove that
+  the broker was connected or a strategy callback ran.
+- **Automation inactive** requires a recorded stop and a subsequent linked
+  start for the same controller and chart in the same trace. **Live contract
+  differs** identifies an observed controller on another contract. Both need
+  review. For automatic desktop comparisons, **Automation unknown** replaces
+  a missing execution when there is insufficient linked activity. Rotated
+  logs, anonymous controllers and restarts can leave gaps. An uploaded
+  standalone workbook keeps the existing historical comparison rules.
+  The audit never treats the disabled simulation workspace as evidence
+  that live trading was off.
+- **Session coverage** recognizes the regular daily break and Friday close
+  through Sunday reopening in Chicago time for default CME NQ, MNQ, ES and MES
+  trade series. History must reach the regular close. Custom sessions, holidays
+  and early closes receive no special allowance. See the
+  [CME equity-index trading hours](https://www.cmegroup.com/markets/equities/sp-500-and-nasdaq-100-futures.html).
+- **Manual position closes** lists unbound manual `Close Position` fills.
+  Expand a close to inspect possible earlier strategy entries on the same
+  account, profile and contract. A link requires complete retained history,
+  opposite sides, earlier settled entries and an exact quantity balance.
+  Partial, competing or boundary-crossing positions can prevent a link.
+  The association remains provisional because opening inventory and lot
+  assignments are unknown. It never supplies a strategy exit or changes the
+  independent expected CSV.
+
 ### Qualification on December 19, 2026
 
 The original Relative Strength backtest workbook ending December 17 yielded 15 entries and 15 exits. The archived VWAP workbook yielded 472 entries and 472 exits. For the December 14 retained capture, Relative Strength's one-contract entry and stop exit matched provisionally under the later saved configuration. The unused profit target generated no extra execution. These are checks against saved evidence. The actual configuration effective that day has not been verified.

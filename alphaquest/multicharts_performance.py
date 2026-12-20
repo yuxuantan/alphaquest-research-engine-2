@@ -88,10 +88,8 @@ def near(event, order, chart):
 
 def risk_of_model_difference(event):
     # A historical emulator fill does not prove a resting instruction traded through.
-    return event["signal"] not in {"RS.L", "RS.S", "RS.LF", "RS.SF", "NoiseLong", "NoiseShort",
-                                   "Long", "Short", "EOD.L", "EOD.S", "MO-L", "MO-S", "XL", "XS",
-                                   "ORB_L", "ORB_S", "RevToLong", "RevToShort", "LongRevExit", "ShortRevExit",
-                                   "LongEMAExit", "ShortEMAExit", "FlatLong1430", "FlatShort1430"}
+    return event["signal"] not in {"RS.LF", "RS.SF", "MO-LX2", "MO-SX2", "BO-LX", "BO-SX"} and not any(
+        event["signal"] in names for names in NEXT_BAR.values())
 
 
 def order_detail(o):
@@ -196,7 +194,8 @@ def compare_reports(source, capture, orders, conflicts):
             gaps.append("No historical follower allocation linked to this chart")
         for event in report["events"]:
             at = datetime.fromisoformat(event["at"])
-            if not start <= at < end:
+            due = next_bar_open(chart, event)
+            if not start <= (due or at) < end:
                 continue
             info["events"] += 1
             matches = [k for k, o in orders.items() if scope(chart, o)
@@ -204,7 +203,6 @@ def compare_reports(source, capture, orders, conflicts):
             executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
             if executed:
                 matches = executed
-            due = next_bar_open(chart, event)
             if due:
                 for k in matches:
                     if orders[k].kind == "Market" and -1 <= (orders[k].generated - due).total_seconds() < 3:
@@ -267,7 +265,7 @@ def compare_reports(source, capture, orders, conflicts):
             finding = compare_fill(row, c, event, evidence, capture)
             if due and "seconds" in row:
                 row["seconds_from_due"] = (max(o.final for o in evidence) - due).total_seconds()
-            if not c.effective or at < c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
+            if not c.effective or (due or at) < c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
                                       for o in evidence):
                 row["provisional"] = finding
                 finding = "Coverage unknown"
@@ -288,7 +286,6 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Execution model difference"
         else:
             finding = "Missing execution"
-            row.update(submitted=0, filled=0)
         if source.desktop:
             state = row["automation"]
             if state["state"] == "Active" and state["contract"] != c.contract:
@@ -298,6 +295,8 @@ def compare_reports(source, capture, orders, conflicts):
                 finding = "Automation inactive"
             elif finding == "Missing execution" and state["state"] != "Active":
                 finding = "Automation unknown"
+        if finding == "Missing execution":
+            row.update(submitted=0, filled=0)
         row.update(finding=finding, status=status(finding))
         rows.append(row)
     for k, o in orders.items():
