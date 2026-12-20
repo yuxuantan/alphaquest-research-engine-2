@@ -7,6 +7,23 @@ from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
 
 
+# MirrorMarketNextBar declarations. This-bar exits and resting triggers retain
+# their original matching rules, even on charts with the same compression.
+NEXT_BAR = {
+    "OFB_RelStrength_Signal": {"RS.L", "RS.S"},
+    "OFB_TwinContinuation_Signal": {"MO-L", "MO-S", "MO-LX", "MO-SX", "BO-L0", "BO-S0"},
+    "OFB_Noise_Signal": {"NoiseLong", "NoiseShort", "RevToLong", "RevToShort", "LongRevExit",
+                         "ShortRevExit", "LongEMAExit", "ShortEMAExit", "FlatLong1430", "FlatShort1430"},
+    "OFB_OvernightBiasORB_Signal": {"ORB_L", "ORB_S", "XL", "XS"},
+    "OFB_VwapPullbackADX_Signal": {"Long", "Short", "EOD.L", "EOD.S"},
+}
+
+
+def next_bar_open(chart, event):
+    if event["signal"] in NEXT_BAR.get(chart.strategy, ()):
+        return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
+
+
 def status(finding):
     if finding in {"Matched", "No follower fill due"}:
         return "Matched"
@@ -100,6 +117,7 @@ def compare_reports(source, capture, orders, conflicts):
     issues = list(source.issues)
     coverage, rows, proposed, intervals = [], [], [], []
     owners, uses = defaultdict(list), Counter()
+    opening_claims = set()
     if not source.books:
         issues.append("No historical strategy reports available.")
     if capture.warnings:
@@ -159,8 +177,19 @@ def compare_reports(source, capture, orders, conflicts):
             executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
             if executed:
                 matches = executed
-            uses.update(matches)
+            due = next_bar_open(chart, event)
+            if due:
+                for k in matches:
+                    if orders[k].kind == "Market" and -1 <= (orders[k].generated - due).total_seconds() < 3:
+                        opening_claims.add((index, k, due))
             proposed.append((index, event, matches))
+    # An order at the open can also fall in the previous bar's grace
+    # period. Reserve it across the whole chart before counting candidates.
+    reserved = {(i, k) for i, k, _ in opening_claims}
+    for i, event, matches in proposed:
+        due = next_bar_open(source.books[i].chart, event)
+        matches[:] = [k for k in matches if (i, k) not in reserved or (i, k, due) in opening_claims]
+        uses.update(matches)
     # A report failure on one chart must not turn its fills into unexpected orders on another.
     for i, book in enumerate(source.books):
         c = book.chart
@@ -184,6 +213,10 @@ def compare_reports(source, capture, orders, conflicts):
         evidence = [orders[k] for k in matches]
         row = dict(book=i, expected=event["quantity"], **event, orders=[order_detail(o) for o in evidence],
                    submitted=None, filled=None)
+        due = next_bar_open(c, event)
+        if due:
+            row["due_at"] = stamp(due)
+            row["opening_match"] = bool(matches) and all((i, k, due) in opening_claims for k in matches)
         # Combine split fills only with one exact routing identity and the right total.
         logical = [{(b.instance, b.logical_order) for b in o.bindings if b.role == "leader"} for o in evidence]
         split = (logical and len(logical[0]) == 1 and all(v == logical[0] for v in logical)
@@ -196,6 +229,8 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Coverage unknown"
         elif evidence:
             finding = compare_fill(row, c, event, evidence, capture)
+            if due and "seconds" in row:
+                row["seconds_from_due"] = (max(o.final for o in evidence) - due).total_seconds()
             if not c.effective or at < c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
                                       for o in evidence):
                 row["provisional"] = finding

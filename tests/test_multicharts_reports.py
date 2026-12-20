@@ -85,6 +85,21 @@ def check(*orders, books=None):
     return reconcile(source(*orders), performance=PerformanceSource(books=books or [workbook()]))["performance"]
 
 
+def test_adjacent_next_bar_entries_reserve_the_open_without_hiding_duplicates():
+    book = workbook(ENTRY, ["", 2, "ExitLong", "Stop Loss", "2026-12-07T06:00", 119, 2],
+                    [2, 3, "EntryLong", "RS.L", "2026-12-07T06:01", 120, 2], ["", 4, *EXIT[2:]], closed=2)
+    first = actual(generated="2026-12-07T11:59:00.010Z", final="2026-12-07T11:59:00.100Z")
+    second = actual(id=18, broker_id="A-18")
+    rows = check(first, second, books=[book])["rows"]
+    assert [rows[i]["finding"] for i in (0, 2)] == ["Matched", "Matched"]
+    assert rows[0]["seconds_from_due"] == .1 and rows[0]["seconds"] == -59.9
+    assert rows[2]["opening_match"] and "due_at" not in rows[1]
+    rows = check(second, books=[book])["rows"]
+    assert not rows[0]["orders"] and rows[2]["finding"] == "Matched"
+    duplicate = actual(id=19, broker_id="A-19")
+    assert check(first, second, duplicate, books=[book])["rows"][2]["finding"] == "Ambiguous attribution"
+
+
 @pytest.mark.parametrize("updates, finding", [
     ({}, "Matched"), (dict(state="Rejected", filled=0), "Rejected order"),
     (dict(state="Cancelled", filled=1), "Partial fill"),

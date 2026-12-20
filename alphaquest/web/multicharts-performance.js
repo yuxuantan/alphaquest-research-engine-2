@@ -131,6 +131,8 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   function evidence(r) {
     const detail = el('details');
     detail.append(el('summary', r.finding));
+    if (r.due_at) detail.append(el('p', 'Next-bar open ' + time(r.due_at) +
+      ' · simulated bar close ' + time(r.at) + (r.opening_match ? ' · order generated near the open' : '')));
     if (r.number) detail.append(el('p', 'Simulated trade #' + r.trade + ' · execution #' + r.number +
       ' · ' + r.signal + ' · ' + r.side + ' ' + r.quantity + ' at ' + r.price));
     if (r.provisional) detail.append(el('p', 'Provisional result if this configuration applied at execution time — ' + r.provisional));
@@ -146,14 +148,14 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     const rows = result.rows.filter(r => choices.every(([input, read]) => !input.value || input.value === read(r)));
     body.replaceChildren(rows.length ? table(['Expected time (Eastern)', 'Account / strategy', 'Signal', 'Expected',
       'Submitted', 'Filled', 'Finding and evidence'], rows.map(r => ({status:r.status, cells:[
-      time(r.at), pair(chart(r).account, chart(r).profile + ' · ' + chart(r).strategy),
+      time(r.due_at || r.at), pair(chart(r).account, chart(r).profile + ' · ' + chart(r).strategy),
       pair(r.signal || 'Unknown', [r.role, r.side, chart(r).contract].join(' · ')),
       r.expected, r.submitted, r.filled, evidence(r)]}))) : el('p', 'No comparisons in this view.'));
     quality.replaceChildren(el('summary', 'Execution quality for filtered comparisons'),
-      el('p', 'Positive values mean worse prices. Dollars use filled contracts. Time is completion minus the simulated bar timestamp, not broker latency.'),
+      el('p', 'Positive values mean worse prices. Dollars use filled contracts. Seconds measure completion relative to the displayed expected time.'),
       table(['Account', 'Signal', 'Expected price', 'Actual price', 'Points', 'Ticks', 'USD', 'Seconds'],
         rows.filter(r => r.actual_price != null).map(r => ({cells:[chart(r).account, r.signal, r.price, r.actual_price,
-          r.difference, r.ticks, r.dollars, r.seconds]}))));
+          r.difference, r.ticks, r.dollars, r.seconds_from_due ?? r.seconds]}))));
   }
   draw();
   box.append(filters, body, quality);

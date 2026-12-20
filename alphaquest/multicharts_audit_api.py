@@ -146,8 +146,8 @@ def save(store, capture, expected_csv, performance=None):
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
-        version = ("multicharts-positions-v1" if any(b.positions for b in performance.books)
-                   else "multicharts-performance-v1")
+        version = ("multicharts-positions-v2" if any(b.positions for b in performance.books)
+                   else "multicharts-performance-v2")
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
