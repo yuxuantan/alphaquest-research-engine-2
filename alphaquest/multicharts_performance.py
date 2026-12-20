@@ -113,14 +113,16 @@ def compare_reports(source, capture, orders, conflicts):
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
             gaps.append("Invalid configuration interval")
-        start = max(capture.start, chart.effective or capture.start)
+        start = (capture.start if chart.provisional_before_effective else
+                 max(capture.start, chart.effective or capture.start))
         end = min(capture.end, chart.until or capture.end)
         intervals.append((start, end))
         if not chart.effective:
             gaps.append("Configuration effective time unknown")
         elif chart.effective > capture.start and not any(
                 b.chart.instance == chart.instance and b.chart.until == chart.effective for b in source.books):
-            gaps.append("Configuration starts inside or after this window")
+            gaps.append("Earlier comparisons are provisional. Settings were first observed during this window."
+                        if chart.provisional_before_effective else "Configuration starts inside or after this window")
         if end < capture.end and not any(
                 b.chart.instance == chart.instance and b.chart.effective == end for b in source.books):
             gaps.append("Configuration ends inside or before this window")
@@ -194,7 +196,7 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Coverage unknown"
         elif evidence:
             finding = compare_fill(row, c, event, evidence, capture)
-            if not c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
+            if not c.effective or at < c.effective or any(o.generated < c.effective or c.until and o.final and o.final >= c.until
                                       for o in evidence):
                 row["provisional"] = finding
                 finding = "Coverage unknown"
@@ -205,7 +207,7 @@ def compare_reports(source, capture, orders, conflicts):
         elif at + timedelta(seconds=60) > capture.end:
             finding = "Pending"
         elif (not c.effective or capture.warnings or not history_covers(capture, c.profile, c.account, at - timedelta(minutes=c.minutes))
-              or at - timedelta(minutes=c.minutes) < intervals[i][0]
+              or at - timedelta(minutes=c.minutes) < max(intervals[i][0], c.effective)
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
         elif any(scope(c, o) and o.filled and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
@@ -227,7 +229,7 @@ def compare_reports(source, capture, orders, conflicts):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < intervals[i][0]
+        if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
         elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)

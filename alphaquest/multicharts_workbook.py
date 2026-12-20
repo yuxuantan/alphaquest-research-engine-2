@@ -35,6 +35,7 @@ class Chart(Record):
     mirroring: bool = False
     effective: AwareDatetime | None = None
     until: AwareDatetime | None = None
+    provisional_before_effective: bool = Field(default=False, exclude_if=lambda value: not value)
     fingerprint: str = ""
     source_sha256: str = ""
     version: str = ""

@@ -39,7 +39,8 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   summary.className = 'audit-metrics';
   const overlaps = c => {
     if (!c.sha256) return false;
-    const start = Math.max(Date.parse(report.start), Date.parse(c.chart.effective || report.start));
+    const start = c.chart.provisional_before_effective ? Date.parse(report.start) :
+      Math.max(Date.parse(report.start), Date.parse(c.chart.effective || report.start));
     const end = Math.min(Date.parse(report.end), Date.parse(c.chart.until || report.end));
     return start < end && Date.parse(c.start) < end && Date.parse(c.end) >= start;
   };

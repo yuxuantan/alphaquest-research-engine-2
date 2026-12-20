@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -92,18 +93,41 @@ def export(item, cutoff, cached=False):
         return base64.b64encode(report.read_bytes()).decode("ascii")
 
 
+def compatible_history(item, history):
+    """Read the pre-SDK fingerprint only when the actual saved inputs and template agree."""
+    current = item.chart
+    legacy = current.model_copy(update={"fingerprint": ""})
+    old_hash = hashlib.sha256(json.dumps(legacy.model_dump(), sort_keys=True).encode()).hexdigest()
+    template = item.template.encode("latin1")
+    for fingerprint, start, config, raw, observed in history:
+        if (fingerprint == old_hash and raw == template and
+                Chart.model_validate_json(config).model_copy(update={"fingerprint": ""}) == legacy):
+            yield current.fingerprint, start, current.model_dump_json(), raw, observed
+        else:
+            yield fingerprint, start, config, raw, observed
+
+
 def versions(store, items, capture, effective, issues):
     """Keep trusted templates in the local catalogue only. Uploads never enter this table."""
     now = datetime.now(timezone.utc)
     for item in items:
         c = item.chart
         with store.connect() as db:
-            history = db.execute("""SELECT fingerprint,effective,configuration,historical_template
+            saved = db.execute("""SELECT fingerprint,effective,configuration,historical_template,observed
                 FROM multicharts_chart_versions WHERE workspace=? AND instance=? ORDER BY rowid DESC""",
                 (c.workspace, c.instance)).fetchall()
-            unchanged = history and history[0][0] == c.fingerprint
-            first = effective or (datetime.fromisoformat(history[0][1]) if unchanged else now)
-            if not unchanged or first != datetime.fromisoformat(history[0][1]):
+            history = list(compatible_history(item, saved))
+            unchanged = bool(history) and history[0][0] == c.fingerprint
+            # A hash upgrade can have created an extra first-observation row. Never
+            # move an explicit date or extend a version across another configuration.
+            initial = history[0] if unchanged else None
+            if initial:
+                for row in history[1:]:
+                    if initial[1] != initial[4] or row[0] != c.fingerprint:
+                        break
+                    initial = row
+            first = effective or (datetime.fromisoformat(initial[1]) if initial else now)
+            if not unchanged or (effective and first != datetime.fromisoformat(history[0][1])):
                 db.execute("""INSERT INTO multicharts_chart_versions
                     (workspace,instance,fingerprint,effective,observed,configuration,historical_template)
                     VALUES(?,?,?,?,?,?,?)""", (c.workspace, c.instance, c.fingerprint, first.isoformat(),
@@ -114,10 +138,11 @@ def versions(store, items, capture, effective, issues):
             yield item
             continue
         until = None
-        candidates = [(c.fingerprint, first.isoformat(), c.model_dump_json(), item.template.encode("latin1")), *history]
+        candidates = [(c.fingerprint, first.isoformat(), c.model_dump_json(), item.template.encode("latin1"),
+                       (initial[4] if initial and not effective else now.isoformat())), *history]
         selected = False
         previous = None
-        for fingerprint, start, configuration, template in candidates:
+        for fingerprint, start, configuration, template, observed in candidates:
             if previous == fingerprint:
                 continue
             previous = fingerprint
@@ -127,6 +152,9 @@ def versions(store, items, capture, effective, issues):
             if start < capture.end and (not until or capture.start < until):
                 chart = Chart.model_validate_json(configuration)
                 chart.effective, chart.until = start, until
+                chart.provisional_before_effective = (
+                    capture.start < start and start == datetime.fromisoformat(observed)
+                    and all(row[0] == fingerprint for row in history))
                 if chart.source_sha256 != c.source_sha256 or chart.version != c.version:
                     issues.append(f"{chart.instance} historical study version unavailable")
                 else:
@@ -155,9 +183,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
         raise ValueError("Another historical export is in progress")
     try:
         size = 0
-        abort = None if desktop_enabled() else (
-            "SDK snapshot missing. Open the matching audit copy with AQExpectedTrades installed, "
-            "or attach a workbook. Desktop export is off.")
+        allow_export = desktop_enabled()
+        abort = None
         for item in versions(store, items, capture, effective if confirmed_hash else None, source.issues):
             c = item.chart
             if len(source.books) >= 64:
@@ -175,6 +202,11 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
                     continue
             except (OSError, ValueError) as exc:
                 book.error = f"SDK position history unavailable. {str(exc)[:200]}"
+                continue
+            if not allow_export:
+                book.error = (f"SDK snapshot missing. Open Audit_{c.strategy}_{c.fingerprint[:16]}.wsp "
+                              "with AQExpectedTrades installed and Auto Trading off. Wait for calculation, "
+                              "then recalculate this window. Desktop export is off.")
                 continue
             if abort:
                 book.error = abort

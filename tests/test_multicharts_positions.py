@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -74,6 +75,68 @@ def simulated():
     chart = audit_item().chart
     chart.effective = datetime(2026, 11, 20, tzinfo=timezone.utc)
     return Workbook(chart=chart, positions=history(chart.fingerprint))
+
+
+@pytest.mark.parametrize("upgrade_observed", [False, True])
+def test_legacy_chart_identity_recovers_first_observation_on_retry(tmp_path, monkeypatch, upgrade_observed):
+    from alphaquest.datasets import DatasetStore
+    from alphaquest.multicharts_export import collect, snapshot
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_reports import source
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", raising=False)
+    path = tmp_path / "Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    digest, _, items, _ = snapshot(path)
+    item = items[0]
+    chart = item.chart
+    old = chart.model_copy(update={"fingerprint": ""})
+    old.fingerprint = hashlib.sha256(json.dumps(old.model_dump(), sort_keys=True).encode()).hexdigest()
+    store = DatasetStore(tmp_path / "audit.sqlite3")
+    first = "2026-12-07T15:00:00+00:00"
+    versions = [(old, first)]
+    if upgrade_observed:
+        versions.append((chart, "2026-12-08T00:01:00+00:00"))
+    with store.connect() as db:
+        for version, at in versions:
+            db.execute("""INSERT INTO multicharts_chart_versions
+                (workspace,instance,fingerprint,effective,observed,configuration,historical_template)
+                VALUES(?,?,?,?,?,?,?)""", (version.workspace, version.instance, version.fingerprint, at, at,
+                                            version.model_dump_json(), item.template.encode("latin1")))
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_bytes(history(chart.fingerprint).encode())
+    for _ in range(2):
+        p = collect(store, source(), path)
+        assert not p.issues and len(p.books) == 1 and p.books[0].positions
+        c = p.books[0].chart
+        assert c.provisional_before_effective and c.effective == datetime.fromisoformat(first)
+        report = check(actual(), books=p.books)
+        assert report["expected"] == 2 and report["rows"][0]["provisional"] == "Matched"
+        assert not check(books=p.books)["totals"].get("Discrepancy")
+        extra = actual(id=90, name="Other", generated="2026-12-07T14:01:00Z", final="2026-12-07T14:02:00Z")
+        assert check(extra, books=p.books)["rows"][-1]["finding"] == "Coverage unknown"
+        later = dict(extra, generated="2026-12-07T16:01:00Z", final="2026-12-07T16:02:00Z")
+        assert check(later, books=p.books)["rows"][-1]["finding"] == "Unexpected execution"
+    with store.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM multicharts_chart_versions").fetchone()[0] == len(versions)
+    confirmed = collect(store, source(), path, confirmed_hash=digest, effective=datetime.fromisoformat("2026-12-07T14:00:00+00:00"))
+    assert not confirmed.books[0].chart.provisional_before_effective
+    assert check(books=confirmed.books)["expected"] == 0
+
+
+def test_legacy_hash_cannot_alias_different_template_or_settings():
+    from alphaquest.multicharts_export import compatible_history
+
+    item = audit_item()
+    old = item.chart.model_copy(update={"fingerprint": ""})
+    old.fingerprint = hashlib.sha256(json.dumps(old.model_dump(), sort_keys=True).encode()).hexdigest()
+    changed = old.model_copy(update={"account": "Other"})
+    raw = item.template.encode("latin1")
+    rows = [(old.fingerprint, "start", old.model_dump_json(), raw + b"\n", "observed"),
+            (old.fingerprint, "start", changed.model_dump_json(), raw, "observed")]
+    assert list(compatible_history(item, rows)) == rows
 
 
 @pytest.mark.parametrize("old,new", [
