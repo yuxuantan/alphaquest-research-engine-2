@@ -217,6 +217,14 @@ def compare_reports(source, capture, orders, conflicts):
         if due:
             row["due_at"] = stamp(due)
             row["opening_match"] = bool(matches) and all((i, k, due) in opening_claims for k in matches)
+        if source.desktop:
+            # A profile object is not a chart ID. Show evidence of a conflicting
+            # instrument without changing the symbol of the simulated fill.
+            switches = [j for j, change in enumerate(source.desktop.changes)
+                        if (change.profile, change.account, change.contract) == (c.profile, c.account, c.contract)
+                        and (due or at) < change.at and any(o.symbol == change.previous for o in evidence)]
+            if switches:
+                row["contract_change"] = switches[0]
         # Combine split fills only with one exact routing identity and the right total.
         logical = [{(b.instance, b.logical_order) for b in o.bindings if b.role == "leader"} for o in evidence]
         split = (logical and len(logical[0]) == 1 and all(v == logical[0] for v in logical)
@@ -287,6 +295,7 @@ def compare_reports(source, capture, orders, conflicts):
         row["status"] = status(row["finding"])
     totals = Counter(r["status"] for r in rows)
     return dict(origin=source.origin, workspace_sha256=source.workspace_sha256,
+                desktop=source.desktop.model_dump(mode="json") if source.desktop else None,
                 coverage=coverage, issues=list(dict.fromkeys(issues)), rows=rows, followers=followers,
                 complete=bool(coverage) and not issues and not any(info["issues"] for info in coverage)
                 and not any(r["status"] == "Needs review" for r in rows + followers),

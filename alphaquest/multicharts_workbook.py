@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import AwareDatetime, Field
 
 from .multicharts_audit import Record, Text, stamp
+from .multicharts_context import DesktopHistory
 
 STRATEGIES = {f"OFB_{s}_Signal" for s in (
     "RelStrength", "Noise", "OvernightBiasORB", "TwinContinuation", "VwapPullbackADX")}
@@ -55,6 +56,7 @@ class PerformanceSource(Record):
     workspace_sha256: str = ""
     issues: list[str] = Field(default_factory=list)
     books: list[Workbook] = Field(default_factory=list, max_length=64)
+    desktop: DesktopHistory | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 def clock(serial, zone):

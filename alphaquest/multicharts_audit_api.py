@@ -18,6 +18,7 @@ from pydantic import AwareDatetime, Field, ValidationError
 
 from .multicharts_audit import Capture, Record, reconcile, stamp
 from .multicharts_audit_trace import attach_broker_events
+from .multicharts_context import desktop_history
 from .multicharts_audit_review import investigation
 from .multicharts_signals import read_decisions
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook
@@ -222,6 +223,7 @@ def capture_local(request: Request, options: Local):
             try:
                 performance = desktop.collect(store, capture, path,
                     confirmed_hash=options.confirmed_hash, effective=options.effective)
+                performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
     return save(store, capture, options.expected_csv, performance)

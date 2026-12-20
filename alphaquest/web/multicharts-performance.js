@@ -56,6 +56,16 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     el('p', result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range. Expected counts cover available leader history only. Follower results are separate.'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
+  const desktop = result.desktop;
+  if (desktop) {
+    const timeline = el('details');
+    timeline.append(el('summary', 'Desktop history · ' + desktop.changes.length + ' contract changes'));
+    for (const warning of desktop.warnings) timeline.append(el('p', warning));
+    timeline.append(el('p', 'Retained account changes can explain a different contract. They do not establish the settings of an individual chart.'));
+    if (desktop.changes.length) timeline.append(table(['Time (Eastern)', 'Account', 'From', 'To', 'Profile object', 'Source'],
+      desktop.changes.map(e => ({cells:[time(e.at), account(e), e.previous, e.contract, e.object_id, e.file + ' line ' + e.line]}))));
+    box.append(timeline);
+  }
   const coverage = el('details');
   coverage.open = !result.complete;
   coverage.append(el('summary', 'Report coverage and source evidence'));
@@ -131,6 +141,9 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   function evidence(r) {
     const detail = el('details');
     detail.append(el('summary', r.finding));
+    const change = desktop?.changes[r.contract_change];
+    if (change) detail.append(el('p', 'Account contract changed from ' + change.previous + ' to ' +
+      change.contract + ' at ' + time(change.at) + '. Verify the earlier chart settings.'));
     if (r.due_at) detail.append(el('p', 'Next-bar open ' + time(r.due_at) +
       ' · simulated bar close ' + time(r.at) + (r.opening_match ? ' · order generated near the open' : '')));
     if (r.number) detail.append(el('p', 'Simulated trade #' + r.trade + ' · execution #' + r.number +
