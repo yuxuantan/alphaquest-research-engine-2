@@ -91,6 +91,32 @@ namespace PowerLanguage.Strategy
             return text.ToString();
         }
 
+        // Timer callbacks never publish a forming bar. A one-shot request is
+        // consumed before recalculation since StartCalc resets study fields.
+        private bool ServiceRefresh(string path)
+        {
+            if (unsafeRun) return false;
+            ExecControl.RecalcLastBarAfter(TimeSpan.FromSeconds(5));
+            string request = path + ".refresh";
+            if (!File.Exists(request)) return false;
+            var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(request);
+            if (age < TimeSpan.Zero || age > TimeSpan.FromSeconds(60) ||
+                new FileInfo(request).Length != 64 || File.ReadAllText(request) != AuditKey)
+                return false;
+            var signals = StrategyInfo.Signals;
+            if (signals.Length != 2) return false;
+            foreach (var s in signals)
+            {
+                if (!s.Name.StartsWith("OFB_", StringComparison.Ordinal)) continue;
+                var mirror = s.GetType().GetProperty("MultiAccountOrderMirroring");
+                if (mirror == null || !Object.Equals(mirror.GetValue(s, null), false)) return false;
+                File.Delete(request);
+                ExecControl.Recalculate();
+                return true;
+            }
+            return false;
+        }
+
         protected override void CalcBar()
         {
             if (Environment.Optimizing || Environment.ApplicationCode != EApplicationCode.Charting) return;
@@ -98,13 +124,15 @@ namespace PowerLanguage.Strategy
                 !System.Text.RegularExpressions.Regex.IsMatch(AuditKey, "^[a-f0-9]{64}$")) return;
             unsafeRun |= Environment.IsAutoTradingMode || Environment.SimulatedTradingMode != ESimulatedTradingMode.None;
             if (first == DateTime.MinValue) first = Bars.TimeValue;
-            if (!Bars.LastBarOnChart || Bars.Status != EBarState.Close) return;
+            if (!Bars.LastBarOnChart) return;
             string root = Path.Combine(System.Environment.GetFolderPath(
                 System.Environment.SpecialFolder.LocalApplicationData), "AlphaQuest", "ExpectedTrades");
             string path = Path.Combine(root, AuditKey + ".aqtrades");
             string temp = path + "." + Guid.NewGuid().ToString("N");
             try
             {
+                if (ServiceRefresh(path) || Environment.CalcReason == CalculationReason.Timer ||
+                    Bars.Status != EBarState.Close) return;
                 string body;
                 try { body = Snapshot(); }
                 catch (Exception ex)

@@ -9,7 +9,12 @@ namespace PowerLanguage
     public enum EApplicationCode { Charting }
     public enum ESimulatedTradingMode { None }
     public enum EBarState { Close }
+    public enum CalculationReason { Normal, Timer }
     public class Context {
+        public CalculationReason CalcReason;
+        public int Recalculations;
+        public void RecalcLastBarAfter(TimeSpan interval) {}
+        public void Recalculate() { ++Recalculations; }
         public bool Optimizing = false, IsAutoTradingMode;
         public EApplicationCode ApplicationCode = EApplicationCode.Charting;
         public ESimulatedTradingMode SimulatedTradingMode = ESimulatedTradingMode.None;
@@ -43,13 +48,14 @@ namespace PowerLanguage
         public Position CurrentPosition = new Position();
         public List<Position> Positions = new List<Position>();
         [Input] public int NumContracts { get { return 2; } }
-        [Input] public bool MultiAccountOrderMirroring { get { return false; } }
+        [Input] public bool MultiAccountOrderMirroring { get; set; }
         [Input] public bool MultiAccountMirrorPreview { get { return false; } }
         [Input] public string MultiAccountInstanceId { get { return ""; } }
         [Input] public string MultiAccountFollowers { get { return ""; } }
     }
     namespace Strategy {
         public class SignalObject {
+            public Context ExecControl = new Context();
             public Context Environment = new Context(), Output = new Context(), StrategyInfo = new Context();
             public Instrument Bars = new Instrument();
             public int MaxDataStream = 2;
@@ -77,6 +83,21 @@ namespace PowerLanguage
                 s.Bars.LastBarOnChart = true;
                 s.Bars.TimeValue = new DateTime(2026,12,8,16,0,0);
                 s.CalcBar();
+                var file = System.IO.Path.Combine(System.Environment.CurrentDirectory, "AlphaQuest",
+                    "ExpectedTrades", args[0] + ".aqtrades");
+                string original = System.IO.File.ReadAllText(file);
+                s.Environment.CalcReason = CalculationReason.Timer;
+                s.Bars.TimeValue = s.Bars.TimeValue.AddMinutes(1);
+                System.IO.File.WriteAllText(file + ".refresh", args[0]);
+                target.MultiAccountOrderMirroring = true;
+                s.CalcBar();
+                if (s.ExecControl.Recalculations != 0) throw new Exception("Refreshed while mirroring");
+                target.MultiAccountOrderMirroring = false;
+                s.CalcBar();
+                s.CalcBar();
+                if (s.ExecControl.Recalculations != (args.Length > 1 ? 0 : 1) ||
+                    original != System.IO.File.ReadAllText(file)) throw new Exception("Unsafe refresh");
+                System.IO.File.Delete(file + ".refresh");
             }
         }
     }
