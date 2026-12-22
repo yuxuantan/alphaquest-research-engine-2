@@ -132,7 +132,48 @@ default for compatibility; saved reports still support manual prop configuration
 
 ## Run
 
-Requires Python 3.12 or newer. From this repository:
+### Windows
+
+With the project environment installed, double-click [portal.cmd](portal.cmd)
+in the project folder. You can also create a desktop shortcut to it.
+
+| Key | Action |
+| --- | --- |
+| **1** | Start the portal in the background and open [localhost](http://127.0.0.1:8000/), or open the running copy. |
+| **2** | Restart after Python changes, then refresh your browser tab. Also starts a stopped portal. |
+| **3** | Stop the portal gracefully. |
+| **4** | Check status. |
+| **Q** | Close the menu. The portal keeps running. |
+
+For HTML, CSS or JavaScript changes, refresh the tab with **Ctrl+F5**.
+Automatic reload is off so saving a Python file won't interrupt a long job.
+Wait for work to finish before restarting. The launcher checks for queued or
+running analyses, Prop Sim preparations, optimizations and mechanics jobs.
+
+If the menu says **outside portal.cmd**, the existing server still works.
+Stop it once with **Ctrl+C** in its original terminal when idle, then press
+**1** in the menu. If the original server has no accessible console, you can
+switch after the next normal Windows restart. The menu only stops servers it
+launched. Avoid starting a separate Uvicorn process against the same library.
+
+PowerShell also accepts `.\portal.cmd start`, `.\portal.cmd restart`,
+`.\portal.cmd stop` and `.\portal.cmd status` from this folder.
+The default library is `data` and the server log is `data\portal_logs\windows.log`.
+For a separate library, set `$env:ALPHAQUEST_DATA_DIR` and use the same
+`--port 8001` on every command. If a crash left unfinished jobs, first verify
+that the previous server and workers have stopped. Only then use
+`.\portal.cmd start --recover-interrupted` to allow startup recovery.
+
+For a fresh Windows checkout with Python 3.12 or newer, run once in PowerShell
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]" -c requirements.lock
+```
+
+### macOS and Linux
+
+Requires Python 3.12 or newer. From this repository
 
 ```bash
 python3 -m venv .venv

@@ -1,4 +1,4 @@
-"""Launcher-only checks: no application startup, recovery, or simulation work."""
+"""Launcher guards and an isolated Windows background server lifecycle."""
 from contextlib import contextmanager
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -53,11 +53,13 @@ def reader(catalogue):
         assert not thread.is_alive()
 
 
-def launch(data, port, *options):
-    return subprocess.run(['sh', str(ROOT/'scripts/serve_portal.sh'), '--port', str(port), *options],
+def launch(data, port, *options, action='start'):
+    command = ([str(ROOT/'portal.cmd'), action] if os.name == 'nt'
+               else ['sh', str(ROOT/'scripts/serve_portal.sh')])
+    return subprocess.run([*command, '--port', str(port), *options],
         cwd=ROOT, env={**os.environ, 'ALPHAQUEST_DATA_DIR': str(data),
                        'ALPHAQUEST_PORTAL_PYTHON': sys.executable},
-        text=True, capture_output=True, timeout=10)
+        text=True, capture_output=True, timeout=70 if os.name == 'nt' else 10)
 
 
 @pytest.mark.parametrize('options', [(), ('--recover-interrupted',)])
@@ -92,7 +94,56 @@ def test_orphaned_job_explains_explicit_recovery_and_retains_original_state(tmp_
     result = launch(tmp_path, port)
     assert result.returncode == 1
     assert 'Saved jobs are still marked queued/running: e88d09679de04f2c824a2ac877d6d78b' in result.stderr
-    assert f'sh scripts/serve_portal.sh --port {port} --recover-interrupted' in result.stderr
+    command = r'.\portal.cmd start' if os.name == 'nt' else 'sh scripts/serve_portal.sh'
+    assert f'{command} --port {port} --recover-interrupted' in result.stderr
     assert 'does not prove that their workers are still running' in result.stderr
     assert 'does not restore partial paths' in result.stderr
     assert catalogue.read_bytes() == before
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows background launcher')
+def test_windows_never_stops_external_portal(tmp_path):
+    with reader(tmp_path/'prop_analyses/catalog.sqlite3') as port:
+        for action in ('stop', 'restart'):
+            result = launch(tmp_path, port, action=action)
+            assert result.returncode == 1
+            assert 'outside portal.cmd' in result.stderr
+        assert launch(tmp_path, port, action='status').returncode == 0
+    assert not (tmp_path/'portal_logs').exists()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows background launcher')
+def test_windows_background_lifecycle(tmp_path):
+    with socket.socket() as available:
+        available.bind(('127.0.0.1', 0))
+        port = available.getsockname()[1]
+
+    def run(action):
+        result = launch(tmp_path, port, action=action)
+        assert result.returncode == 0, result.stderr
+        return result.stdout
+
+    log = tmp_path/'portal_logs/windows.log'
+    try:
+        assert 'Started' in run('start')
+        assert 'Running' in run('start')
+        assert log.read_text().count('Application startup complete') == 1
+        assert launch(tmp_path, port + 1 if port < 65535 else port - 1).returncode == 1
+        with sqlite3.connect(tmp_path/'backtests.sqlite3') as db:
+            db.execute("INSERT INTO optimizations VALUES ('busy', 'now', ?)", (json.dumps({'status':'running'}),))
+        try:
+            for action in ('stop', 'restart'):
+                result = launch(tmp_path, port, action=action)
+                assert result.returncode == 1
+                assert 'busy' in result.stderr
+            assert 'Running' in run('status')
+        finally:
+            with sqlite3.connect(tmp_path/'backtests.sqlite3') as db:
+                db.execute("DELETE FROM optimizations WHERE id='busy'")
+        assert 'Started' in run('restart')
+        assert log.read_text().count('Application startup complete') == 2
+    finally:
+        run('stop')
+    assert 'stopped' in run('status')
+    assert 'already stopped' in run('stop')
+    assert log.read_text().count('Application shutdown complete') == 2

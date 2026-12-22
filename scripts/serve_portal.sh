@@ -11,9 +11,8 @@ import json
 import os
 from pathlib import Path
 import socket
-import sqlite3
 import sys
-from urllib.request import urlopen
+from scripts.portal_checks import active_jobs, existing_portal, recovery_message
 
 parser = argparse.ArgumentParser(description='Serve the local portal without terminal access logs or development reload.')
 parser.add_argument('--port', type=int, default=8000)
@@ -24,22 +23,13 @@ if not 1 <= args.port <= 65535:
 
 data = Path(os.environ.get('ALPHAQUEST_DATA_DIR', 'data')).expanduser().resolve()
 
-def existing_portal(port):
-    """Identify a healthy reader for this exact library; never start recovery."""
-    try:
-        with urlopen(f'http://127.0.0.1:{port}/api/prop-analyses/defaults', timeout=3) as response:
-            value = json.load(response)
-        return value.get('report_storage', {}).get('catalogue') == str(data/'prop_analyses/catalog.sqlite3')
-    except (OSError, ValueError, AttributeError):
-        return False
-
 # Bind before application startup: duplicate launches must not run recovery.
 listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 try:
     listener.bind(('127.0.0.1', args.port))
 except OSError as exc:
-    if exc.errno == errno.EADDRINUSE and existing_portal(args.port):
+    if exc.errno == errno.EADDRINUSE and existing_portal(data, args.port):
         parser.exit(0, f'AlphaQuest is already running at http://127.0.0.1:{args.port}/. Existing jobs were not changed.\n')
     parser.exit(1, f'Cannot own 127.0.0.1:{args.port}: {exc}. Existing servers and jobs were not changed.\n')
 listener.listen(2048)
@@ -53,26 +43,9 @@ except BlockingIOError:
     parser.exit(1, 'Another stable portal owns this data directory. Use its existing address.\n')
 os.set_inheritable(owner.fileno(), True)
 
-active = []
-for path, table, query in (
-    (data/'prop_analyses/catalog.sqlite3', 'analyses', "SELECT id FROM analyses WHERE status IN ('queued','running')"),
-    (data/'prop_analyses/catalog.sqlite3', 'workflow_prop_simulations', "SELECT id FROM workflow_prop_simulations WHERE json_extract(payload,'$.preparation.status') IN ('queued','running')"),
-    (data/'backtests.sqlite3', 'optimizations', "SELECT id FROM optimizations WHERE json_extract(payload,'$.status') IN ('queued','running')"),
-    (data/'backtests.sqlite3', 'mechanic_job_attempts', "SELECT id FROM mechanic_job_attempts WHERE status IN ('queued','running')"),
-):
-    if not path.exists():
-        continue
-    with sqlite3.connect(path.as_uri()+'?mode=ro', uri=True) as db:
-        if db.execute('SELECT 1 FROM sqlite_master WHERE type=? AND name=?', ('table',table)).fetchone():
-            active.extend(r[0] for r in db.execute(query))
+active = active_jobs(data)
 if active and not args.recover_interrupted:
-    parser.exit(1, 'Saved jobs are still marked queued/running: '+', '.join(active)+'. '
-        'No portal owns this requested port or stable server lock. These may be interrupted records; '
-        'this check does not prove that their workers are still running. '
-        'After confirming the previous server and workers have stopped, run '
-        f'"sh scripts/serve_portal.sh --port {args.port} --recover-interrupted". '
-        'Recovery records unfinished jobs as interrupted; it does not restore partial paths. '
-        'No jobs were changed by this launch.\n')
+    parser.exit(1, recovery_message(active, f'sh scripts/serve_portal.sh --port {args.port}')+'\n')
 
 logs = data/'portal_logs'
 logs.mkdir(exist_ok=True)
