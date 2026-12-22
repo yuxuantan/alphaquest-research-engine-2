@@ -8,7 +8,6 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const utc = value => value ? value.replace('T', ' ').slice(0, 19) + ' UTC' : 'Open';
   const easternClock = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
@@ -53,6 +52,8 @@
     const response = await fetch(api + path, body === undefined ? {} : {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
     });
+    const active = response.headers.get('X-Audit-Token');
+    if (response.status === 409 && active) return followCapture(active);
     const data = await response.json();
     if (!response.ok) throw Error(Array.isArray(data.detail)
       ? data.detail.slice(0, 3).map(x => x.loc.join('.') + ' ' + x.msg).join('. ') : data.detail);
@@ -128,7 +129,7 @@
       panel.append(el('h3', 'Conflicting source records'));
       const list = el('ul');
       for (const r of report.conflicts) list.append(el('li', r.profile + ' / ' + (r.account?.trim() || 'Account unknown') + ' · #' + r.order_id +
-        ' · ' + utc(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
+        ' · ' + eastern(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
       panel.append(list);
     }
     if (report.route_findings.length) {
@@ -299,7 +300,8 @@
     const id = ++checkNumber;
     const fresh = await request('/configuration');
     if (id !== checkNumber || (background && busy)) return;
-    const changed = mapping && mapping.hash !== fresh.hash;
+    const changed = mapping && (mapping.hash !== fresh.hash ||
+      mapping.charts.some((c, i) => c.fingerprint !== fresh.charts[i]?.fingerprint));
     if (changed) {
       get('effective').value = '';
       get('chart').value = '';
@@ -310,8 +312,7 @@
     get('desktop').textContent = (mapping.charts.length
       ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
-      (mapping.on_demand ? ' Import past 24 hours automatically opens the audit workspace if closed. Other ranges open it only when history needs refreshing.' :
-        mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
+      ' Read-only audit. Workspace launch blocked because broker isolation is unverified.';
     get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
     if (!background && !mapping.on_demand && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
@@ -326,7 +327,7 @@
     const stale = sources.filter(s => s.state === 'stale').length;
     if (stale) health.append(el('p', 'Stale history on ' + stale + (stale === 1 ? ' chart.' : ' charts.') +
       (mapping.on_demand ? ' Import will request a refresh for the selected range.' :
-        ' Check the data feed and recalculate in AlphaQuest_Audit.wsp. Earlier dates may still be covered.')));
+        ' Check the data feed and refresh the isolated history. Earlier dates may still be covered.')));
     const warnings = el('div');
     warnings.className = 'audit-warnings';
     health.append(warnings);
@@ -337,10 +338,13 @@
       row.className = ok ? 'audit-source' : 'audit-source audit-warning';
       row.append(el('strong', c.strategy + ' · ' + c.contract + ' · ' + c.minutes + ' min'),
         el('div', c.profile + ' / ' + c.account + ' · ' + c.fingerprint.slice(0, 16)));
+      if (!c.installed_source_sha256) row.append(el('div', 'Installed source unavailable'));
+      else if (c.installed_source_sha256 !== c.source_sha256)
+        row.append(el('div', 'Installed source differs from checkout. Running build unverified.'));
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
-      if (source.state === 'missing' && !mapping.on_demand) row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
+      if (source.state === 'missing' && !mapping.on_demand) row.append(el('div', 'Supply isolated SDK history or a historical workbook.'));
       if (source.state === 'mismatch') {
         const details = el('details');
         details.open = true;
@@ -354,11 +358,25 @@
       (ok ? current : warnings).append(row);
     }
     if (ready) health.append(current);
+    const pending = (mapping.versions || []).filter(v => !v.confirmed && !v.baseline);
+    if (pending.length) {
+      const review = el('button', 'Review unconfirmed times (' + pending.length + ')');
+      review.type = 'button';
+      review.className = 'button secondary';
+      review.onclick = () => {
+        get('configuration').open = true;
+        for (const item of get('charts').querySelectorAll('[data-unconfirmed]')) {
+          item.parentElement.open = item.open = true;
+        }
+        get('charts').querySelector('[data-unconfirmed] input')?.focus();
+      };
+      health.append(review);
+    }
     if (background && !changed) return;
     const list = get('charts'), select = get('chart');
     list.replaceChildren();
     select.length = 1;
-    if (mapping.workspace) list.append(el('p', mapping.workspace + ' · last saved ' + eastern(mapping.modified)));
+    if (mapping.modified) list.append(el('p', mapping.workspace + ' · last saved ' + eastern(mapping.modified)));
     for (const msg of mapping.issues) list.append(el('p', msg));
     for (const [i, c] of mapping.charts.entries()) {
       const title = [c.strategy, c.profile, c.account, c.contract, c.minutes + ' min', c.instance].join(' · ');
@@ -373,15 +391,64 @@
       versions.append(el('summary', 'Saved configuration versions (' + mapping.versions.length + ')'));
       for (const v of mapping.versions) {
         const item = el('details');
-        item.append(el('summary', [v.instance, v.chart.account, 'From ' + eastern(v.effective),
-          'Observed ' + eastern(v.observed)].join(' · ')), el('pre', JSON.stringify(v.chart, null, 2)));
+        if (!v.confirmed && !v.baseline) item.dataset.unconfirmed = 'true';
+        item.append(el('summary', [v.chart.strategy, v.instance, v.chart.account,
+          v.removed ? 'Removed' : 'Configuration', v.confirmed ? 'Confirmed from ' + eastern(v.effective) :
+          'Time unconfirmed', 'Observed ' + eastern(v.observed)].join(' · ')));
+        const label = el('label', 'Effective time (Eastern)');
+        const input = el('input');
+        input.type = 'datetime-local';
+        input.step = 1;
+        if (v.confirmed || (!v.baseline && v.saved && Date.parse(v.saved) <= Date.parse(v.observed))) {
+          input.value = localEastern(v.confirmed ? v.effective : v.saved);
+        }
+        label.append(input);
+        const save = el('button', v.confirmed ? 'Correct time' : 'Confirm time');
+        save.type = 'button';
+        save.className = 'button secondary';
+        const message = el('span');
+        save.onclick = async () => {
+          if (busy) return;
+          if (!input.value) {
+            message.textContent = 'Enter a known Eastern time or leave unconfirmed.';
+            return;
+          }
+          save.disabled = true;
+          try {
+            await request('/confirm', {version:v.id, revision:v.corrections.length, eastern:input.value});
+            await loadMapping();
+            get('status').textContent = 'Time recorded. Recalculate this window to apply it.';
+          } catch (error) {
+            message.textContent = error.message;
+          } finally { save.disabled = false; }
+        };
+        item.append(label, save, message);
+        if (v.saved) item.append(el('p', 'Saved ' + eastern(v.saved) + ' · activation unverified'));
+        for (const edit of v.corrections) item.append(el('p', 'Recorded ' + eastern(edit.recorded) +
+          ' · effective ' + eastern(edit.effective)));
+        item.append(el('pre', JSON.stringify(v.chart, null, 2)));
         versions.append(item);
       }
-      list.append(versions);
+      const download = el('a', 'Download configuration history');
+      download.download = 'chart-history.json';
+      download.href = api + '/configuration';
+      list.append(versions, download);
     }
+    get('effective').parentElement.hidden = mapping.charts.length !== 1;
     get('effective').disabled = !mapping.hash;
   }
-  const stamp = id => get(id).value ? new Date(get(id).value + 'Z').toISOString() : null;
+  function localEastern(value) {
+    const p = Object.fromEntries(easternClock.formatToParts(new Date(value)).map(x => [x.type, x.value]));
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second;
+  }
+  function stamp(id) {
+    const value = get(id).value;
+    if (!value) return null;
+    const matches = ['-04:00', '-05:00'].map(offset => new Date(value + offset))
+      .filter(date => localEastern(date) === (value.length === 16 ? value + ':00' : value));
+    if (matches.length !== 1) throw Error('Choose an unambiguous Eastern time.');
+    return matches[0].toISOString();
+  }
   async function readWorkbook(file) {
     if (file.size > 16 * 1024 * 1024) throw Error('Workbook exceeds 16 MiB.');
     return new Promise((resolve, reject) => {
@@ -396,7 +463,7 @@
     if (chart) {
       const latest = mapping.versions?.find(v => v.instance === chart.instance);
       chart = {...chart, effective:stamp('effective') || stamp('valid') ||
-        (latest?.fingerprint === chart.fingerprint ? latest.effective : null)};
+        (!latest?.removed && latest?.fingerprint === chart.fingerprint ? latest.effective : null)};
     } else {
       chart = {minutes:Number(get('minutes').value), effective:stamp('valid')};
       for (const key of ['strategy','instance','profile','account','zone','symbol','contract']) {
@@ -406,15 +473,30 @@
     }
     return {books:[{chart, xlsx:await readWorkbook(file)}]};
   }
+  function progressText(state) {
+    return 'Audit running · ' + state.elapsed + 's · ' + state.message;
+  }
+  async function followCapture(token) {
+    while (true) {
+      const state = await request('/workspace-progress/' + token);
+      if (!state.message) {
+        if (state.report) return request('/' + state.report);
+        throw Error(state.error || 'Capture no longer active. Check saved audits.');
+      }
+      get('status').textContent = progressText(state);
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  }
   async function captureWithProgress(payload) {
-    if (!mapping?.on_demand || !payload.generate) return request('/capture', payload);
-    const token = crypto.randomUUID();
+    if (!payload.generate) return request('/capture', payload);
+    const token = crypto.randomUUID?.();
+    if (!token) return request('/capture', payload);
     let active = true;
     let timer;
     async function poll() {
       try {
-        const {message} = await request('/workspace-progress/' + token);
-        if (active && message) get('status').textContent = message;
+        const state = await request('/workspace-progress/' + token);
+        if (active && state.message) get('status').textContent = progressText(state);
       } catch {
         // The capture response owns success or failure, independent of progress reads.
       }
@@ -489,7 +571,14 @@
     if (get('history').value) await render(await request('/' + get('history').value));
   });
   function navigate() {
-    if (location.hash === '#trade-audit') run('Loading saved audits…', () => Promise.all([history(), loadMapping()]));
+    if (location.hash === '#trade-audit') run('Loading saved audits…', async () => {
+      const {token} = await request('/workspace-progress');
+      if (token) {
+        const result = await followCapture(token);
+        await Promise.all([history(result.id), loadMapping()]);
+        await render(result);
+      } else await Promise.all([history(), loadMapping()]);
+    });
   }
   window.addEventListener('hashchange', navigate);
   navigate();

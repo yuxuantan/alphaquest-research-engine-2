@@ -4,6 +4,7 @@ param([Parameter(Mandatory)][string]$Workspace,[Parameter(Mandatory)][string]$Di
       [Parameter(Mandatory)][string]$Symbol,[Parameter(Mandatory)][int]$Minutes,
       [int]$LoadSeconds=45)
 $ErrorActionPreference = 'Stop'
+throw 'Excel automation blocked. Broker isolation cannot be verified.'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;

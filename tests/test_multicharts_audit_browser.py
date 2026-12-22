@@ -15,7 +15,8 @@ from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 
 @pytest.fixture(autouse=True)
-def isolated_audit_workspace(monkeypatch):
+def isolated_audit_workspace(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "0")
 
@@ -41,12 +42,12 @@ def test_import_opens_once_reports_progress_and_reuses_history(page, portal, mon
         existing = "open" in calls
         calls.append("existing" if existing else "open")
         folder = tmp_path / "AlphaQuest" / "AuditWorkspaces" / digest
-        assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp").read_bytes()
+        assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp.disabled").read_bytes()
         return "existing" if existing else "opened 42"
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", read)
     monkeypatch.setattr(desktop.refresh, "open_workspace", launch)
     page.goto(portal["url"] + "/#trade-audit")
-    playwright.expect(page.locator("#audit-desktop")).to_contain_text("automatically opens")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("Workspace launch blocked")
     assert not calls
     button = page.get_by_role("button", name="Import past 24 hours")
     button.click()
@@ -159,7 +160,7 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
         page.locator("#audit-bundle").click()
     with ZipFile(setup.value.path()) as package:
         assert "AQExpectedTrades.cs" in package.namelist()
-        assert chart.fingerprint.encode() in package.read("AlphaQuest_Audit.wsp")
+        assert chart.fingerprint.encode() in package.read("AlphaQuest_Audit.wsp.disabled")
     page.locator("#audit-configuration > summary").click()
     page.locator("#audit-effective").fill("2026-12-01T00:00")
     page.get_by_role("button", name="Import past 24 hours").click()
@@ -255,6 +256,7 @@ def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
     from test_multicharts_reports import source as retained, actual, workbook
     path = tmp_path / "Test.wsp"
     path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: retained(actual(state="Rejected", filled=0)))
     book = workbook()
@@ -409,3 +411,97 @@ def test_import_review_download_and_reopen(page, portal):
     panel.get_by_text("Investigation · Investigated", exact=True).click()
     playwright.expect(panel).to_contain_text("Confirmed with account statement. · Statement row 12")
     playwright.expect(panel).to_contain_text("Needs review")
+
+
+def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, monkeypatch):
+    from threading import Event
+    from test_multicharts_sync import sized, two_entries
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    release = Event()
+    calls = []
+
+    def reader():
+        calls.append(1)
+        assert release.wait(20)
+        return two_entries()
+
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", reader)
+    sized(path, 1)
+    page.goto(portal["url"] + "/#trade-audit")
+    button = page.locator("#audit-capture")
+    panel = page.locator("#audit-performance")
+    button.click()
+    try:
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Audit running")
+        page.reload()
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Reading retained")
+        playwright.expect(button).to_be_disabled()
+    finally:
+        release.set()
+    playwright.expect(panel).to_contain_text("Added")
+    playwright.expect(button).to_be_enabled()
+    assert len(calls) == 1
+    original = page.locator("#audit-history").input_value()
+    for qty, field, when in [(1, "Added", "06T18"), (3, "Quantity", "07T09"), (0, "Removed", "07T14")]:
+        if qty != 1:
+            sized(path, qty)
+            with page.expect_response("**/multicharts-audits/capture"):
+                button.click()
+        playwright.expect(panel).to_contain_text(field)
+        page.get_by_role("button", name="Review unconfirmed times (1)").click()
+        versions = page.locator("#audit-charts > details").last
+        row = versions.locator("details").first
+        row.get_by_label("Effective time (Eastern)").fill("2026-12-"+when+":00")
+        row.get_by_role("button", name="Confirm time").click()
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Time recorded")
+    # The original instance is gone and its local one-contract file has expired.
+    for file in tmp_path.rglob("*.aqtrades"):
+        if "NumContracts\t1\n" in file.read_text():
+            file.unlink()
+    page.locator("#audit-history").select_option(original)
+    playwright.expect(panel).to_contain_text("Added")
+    with page.expect_response("**/multicharts-audits/capture") as saved:
+        page.get_by_role("button", name="Recalculate this window").click()
+    rows = saved.value.json()["performance"]["rows"]
+    assert [(r["expected"], r["finding"]) for r in rows if r["role"] == "Entry"] == [
+        (1, "Matched"), (3, "Matched")]
+    playwright.expect(panel.locator("#audit-overview tbody tr")).to_have_count(2)
+    assert len(calls) == 3
+    panel.get_by_text("Report coverage and source evidence").click()
+    playwright.expect(panel.get_by_text("History from a saved audit. No new calculation.")).to_be_visible()
+    with page.expect_download() as archived:
+        panel.get_by_role("link", name="Download source audit " + original[:12]).click()
+    assert json.loads(archived.value.path().read_bytes())["report"]["id"] == original
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    evidence = json.loads(download.value.path().read_bytes())["evidence"]
+    assert [book["chart"]["inputs"]["NumContracts"] for book in evidence["performance"]["books"]] == ["1","3"]
+    assert not list((tmp_path/"AlphaQuest").rglob("*.wsp"))
+
+
+def test_zero_trades_and_automation_gap(page, portal, tmp_path, monkeypatch):
+    from test_multicharts_sync import sized
+    from test_multicharts_reports import source as retained
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", retained)
+    sized(path, 1)
+    file = next(tmp_path.rglob("*.aqtrades"))
+    file.write_text(file.read_text().split("Entry\t")[0].replace("\t1\t0\tATOff", "\t0\t0\tATOff") + "End\t0\n")
+    page.goto(portal["url"] + "/#trade-audit")
+    page.locator("#audit-configuration > summary").click()
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    page.locator("#audit-capture").click()
+    panel = page.locator("#audit-performance")
+    playwright.expect(panel).to_contain_text("Incomplete audit")
+    overview = page.locator("#audit-overview")
+    playwright.expect(overview).to_contain_text("No trades expected")
+    playwright.expect(overview).to_contain_text("Automation unverified")
+    file.write_text("Error\tData2 unavailable\n")
+    panel.get_by_role("button", name="Recalculate this window").click()
+    playwright.expect(overview).to_contain_text("History unavailable")
+    playwright.expect(overview).not_to_contain_text("No trades expected")
+    playwright.expect(panel).to_contain_text("Data2 unavailable")

@@ -9,8 +9,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .multicharts_audit import stamp
+from .multicharts_audit_contract import AUDITS
 from .multicharts_workbook import LIMIT, STRATEGIES, Workbook, chart_clock, parse_book, same_value
-from .multicharts_workspace import ROUTING
+from .multicharts_workspace import ROUTING, material_inputs
 
 
 class SettingsMismatch(ValueError):
@@ -19,7 +20,7 @@ class SettingsMismatch(ValueError):
         first = differences[0]
         super().__init__(f"Configuration mismatch for {first['field']} "
                          f"(expected {first['expected']}, observed {first['observed']}). "
-                         "Replace the audit workspace and recalculate.")
+                         "Check the isolated history and recalculate.")
 
 
 def differences(expected, observed, numeric=False):
@@ -37,7 +38,7 @@ def differences(expected, observed, numeric=False):
 
 def saved_settings(chart):
     """Compare two saved live mappings, including routing that is disabled on audit copies."""
-    settings = {k: getattr(chart, k) for k in ("profile", "account", "strategy", "contract", "version", "source_sha256")}
+    settings = {k: getattr(chart, k) for k in ("profile", "account", "strategy", "contract", "version", "source_sha256", "installed_source_sha256")}
     settings.update({f"Input {key}": value for key, value in chart.inputs.items()})
     for i, series in enumerate(chart.series, 1):
         settings.update({f"Data{i} {key}": value for key, value in series.items()})
@@ -90,7 +91,7 @@ def parse_positions(chart, text):
             or not re.fullmatch("[0-9a-f]{64}", chart.fingerprint)
             or chart.strategy not in STRATEGIES
             or chart.zone != "America/Chicago" or not chart.series or chart.series[0]["Symbol"] != chart.symbol
-            or len(chart.series) != (2 if chart.strategy == "OFB_RelStrength_Signal" else 1)):
+            or len(chart.series) != AUDITS[chart.strategy].series):
         raise ValueError("SDK strategy, chart version or trading mode mismatch. Refresh the audit copies.")
     changes = differences(dict(AuditKey=chart.fingerprint, Strategy=chart.strategy, Mode="ATOff", Application="Charting"),
                           dict(AuditKey=header[1], Strategy=header[2], Mode=header[7], Application=header[8]))
@@ -147,7 +148,7 @@ def parse_positions(chart, text):
                            price=price, category=category, bar=int(bar)))
     else:
         raise ValueError("Incomplete SDK position history")
-    changes.extend(differences({**chart.inputs, **ROUTING}, inputs, numeric=True))
+    changes.extend(differences({**material_inputs(chart.inputs), **ROUTING}, material_inputs(inputs), numeric=True))
     if changes:
         raise SettingsMismatch(changes)
     if int(header[5]) != trade - len(opened) or int(header[6]) != sum(opened.values()):

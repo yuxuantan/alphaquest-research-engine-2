@@ -1,23 +1,20 @@
-"""Prefer local simulated positions. Only an explicitly configured WSP can launch Excel export."""
+"""Read saved histories and prepare disabled paper copies. No broker-capable launch."""
 import base64
 import hashlib
 import io
-import json
 import os
 import subprocess
-import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from uuid import uuid4
 
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
 from .multicharts_workspace import audit_workspace, discover, Historical
 from .multicharts_positions import (SettingsMismatch, differences, parse_positions, read_snapshot,
                                      saved_settings, snapshot_path)
 from .multicharts_performance import freshness
-from . import multicharts_refresh as refresh
+from . import multicharts_refresh as refresh, multicharts_mapping as mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -31,11 +28,10 @@ def workspace_path():
 
 
 def desktop_enabled():
-    # Legacy Excel automation requires an operator-selected server path.
-    return bool(os.environ.get("ALPHAQUEST_MC_AUDIT_WORKSPACE"))
+    return False
 
 
-def snapshot(path):
+def snapshot(path, store=None):
     if path.suffix.lower() != ".wsp" or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
         raise ValueError("Missing or excessive saved .wsp workspace")
     before = path.stat()
@@ -46,6 +42,9 @@ def snapshot(path):
     identities = [item.chart.instance for item in charts]
     if len(set(identities)) != len(identities):
         raise ValueError("Duplicate instance IDs in the saved workspace. Check chart identity.")
+    if store:
+        with store.connect() as db:
+            mapping.resolve(charts, mapping.latest(db, path.stem))
     return hashlib.sha256(raw).hexdigest(), datetime.fromtimestamp(before.st_mtime, timezone.utc), charts, issues
 
 
@@ -57,7 +56,8 @@ def setup_bundle(items):
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(ROOT / "multicharts/AQExpectedTrades.cs", "AQExpectedTrades.cs")
         archive.write(ROOT / "docs/multicharts_positions.md", "Setup.md")
-        archive.writestr("AlphaQuest_Audit.wsp", audit_workspace(items))
+        archive.writestr("AlphaQuest_Audit.wsp.disabled",
+                         audit_workspace(sorted(items, key=lambda item: item.chart.instance)))
     return result.getvalue()
 
 
@@ -76,7 +76,7 @@ def position_status(chart, now=None, history=()):
                 if path and path.is_file():
                     changes = differences(saved_settings(chart), saved_settings(old))
                     return dict(state="mismatch", previous=old.fingerprint, differences=changes,
-                                issue="Only an earlier audit key has history. Compare the saved mappings and replace the audit workspace.")
+                                issue="Only an earlier audit key has history. Check the mapping and supply isolated evidence.")
             return dict(state="missing", issue="Waiting for the audit chart")
         parsed = parse_positions(chart, data)
         last = datetime.fromisoformat(parsed["end"])
@@ -89,104 +89,49 @@ def position_status(chart, now=None, history=()):
 
 
 def export(item, cutoff, cached=False):
-    if os.name != "nt":
-        raise ValueError("Excel export requires the MultiCharts Windows desktop")
-    template = item.render(cutoff, cached)
-    with tempfile.TemporaryDirectory(prefix="aq-chart-", ignore_cleanup_errors=True) as tmp:
-        path = Path(tmp) / f"AQHistoric_{uuid4().hex}.wsp"
-        path.write_bytes(template)
-        command = [str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
-                   "-NoProfile", "-NonInteractive", "-File", str(ROOT/"scripts/export_multicharts_backtest.ps1"),
-                   "-Workspace", str(path), "-Digest", hashlib.sha256(template).hexdigest(),
-                   "-Symbol", item.chart.symbol, "-Minutes", str(item.chart.minutes)]
-        result = subprocess.run(command, capture_output=True, timeout=280, creationflags=subprocess.CREATE_NO_WINDOW)
-        if result.returncode:
-            error = result.stderr.decode("utf-8", "replace").strip().splitlines()
-            raise ValueError(error[0][:250] if error else "MultiCharts failed to generate the report")
-        report = path.with_suffix(".xlsx")
-        if not report.is_file() or report.stat().st_size > LIMIT:
-            raise ValueError("Missing or excessive Excel export")
-        return base64.b64encode(report.read_bytes()).decode("ascii")
+    raise ValueError("Excel automation blocked. Broker isolation cannot be verified.")
 
 
-def compatible_history(item, history):
-    """Read the pre-SDK fingerprint only when the actual saved inputs and template agree."""
-    current = item.chart
-    legacy = current.model_copy(update={"fingerprint": ""})
-    old_hash = hashlib.sha256(json.dumps(legacy.model_dump(), sort_keys=True).encode()).hexdigest()
-    template = item.template.encode("latin1")
-    for fingerprint, start, config, raw, observed in history:
-        if (fingerprint == old_hash and raw == template and
-                Chart.model_validate_json(config).model_copy(update={"fingerprint": ""}) == legacy):
-            yield current.fingerprint, start, current.model_dump_json(), raw, observed
-        else:
-            yield fingerprint, start, config, raw, observed
+compatible_history = mapping.compatible_history
 
 
-def versions(store, items, capture, effective, issues):
-    """Keep trusted templates in the local catalogue only. Uploads never enter this table."""
-    now = datetime.now(timezone.utc)
-    for item in items:
-        c = item.chart
-        with store.connect() as db:
-            saved = db.execute("""SELECT fingerprint,effective,configuration,historical_template,observed
-                FROM multicharts_chart_versions WHERE workspace=? AND instance=? ORDER BY rowid DESC""",
-                (c.workspace, c.instance)).fetchall()
-            history = list(compatible_history(item, saved))
-            unchanged = bool(history) and history[0][0] == c.fingerprint
-            # A hash upgrade can have created an extra first-observation row. Never
-            # move an explicit date or extend a version across another configuration.
-            initial = history[0] if unchanged else None
-            if initial:
-                for row in history[1:]:
-                    if initial[1] != initial[4] or row[0] != c.fingerprint:
-                        break
-                    initial = row
-            first = effective or (datetime.fromisoformat(initial[1]) if initial else now)
-            if not unchanged or (effective and first != datetime.fromisoformat(history[0][1])):
-                db.execute("""INSERT INTO multicharts_chart_versions
-                    (workspace,instance,fingerprint,effective,observed,configuration,historical_template)
-                    VALUES(?,?,?,?,?,?,?)""", (c.workspace, c.instance, c.fingerprint, first.isoformat(),
-                    now.isoformat(), c.model_dump_json(), item.template.encode("latin1")))
-        # Unknown transition times are not an instruction to silently extend the old mapping.
-        if history and not unchanged and not effective:
-            issues.append(f"{c.instance} settings changed. Confirm the effective date before attribution.")
-            yield item
-            continue
-        until = None
-        candidates = [(c.fingerprint, first.isoformat(), c.model_dump_json(), item.template.encode("latin1"),
-                       (initial[4] if initial and not effective else now.isoformat())), *history]
-        selected = False
-        previous = None
-        for fingerprint, start, configuration, template, observed in candidates:
-            if previous == fingerprint:
+def archived_snapshot(store, book, capture):
+    """Recover a missing file only from a local observation of the same deployment."""
+    c = book.chart
+    if not c.confirmed or c.legacy_history or not c.observation_id:
+        return None
+    start = max(c.effective, capture.start)
+    end = min(c.until or capture.end, capture.end)
+    with store.connect() as db:
+        candidates = db.execute("""SELECT audit_id,book_index,sha256,first_bar,last_bar
+            FROM multicharts_history_sources WHERE version_id=? ORDER BY rowid DESC""", (c.observation_id,))
+        for key, index, expected, first, last in candidates:
+            if (datetime.fromisoformat(first) > start
+                    or freshness(c, datetime.fromisoformat(last), end)["state"] == "stale"):
                 continue
-            previous = fingerprint
-            start = datetime.fromisoformat(start)
-            if until and start >= until:
-                continue
-            if start < capture.end and (not until or capture.start < until):
-                chart = Chart.model_validate_json(configuration)
-                chart.effective, chart.until = start, until
-                chart.provisional_before_effective = (
-                    capture.start < start and start == datetime.fromisoformat(observed)
-                    and all(row[0] == fingerprint for row in history))
-                if chart.source_sha256 != c.source_sha256 or chart.version != c.version:
-                    issues.append(f"{chart.instance} historical study version unavailable")
-                else:
-                    yield Historical(chart, template.decode("latin1"))
-                selected = True
-            until = start
-            if start <= capture.start:
-                break
-        if not selected:
-            yield item  # provisional only, with unknown effective date
+            row = db.execute("""SELECT json_extract(evidence, ?) FROM multicharts_audits WHERE id=?""",
+                             (f"$.performance.books[{index}]", key)).fetchone()
+            if not row or not row[0]:
+                raise ValueError("Archived SDK evidence is unavailable")
+            prior = Workbook.model_validate_json(row[0])
+            if (prior.chart.observation_id != c.observation_id or prior.chart.fingerprint != c.fingerprint
+                    or prior.chart.instance != c.instance or prior.chart.workspace != c.workspace
+                    or prior.archived_from or prior.chart.legacy_history or prior.xlsx or prior.error
+                    or hashlib.sha256(prior.positions.encode()).hexdigest() != expected):
+                raise ValueError("Archived SDK history identity or digest mismatch")
+            # Revalidate with the selected chart. Never copy a prior verdict or timing declaration.
+            parsed = parse_positions(c, prior.positions)
+            if parsed["start"] != first or parsed["end"] != last:
+                raise ValueError("Archived SDK interval mismatch")
+            book.archived_from = key
+            return prior.positions
+    return None
 
 
 def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None, keep_open=False):
     source = PerformanceSource(origin="Saved MultiCharts workspace")
     try:
-        digest, _, items, gaps = snapshot(path)
+        digest, modified, items, gaps = snapshot(path, store)
     except (ValueError, OSError) as exc:
         source.issues.append(str(exc))
         return source
@@ -198,11 +143,26 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
     if not desktop_lock.acquire(blocking=False):
         raise ValueError("Another historical export is in progress")
     try:
+        with store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                selected = mapping.observe(db, path, items, capture, effective if confirmed_hash else None,
+                                           source, modified, bool(gaps))
+            except (ValueError, OSError) as exc:
+                db.rollback()
+                source.changes.clear()
+                source.issues.append(f"Configuration not recorded. {exc}")
+                return source
         size = 0
         on_demand = progress is not None and refresh.enabled(path)
         allow_export = desktop_enabled() and not on_demand
         abort = None
-        selected = list(versions(store, items, capture, effective if confirmed_hash else None, source.issues))
+        if progress and not gaps and not on_demand:
+            try:
+                source.workspace_status = refresh.prepare(items, path, progress)
+            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+                source.workspace_status = f"Workspace preparation or inventory unavailable. {str(exc)[:300]}"
+            progress(f"Checking {len(selected)} historical chart versions...")
         if on_demand and not gaps and items and len(selected) <= 64:
             try:
                 refresh.ensure_history(items, selected, capture, path, digest, progress, keep_open=keep_open)
@@ -211,8 +171,10 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
                           if isinstance(exc, subprocess.TimeoutExpired) else str(exc)[:500])
                 source.issues.append(f"Audit workspace unavailable. {reason}")
             progress("Comparing simulated executions with retained orders…")
-        for item in selected:
+        for index, item in enumerate(selected, 1):
             c = item.chart
+            if progress:
+                progress(f"Checking history {index} of {len(selected)} for {c.strategy}...")
             if len(source.books) >= 64:
                 source.issues.append("More than 64 chart versions in this window")
                 break
@@ -220,6 +182,14 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
             source.books.append(book)
             try:
                 positions = read_snapshot(c)
+                if positions is None:
+                    positions = archived_snapshot(store, book, capture)
+                if positions is None and item.legacy_key:
+                    prior = c.model_copy(update=dict(fingerprint=item.legacy_key, legacy_history=True,
+                                                     installed_source_sha256=""))
+                    positions = read_snapshot(prior)
+                    if positions is not None:
+                        book.chart = prior
                 if positions is not None:
                     size += len(positions.encode())
                     if size > 48 * 1024 * 1024:
@@ -230,9 +200,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
                 book.error = f"SDK position history unavailable. {str(exc)[:200]}"
                 continue
             if not allow_export:
-                book.error = (f"SDK snapshot missing. Open AlphaQuest_Audit.wsp for {c.strategy} "
-                              "with AQExpectedTrades installed and Auto Trading off. Wait for calculation, "
-                              "then recalculate this window. Desktop export is off.")
+                book.error = ("SDK snapshot missing. Broker isolation unverified. Desktop export is off. "
+                              "Supply isolated SDK history or attach a historical workbook.")
                 continue
             if abort:
                 book.error = abort

@@ -450,3 +450,16 @@ Build with `scripts/build_multicharts_signal_audit.ps1`, inspect the synthetic
 `notification-previews.json` and run `tests/test_multicharts_alerts.py` and
 `tests/test_multicharts_notification_context.py` plus the affected signal checks.
 Verify a paper round trip before deploying updated trading studies.
+
+# MultiCharts trade audit
+
+Register each signal in alphaquest/multicharts_audit_contract.py and follow
+multicharts/templates/SignalDecision.cs.txt and docs/multicharts_trade_audit.md.
+Keep order names, series, quantity inputs, timing, native protection, OCO,
+reversals and mirroring consistent with the strategy. Test the checked-out
+declarations and a synthetic historical round trip. Repository and installed
+source hashes cannot prove running code. Never change production logic for audit
+registration. Keep automatic desktop launch and refresh blocked until independent
+broker isolation is proven. Never operate production windows, studies or accounts.
+Use focused tests/test_multicharts_audit_contract.py, test_multicharts_sync.py,
+test_multicharts_reports.py and affected fixture or Chrome audit journeys.

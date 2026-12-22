@@ -10,7 +10,8 @@ from pathlib import Path
 from threading import Lock
 from contextlib import contextmanager
 from typing import Literal
-from uuid import UUID
+from time import monotonic
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
@@ -30,6 +31,7 @@ router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
 _active = {}
 _active_lock = Lock()
+_finished = {}
 VERSION = "issued-signal-audit-v1"
 
 
@@ -140,7 +142,7 @@ def read_local(start=None, end=None):
         capture_lock.release()
 
 
-def save(store, capture, expected_csv, performance=None):
+def save(store, capture, expected_csv, performance=None, *, local_history=False):
     if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
         raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
@@ -153,13 +155,20 @@ def save(store, capture, expected_csv, performance=None):
         version += "-manual-close-v1"
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
-        version = ("multicharts-positions-v3" if any(b.positions for b in performance.books)
-                   else "multicharts-performance-v3")
+        version = ("multicharts-positions-v4" if any(b.positions for b in performance.books)
+                   else "multicharts-performance-v4")
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
         db.execute("""INSERT OR IGNORE INTO multicharts_audits (id,window_end,report,evidence)
                       VALUES(?,?,?,?)""", (key, report["end"], encode(report), encode(evidence)))
+        if local_history and performance:
+            for index, (book, info) in enumerate(zip(performance.books, report["performance"]["coverage"], strict=True)):
+                if (book.positions and info.get("sha256") and book.chart.observation_id
+                        and not book.chart.legacy_history and not book.archived_from):
+                    db.execute("""INSERT OR IGNORE INTO multicharts_history_sources
+                        (version_id,sha256,audit_id,book_index,first_bar,last_bar) VALUES(?,?,?,?,?,?)""",
+                        (book.chart.observation_id, info["sha256"], key, index, info["start"], info["end"]))
     return report
 
 
@@ -169,13 +178,15 @@ def configuration(request: Request):
     try:
         if not path:
             raise ValueError("No local workspace configured")
-        digest, modified, items, gaps = desktop.snapshot(path)
+        digest, modified, items, gaps = desktop.snapshot(path, request.app.state.store)
     except (ValueError, OSError) as exc:
-        return dict(issues=[str(exc)], charts=[])
+        if not path:
+            return dict(issues=[str(exc)], charts=[])
+        digest, modified, items, gaps = None, None, [], [str(exc)]
     with request.app.state.store.connect() as db:
-        versions = [dict(instance=i, effective=e, observed=t, fingerprint=f, chart=json.loads(c))
-                    for i,e,t,f,c in db.execute("""SELECT instance,effective,observed,fingerprint,configuration
-                        FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
+        groups = desktop.mapping.timeline(db, path.stem, {i.chart.instance: i for i in items})
+        versions = sorted((v for group in groups.values() for v in group),
+                          key=lambda v: v["observed"], reverse=True)
     now = datetime.now(timezone.utc)
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
                 on_demand=desktop.refresh.enabled(path),
@@ -184,13 +195,39 @@ def configuration(request: Request):
                 charts=[item.chart.model_dump(mode="json") for item in items])
 
 
-@router.get("/audit-charts.zip")
-def audit_charts(digest: str):
+class Confirmation(Record):
+    version: str = Field(pattern="^[0-9a-f]{64}$")
+    revision: int = Field(ge=0)
+    eastern: str = Field(max_length=32)
+
+
+@router.post("/confirm")
+def confirm(request: Request, payload: Confirmation):
+    from .multicharts_workbook import chart_clock
     path = desktop.workspace_path()
     if not path:
         raise HTTPException(404, "No local workspace configured")
     try:
-        actual, _, items, issues = desktop.snapshot(path)
+        at = chart_clock(datetime.fromisoformat(payload.eastern), ZoneInfo("America/New_York"))
+        with request.app.state.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for history in desktop.mapping.timeline(db, path.stem).values():
+                for n, version in enumerate(history):
+                    if version["id"] == payload.version:
+                        desktop.mapping.correct(db, history, n, at, payload.revision)
+                        return dict(effective=at)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    raise HTTPException(409, "Unknown configuration version. Refresh the mapping.")
+
+
+@router.get("/audit-charts.zip")
+def audit_charts(request: Request, digest: str):
+    path = desktop.workspace_path()
+    if not path:
+        raise HTTPException(404, "No local workspace configured")
+    try:
+        actual, _, items, issues = desktop.snapshot(path, request.app.state.store)
         if actual != digest:
             raise ValueError("Workspace changed. Refresh the chart mapping.")
         if issues:
@@ -202,37 +239,55 @@ def audit_charts(digest: str):
         "Content-Disposition": 'attachment; filename="AlphaQuest-audit-charts.zip"', "Cache-Control": "no-store"})
 
 
+@router.get("/workspace-progress")
+def current_progress():
+    with _active_lock:
+        return dict(token=next(iter(_active), None))
+
+
 @router.get("/workspace-progress/{token}")
 def workspace_progress(token: UUID):
     with _active_lock:
-        return dict(message=_active.get(token))
+        if token in _active:
+            state = _active[token]
+            return dict(message=state["message"], elapsed=int(monotonic() - state["start"]))
+        return dict(message=None, **_finished.get(token, {}))
 
 
 @contextmanager
 def workspace_progress_scope(token):
-    if token is None:
-        yield None
-        return
     with _active_lock:
         if _active:
-            raise HTTPException(409, "Another automatic audit is running. Wait for it to finish.")
-        _active[token] = "Reading retained MultiCharts orders…"
-    def update(message):
+            raise HTTPException(409, "Capture in progress", headers={"X-Audit-Token": str(next(iter(_active)))})
+        _finished.pop(token, None)
+        _active[token] = dict(message="Reading retained MultiCharts orders...", start=monotonic())
+
+    def update(message, report=None):
         with _active_lock:
-            _active[token] = message
+            _active[token].update(message=message, report=report)
+
+    error = None
     try:
         yield update
+    except Exception as exc:
+        error = exc.detail if isinstance(exc, HTTPException) else "Audit failed. Check saved audits and retry."
+        raise
     finally:
         with _active_lock:
-            _active.pop(token, None)
+            state = _active.pop(token)
+            _finished[token] = dict(report=state.get("report"), error=error)
+            if len(_finished) > 32:
+                _finished.pop(next(iter(_finished)))
 
 
 @router.post("/capture")
 def capture_local(request: Request, options: Local):
     if options.workspace_request and (not options.generate or options.performance is not None):
         raise HTTPException(422, "Workspace loading requires a local automatic audit.")
-    with workspace_progress_scope(options.workspace_request) as progress:
-        return _capture(request, options, progress)
+    with workspace_progress_scope(options.workspace_request or uuid4()) as progress:
+        report = _capture(request, options, progress)
+        progress("Audit saved", report=report["id"])
+        return report
 
 
 def _capture(request, options, progress):
@@ -269,7 +324,9 @@ def _capture(request, options, progress):
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
-    return save(store, capture, options.expected_csv, performance)
+    progress("Reconciling orders and saving the report...")
+    return save(store, capture, options.expected_csv, performance,
+                local_history=options.generate and options.performance is None)
 
 
 @router.post("/import")

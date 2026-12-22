@@ -62,6 +62,15 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
+  if (result.workspace_status) box.append(el('p', result.workspace_status));
+  if (result.changes?.length) {
+    box.append(el('h3', 'Saved configuration changes'),
+      table(['Strategy / instance', 'Previous', 'Current', 'Change'], result.changes.map(c => ({
+        cells:[pair(c.strategy.replace(/^OFB_|_Signal$/g,''), c.instance), c.previous || '—', c.current || '—', c.field]
+      }))));
+  } else if (result.changes && result.workspace_sha256 && !result.issues.length) {
+    box.append(el('p', 'No saved configuration changes detected.'));
+  }
   const unlinked = result.coverage.filter(c =>
     c.issues?.includes('No chart-linked automation session in retained traces'));
   if (unlinked.length) {
@@ -72,7 +81,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   const coverage = el('details');
   const sources = [];
   if (strategies?.length) {
-    const overview = table(['Strategy / contract', 'Expected entries', 'Filled entries', 'Missing', 'Unexpected', 'Result', 'Details'],
+    const overview = table(['Strategy / contract', 'Expected entries', 'Filled entries', 'Missing', 'Unexpected', 'Executions and coverage', 'Details'],
       strategies.map(s => {
         const c = chart(s);
         const review = el('button', 'Inspect');
@@ -82,15 +91,19 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
         review.onclick = () => inspect(s.book);
         const title = pair(c.strategy.replace(/^OFB_|_Signal$/g,''), c.contract + ' · ' + c.minutes + ' min');
         title.append(el('div', account(c)));
+        title.append(el('div', c.instance));
+        if (c.effective) title.append(el('div', (c.confirmed === false ? 'Observed ' : 'From ') + time(c.effective)));
         if (c.until) title.append(el('div', 'Until ' + time(c.until)));
         const extra = [s.discrepancies && s.discrepancies + (s.discrepancies === 1 ? ' discrepancy' : ' discrepancies'),
           s.reviews && s.reviews + ' for review', s.provisional && s.provisional + ' provisional',
           s.other_contract_entries && s.other_contract_entries + ' on other contracts'].filter(Boolean);
         const label = s.status === 'Discrepancy' ? s.reason :
           s.status === 'Needs review' ? 'Review · ' + s.reason : s.reason;
+        const verdict = pair(['Matched','No trades expected'].includes(s.reason) ? s.reason : label, extra.join(' · '));
+        verdict.append(el('div', s.history), el('div', s.account_coverage), el('div', s.automation));
         return {status:s.status, cells:[title, s.expected_entries == null ? 'Unknown' :
           s.partial ? s.expected_entries + ' (partial)' : s.expected_entries,
-          s.actual_entries, s.missing, s.unexpected, pair(label, extra.join(' · ')), review]};
+          s.actual_entries, s.missing, s.unexpected, verdict, review]};
       }));
     overview.id = 'audit-overview';
     box.append(overview, el('p', 'Filled entries count distinct filled entry orders on this contract. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
@@ -131,6 +144,11 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
         ' · ' + (overlaps(info) ? info.events + ' in-window executions' : 'Outside selected range') : 'Expected history unavailable'));
+    if (info.archived_from) {
+      const original = el('a', 'Download source audit ' + info.archived_from.slice(0, 12));
+      original.href = api + '/' + info.archived_from + '?download=true';
+      row.append(el('p', 'History from a saved audit. No new calculation.'), original);
+    }
     for (const issue of info.issues) row.append(el('p', issue));
     if (info.differences) row.append(table(['Setting', 'Expected on audit copy', 'Observed in snapshot'],
       info.differences.map(d => ({cells:[d.field, d.expected || '(blank)', d.observed || '(blank)']}))));

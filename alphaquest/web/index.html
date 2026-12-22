@@ -121,18 +121,15 @@
               <button type="button" class="button secondary" id="audit-refresh">Check charts</button>
             </div>
             <div id="audit-health"></div>
-            <details id="audit-setup" hidden><summary>Set up automatic expected trades</summary>
-              <p>Install AQExpectedTrades once in the MultiCharts .NET PowerLanguage Editor as a Signal.
-                Keep Auto Trading off on all audit copies. Automatic loading can open the workspace for you.
-                Test the combined workspace on an isolated paper desktop before relying on the reports.</p>
-              <p><a id="audit-bundle">Download combined audit workspace, signal and setup guide</a></p>
-              <p>Check the first result against a historical Strategy Performance Report. Close older audit copies before using the combined workspace.
-                After settings change, confirm the date in Strategy mapping. Never open two copies of the same audit chart.</p>
+            <details id="audit-setup" hidden><summary>Isolated paper setup</summary>
+              <p>Order-capable studies. Never open on a broker-connected desktop. Only use a separate
+                installation without live credentials, broker access or routing. Existing copies remain outside portal control.</p>
+              <p><a id="audit-bundle">Download disabled workspace, observer and isolation guide</a></p>
             </details>
             <details id="audit-configuration"><summary>Strategy mapping and configuration history</summary>
               <div id="audit-charts"></div>
-              <p>Confirm when these saved settings took effect if you know the date. Otherwise the first observation starts coverage. Earlier comparisons remain provisional.</p>
-              <label>Configuration valid from (UTC)<input type="datetime-local" id="audit-effective"></label>
+              <p>Confirm only known effective times. A save time is a suggestion. Recalculate after confirming changes. Installed source files do not verify running binaries.</p>
+              <label>Single chart valid from (Eastern, optional)<input type="datetime-local" id="audit-effective"></label>
             </details>
             <details><summary>Import a file or check expected executions</summary>
               <div class="backtest-fields">
@@ -155,7 +152,7 @@
                   <label>Broker contract<input id="audit-contract"></label>
                   <label>Bar minutes<input type="number" min="1" max="1440" value="1" id="audit-minutes"></label>
                   <label>Chart time zone<input value="America/Chicago" id="audit-zone"></label>
-                  <label>Mapping valid from (UTC)<input type="datetime-local" id="audit-valid"></label>
+                  <label>Mapping effective time (Eastern)<input type="datetime-local" id="audit-valid"></label>
                 </div>
               </details>
             </details>

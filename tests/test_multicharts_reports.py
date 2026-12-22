@@ -195,3 +195,24 @@ def test_bar_timestamp_and_combined_reversal():
     report = check({**entry, "strategy": "OFB_Noise_Signal"}, combined, books=[book])
     assert report["rows"][-1]["finding"] == "Combined reversal needs both legs"
     assert not report["totals"].get("Discrepancy")
+
+
+def test_two_pinned_signals_share_an_account_only_with_unique_leader_evidence():
+    books = [workbook(instance=i, inputs={"MultiAccountInstanceId": i}) for i in ("first", "second")]
+    def entry(instance, number):
+        return actual(id=number, broker_id=f"order-{number}", bindings=[
+            binding(instance=instance, role="leader", logical_order=instance+"/entry", signal="RS.L",
+                    allocated_fill=0, ticket_filled=0, leader_filled=2)])
+    first, second = entry("first", 21), entry("second", 22)
+    result = check(first, second, books=books)
+    entries = [r for r in result["rows"] if r["role"] == "Entry"]
+    assert [(r["book"], r["finding"], r["orders"][0]["id"]) for r in entries] == [
+        (0, "Matched", 21), (1, "Matched", 22)]
+    assert [r["finding"] for r in result["rows"] if r["role"] == "Exit"] == ["Ambiguous attribution"] * 2
+    assert not result["complete"]
+    for bad in [[], [dict(second["bindings"][0], route_review=True)],
+                [dict(second["bindings"][0], intervention=True)],
+                [dict(second["bindings"][0], leader_account="Other")],
+                first["bindings"]+second["bindings"]]:
+        rows = check(first, dict(second, bindings=bad), books=books)["rows"]
+        assert rows[2]["finding"] == "Ambiguous attribution"

@@ -8,23 +8,12 @@ from .multicharts_context import automation
 from .multicharts_positions import SettingsMismatch
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
+from .multicharts_audit_contract import AUDITS
 from .session_calendar import CT
 
 
-# MirrorMarketNextBar declarations. This-bar exits and resting triggers retain
-# their original matching rules, even on charts with the same compression.
-NEXT_BAR = {
-    "OFB_RelStrength_Signal": {"RS.L", "RS.S"},
-    "OFB_TwinContinuation_Signal": {"MO-L", "MO-S", "MO-LX", "MO-SX", "BO-L0", "BO-S0"},
-    "OFB_Noise_Signal": {"NoiseLong", "NoiseShort", "RevToLong", "RevToShort", "LongRevExit",
-                         "ShortRevExit", "LongEMAExit", "ShortEMAExit", "FlatLong1430", "FlatShort1430"},
-    "OFB_OvernightBiasORB_Signal": {"ORB_L", "ORB_S", "XL", "XS"},
-    "OFB_VwapPullbackADX_Signal": {"Long", "Short", "EOD.L", "EOD.S"},
-}
-
-
 def next_bar_open(chart, event):
-    if event["signal"] in NEXT_BAR.get(chart.strategy, ()):
+    if event["signal"] in AUDITS[chart.strategy].next_bar:
         return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
 
 
@@ -86,6 +75,17 @@ def scope(chart, order):
     return True
 
 
+def pinned_leader(chart, order, signal):
+    """A unique historical ticket identifies the chart even on a shared account."""
+    pinned = chart.inputs.get("MultiAccountInstanceId")
+    return bool(pinned and pinned == chart.instance and order.bindings
+                and len({(b.episode, b.logical_order) for b in order.bindings}) == 1
+                and all(b.role == "leader" and b.instance == pinned and b.signal == signal
+                        and not b.intervention and not b.route_review
+                        and b.leader_profile in (None, chart.profile)
+                        and b.leader_account in (None, chart.account) for b in order.bindings))
+
+
 def names(order):
     return {order.name, *(b.signal for b in order.bindings if b.role == "leader")}
 
@@ -101,10 +101,10 @@ def near(event, order, chart):
             order.generated < left and not order.final and order.kind != "Market")
 
 
-def risk_of_model_difference(event):
-    # A historical emulator fill does not prove a resting instruction traded through.
-    return event["signal"] not in {"RS.LF", "RS.SF", "MO-LX2", "MO-SX2", "BO-LX", "BO-SX"} and not any(
-        event["signal"] in names for names in NEXT_BAR.values())
+def risk_of_model_difference(chart, event):
+    # A simulated resting or unknown order cannot prove a broker trigger.
+    spec = AUDITS[chart.strategy]
+    return event["signal"] not in spec.this_bar + spec.next_bar
 
 
 def order_detail(o):
@@ -142,7 +142,7 @@ def compare_fill(row, chart, event, orders, capture):
                    dollars=delta * chart.point_value * filled if chart.point_value else None,
                    seconds=(max(o.final for o in orders) - at).total_seconds())
     if not filled:
-        return "Execution model difference" if risk_of_model_difference(event) else "Unfilled order"
+        return "Execution model difference" if risk_of_model_difference(chart, event) else "Unfilled order"
     if filled < qty:
         return "Partial fill"
     return "Matched"
@@ -153,6 +153,8 @@ def compare_reports(source, capture, orders, conflicts):
     coverage, rows, proposed, intervals = [], [], [], []
     owners, uses = defaultdict(list), Counter()
     opening_claims = set()
+    carry = {}
+    candidates = []
     if not source.books:
         issues.append("No historical strategy reports available.")
     if capture.warnings:
@@ -160,10 +162,14 @@ def compare_reports(source, capture, orders, conflicts):
     for index, book in enumerate(source.books):
         chart = book.chart
         info = dict(chart=chart.model_dump(mode="json"), issues=[], events=0)
+        if book.archived_from:
+            info["archived_from"] = book.archived_from
         coverage.append(info)
         gaps = info["issues"]
         if source.desktop and not any(s.book == index for s in source.desktop.sessions):
             gaps.append("No chart-linked automation session in retained traces")
+        if chart.legacy_history:
+            gaps.append("Legacy SDK key. Installed source unverified. Executions are provisional.")
         if not chart.profile or not chart.account or not chart.contract:
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
@@ -174,11 +180,11 @@ def compare_reports(source, capture, orders, conflicts):
         intervals.append((start, end))
         if not chart.effective:
             gaps.append("Configuration effective time unknown")
-        elif chart.effective > capture.start and not any(
+        elif chart.effective > capture.start and not chart.confirmed and not any(
                 b.chart.instance == chart.instance and b.chart.until == chart.effective for b in source.books):
             gaps.append("Earlier comparisons are provisional. Settings were first observed during this window."
                         if chart.provisional_before_effective else "Configuration starts inside or after this window")
-        if end < capture.end and not any(
+        if end < capture.end and not chart.removed_at_end and not any(
                 b.chart.instance == chart.instance and b.chart.effective == end for b in source.books):
             gaps.append("Configuration ends inside or before this window")
         if not history_covers(capture, chart.profile, chart.account, start):
@@ -206,27 +212,77 @@ def compare_reports(source, capture, orders, conflicts):
             info["session_close"] = info["freshness"]["session_close"]
         elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
-        if report["open_trades"]:
-            gaps.append("Open simulated position at the report cutoff")
+        transition = chart.until if chart.until and start <= chart.until < capture.end else None
+        if transition and any(scope(chart, o) and o.generated < transition and
+                              (not o.final or o.final >= transition) for o in orders.values()):
+            gaps.append("Order spans a configuration change. Verify the original submission.")
         if chart.mirroring and not any(b.instance == chart.instance and b.role == "leader"
                                        for o in orders.values() for b in o.bindings):
             gaps.append("No historical follower allocation linked to this chart")
+        entries = {}
         for event in report["events"]:
             at = datetime.fromisoformat(event["at"])
             due = next_bar_open(chart, event)
-            if not start <= (due or at) < end:
+            when = due or at
+            if event["role"] == "Entry":
+                entries[event["trade"]] = when
+            entered = entries.get(event["trade"])
+            if (transition and entered and entered < transition <= when
+                    and (not chart.effective or entered >= chart.effective)):
+                # Preserve the same late-fill tolerance used by near().
+                carry[index] = max(carry.get(index, transition), at + timedelta(seconds=60))
+            if not start <= when < end:
                 continue
-            info["events"] += 1
-            matches = [k for k, o in orders.items() if scope(chart, o)
-                       and event["signal"] in names(o) and near(event, o, chart)]
-            executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
-            if executed:
-                matches = executed
-            if due:
-                for k in matches:
-                    if orders[k].kind == "Market" and -1 <= (orders[k].generated - due).total_seconds() < 3:
-                        opening_claims.add((index, k, due))
-            proposed.append((index, event, matches))
+            if (chart.effective and entered and entered < chart.effective <= when
+                    and event["role"] == "Exit"):
+                gaps.append("Exit belongs to a position opened before this configuration. Verify manually.")
+                continue
+            spec = AUDITS[chart.strategy]
+            if event["signal"] not in (spec.entries if event["role"] == "Entry" else spec.exits):
+                gaps.append("Execution name or role outside the reviewed strategy contract")
+            candidates.append((index, event, due, when))
+        for trade in report["open_trades"]:
+            if entries[trade] < end:
+                gaps.append("Open simulated position at the report cutoff")
+                if transition and (not chart.effective or entries[trade] >= chart.effective):
+                    carry[index] = capture.end
+        if index in carry:
+            gaps.append("Position spans a configuration change. Verify the original exit and quantity.")
+
+    # A fresh simulation can start flat despite a position from the preceding
+    # version. Never assign its replacement size to that position or its exit.
+    uncertain_until = {}
+    for previous, limit in carry.items():
+        old = source.books[previous].chart
+        for i, book in enumerate(source.books):
+            c = book.chart
+            if ((old.instance, old.strategy, old.profile, old.account, old.contract)
+                    == (c.instance, c.strategy, c.profile, c.account, c.contract)
+                    and old.until <= intervals[i][0] < limit):
+                uncertain_until[i] = max(uncertain_until.get(i, limit), limit)
+                coverage[i]["issues"].append("Earlier position may still be open. Verify its exit before comparing sizes.")
+
+    def uncertain(i, at):
+        return i in uncertain_until and at < uncertain_until[i]
+
+    withheld = set()
+    for index, event, due, when in candidates:
+        chart = source.books[index].chart
+        if uncertain(index, when):
+            withheld.add((index, event["trade"]))
+        if (index, event["trade"]) in withheld:
+            continue
+        coverage[index]["events"] += 1
+        matches = [k for k, o in orders.items() if scope(chart, o) and not uncertain(index, o.final or o.generated)
+                   and event["signal"] in names(o) and near(event, o, chart)]
+        executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
+        if executed:
+            matches = executed
+        if due:
+            for k in matches:
+                if orders[k].kind == "Market" and -1 <= (orders[k].generated - due).total_seconds() < 3:
+                    opening_claims.add((index, k, due))
+        proposed.append((index, event, matches))
     # An order at the open can also fall in the previous bar's grace
     # period. Reserve it across the whole chart before counting candidates.
     reserved = {(i, k) for i, k, _ in opening_claims}
@@ -234,7 +290,9 @@ def compare_reports(source, capture, orders, conflicts):
         due = next_bar_open(source.books[i].chart, event)
         matches[:] = [k for k in matches if (i, k) not in reserved or (i, k, due) in opening_claims]
         uses.update(matches)
-    # A report failure on one chart must not turn its fills into unexpected orders on another.
+    # Concurrent configurations need positive ownership proof per fill. Distinct
+    # IDs alone do not establish who submitted an unbound order.
+    peers = defaultdict(list)
     for i, book in enumerate(source.books):
         c = book.chart
         for j, peer in enumerate(source.books[:i]):
@@ -242,8 +300,12 @@ def compare_reports(source, capture, orders, conflicts):
             if ((c.profile, c.account, c.strategy) == (d.profile, d.account, d.strategy)
                     and (not c.workspace or not d.workspace or c.workspace == d.workspace)
                     and max(intervals[i][0], intervals[j][0]) < min(intervals[i][1], intervals[j][1])):
-                for n in (i, j):
-                    coverage[n]["issues"].append("Overlapping chart attribution")
+                peers[i].append(j)
+                peers[j].append(i)
+                if (not c.inputs.get("MultiAccountInstanceId") or not d.inputs.get("MultiAccountInstanceId")
+                        or c.instance == d.instance):
+                    for n in (i, j):
+                        coverage[n]["issues"].append("Overlapping chart attribution")
     for key, indexes in owners.items():
         if len(indexes) > 1:
             for i in indexes:
@@ -274,8 +336,11 @@ def compare_reports(source, capture, orders, conflicts):
         logical = [{(b.instance, b.logical_order) for b in o.bindings if b.role == "leader"} for o in evidence]
         split = (logical and len(logical[0]) == 1 and all(v == logical[0] for v in logical)
                  and sum(o.quantity for o in evidence) == event["quantity"])
+        overlapping = any(intervals[j][0] <= (due or at) < intervals[j][1] for j in peers[i])
+        attributed = bool(matches) and all(owners[k] == [i] and pinned_leader(c, orders[k], event["signal"])
+                                           for k in matches)
         if (any(uses[k] > 1 or len(owners[k]) > 1 for k in matches) or len(matches) > 1 and not split
-                or "Overlapping chart attribution" in info["issues"]):
+                or (overlapping or "Overlapping chart attribution" in info["issues"]) and not attributed):
             finding = "Ambiguous attribution"
         elif not c.profile or not c.account or not c.contract or any(
                 k[:2] == (c.profile, c.account) for k in conflicts):
@@ -298,10 +363,11 @@ def compare_reports(source, capture, orders, conflicts):
               or at - timedelta(minutes=c.minutes) < max(intervals[i][0], c.effective)
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
-        elif any(scope(c, o) and o.filled and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
+        elif any(scope(c, o) and o.filled and not uncertain(i, o.final or o.generated)
+                 and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
                  for k, o in orders.items()):
             finding = "Timing or signal difference"
-        elif risk_of_model_difference(event):
+        elif risk_of_model_difference(c, event):
             finding = "Execution model difference"
         else:
             finding = "Missing execution"
@@ -314,6 +380,10 @@ def compare_reports(source, capture, orders, conflicts):
                 finding = "Automation inactive"
             elif finding == "Missing execution" and state["state"] != "Active":
                 finding = "Automation unknown"
+        if c.legacy_history and finding != "Coverage unknown":
+            if evidence:
+                row["provisional"] = finding
+            finding = "Coverage unknown"
         if finding == "Missing execution":
             row.update(submitted=0, filled=0)
         row.update(finding=finding, status=status(finding))
@@ -327,7 +397,11 @@ def compare_reports(source, capture, orders, conflicts):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+        if (c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+                or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
+                    and not pinned_leader(c, o, o.name))
+                or uncertain(i, o.final)
+                or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
         elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
@@ -355,7 +429,7 @@ def compare_reports(source, capture, orders, conflicts):
     for row in followers:
         row["status"] = status(row["finding"])
     totals = Counter(r["status"] for r in rows)
-    return dict(origin=source.origin, workspace_sha256=source.workspace_sha256,
+    return dict(workspace_status=source.workspace_status, changes=[c.model_dump() for c in source.changes], origin=source.origin, workspace_sha256=source.workspace_sha256,
                 desktop=source.desktop.model_dump(mode="json") if source.desktop else None,
                 coverage=coverage, issues=list(dict.fromkeys(issues)), rows=rows, followers=followers,
                 complete=bool(coverage) and not issues and not any(info["issues"] for info in coverage)

@@ -15,8 +15,9 @@ from pydantic import AwareDatetime, Field
 from .multicharts_audit import Record, Text, stamp
 from .multicharts_context import DesktopHistory
 
-STRATEGIES = {f"OFB_{s}_Signal" for s in (
-    "RelStrength", "Noise", "OvernightBiasORB", "TwinContinuation", "VwapPullbackADX")}
+from .multicharts_audit_contract import AUDITS
+
+STRATEGIES = frozenset(AUDITS)
 LIMIT = 16 * 1024 * 1024
 
 
@@ -37,8 +38,14 @@ class Chart(Record):
     effective: AwareDatetime | None = None
     until: AwareDatetime | None = None
     provisional_before_effective: bool = Field(default=False, exclude_if=lambda value: not value)
+    observed: AwareDatetime | None = Field(default=None, exclude_if=lambda v: v is None)
+    legacy_history: bool = Field(default=False, exclude_if=lambda v: not v)
+    observation_id: str = Field(default="", exclude_if=lambda v: not v)
+    confirmed: bool | None = Field(default=None, exclude_if=lambda v: v is None)
+    removed_at_end: bool = Field(default=False, exclude_if=lambda v: not v)
     fingerprint: str = ""
     source_sha256: str = ""
+    installed_source_sha256: str = Field(default="", exclude_if=lambda v: not v)
     version: str = ""
     tick: float | None = Field(default=None, gt=0)
     point_value: float | None = Field(default=None, gt=0)
@@ -46,12 +53,23 @@ class Chart(Record):
 
 class Workbook(Record):
     chart: Chart
+    archived_from: str = Field(default="", pattern="^(?:[a-f0-9]{64})?$", exclude_if=lambda v: not v)
     error: str = ""
     xlsx: str = Field(default="", max_length=LIMIT * 4 // 3 + 4)
     positions: str = Field(default="", max_length=LIMIT, exclude_if=lambda v: not v)
 
 
+class ConfigurationChange(Record):
+    strategy: Text
+    instance: Text
+    field: Text
+    previous: str
+    current: str
+
+
 class PerformanceSource(Record):
+    workspace_status: str = Field(default="", exclude_if=lambda v: not v)
+    changes: list[ConfigurationChange] = Field(default_factory=list, exclude_if=lambda v: not v)
     origin: str = "Uploaded backtest"
     workspace_sha256: str = ""
     issues: list[str] = Field(default_factory=list)

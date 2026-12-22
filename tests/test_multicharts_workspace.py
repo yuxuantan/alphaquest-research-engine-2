@@ -64,8 +64,8 @@ def test_combined_audit_workspace_isolates_every_window():
 
     items = [discover(workspace(signal), "Live")[0][0] for signal in sorted(STRATEGIES)]
     with ZipFile(BytesIO(setup_bundle(items))) as archive:
-        assert sorted(archive.namelist()) == ["AQExpectedTrades.cs", "AlphaQuest_Audit.wsp", "Setup.md"]
-        text = archive.read("AlphaQuest_Audit.wsp").decode("latin1")
+        assert sorted(archive.namelist()) == ["AQExpectedTrades.cs", "AlphaQuest_Audit.wsp.disabled", "Setup.md"]
+        text = archive.read("AlphaQuest_Audit.wsp.disabled").decode("latin1")
     assert "'{0}{1}{2}{3}{4}'" in text and "WindowCount = '5'" in text
     assert "MCBroker" not in text and "FULL-TEST001" not in text
     windows = list(WINDOW.finditer(text))
@@ -100,10 +100,12 @@ def test_automatic_configuration_download_and_recalculate(tmp_path, monkeypatch)
     from test_multicharts_reports import actual, source, workbook
     import base64
 
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     path = tmp_path / "Test.wsp"
     path.write_bytes(workspace(account="Primary"))
     digest, _, charts, issues = desktop.snapshot(path)
     assert not issues and charts[0].chart.account == "Primary"
+    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
     data = source(actual())
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: data)
@@ -147,6 +149,7 @@ def test_disconnected_desktop_and_missing_chart(tmp_path, monkeypatch):
     path.write_bytes(workspace())
     monkeypatch.delenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", raising=False)
     assert "Desktop export is off" in desktop.collect(store, source(), path).books[0].error
+    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
     def offline(*a):
         raise ValueError("Interactive desktop unavailable")

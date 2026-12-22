@@ -1,16 +1,18 @@
 """Discover saved MultiCharts 17 charts and make isolated historical copies.
 
-Only the server's trusted local workspace can be used to launch a chart.
+Only the server's trusted local workspace can supply disabled paper copies.
 Never interpret a workspace, path or command from an imported audit.
 """
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .multicharts_audit_contract import AUDITS
 from .multicharts_workbook import Chart, STRATEGIES
 
 WINDOW = re.compile(r"(?m)^\[Wsp\\Window_(\d+)\]$")
@@ -38,6 +40,23 @@ def unique(text, key, replacement, count=1):
 class Historical:
     chart: Chart
     template: str
+    model: list | None = None
+    legacy_instance: str = ""
+    legacy_key: str = ""
+
+    def previous_key(self, instance):
+        """Reproduce the exact pre-inventory key including all inputs and model settings."""
+        old = self.chart.model_copy(update=dict(instance=instance, installed_source_sha256="", fingerprint=""))
+        return hashlib.sha256(json.dumps([old.model_dump(), self.model], sort_keys=True).encode()).hexdigest()
+
+    def key_for(self, instance):
+        values = self.chart.model_dump()
+        values.update(instance=instance, fingerprint="", inputs=material_inputs(self.chart.inputs))
+        return hashlib.sha256(json.dumps([values, self.model], sort_keys=True).encode()).hexdigest()
+
+    def identify(self, instance):
+        self.chart.instance = instance
+        self.chart.fingerprint = self.key_for(instance)
 
     def render(self, end, cached=False):
         """Preserve existing warmup. Never launch a live or linked chart."""
@@ -145,6 +164,23 @@ def audit_workspace(items):
     return ("\n[Wsp]\n" + main + "[Wsp\\DetachedWindows]\n" + parts[1][1] + "".join(windows)).encode("latin1")
 
 
+def material_inputs(inputs):
+    return {k: v for k, v in inputs.items() if k.lower() not in {
+        "showvalidation", "showtradevalidation", "debuglog", "validationhistorylimit", "plottradelevels", "validationhistorybars"}}
+
+
+def installed_source(signal):
+    root = os.environ.get("PROGRAMDATA")
+    if root:
+        path = Path(root) / "TS Support/MultiCharts .NET64/StudyServer/Techniques/CS" / (signal + ".Strategy.CS")
+        try:
+            if path.stat().st_size <= 4_000_000:
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            pass
+    return ""
+
+
 def extract(header, window, index, workspace, version):
     prefix = rf"Wsp\Window_{index}\ChartManager"
     strategy = prefix + r"\Strategy"
@@ -152,12 +188,22 @@ def extract(header, window, index, workspace, version):
     blocks = dict(parts)
     if len(parts) != len(blocks):
         raise ValueError("Repeated workspace section")
-    if dict(VALUE.findall(blocks.get(strategy, ""))).get("SignalObjectCount", "0") == "0":
+    count = dict(VALUE.findall(blocks.get(strategy, ""))).get("SignalObjectCount", "0")
+    if count == "0":
+        if any(name.startswith(strategy + r"\SignalObject_") for name in blocks):
+            raise ValueError("Incomplete saved strategy configuration")
         return None
+    if count != "1":
+        raise ValueError("Expected one signal per trading chart")
+    if dict(VALUE.findall(blocks.get(strategy + r"\SignalObject_0", ""))).get("Status", "1") != "1":
+        raise ValueError("Saved signal disabled. Verify the deployment interval.")
     fields = dict(VALUE.findall(window))
     signal = fields["StrategyName"]
     if signal not in STRATEGIES or re.findall(r"(?m)^\tIdName = '(.*)'$", window) != ["\x07s_" + signal]:
         raise ValueError("Unsupported, multiple or unrecognized study")
+    helper = blocks.get(strategy + r"\SignalObject_0\SignalHelper", "")
+    if dict(VALUE.findall(helper)).get("IOGEnabled", "0") != "0":
+        raise ValueError("Intrabar order generation is unsupported")
     profile = fields["Profile"]
     broker = strategy + r"\MCBroker\MCBrokerObject\PluginsProxies\MCPluginProxiesCollection"
     proxies = [name for name, value in parts if re.fullmatch(re.escape(broker) + r"\\Item_\d+", name)
@@ -189,7 +235,7 @@ def extract(header, window, index, workspace, version):
             if key in ROUTING:
                 value = unique(value, "Value", ROUTING[key])
         safe.append(f"[{name}]\n{value}")
-    if not ROUTING.keys() <= inputs.keys() or len(series) != (2 if signal == "OFB_RelStrength_Signal" else 1):
+    if not ROUTING.keys() <= inputs.keys() or len(series) != AUDITS[signal].series:
         raise ValueError("Missing isolation inputs or unexpected data series")
     if any(not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@# ._=-]{0,79}", data["Symbol"]) for data in series):
         raise ValueError("Unsupported chart symbol")
@@ -211,8 +257,11 @@ def extract(header, window, index, workspace, version):
         tick=.25 if point else None, point_value={"MNQ": 2, "MES": 5, "NQ": 20, "ES": 50}[point[1]] if point else None,
         mirroring=inputs["MultiAccountOrderMirroring"] == "True" and inputs["MultiAccountMirrorPreview"] != "True",
         followers=inputs["MultiAccountFollowers"])
-    study = next(Path(__file__).resolve().parents[1].glob(f"multicharts/signals/*/{signal}.cs"))
+    if chart.mirroring and not AUDITS[signal].mirroring:
+        raise ValueError("Mirroring unsupported by the audit contract")
+    study = Path(__file__).resolve().parents[1] / "multicharts/signals" / AUDITS[signal].strategy_id / f"{signal}.cs"
     chart.source_sha256 = hashlib.sha256(study.read_bytes()).hexdigest()
+    chart.installed_source_sha256 = installed_source(signal)
     chart.version = version
     # A change to fill assumptions or warmup must also invalidate previous snapshots.
     model = [value for name, value in parts if r"\StrategyHelper\StrategyProperties" in name
@@ -222,14 +271,23 @@ def extract(header, window, index, workspace, version):
             data = dict(VALUE.findall(value))
             model.append([data.get(k) for k in ("RangeName", "CapacityId", "BackTypeName", "AnchorFinishDate",
                                                 "RequestOffline", "StartDateId" if data["RangeName"] == "PERIOD" else "")])
-    chart.fingerprint = hashlib.sha256(json.dumps([chart.model_dump(), model], sort_keys=True).encode()).hexdigest()
-    return Historical(chart, header + text)
+    item = Historical(chart, header + text, model, chart.instance)
+    item.identify(inputs["MultiAccountInstanceId"])
+    if not chart.instance:
+        item.identify(f"{workspace}/{signal}/{chart.fingerprint[:16]}")
+    return item
 
 
 def discover(raw, workspace):
     text = raw.decode("latin1").replace("\r\n", "\n")
     windows = list(WINDOW.finditer(text))
-    if not windows or len(windows) > 64:
+    if not windows:
+        parts = list(sections(text))
+        if ([k for k, _ in parts] == ["Wsp", r"Wsp\DetachedWindows"]
+                and all(dict(VALUE.findall(b)).get("WindowCount") == "0" for _, b in parts)
+                and dict(VALUE.findall(parts[0][1])).get("ProductVersion", "").startswith("17.")):
+            return [], []
+    if not windows or len(windows) > 64 or len({w[1] for w in windows}) != len(windows):
         raise ValueError("Missing or excessive workspace windows")
     header = text[:windows[0].start()]
     fields = dict(VALUE.findall(header))
