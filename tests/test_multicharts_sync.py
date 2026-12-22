@@ -278,3 +278,69 @@ def test_added_signal_has_independent_timing_and_removal(tmp_path, monkeypatch):
         removed = client.post(base+"capture", json=dict(generate=True)).json()["performance"]
         assert [(c["instance"], c["field"]) for c in removed["changes"]] == [("noise-id", "Removed")]
         assert client.get(base+"configuration").json()["versions"][-1] == original
+
+
+def test_local_history_recovery_requires_exact_version_intact_bytes_and_full_interval(tmp_path, monkeypatch):
+    import json
+    from fastapi.testclient import TestClient
+    from alphaquest.app import create_app
+    from alphaquest import multicharts_audit_api as api
+    from datetime import datetime
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(api, "read_local", two_entries)
+    sized(path, 1)
+    file = next(tmp_path.rglob("*.aqtrades"))
+    base = "/api/multicharts-audits/"
+    def capture(**options):
+        response = client.post(base+"capture", json=dict(generate=True, **options))
+        response.raise_for_status()
+        return response.json()
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        first = capture(confirmed_hash=desktop.snapshot(path)[0], effective="2026-12-01T00:00Z")
+        original = client.get(base+first["id"]+"?download=true").json()["evidence"]
+        file.write_text("Error\tAuto Trading enabled\n")
+        error = capture(recalculate=first["id"])["performance"]["coverage"][0]
+        assert not error.get("archived_from") and any("Auto Trading" in i for i in error["issues"])
+        file.unlink()
+        extended = two_entries()
+        extended.end = extended.captured = datetime.fromisoformat("2026-12-09T17:00:00Z")
+        monkeypatch.setattr(api, "read_local", lambda: extended)
+        assert "sha256" not in capture()["performance"]["coverage"][0]
+        recovered = capture(recalculate=first["id"])["performance"]["coverage"][0]
+        assert recovered["archived_from"] == first["id"]
+        assert recovered["sha256"] == first["performance"]["coverage"][0]["sha256"]
+        with client.app.state.store.connect() as db:
+            assert db.execute("SELECT count(*) FROM multicharts_history_sources").fetchone()[0] == 1
+            # Deliberately damage the disposable catalogue copy. Do not try a different version.
+            original["performance"]["books"][0]["positions"] += "damaged"
+            db.execute("UPDATE multicharts_audits SET evidence=? WHERE id=?", (json.dumps(original), first["id"]))
+        damaged = capture(recalculate=first["id"])["performance"]["coverage"][0]
+        assert "sha256" not in damaged and any("digest mismatch" in i for i in damaged["issues"])
+
+
+def test_uploaded_sdk_history_cannot_seed_local_recovery(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from alphaquest.app import create_app
+    from alphaquest import multicharts_audit_api as api
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(api, "read_local", two_entries)
+    sized(path, 1)
+    file = next(tmp_path.rglob("*.aqtrades"))
+    text = file.read_text()
+    file.unlink()
+    base = "/api/multicharts-audits/"
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        audit = client.post(base+"capture", json=dict(generate=True, confirmed_hash=desktop.snapshot(path)[0],
+                            effective="2026-12-01T00:00Z")).json()
+        evidence = client.get(base+audit["id"]+"?download=true").json()["evidence"]
+        evidence["performance"]["books"][0].update(error="", positions=text)
+        uploaded = client.post(base+"import", json=evidence).json()
+        assert uploaded["performance"]["coverage"][0]["sha256"]
+        manual = client.post(base+"capture", json=dict(generate=True, performance=evidence["performance"])).json()
+        assert manual["performance"]["coverage"][0]["sha256"]
+        result = client.post(base+"capture", json=dict(generate=True, recalculate=uploaded["id"])).json()
+        assert "sha256" not in result["performance"]["coverage"][0]

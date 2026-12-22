@@ -142,7 +142,7 @@ def read_local(start=None, end=None):
         capture_lock.release()
 
 
-def save(store, capture, expected_csv, performance=None):
+def save(store, capture, expected_csv, performance=None, *, local_history=False):
     if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
         raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
@@ -162,6 +162,13 @@ def save(store, capture, expected_csv, performance=None):
     with store.connect() as db:
         db.execute("""INSERT OR IGNORE INTO multicharts_audits (id,window_end,report,evidence)
                       VALUES(?,?,?,?)""", (key, report["end"], encode(report), encode(evidence)))
+        if local_history and performance:
+            for index, (book, info) in enumerate(zip(performance.books, report["performance"]["coverage"], strict=True)):
+                if (book.positions and info.get("sha256") and book.chart.observation_id
+                        and not book.chart.legacy_history and not book.archived_from):
+                    db.execute("""INSERT OR IGNORE INTO multicharts_history_sources
+                        (version_id,sha256,audit_id,book_index,first_bar,last_bar) VALUES(?,?,?,?,?,?)""",
+                        (book.chart.observation_id, info["sha256"], key, index, info["start"], info["end"]))
     return report
 
 
@@ -318,7 +325,8 @@ def _capture(request, options, progress):
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
     progress("Reconciling orders and saving the report...")
-    return save(store, capture, options.expected_csv, performance)
+    return save(store, capture, options.expected_csv, performance,
+                local_history=options.generate and options.performance is None)
 
 
 @router.post("/import")

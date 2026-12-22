@@ -62,6 +62,13 @@ broker-isolation qualification. The earlier runtime observations below predate t
 
 - The signal rewrites the whole available position history atomically under `%LOCALAPPDATA%\AlphaQuest\ExpectedTrades\<fingerprint>.aqtrades` on a final chart bar at close. The first field is AQPositions1. Missing file or behind on bars? Verify the signal compiled, both signals are enabled and data has loaded. Recalculate the **audit copy** to regenerate history. Check the PowerLanguage output for write failures. The portal checks the local user folder, chart key, settings, series, times and totals.
 - Reopen a saved audit and choose **Recalculate this window** to reuse its retained orders with fresh expected history. Only the available warmup and chart range can be rebuilt. Corrected historical data or a different warmup can change modeled fills. Original saved reports retain the exact input snapshot and hash. The JSON download contains the raw tab-separated text at `evidence.performance.books[].positions`.
+- If a local SDK file is missing, Import and Recalculate can recover the exact snapshot from a
+  previously saved local audit. The catalogue indexes only validated local SDK evidence gathered
+  after this update. Recovery requires a confirmed matching deployment and chart key, a valid
+  digest and coverage of the requested interval. It never substitutes for a present study error
+  or a stale file. Uploaded reports and earlier provisional SDK keys cannot seed this index.
+  Expand **Report coverage and source evidence** to see the source audit download. The new audit
+  recalculates attribution under the confirmed times and preserves the original audit.
 - A chart with no validated history has unknown expectations. An empty, validated interval means zero simulated executions. A stale chart covers only the time actually supplied. During market closures the last completed bar may precede the cutoff. Unsynchronized series, invalid or duplicate legs, partially closed simulated trades with uncertain pairing and inconsistent totals need review. Use the Excel fallback where appropriate. Actual partial fills are checked against the simulated quantity.
 - A simulated execution is a model result. It cannot prove a live submission, an unfilled resting order or the precise broker timestamp. Cancelled unused brackets have no simulated fill. Actual executions come from retained MultiCharts orders. Mirrored followers use historical routing allocations and leader events. A chart's current settings alone cannot establish that automation was enabled at a particular time. The study cannot attest to the installed binary, unsaved edits, market data completeness or identical simulation assumptions. Verify these on paper.
 

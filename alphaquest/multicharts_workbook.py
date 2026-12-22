@@ -53,6 +53,7 @@ class Chart(Record):
 
 class Workbook(Record):
     chart: Chart
+    archived_from: str = Field(default="", pattern="^(?:[a-f0-9]{64})?$", exclude_if=lambda v: not v)
     error: str = ""
     xlsx: str = Field(default="", max_length=LIMIT * 4 // 3 + 4)
     positions: str = Field(default="", max_length=LIMIT, exclude_if=lambda v: not v)

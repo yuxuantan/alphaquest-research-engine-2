@@ -32,7 +32,7 @@ python -X utf8 -m uvicorn alphaquest.app:app --host 127.0.0.1 --port 8000
 
 Open <http://127.0.0.1:8000/#trade-audit>. Ctrl+C stops that foreground portal.
 Startup extends the existing chart-version table and adds the correction history to the same
-SQLite catalogue. Saved reports remain unchanged. New comparisons use v4 identities.
+SQLite catalogue. A reference index points to validated SDK history in local audits. Saved reports remain unchanged. New comparisons use v4 identities.
 Use one portal process. Capture exclusion and progress live in that process. Reloading the
 browser rejoins the current operation and shows elapsed seconds. A server restart clears
 in-flight status. Check Saved audits for completion before retrying.
@@ -186,7 +186,8 @@ python -X utf8 -m pytest -q tests/test_multicharts_audit_browser.py -k "sync_aft
 
 The first case imports a Relative Strength chart for Primary, reloads mid-capture,
 and confirms one contract from December 6 at 18:00 Eastern, three from December 7
-at 09:00, and removal at 14:00 the same day. Reopening the first capture and recalculating
+at 09:00, and removal at 14:00 the same day. The test deletes the temporary one-contract
+SDK file and checks the saved source audit download. Reopening the first capture and recalculating
 matches the one-contract entry at 06:59 and three-contract entry at 10:59 Eastern.
 The test checks the downloaded evidence for both quantities and verifies no further
 order read on recalculation. The second case verifies zero trades with unverified

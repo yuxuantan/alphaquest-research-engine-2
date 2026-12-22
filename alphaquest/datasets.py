@@ -256,6 +256,13 @@ class DatasetStore:
                 version_id TEXT NOT NULL, recorded TEXT NOT NULL, effective TEXT NOT NULL,
                 PRIMARY KEY(version_id, recorded)
             )""")
+            # References only. The immutable local report owns the original SDK bytes.
+            conn.execute("""CREATE TABLE IF NOT EXISTS multicharts_history_sources (
+                version_id TEXT NOT NULL, sha256 TEXT NOT NULL,
+                audit_id TEXT NOT NULL REFERENCES multicharts_audits(id), book_index INTEGER NOT NULL,
+                first_bar TEXT NOT NULL, last_bar TEXT NOT NULL,
+                PRIMARY KEY(version_id, sha256)
+            )""")
             conn.execute("""CREATE TABLE IF NOT EXISTS multicharts_audit_notes (
                 audit_id TEXT NOT NULL REFERENCES multicharts_audits(id), request_id TEXT NOT NULL,
                 order_index INTEGER NOT NULL, created TEXT NOT NULL, state TEXT NOT NULL,

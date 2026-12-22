@@ -149,6 +149,8 @@ def compare_reports(source, capture, orders, conflicts):
     for index, book in enumerate(source.books):
         chart = book.chart
         info = dict(chart=chart.model_dump(mode="json"), issues=[], events=0)
+        if book.archived_from:
+            info["archived_from"] = book.archived_from
         coverage.append(info)
         gaps = info["issues"]
         if source.desktop and not any(s.book == index for s in source.desktop.sessions):

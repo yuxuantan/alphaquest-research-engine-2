@@ -456,6 +456,10 @@ def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, mo
         row.get_by_label("Effective time (Eastern)").fill("2026-12-"+when+":00")
         row.get_by_role("button", name="Confirm time").click()
         playwright.expect(page.locator("#audit-status")).to_contain_text("Time recorded")
+    # The original instance is gone and its local one-contract file has expired.
+    for file in tmp_path.rglob("*.aqtrades"):
+        if "NumContracts\t1\n" in file.read_text():
+            file.unlink()
     page.locator("#audit-history").select_option(original)
     playwright.expect(panel).to_contain_text("Added")
     with page.expect_response("**/multicharts-audits/capture") as saved:
@@ -465,6 +469,11 @@ def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, mo
         (1, "Matched"), (3, "Matched")]
     playwright.expect(panel.locator("#audit-overview tbody tr")).to_have_count(2)
     assert len(calls) == 3
+    panel.get_by_text("Report coverage and source evidence").click()
+    playwright.expect(panel.get_by_text("History from a saved audit. No new calculation.")).to_be_visible()
+    with page.expect_download() as archived:
+        panel.get_by_role("link", name="Download source audit " + original[:12]).click()
+    assert json.loads(archived.value.path().read_bytes())["report"]["id"] == original
     with page.expect_download() as download:
         page.get_by_role("link", name="Download report and source evidence").click()
     evidence = json.loads(download.value.path().read_bytes())["evidence"]

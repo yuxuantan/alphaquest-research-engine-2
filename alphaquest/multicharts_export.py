@@ -95,6 +95,39 @@ def export(item, cutoff, cached=False):
 compatible_history = mapping.compatible_history
 
 
+def archived_snapshot(store, book, capture):
+    """Recover a missing file only from a local observation of the same deployment."""
+    c = book.chart
+    if not c.confirmed or c.legacy_history or not c.observation_id:
+        return None
+    start = max(c.effective, capture.start)
+    end = min(c.until or capture.end, capture.end)
+    with store.connect() as db:
+        candidates = db.execute("""SELECT audit_id,book_index,sha256,first_bar,last_bar
+            FROM multicharts_history_sources WHERE version_id=? ORDER BY rowid DESC""", (c.observation_id,))
+        for key, index, expected, first, last in candidates:
+            if (datetime.fromisoformat(first) > start
+                    or freshness(c, datetime.fromisoformat(last), end)["state"] == "stale"):
+                continue
+            row = db.execute("""SELECT json_extract(evidence, ?) FROM multicharts_audits WHERE id=?""",
+                             (f"$.performance.books[{index}]", key)).fetchone()
+            if not row or not row[0]:
+                raise ValueError("Archived SDK evidence is unavailable")
+            prior = Workbook.model_validate_json(row[0])
+            if (prior.chart.observation_id != c.observation_id or prior.chart.fingerprint != c.fingerprint
+                    or prior.chart.instance != c.instance or prior.chart.workspace != c.workspace
+                    or prior.archived_from or prior.chart.legacy_history or prior.xlsx or prior.error
+                    or hashlib.sha256(prior.positions.encode()).hexdigest() != expected):
+                raise ValueError("Archived SDK history identity or digest mismatch")
+            # Revalidate with the selected chart. Never copy a prior verdict or timing declaration.
+            parsed = parse_positions(c, prior.positions)
+            if parsed["start"] != first or parsed["end"] != last:
+                raise ValueError("Archived SDK interval mismatch")
+            book.archived_from = key
+            return prior.positions
+    return None
+
+
 def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None, keep_open=False):
     source = PerformanceSource(origin="Saved MultiCharts workspace")
     try:
@@ -149,6 +182,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
             source.books.append(book)
             try:
                 positions = read_snapshot(c)
+                if positions is None:
+                    positions = archived_snapshot(store, book, capture)
                 if positions is None and item.legacy_key:
                     prior = c.model_copy(update=dict(fingerprint=item.legacy_key, legacy_history=True,
                                                      installed_source_sha256=""))

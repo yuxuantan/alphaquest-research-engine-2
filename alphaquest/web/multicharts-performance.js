@@ -144,6 +144,11 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
         ' · ' + (overlaps(info) ? info.events + ' in-window executions' : 'Outside selected range') : 'Expected history unavailable'));
+    if (info.archived_from) {
+      const original = el('a', 'Download source audit ' + info.archived_from.slice(0, 12));
+      original.href = api + '/' + info.archived_from + '?download=true';
+      row.append(el('p', 'History from a saved audit. No new calculation.'), original);
+    }
     for (const issue of info.issues) row.append(el('p', issue));
     if (info.differences) row.append(table(['Setting', 'Expected on audit copy', 'Observed in snapshot'],
       info.differences.map(d => ({cells:[d.field, d.expected || '(blank)', d.observed || '(blank)']}))));
