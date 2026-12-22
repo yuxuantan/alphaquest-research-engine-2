@@ -1,22 +1,35 @@
 # Automatic expected trades with MultiCharts .NET 17
 
-AlphaQuest reads simulated executions calculated by a separate copy of each strategy. MultiCharts must run with the audit copies open to advance the history. The web portal can be closed. No mouse automation, Excel installation or running decision recorder is required for the SDK path.
+## Safety boundary (supersedes earlier launcher instructions)
 
-## One-time setup and paper check
+Do not open audit charts on a broker-capable installation. Existing copies remain dangerous even with
+a blank account. Have the operator review their trading state, orders and exposure independently.
+The portal never closes them. The [vendor automation guide](https://www.multicharts.com/trading-software/index.php?title=Advanced._AutoTrading)
+describes broker execution and historical position assignment. Paper profile selection is mutable.
+An audit-only signal suppressing Send during automation would still depend on callback ordering,
+pending historical orders, native protection, synchronization and the installed build. Removing Send
+entirely would lose historical fills. The observer can reject output but cannot veto another study.
+No supported immutable per-chart broker lock was established.
 
-1. Run AlphaQuest and MultiCharts under the same Windows user on an isolated paper installation with the same maintained studies and data feeds. Start with one Relative Strength chart. Keep live trading studies, workspaces and broker connections untouched. Updating studies through the editor can cause a recalculation, so schedule installation away from trading.
-2. Save the intended source workspace. The portal reads the Desktop Live.wsp file by default. In **Trade audit** expand **Set up automatic expected trades** and download the ZIP. Extract it into a fresh private folder. The saved account mapping remains in AlphaQuest. Each strategy chart retains its own audit key within one workspace.
-3. In the MultiCharts .NET PowerLanguage Editor create a **Signal** named **AQExpectedTrades**. Replace the generated text with the complete contents of AQExpectedTrades.cs, save and compile. Install this single additional signal once. Keep the original OFB signals unchanged.
-4. Close older audit copies so only one chart writes each key. Leave the live workspace alone. With automatic loading enabled, click **Import past 24 hours** to open the generated AlphaQuest_Audit.wsp if it is closed, even when all snapshots are current. If using manual setup, open the extracted workspace yourself. Use only one of these copies. On each chart confirm the original strategy and AQExpectedTrades are enabled, Auto Trading and mirroring are off, the account is blank and the feeds, sessions and inputs are correct. Never enable trading on these copies. For Relative Strength verify Data2 also has fresh bars. Keep the audit workspace unchanged.
-5. Wait for calculation and the latest bar close. In **Trade audit**, select **Check charts**. Check the key prefix and Eastern time for each chart under **Current chart details**. Warnings appear separately. If applicable confirm **Configuration valid from (UTC)** under **Strategy mapping and configuration history**. Use only a time you can establish for the original chart settings. Earlier results remain provisional.
-6. Click **Import past 24 hours**. Under **Expected vs actual executions → Report coverage and source evidence**, choose **Check saved SDK history against Excel** for that chart. Supply a historical Strategy Performance Report from the original strategy with automation and mirroring off and identical history, settings and market data. This read-only check compares the entire overlapping interval, including earlier trades. Require a nonempty sample, identical signal names, directions, roles, bar times, quantities and prices, and zero unmatched executions on both sides. Review native exits, closed trade counts, open lots and coverage dates. The check leaves the saved audit unchanged. Repeat for the other charts before relying on them.
-7. Leave the validated audit workspace open for continuous updates or close just that copy without saving changes. With automatic loading, the next 24-hour import opens it again. Other ranges and saved-window recalculations open it only when the relevant history needs refreshing. After changing the original inputs, account, instrument, study, warmup or backtest settings, save the original workspace. Close only the old audit copy and confirm when the settings took effect. The next import can generate a new copy. For manual setup download a fresh bundle. Fixed-date replay and unsupported setups need separate historical evidence.
+The portal therefore denies SDK workspace launch, targeted refresh and legacy Excel automation,
+including with old environment switches. A disabled file extension reduces accidental opening only.
+The isolated fixture checks prove launch denial and rejection of AT evidence. They do not qualify
+a broker firewall, paper execution or already running studies.
 
-## Automatic loading and upgrades
+## Isolated evidence transfer
 
-Run the private portal and MultiCharts in the same connected, unlocked Windows session. The default source is the saved Desktop Live.wsp. The portal stages an isolated copy under `%LOCALAPPDATA%\AlphaQuest\AuditWorkspaces\<sha256>\AlphaQuest_Audit.wsp`. Avoid saving over it. If MultiCharts saves changes when closing, AlphaQuest preserves that file and stages a clean copy in a numbered sibling directory before launching. If an older managed workspace conflicts with the current mapping, close only that audit copy and use **Recalculate this window**. Leave live charts alone. Set `ALPHAQUEST_MC_AUDIT_AUTO_OPEN=0` before portal startup for manual loading.
-
-An older AQExpectedTrades can still publish on workspace open and at bar close. For a targeted refresh of an already open, stale chart, update the existing signal with the bundled source and compile in PowerLanguage Editor when trading is stopped. Test on an isolated paper copy. The study checks for a one-time `.aqtrades.refresh` request with its own key at the last bar and schedules a five-second timer. Requests expire after 60 seconds. A timer callback cannot publish a forming bar. The portal waits up to 75 seconds for valid histories at the original cutoff. A timeout preserves available evidence and flags the gap. Check the feed, study output and chart settings before retrying. Recalculation cannot supply missing market data or extend the configured lookback.
+1. Use a separate MultiCharts .NET 17 VM with no live credentials, broker connectivity or routing
+   journals. Independently enforce network isolation from brokers. If unavailable, use existing
+   evidence only. Never install, compile or test on production.
+2. Save Live.wsp and download the isolated paper bundle under Trade audit. Transfer only to that VM.
+   There, install the matching reviewed strategies and bundled AQExpectedTrades as a Signal.
+   Rename AlphaQuest_Audit.wsp.disabled to AlphaQuest_Audit.wsp only inside the isolated VM.
+   Check trading and mirroring off, data series, history, settings and one writer per key.
+3. After calculation copy the keyed .aqtrades files from the directory below back to the same
+   relative directory for the portal user. Preserve previous evidence. Check charts and recalculate.
+   Compare nonempty histories with identical-window Excel reports using the saved SDK check.
+   Before any future launch integration independently qualify accidental AT, resting orders,
+   initial positions, native stops, reversals and router silence on paper with broker access denied.
 
 ## Recovery and interpretation
 

@@ -16,6 +16,7 @@ from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 @pytest.fixture(autouse=True)
 def isolated_audit_workspace(monkeypatch):
+    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "0")
 
@@ -41,7 +42,7 @@ def test_import_opens_once_reports_progress_and_reuses_history(page, portal, mon
         existing = "open" in calls
         calls.append("existing" if existing else "open")
         folder = tmp_path / "AlphaQuest" / "AuditWorkspaces" / digest
-        assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp").read_bytes()
+        assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp.disabled").read_bytes()
         return "existing" if existing else "opened 42"
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", read)
     monkeypatch.setattr(desktop.refresh, "open_workspace", launch)
@@ -159,7 +160,7 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
         page.locator("#audit-bundle").click()
     with ZipFile(setup.value.path()) as package:
         assert "AQExpectedTrades.cs" in package.namelist()
-        assert chart.fingerprint.encode() in package.read("AlphaQuest_Audit.wsp")
+        assert chart.fingerprint.encode() in package.read("AlphaQuest_Audit.wsp.disabled")
     page.locator("#audit-configuration > summary").click()
     page.locator("#audit-effective").fill("2026-12-01T00:00")
     page.get_by_role("button", name="Import past 24 hours").click()
@@ -255,6 +256,7 @@ def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
     from test_multicharts_reports import source as retained, actual, workbook
     path = tmp_path / "Test.wsp"
     path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", lambda: retained(actual(state="Rejected", filled=0)))
     book = workbook()

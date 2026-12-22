@@ -53,7 +53,7 @@ def test_launch_or_refresh_rechecks_original_cutoff(setup, monkeypatch, case):
     calls, messages = [], []
     def open_copy(key):
         calls.append(key)
-        staged = output.parent.parent / "AuditWorkspaces" / key / "AlphaQuest_Audit.wsp"
+        staged = output.parent.parent / "AuditWorkspaces" / key / "AlphaQuest_Audit.wsp.disabled"
         data = staged.read_bytes()
         assert b"MCBroker" not in data and b"Primary" not in data
         assert b"ATOn = 'False'" in data and b"s_AQExpectedTrades" in data
@@ -86,7 +86,7 @@ def test_changed_mapping_tamper_and_timeout(setup, monkeypatch):
     monkeypatch.setattr(refresh, "open_workspace", lambda *_: "opened 42")
     with pytest.raises(ValueError, match="Timed out"):
         refresh.ensure_history(items, items, capture, path, digest, print, timeout=0)
-    staged = output.parent.parent / "AuditWorkspaces" / key / "AlphaQuest_Audit.wsp"
+    staged = output.parent.parent / "AuditWorkspaces" / key / "AlphaQuest_Audit.wsp.disabled"
     staged.write_bytes(original)
     replacement = refresh.stage(items)
     assert replacement == key + "-1"
@@ -131,3 +131,26 @@ def test_desktop_failure_saves_orders_and_allows_retry(setup, tmp_path, monkeypa
         assert client.post(URL+"/capture", json=dict(options, performance={})).status_code == 422
         assert client.post(URL+"/capture", json=dict(options, workspace="Live.wsp")).status_code == 422
         assert calls == [1]
+
+def test_broker_capable_desktop_never_activated(tmp_path, monkeypatch):
+    from alphaquest.datasets import DatasetStore
+    path = tmp_path / "Live.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "1")
+    monkeypatch.setattr(refresh.subprocess, "run", lambda *a, **kw: pytest.fail("desktop command"))
+    chart = desktop.snapshot(path)[2][0].chart
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_text(history(chart.fingerprint).replace("ATOff", "ATOn"))
+    result = desktop.collect(DatasetStore(tmp_path/"audit.db"), source(), path, progress=print, keep_open=True)
+    from test_multicharts_reports import check
+    assert not check(books=result.books)["complete"]
+    assert not output.with_suffix(".aqtrades.refresh").exists()
+    output.unlink()
+    assert "isolation" in desktop.collect(DatasetStore(tmp_path/"audit.db"), source(), path).books[0].error
+    with pytest.raises(ValueError, match="isolation"):
+        refresh.open_workspace(chart.fingerprint)
+    with pytest.raises(ValueError, match="isolation"):
+        desktop.export(None, None)

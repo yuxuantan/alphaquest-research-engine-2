@@ -98,11 +98,7 @@ try {
     [void][AuditDesktop]::CloseDesktop($desktop)
     if (Get-AuditHost) { Write-Output 'existing' }
     elseif ($InspectOnly) { Write-Output 'closed' }
-    else {
-        Assert-AuditWorkspace
-        $proc = Start-Process -FilePath $exe -ArgumentList ('"'+$workspace+'"') -WindowStyle Hidden -PassThru
-        Write-Output "opened $($proc.Id)"
-    }
+    else { throw 'Audit launch blocked. Broker isolation cannot be verified.' }
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1

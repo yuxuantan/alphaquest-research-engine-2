@@ -5,12 +5,10 @@ import io
 import json
 import os
 import subprocess
-import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from uuid import uuid4
 
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
 from .multicharts_workspace import audit_workspace, discover, Historical
@@ -31,8 +29,7 @@ def workspace_path():
 
 
 def desktop_enabled():
-    # Legacy Excel automation requires an operator-selected server path.
-    return bool(os.environ.get("ALPHAQUEST_MC_AUDIT_WORKSPACE"))
+    return False
 
 
 def snapshot(path):
@@ -57,7 +54,7 @@ def setup_bundle(items):
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(ROOT / "multicharts/AQExpectedTrades.cs", "AQExpectedTrades.cs")
         archive.write(ROOT / "docs/multicharts_positions.md", "Setup.md")
-        archive.writestr("AlphaQuest_Audit.wsp", audit_workspace(items))
+        archive.writestr("AlphaQuest_Audit.wsp.disabled", audit_workspace(items))
     return result.getvalue()
 
 
@@ -89,24 +86,7 @@ def position_status(chart, now=None, history=()):
 
 
 def export(item, cutoff, cached=False):
-    if os.name != "nt":
-        raise ValueError("Excel export requires the MultiCharts Windows desktop")
-    template = item.render(cutoff, cached)
-    with tempfile.TemporaryDirectory(prefix="aq-chart-", ignore_cleanup_errors=True) as tmp:
-        path = Path(tmp) / f"AQHistoric_{uuid4().hex}.wsp"
-        path.write_bytes(template)
-        command = [str(Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"),
-                   "-NoProfile", "-NonInteractive", "-File", str(ROOT/"scripts/export_multicharts_backtest.ps1"),
-                   "-Workspace", str(path), "-Digest", hashlib.sha256(template).hexdigest(),
-                   "-Symbol", item.chart.symbol, "-Minutes", str(item.chart.minutes)]
-        result = subprocess.run(command, capture_output=True, timeout=280, creationflags=subprocess.CREATE_NO_WINDOW)
-        if result.returncode:
-            error = result.stderr.decode("utf-8", "replace").strip().splitlines()
-            raise ValueError(error[0][:250] if error else "MultiCharts failed to generate the report")
-        report = path.with_suffix(".xlsx")
-        if not report.is_file() or report.stat().st_size > LIMIT:
-            raise ValueError("Missing or excessive Excel export")
-        return base64.b64encode(report.read_bytes()).decode("ascii")
+    raise ValueError("Excel automation blocked. Broker isolation cannot be verified.")
 
 
 def compatible_history(item, history):
@@ -230,9 +210,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
                 book.error = f"SDK position history unavailable. {str(exc)[:200]}"
                 continue
             if not allow_export:
-                book.error = (f"SDK snapshot missing. Open AlphaQuest_Audit.wsp for {c.strategy} "
-                              "with AQExpectedTrades installed and Auto Trading off. Wait for calculation, "
-                              "then recalculate this window. Desktop export is off.")
+                book.error = ("SDK snapshot missing. Broker isolation unverified. Desktop export is off. "
+                              "Supply isolated SDK history or attach a historical workbook.")
                 continue
             if abort:
                 book.error = abort

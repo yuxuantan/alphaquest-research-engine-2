@@ -310,8 +310,7 @@
     get('desktop').textContent = (mapping.charts.length
       ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
-      (mapping.on_demand ? ' Import past 24 hours automatically opens the audit workspace if closed. Other ranges open it only when history needs refreshing.' :
-        mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
+      ' Read-only audit. Workspace launch blocked because broker isolation is unverified.';
     get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
     if (!background && !mapping.on_demand && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
@@ -326,7 +325,7 @@
     const stale = sources.filter(s => s.state === 'stale').length;
     if (stale) health.append(el('p', 'Stale history on ' + stale + (stale === 1 ? ' chart.' : ' charts.') +
       (mapping.on_demand ? ' Import will request a refresh for the selected range.' :
-        ' Check the data feed and recalculate in AlphaQuest_Audit.wsp. Earlier dates may still be covered.')));
+        ' Check the data feed and refresh the isolated history. Earlier dates may still be covered.')));
     const warnings = el('div');
     warnings.className = 'audit-warnings';
     health.append(warnings);
@@ -340,7 +339,7 @@
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
-      if (source.state === 'missing' && !mapping.on_demand) row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
+      if (source.state === 'missing' && !mapping.on_demand) row.append(el('div', 'Supply isolated SDK history or a historical workbook.'));
       if (source.state === 'mismatch') {
         const details = el('details');
         details.open = true;

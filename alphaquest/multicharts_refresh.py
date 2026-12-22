@@ -14,9 +14,8 @@ from .multicharts_workspace import audit_workspace
 
 
 def enabled(path):
-    setting = os.environ.get("ALPHAQUEST_MC_AUDIT_AUTO_OPEN")
-    return (os.name == "nt" and bool(os.environ.get("LOCALAPPDATA")) and
-            (setting == "1" or (setting is None and path == Path.home() / "Desktop" / "Live.wsp")))
+    # A saved profile or an environment variable cannot prove broker isolation.
+    return False
 
 
 def stage(items):
@@ -30,7 +29,7 @@ def stage(items):
         key = f"{digest}-{revision}" if revision else digest
         folder = root / key
         folder.mkdir(parents=True, exist_ok=True)
-        path = folder / "AlphaQuest_Audit.wsp"
+        path = folder / "AlphaQuest_Audit.wsp.disabled"
         if not path.exists():
             temp = folder / (uuid4().hex + ".tmp")
             try:
@@ -46,6 +45,8 @@ def stage(items):
 
 
 def open_workspace(key, *, inspect_only=False):
+    if not inspect_only:
+        raise ValueError("Audit launch blocked. Broker isolation cannot be verified.")
     digest, _, revision = key.partition("-")
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     script = Path(__file__).resolve().parents[1] / "scripts/open_multicharts_audit.ps1"
