@@ -91,6 +91,8 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
         ' · ' + (overlaps(info) ? info.events + ' in-window executions' : 'Outside selected range') : 'Expected history unavailable'));
     for (const issue of info.issues) row.append(el('p', issue));
+    if (info.differences) row.append(table(['Setting', 'Expected on audit copy', 'Observed in snapshot'],
+      info.differences.map(d => ({cells:[d.field, d.expected || '(blank)', d.observed || '(blank)']}))));
     if (info.session_close) row.append(el('p', 'History reaches the regular CME close at ' +
       time(info.session_close) + '. The selected window ends during a scheduled break.'));
     if (info.sha256 && !info.source) {

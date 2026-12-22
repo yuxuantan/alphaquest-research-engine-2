@@ -175,7 +175,7 @@ def configuration(request: Request):
     now = datetime.now(timezone.utc)
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
                 desktop_enabled=desktop.desktop_enabled(),
-                positions=[desktop.position_status(item.chart, now) for item in items],
+                positions=[desktop.position_status(item.chart, now, versions) for item in items],
                 charts=[item.chart.model_dump(mode="json") for item in items])
 
 

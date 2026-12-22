@@ -96,6 +96,45 @@ def test_live_freshness_is_separate_from_requested_history(tmp_path, monkeypatch
     assert check(books=[book])["coverage"][0]["freshness"]["state"] == "current"
 
 
+def test_chart_comparison_reports_all_differences_and_excludes_bad_evidence(tmp_path, monkeypatch):
+    from alphaquest.multicharts_export import position_status
+    from alphaquest.multicharts_positions import snapshot_path
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    book = simulated()
+    path = snapshot_path(book.chart)
+    path.parent.mkdir(parents=True)
+    assert book.chart.mirroring  # audit copy intentionally disables this
+    book.positions = (book.positions.replace("NumContracts\t2", "NumContracts\t4")
+                      .replace("MESZ6", "MESH7").replace("Default", "RTH"))
+    path.write_text(book.positions, encoding="utf-8")
+    health = position_status(book.chart)
+    assert health["state"] == "mismatch"
+    changes = {d["field"]: (d["expected"], d["observed"]) for d in health["differences"]}
+    assert changes == {"Data2 symbol": ("MESZ6", "MESH7"), "NumContracts": ("2", "4"),
+                       "Data1 session": ("Default", "RTH"), "Data2 session": ("Default", "RTH")}
+    report = check(actual(), books=[book])
+    assert report["coverage"][0]["differences"] == health["differences"]
+    assert report["rows"][0]["finding"] == "Coverage unknown" and not report["complete"]
+
+
+def test_old_snapshot_is_diagnostic_only_after_configuration_change(tmp_path, monkeypatch):
+    from alphaquest.multicharts_export import position_status
+    from alphaquest.multicharts_positions import snapshot_path
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    old = audit_item().chart
+    previous = dict(instance=old.instance, fingerprint=old.fingerprint, chart=old.model_dump(mode="json"))
+    path = snapshot_path(old)
+    path.parent.mkdir(parents=True)
+    path.write_text(history(old.fingerprint), encoding="utf-8")
+    current = discover(workspace(account="New").replace(b"MNQZ6", b"MNQH7"), "Test")[0][0].chart
+    health = position_status(current, history=[previous])
+    assert health["state"] == "mismatch" and "end" not in health
+    assert health["previous"] == old.fingerprint
+    assert {"account", "Data1 Symbol", "contract"} <= {d["field"] for d in health["differences"]}
+    previous["instance"] = "other"
+    assert position_status(current, history=[previous])["state"] == "missing"
+
+
 @pytest.mark.parametrize("upgrade_observed", [False, True])
 def test_legacy_chart_identity_recovers_first_observation_on_retry(tmp_path, monkeypatch, upgrade_observed):
     from alphaquest.datasets import DatasetStore

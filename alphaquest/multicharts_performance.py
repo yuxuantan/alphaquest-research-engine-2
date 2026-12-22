@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 
 from .multicharts_audit import stamp
 from .multicharts_context import automation
+from .multicharts_positions import SettingsMismatch
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
 from .session_calendar import CT
@@ -189,6 +190,10 @@ def compare_reports(source, capture, orders, conflicts):
                 owners[key].append(index)
         try:
             report = parse_book(book)
+        except SettingsMismatch as exc:
+            gaps.append(str(exc))
+            info["differences"] = exc.differences
+            continue
         except ValueError as exc:
             gaps.append(str(exc)[:320])
             continue

@@ -333,6 +333,16 @@
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
       if (source.state === 'stale') row.append(el('div', 'Check the data feed and recalculate this chart in AlphaQuest_Audit.wsp. Earlier dates may still be covered.'));
       if (source.state === 'missing') row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
+      if (source.state === 'mismatch') {
+        const details = el('details');
+        details.open = true;
+        details.append(el('summary', source.previous
+          ? 'Saved live settings compared with earlier key ' + source.previous.slice(0, 16)
+          : 'Expected audit settings compared with the snapshot'));
+        for (const d of source.differences) details.append(el('div',
+          d.field + ' · expected ' + (d.expected || '(blank)') + ' · observed ' + (d.observed || '(blank)')));
+        row.append(details);
+      }
       (ok ? current : health).append(row);
     }
     if (ready) health.append(current);

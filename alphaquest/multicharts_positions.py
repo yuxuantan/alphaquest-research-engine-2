@@ -13,6 +13,37 @@ from .multicharts_workbook import LIMIT, STRATEGIES, Workbook, chart_clock, pars
 from .multicharts_workspace import ROUTING
 
 
+class SettingsMismatch(ValueError):
+    def __init__(self, differences):
+        self.differences = differences
+        first = differences[0]
+        super().__init__(f"Configuration mismatch for {first['field']} "
+                         f"(expected {first['expected']}, observed {first['observed']}). "
+                         "Replace the audit workspace and recalculate.")
+
+
+def differences(expected, observed, numeric=False):
+    result = []
+    for key in sorted(expected.keys() | observed.keys()):
+        a, b = expected.get(key), observed.get(key)
+        if a == b or (numeric and a is not None and b is not None and same_value(a, b)):
+            continue
+        result.append(dict(field=key[:100], expected=str(a)[:100] if a is not None else "(missing)",
+                           observed=str(b)[:100] if b is not None else "(missing)"))
+        if len(result) == 50:
+            break
+    return result
+
+
+def saved_settings(chart):
+    """Compare two saved live mappings, including routing that is disabled on audit copies."""
+    settings = {k: getattr(chart, k) for k in ("profile", "account", "strategy", "contract", "version", "source_sha256")}
+    settings.update({f"Input {key}": value for key, value in chart.inputs.items()})
+    for i, series in enumerate(chart.series, 1):
+        settings.update({f"Data{i} {key}": value for key, value in series.items()})
+    return settings
+
+
 def snapshot_path(chart):
     root = os.environ.get("LOCALAPPDATA")
     if not root or not re.fullmatch("[a-f0-9]{64}", chart.fingerprint):
@@ -47,23 +78,29 @@ def parse_positions(chart, text):
     header = next(lines).split("\t")
     if header[0] == "Error":
         raise ValueError("MultiCharts audit study failed. " + " ".join(header[1:])[:200])
-    if (len(header) != 9 or header[:3] != ["AQPositions1", chart.fingerprint, chart.strategy]
+    if (len(header) != 9 or header[0] != "AQPositions1"
             or not re.fullmatch("[0-9a-f]{64}", chart.fingerprint)
-            or chart.strategy not in STRATEGIES or header[7:] != ["ATOff", "Charting"]
+            or chart.strategy not in STRATEGIES
             or chart.zone != "America/Chicago" or not chart.series or chart.series[0]["Symbol"] != chart.symbol
             or len(chart.series) != (2 if chart.strategy == "OFB_RelStrength_Signal" else 1)):
         raise ValueError("SDK strategy, chart version or trading mode mismatch. Refresh the audit copies.")
+    changes = differences(dict(AuditKey=chart.fingerprint, Strategy=chart.strategy, Mode="ATOff", Application="Charting"),
+                          dict(AuditKey=header[1], Strategy=header[2], Mode=header[7], Application=header[8]))
     start, end = clock(header[3]), clock(header[4])
     if end <= start:
         raise ValueError("Insufficient SDK chart history")
     sessions = []
     for i, series in enumerate(chart.series, 1):
         data = next(lines).split("\t")
-        if (len(data) != 11 or data[:9] != ["Data", str(i), series["Symbol"], series["DataFeed"],
-                series["Exchange"], "Minute", str(chart.minutes), "Exchange", series["FieldName"]]
+        if (len(data) != 11 or data[:2] != ["Data", str(i)]
                 or series["ResolutionSizeId"] != str(chart.minutes) or series["TimeZoneName"] != "Exchange"
-                or series["SessionsName"] not in ("Default", data[9]) or clock(data[10]) != end):
-            raise ValueError(f"SDK Data{i} differs from the saved series or is out of sync")
+                or clock(data[10]) != end):
+            raise ValueError(f"SDK Data{i} is incomplete or out of sync")
+        expected = [series["Symbol"], series["DataFeed"], series["Exchange"], "Minute",
+                    str(chart.minutes), "Exchange", series["FieldName"], series["SessionsName"]]
+        keys = [f"Data{i} {key}" for key in ("symbol", "feed", "exchange", "resolution", "minutes",
+                                             "time zone", "field", "session")]
+        changes.extend(differences(dict(zip(keys, expected)), dict(zip(keys, data[2:10]))))
         sessions.append(data[9])
     inputs, events, seen, opened = {}, [], set(), {}
     trade = 0
@@ -102,9 +139,9 @@ def parse_positions(chart, text):
                            price=price, category=category, bar=int(bar)))
     else:
         raise ValueError("Incomplete SDK position history")
-    for key, wanted in {**chart.inputs, **ROUTING}.items():
-        if key not in inputs or not same_value(inputs[key], wanted):
-            raise ValueError(f"SDK input missing or different for {key}. Refresh the audit copy.")
+    changes.extend(differences({**chart.inputs, **ROUTING}, inputs, numeric=True))
+    if changes:
+        raise SettingsMismatch(changes)
     if int(header[5]) != trade - len(opened) or int(header[6]) != sum(opened.values()):
         raise ValueError("SDK closed trade or open contract totals differ from the execution list")
     return dict(start=stamp(start), end=stamp(end), events=events, open_trades=list(opened),

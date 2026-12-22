@@ -14,7 +14,8 @@ from uuid import uuid4
 
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
 from .multicharts_workspace import audit_workspace, discover, Historical
-from .multicharts_positions import read_snapshot, parse_positions
+from .multicharts_positions import (SettingsMismatch, differences, parse_positions, read_snapshot,
+                                     saved_settings, snapshot_path)
 from .multicharts_performance import freshness
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,11 +61,22 @@ def setup_bundle(items):
     return result.getvalue()
 
 
-def position_status(chart, now=None):
+def position_status(chart, now=None, history=()):
     now = now or datetime.now(timezone.utc)
     try:
         data = read_snapshot(chart)
         if data is None:
+            # An older file explains why a chart disappeared after a live edit.
+            # Never consume that file as the current chart's execution history.
+            for version in history:
+                if version["instance"] != chart.instance or version["fingerprint"] == chart.fingerprint:
+                    continue
+                old = Chart.model_validate(version["chart"])
+                path = snapshot_path(old)
+                if path and path.is_file():
+                    changes = differences(saved_settings(chart), saved_settings(old))
+                    return dict(state="mismatch", previous=old.fingerprint, differences=changes,
+                                issue="Only an earlier audit key has history. Compare the saved mappings and replace the audit workspace.")
             return dict(state="missing", issue="Waiting for the audit chart")
         parsed = parse_positions(chart, data)
         last = datetime.fromisoformat(parsed["end"])
@@ -72,6 +84,8 @@ def position_status(chart, now=None):
             return dict(state="invalid", issue="Last completed bar is in the future. Check the chart clock.")
         return dict(start=parsed["start"], end=parsed["end"], executions=len(parsed["events"]),
                     **freshness(chart, last, now))
+    except SettingsMismatch as exc:
+        return dict(state="mismatch", issue=str(exc), differences=exc.differences)
     except (ValueError, OSError, KeyError, OverflowError, StopIteration) as exc:
         return dict(state="invalid", issue=str(exc)[:220] or "Incomplete SDK snapshot")
 
