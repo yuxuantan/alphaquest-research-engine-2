@@ -10,6 +10,7 @@ namespace PowerLanguage
     public enum ESimulatedTradingMode { None }
     public enum EBarState { Close }
     public enum CalculationReason { Normal, Timer }
+    public sealed class RecalculateChart : Exception {}
     public class Context {
         public CalculationReason CalcReason;
         public int Recalculations;
@@ -17,7 +18,7 @@ namespace PowerLanguage
         public void RecalcLastBarAfter(TimeSpan interval) {
             if (TimerUnavailable) throw new Exception("timer unavailable");
         }
-        public void Recalculate() { ++Recalculations; }
+        public void Recalculate() { ++Recalculations; throw new RecalculateChart(); }
         public bool Optimizing = false, IsAutoTradingMode;
         public EApplicationCode ApplicationCode = EApplicationCode.Charting;
         public ESimulatedTradingMode SimulatedTradingMode = ESimulatedTradingMode.None;
@@ -100,7 +101,10 @@ namespace PowerLanguage
                 s.CalcBar();
                 if (s.ExecControl.Recalculations != 0) throw new Exception("Refreshed while mirroring");
                 target.MultiAccountOrderMirroring = false;
-                s.CalcBar();
+                bool restarted = false;
+                try { s.CalcBar(); }
+                catch (RecalculateChart) { restarted = true; }
+                if (restarted != (args.Length == 1)) throw new Exception("Wrong host restart state");
                 s.CalcBar();
                 if (s.ExecControl.Recalculations != (args.Length > 1 ? 0 : 1) ||
                     original != System.IO.File.ReadAllText(file)) throw new Exception("Unsafe refresh");

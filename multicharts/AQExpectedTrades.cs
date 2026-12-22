@@ -93,7 +93,7 @@ namespace PowerLanguage.Strategy
 
         // Timer callbacks never publish a forming bar. A one-shot request is
         // consumed before recalculation since StartCalc resets study fields.
-        private bool ServiceRefresh(string path)
+        private bool ConsumeRefresh(string path)
         {
             if (unsafeRun) return false;
             ExecControl.RecalcLastBarAfter(TimeSpan.FromSeconds(5));
@@ -111,7 +111,6 @@ namespace PowerLanguage.Strategy
                 var mirror = s.GetType().GetProperty("MultiAccountOrderMirroring");
                 if (mirror == null || !Object.Equals(mirror.GetValue(s, null), false)) return false;
                 File.Delete(request);
-                ExecControl.Recalculate();
                 return true;
             }
             return false;
@@ -128,12 +127,20 @@ namespace PowerLanguage.Strategy
             string root = Path.Combine(System.Environment.GetFolderPath(
                 System.Environment.SpecialFolder.LocalApplicationData), "AlphaQuest", "ExpectedTrades");
             string path = Path.Combine(root, AuditKey + ".aqtrades");
+            bool refresh = false;
+            try { refresh = ConsumeRefresh(path); }
+            catch (Exception ex) { Output.WriteLine("AQExpectedTrades refresh error: " + ex.Message); }
+            if (refresh)
+            {
+                // MultiCharts unwinds CalcBar to restart the chart. The SDK's
+                // recalculation exception must reach the host unhandled.
+                ExecControl.Recalculate();
+                return;
+            }
+            if (Environment.CalcReason == CalculationReason.Timer || Bars.Status != EBarState.Close) return;
             string temp = path + "." + Guid.NewGuid().ToString("N");
             try
             {
-                try { if (ServiceRefresh(path)) return; }
-                catch (Exception ex) { Output.WriteLine("AQExpectedTrades refresh error: " + ex.Message); }
-                if (Environment.CalcReason == CalculationReason.Timer || Bars.Status != EBarState.Close) return;
                 string body;
                 try { body = Snapshot(); }
                 catch (Exception ex)

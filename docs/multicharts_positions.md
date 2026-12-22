@@ -34,3 +34,9 @@ If the configuration catalogue predates SDK support, AlphaQuest can reuse the cu
 ## VPS check on December 21, 2026
 
 The on-demand launcher opened a separate combined workspace. All four charts advanced to the requested cutoff within about 20 seconds. The MultiCharts log showed Auto Trading off for each chart. A second inspection recognized the existing process. The updated refresh study compiled against the installed SDK. Its targeted timer and recalculation behavior were tested with a simulated chart and still require observation in MultiCharts after upgrading. This check did not establish execution parity.
+
+### Follow-up on the installed refresh study
+
+With Auto Trading off, the single-study upgrade was compiled in MultiCharts .NET 17 Study Editor. The initial build consumed the request but caught the SDK exception that restarts calculation. The corrected build lets that exception reach MultiCharts. A deleted request file alone does not verify a refresh. Check that the snapshot was rewritten and its last completed bar is valid.
+
+In the corrected build, a request for Noise alone rewrote just its snapshot in 5.08 seconds between bar closes. A separate qualification run required fresh writes for all four already-current charts through the normal workspace helper. It completed in 6.86 seconds. All four files had newer write times and identical content, with 112 simulated executions for Twin Continuation, 30 for Relative Strength, 38 for Overnight Bias ORB and 70 for Noise across their available histories. No requests remained. This verifies on-demand recalculation on the installed charts. It does not establish recovery from a disconnected feed or agreement with broker fills.
