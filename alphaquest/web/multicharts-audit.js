@@ -372,15 +372,60 @@
       versions.append(el('summary', 'Saved configuration versions (' + mapping.versions.length + ')'));
       for (const v of mapping.versions) {
         const item = el('details');
-        item.append(el('summary', [v.instance, v.chart.account, 'From ' + eastern(v.effective),
-          'Observed ' + eastern(v.observed)].join(' · ')), el('pre', JSON.stringify(v.chart, null, 2)));
+        item.append(el('summary', [v.chart.strategy, v.instance, v.chart.account,
+          v.removed ? 'Removed' : 'Configuration', v.confirmed ? 'Confirmed from ' + eastern(v.effective) :
+          'Time unconfirmed', 'Observed ' + eastern(v.observed)].join(' ? ')));
+        const label = el('label', 'Effective time (Eastern)');
+        const input = el('input');
+        input.type = 'datetime-local';
+        input.step = 1;
+        if (v.confirmed || (v.saved && Date.parse(v.saved) <= Date.parse(v.observed))) {
+          input.value = localEastern(v.confirmed ? v.effective : v.saved);
+        }
+        label.append(input);
+        const save = el('button', v.confirmed ? 'Correct time' : 'Confirm time');
+        save.type = 'button';
+        save.className = 'button secondary';
+        const message = el('span');
+        save.onclick = async () => {
+          if (busy || !input.value) return;
+          save.disabled = true;
+          try {
+            await request('/confirm', {version:v.id, revision:v.corrections.length, eastern:input.value});
+            await loadMapping();
+            get('status').textContent = 'Time recorded. Recalculate this window to apply it.';
+          } catch (error) {
+            message.textContent = error.message;
+          } finally { save.disabled = false; }
+        };
+        item.append(label, save, message);
+        if (v.saved) item.append(el('p', 'Saved ' + eastern(v.saved) + ' ? activation unverified'));
+        for (const edit of v.corrections) item.append(el('p', 'Recorded ' + eastern(edit.recorded) +
+          ' ? effective ' + eastern(edit.effective)));
+        item.append(el('pre', JSON.stringify(v.chart, null, 2)));
         versions.append(item);
       }
-      list.append(versions);
+      const download = el('a', 'Download configuration history');
+      download.download = 'chart-history.json';
+      download.href = api + '/configuration';
+      list.append(versions, download);
     }
+    get('effective').parentElement.hidden = mapping.charts.length !== 1;
     get('effective').disabled = !mapping.hash;
   }
-  const stamp = id => get(id).value ? new Date(get(id).value + 'Z').toISOString() : null;
+  function localEastern(value) {
+    const p = Object.fromEntries(easternClock.formatToParts(new Date(value)).map(x => [x.type, x.value]));
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second;
+  }
+  function stamp(id) {
+    const value = get(id).value;
+    if (!value) return null;
+    if (id !== 'effective') return new Date(value + 'Z').toISOString();
+    const matches = ['-04:00', '-05:00'].map(offset => new Date(value + offset))
+      .filter(date => localEastern(date) === (value.length === 16 ? value + ':00' : value));
+    if (matches.length !== 1) throw Error('Choose an unambiguous Eastern time.');
+    return matches[0].toISOString();
+  }
   async function readWorkbook(file) {
     if (file.size > 16 * 1024 * 1024) throw Error('Workbook exceeds 16 MiB.');
     return new Promise((resolve, reject) => {
@@ -395,7 +440,7 @@
     if (chart) {
       const latest = mapping.versions?.find(v => v.instance === chart.instance);
       chart = {...chart, effective:stamp('effective') || stamp('valid') ||
-        (latest?.fingerprint === chart.fingerprint ? latest.effective : null)};
+        (!latest?.removed && latest?.fingerprint === chart.fingerprint ? latest.effective : null)};
     } else {
       chart = {minutes:Number(get('minutes').value), effective:stamp('valid')};
       for (const key of ['strategy','instance','profile','account','zone','symbol','contract']) {

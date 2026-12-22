@@ -16,7 +16,6 @@ from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 @pytest.fixture(autouse=True)
 def isolated_audit_workspace(monkeypatch):
-    monkeypatch.setattr("alphaquest.multicharts_export.desktop_enabled", lambda: True)  # mock exporter only
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "0")
 

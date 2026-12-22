@@ -250,6 +250,12 @@ class DatasetStore:
                 effective TEXT NOT NULL, observed TEXT NOT NULL, configuration TEXT NOT NULL,
                 historical_template BLOB NOT NULL
             )""")
+            if "observation" not in {r[1] for r in conn.execute("PRAGMA table_info(multicharts_chart_versions)")}:
+                conn.execute("ALTER TABLE multicharts_chart_versions ADD COLUMN observation TEXT")
+            conn.execute("""CREATE TABLE IF NOT EXISTS multicharts_chart_confirmations (
+                version_id TEXT NOT NULL, recorded TEXT NOT NULL, effective TEXT NOT NULL,
+                PRIMARY KEY(version_id, recorded)
+            )""")
             conn.execute("""CREATE TABLE IF NOT EXISTS multicharts_audit_notes (
                 audit_id TEXT NOT NULL REFERENCES multicharts_audits(id), request_id TEXT NOT NULL,
                 order_index INTEGER NOT NULL, created TEXT NOT NULL, state TEXT NOT NULL,

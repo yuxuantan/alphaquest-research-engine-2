@@ -174,11 +174,11 @@ def compare_reports(source, capture, orders, conflicts):
         intervals.append((start, end))
         if not chart.effective:
             gaps.append("Configuration effective time unknown")
-        elif chart.effective > capture.start and not any(
+        elif chart.effective > capture.start and not chart.confirmed and not any(
                 b.chart.instance == chart.instance and b.chart.until == chart.effective for b in source.books):
             gaps.append("Earlier comparisons are provisional. Settings were first observed during this window."
                         if chart.provisional_before_effective else "Configuration starts inside or after this window")
-        if end < capture.end and not any(
+        if end < capture.end and not chart.removed_at_end and not any(
                 b.chart.instance == chart.instance and b.chart.effective == end for b in source.books):
             gaps.append("Configuration ends inside or before this window")
         if not history_covers(capture, chart.profile, chart.account, start):
@@ -206,15 +206,29 @@ def compare_reports(source, capture, orders, conflicts):
             info["session_close"] = info["freshness"]["session_close"]
         elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
+        if chart.until and any(scope(chart, o) and o.generated < chart.until and
+                               (not o.final or o.final >= chart.until) for o in orders.values()):
+            gaps.append("Order spans a configuration change. Verify the original submission.")
         if report["open_trades"]:
             gaps.append("Open simulated position at the report cutoff")
         if chart.mirroring and not any(b.instance == chart.instance and b.role == "leader"
                                        for o in orders.values() for b in o.bindings):
             gaps.append("No historical follower allocation linked to this chart")
+        entries = {}
         for event in report["events"]:
             at = datetime.fromisoformat(event["at"])
             due = next_bar_open(chart, event)
-            if not start <= (due or at) < end:
+            when = due or at
+            if event["role"] == "Entry":
+                entries[event["trade"]] = when
+            entered = entries.get(event["trade"])
+            if chart.until and entered and entered < chart.until <= when and entered < capture.end:
+                gaps.append("Position spans a configuration change. Verify the original exit and quantity.")
+            if not start <= when < end:
+                continue
+            if (chart.effective and entered and entered < chart.effective <= when
+                    and event["role"] == "Exit"):
+                gaps.append("Exit belongs to a position opened before this configuration. Verify manually.")
                 continue
             info["events"] += 1
             matches = [k for k, o in orders.items() if scope(chart, o)
@@ -328,6 +342,7 @@ def compare_reports(source, capture, orders, conflicts):
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
         if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+                or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
         elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)

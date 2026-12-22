@@ -179,6 +179,8 @@ def extract(header, window, index, workspace, version):
         raise ValueError("Repeated workspace section")
     if dict(VALUE.findall(blocks.get(strategy, ""))).get("SignalObjectCount", "0") == "0":
         return None
+    if dict(VALUE.findall(blocks.get(strategy + r"\SignalObject_0", ""))).get("Status", "1") != "1":
+        raise ValueError("Saved signal disabled. Verify the deployment interval.")
     fields = dict(VALUE.findall(window))
     signal = fields["StrategyName"]
     if signal not in STRATEGIES or re.findall(r"(?m)^\tIdName = '(.*)'$", window) != ["\x07s_" + signal]:
@@ -258,7 +260,13 @@ def extract(header, window, index, workspace, version):
 def discover(raw, workspace):
     text = raw.decode("latin1").replace("\r\n", "\n")
     windows = list(WINDOW.finditer(text))
-    if not windows or len(windows) > 64:
+    if not windows:
+        parts = list(sections(text))
+        if ([k for k, _ in parts] == ["Wsp", r"Wsp\DetachedWindows"]
+                and all(dict(VALUE.findall(b)).get("WindowCount") == "0" for _, b in parts)
+                and dict(VALUE.findall(parts[0][1])).get("ProductVersion", "").startswith("17.")):
+            return [], []
+    if not windows or len(windows) > 64 or len({w[1] for w in windows}) != len(windows):
         raise ValueError("Missing or excessive workspace windows")
     header = text[:windows[0].start()]
     fields = dict(VALUE.findall(header))

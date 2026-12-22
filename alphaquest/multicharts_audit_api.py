@@ -173,15 +173,41 @@ def configuration(request: Request):
     except (ValueError, OSError) as exc:
         return dict(issues=[str(exc)], charts=[])
     with request.app.state.store.connect() as db:
-        versions = [dict(instance=i, effective=e, observed=t, fingerprint=f, chart=json.loads(c))
-                    for i,e,t,f,c in db.execute("""SELECT instance,effective,observed,fingerprint,configuration
-                        FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
+        groups = desktop.mapping.timeline(db, path.stem, {i.chart.instance: i for i in items})
+        versions = sorted((v for group in groups.values() for v in group),
+                          key=lambda v: v["observed"], reverse=True)
     now = datetime.now(timezone.utc)
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
                 on_demand=desktop.refresh.enabled(path),
                 desktop_enabled=desktop.desktop_enabled(),
                 positions=[desktop.position_status(item.chart, now, versions) for item in items],
                 charts=[item.chart.model_dump(mode="json") for item in items])
+
+
+class Confirmation(Record):
+    version: str = Field(pattern="^[0-9a-f]{64}$")
+    revision: int = Field(ge=0)
+    eastern: str = Field(max_length=32)
+
+
+@router.post("/confirm")
+def confirm(request: Request, payload: Confirmation):
+    from .multicharts_workbook import chart_clock
+    path = desktop.workspace_path()
+    if not path:
+        raise HTTPException(404, "No local workspace configured")
+    try:
+        at = chart_clock(datetime.fromisoformat(payload.eastern), ZoneInfo("America/New_York"))
+        with request.app.state.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for history in desktop.mapping.timeline(db, path.stem).values():
+                for n, version in enumerate(history):
+                    if version["id"] == payload.version:
+                        desktop.mapping.correct(db, history, n, at, payload.revision)
+                        return dict(effective=at)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    raise HTTPException(409, "Unknown configuration version. Refresh the mapping.")
 
 
 @router.get("/audit-charts.zip")

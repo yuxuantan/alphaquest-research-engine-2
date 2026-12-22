@@ -144,6 +144,8 @@ def controller_sessions(path, capture, books, orders, zone):
                            if b.chart.minutes == session.minutes and order.account
                            and (b.chart.profile, b.chart.account, b.chart.workspace, b.chart.strategy)
                            == (order.profile, order.account, order.workspace, order.strategy)
+                           and (not b.chart.effective or b.chart.provisional_before_effective
+                                or order.generated >= b.chart.effective)
                            and (not b.chart.until or order.generated < b.chart.until)
                            and (not order.bindings or any(x.role == "leader" and
                                 x.instance == (b.chart.inputs.get("MultiAccountInstanceId") or x.instance)

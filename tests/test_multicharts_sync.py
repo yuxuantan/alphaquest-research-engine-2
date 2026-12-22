@@ -52,7 +52,8 @@ def test_installed_source_separate_from_checkout(tmp_path, monkeypatch):
     file.write_bytes(b"two")
     second = desktop.collect(store, source(), path)
     assert second.changes[0].field == "Installed source"
-    assert first.books[0].chart.source_sha256 == second.books[0].chart.source_sha256
+    assert not second.books and any("deployment time unknown" in i for i in second.issues)
+    assert first.books[0].chart.source_sha256 == desktop.snapshot(path)[2][0].chart.source_sha256
 
 
 def test_parameter_profile_and_cosmetic_edits(tmp_path):
@@ -65,4 +66,103 @@ def test_parameter_profile_and_cosmetic_edits(tmp_path):
     fields = {c.field for c in desktop.collect(store, source(), path).changes}
     assert {"Parameter ? StopFrac", "Profile"} <= fields
     path.write_bytes(path.read_bytes().replace(b"WRONG", b"OTHER").replace(b"FinishDateId = '0'", b"FinishDateId = '1'"))
+    assert not desktop.collect(store, source(), path).changes
+
+
+def sized(path, quantity):
+    if not quantity:
+        path.write_bytes(workspace().split(b"\\ChartManager\\")[0].rsplit(b"[", 1)[0])
+        return
+    raw = workspace(account="Primary").replace(b"Value = '2'", f"Value = '{quantity}'".encode())
+    path.write_bytes(raw.replace(b"Value = 'True'", b"Value = 'False'"))
+    from test_multicharts_positions import history
+    from alphaquest.multicharts_positions import snapshot_path
+    chart = desktop.snapshot(path)[2][0].chart
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    text = history(chart.fingerprint).replace("NumContracts\t2", f"NumContracts\t{quantity}").replace(
+        "\t2\t120", f"\t{quantity}\t120").replace("\t2\t119", f"\t{quantity}\t119")
+    if quantity == 3:
+        text = text.replace("07T06:", "07T10:").replace("07T07:", "07T11:")
+    output.write_text(text)
+
+
+def two_entries():
+    from test_multicharts_reports import actual
+    return source(actual(quantity=1, filled=1), actual(id=18, broker_id="A-18", quantity=3, filled=3,
+                  generated="2026-12-07T15:59:00Z", final="2026-12-07T15:59:02Z"))
+
+
+def test_add_change_remove_confirm_and_restart(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from alphaquest.app import create_app
+    from alphaquest import multicharts_audit_api as api
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(api, "read_local", two_entries)
+    base = "/api/multicharts-audits/"
+    def capture(**kw):
+        r = client.post(base+"capture", json=dict(generate=True, **kw))
+        assert r.status_code == 200, r.text
+        return r.json()
+    def confirm(time, revision=0, status=200):
+        v = client.get(base+"configuration").json()["versions"][0]
+        r = client.post(base+"confirm", json=dict(version=v["id"], revision=revision, eastern=time))
+        assert r.status_code == status, r.text
+        return r.json()
+    for i, (qty, field, date) in enumerate([(1, "Added", "06T18"), (3, "Quantity ? NumContracts", "07T09"),
+                                            (0, "Removed", "07T14")]):
+        with TestClient(create_app(tmp_path/"test.db")) as client:
+            sized(path, qty)
+            audit = capture()
+            if not i:
+                first = audit
+            assert audit["performance"]["changes"][0]["field"] == field
+            retry = capture()
+            assert not retry["performance"]["changes"]
+            if i:
+                assert any("transition time unknown" in issue for issue in retry["performance"]["issues"])
+                confirm("2026-12-05T01:00", status=422)
+            confirm("2026-11-01T01:30", status=422)
+            confirm("2026-12-"+date+":00")
+            confirm("2026-12-"+date+":00", status=422)
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        assert client.get(base+first["id"]).json() == first
+        result = capture(recalculate=first["id"])["performance"]
+        assert [(r["expected"], r["finding"]) for r in result["rows"] if r["role"] == "Entry"] == [
+            (1, "Matched"), (3, "Matched")]
+        assert result["coverage"][0]["chart"]["until"] == "2026-12-07T14:00:00Z"
+        assert result["coverage"][1]["chart"]["until"] == "2026-12-07T19:00:00Z"
+        confirm("2026-12-07T15:00", revision=1)
+        versions = client.get(base+"configuration").json()["versions"]
+        assert len(versions) == 3 and len(versions[0]["corrections"]) == 2
+        sized(path, 3)
+        assert capture()["performance"]["changes"][0]["field"] == "Added"
+
+
+def test_spanning_position_and_pending_order_are_gaps():
+    from datetime import datetime
+    from test_multicharts_reports import check, actual, workbook, ENTRY, EXIT
+    boundary = datetime.fromisoformat("2026-12-07T12:30:00Z")
+    old = workbook(until=boundary)
+    new = workbook([*ENTRY[:-1], 3], [*EXIT[:-1], 3], effective=boundary)
+    pending = actual(id=99, final=None, state="Working", filled=0, kind="Stop")
+    result = check(pending, books=[old, new])
+    assert not result["complete"]
+    assert any("Order spans" in i for i in result["coverage"][0]["issues"])
+    assert any("position opened before" in i for i in result["coverage"][1]["issues"])
+    assert not any(r["expected"] == 3 for r in result["rows"])
+
+
+def test_unsupported_does_not_retire_missing_chart(tmp_path):
+    store = DatasetStore(tmp_path/"test.db")
+    path = tmp_path/"Test.wsp"
+    path.write_bytes(workspace())
+    desktop.collect(store, source(), path)
+    path.write_bytes(workspace("Unknown"))
+    result = desktop.collect(store, source(), path)
+    assert result.issues and not result.changes
+    path.write_bytes(combine())
+    assert desktop.collect(store, source(), path).changes[0].field == "Removed"
     assert not desktop.collect(store, source(), path).changes
