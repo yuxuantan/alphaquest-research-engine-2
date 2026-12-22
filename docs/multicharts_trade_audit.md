@@ -58,6 +58,10 @@ in-flight status. Check Saved audits for completion before retrying.
    its end. A removed chart can still contribute earlier trades. With an unresolved change
    the previous configuration cannot safely cover the transition. An uncertain first observation
    may show provisional comparisons. Review positions and orders spanning changes manually.
+   If a position crosses a change on the same instance, account, profile and contract,
+   replacement trades that overlap it are withheld through the simulated exit and its
+   matching tolerance. An open position without an exit leaves the rest of the interval
+   uncertain. Check the original entry, exit and size in the downloaded evidence.
    Never scale a previous quantity to today's setting.
 5. If a chart lacks usable history, follow the [isolated evidence procedure](multicharts_positions.md).
    An empty supported interval can show **No trades expected** alongside **Automation unverified**.
@@ -197,7 +201,9 @@ order read on recalculation. The second case verifies zero trades with unverifie
 automation, then replaces the history with a Data2 error. The overview must report
 unavailable history. The fixture servers shut down after the journeys.
 
-The focused run passed 160 checks, including ten Chrome journeys. Windows chart doubles
+The focused run passed 166 checks, including ten Chrome journeys. The checks include
+archived evidence recovery, simultaneous chart ownership, open and closed positions across
+a size change and changes after the cutoff. Windows chart doubles
 and a process-inventory fixture exercised accidental Auto Trading evidence, duplicate,
 obsolete and modified copies and launch denial. Some legacy tests explicitly mock the
 launcher or Excel exporter. These checks do not demonstrate broker isolation.

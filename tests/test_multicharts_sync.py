@@ -344,3 +344,43 @@ def test_uploaded_sdk_history_cannot_seed_local_recovery(tmp_path, monkeypatch):
         assert manual["performance"]["coverage"][0]["sha256"]
         result = client.post(base+"capture", json=dict(generate=True, recalculate=uploaded["id"])).json()
         assert "sha256" not in result["performance"]["coverage"][0]
+
+
+def test_exit_after_resize_is_not_unexpected_or_resized_if_new_simulation_is_flat():
+    from datetime import datetime
+    from test_multicharts_reports import check, actual, workbook, ENTRY, EXIT
+    boundary = datetime.fromisoformat("2026-12-07T12:30:00Z")
+    old = workbook(until=boundary)
+    new = workbook([*ENTRY[:4], "2026-12-07T10:00", 120, 3],
+                   [*EXIT[:4], "2026-12-07T11:00", 119, 3], effective=boundary)
+    late = actual(id=18, broker_id="A-18", name="Stop Loss", role="Exit", kind="Stop", side="Sell",
+                  generated="2026-12-07T12:50:00Z", final="2026-12-07T13:00:03Z")
+    result = check(actual(), late, books=[old, new])
+    leg, = [r for r in result["rows"] if any(o["id"] == 18 for o in r["orders"])]
+    assert leg["finding"] == "Coverage unknown" and leg["expected"] is None
+    assert any("Earlier position" in i for i in result["coverage"][1]["issues"])
+    assert any(r["expected"] == 3 and r["role"] == "Entry" for r in result["rows"])
+
+
+def test_later_change_outside_cutoff_does_not_invalidate_earlier_window():
+    from datetime import datetime
+    from test_multicharts_reports import check, actual, workbook, ENTRY, EXIT
+    future = datetime.fromisoformat("2026-12-08T02:00:00Z")
+    book = workbook(ENTRY, [*EXIT[:4], "2026-12-08T01:00", 119, 2], until=future)
+    result = check(actual(), books=[book])
+    assert result["complete"] and result["rows"][0]["finding"] == "Matched"
+
+
+def test_open_position_across_resize_withholds_overlapping_replacement_trades():
+    from datetime import datetime
+    from test_multicharts_reports import check, actual, workbook, ENTRY, EXIT
+    boundary = datetime.fromisoformat("2026-12-07T12:30:00Z")
+    old = workbook(ENTRY, opened=1, closed=0, until=boundary)
+    new = workbook([*ENTRY[:4], "2026-12-07T06:45", 120, 3], [*EXIT[:-1], 3], effective=boundary)
+    late = actual(id=18, broker_id="A-18", name="Stop Loss", role="Exit", kind="Stop", side="Sell",
+                  generated="2026-12-07T12:50:00Z", final="2026-12-07T13:00:03Z")
+    result = check(actual(), late, books=[new, old])
+    assert [(r["expected"], r["finding"]) for r in result["rows"]] == [(2, "Matched"), (None, "Coverage unknown")]
+    assert result["expected"] == 1 and not result["complete"]
+    assert result["coverage"][0]["events"] == 0
+    assert any("Earlier position" in i for i in result["coverage"][0]["issues"])
