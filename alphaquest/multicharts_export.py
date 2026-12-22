@@ -15,6 +15,7 @@ from uuid import uuid4
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
 from .multicharts_workspace import audit_workspace, discover, Historical
 from .multicharts_positions import read_snapshot, parse_positions
+from .multicharts_performance import freshness
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -59,15 +60,20 @@ def setup_bundle(items):
     return result.getvalue()
 
 
-def position_status(chart):
+def position_status(chart, now=None):
+    now = now or datetime.now(timezone.utc)
     try:
         data = read_snapshot(chart)
         if data is None:
-            return dict(issue="Waiting for the audit chart")
+            return dict(state="missing", issue="Waiting for the audit chart")
         parsed = parse_positions(chart, data)
-        return dict(start=parsed["start"], end=parsed["end"], executions=len(parsed["events"]))
+        last = datetime.fromisoformat(parsed["end"])
+        if last > now:
+            return dict(state="invalid", issue="Last completed bar is in the future. Check the chart clock.")
+        return dict(start=parsed["start"], end=parsed["end"], executions=len(parsed["events"]),
+                    **freshness(chart, last, now))
     except (ValueError, OSError, KeyError, OverflowError, StopIteration) as exc:
-        return dict(issue=str(exc)[:220] or "Incomplete SDK snapshot")
+        return dict(state="invalid", issue=str(exc)[:220] or "Incomplete SDK snapshot")
 
 
 def export(item, cutoff, cached=False):

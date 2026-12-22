@@ -2409,6 +2409,10 @@ dialog::backdrop {
 #audit-performance { padding-bottom: 1.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line); }
 #audit-performance details, #audit-configuration { margin-block: .8rem; }
 #audit-performance summary, #audit-configuration summary { cursor: pointer; }
+#audit-health summary { cursor: pointer; }
+#audit-health .audit-warning, #audit-health > p { border-left: 3px solid var(--warning); padding-left: .8rem; }
+#audit-health .audit-warning strong { color: var(--warning); }
+#audit-health { overflow-wrap: anywhere; margin-bottom: .8rem; }
 .audit-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-block: 1rem; border-radius: 8px; overflow: hidden; }
 .audit-metrics > div { background: var(--raised); padding: .9rem; color: var(--muted); }
 .audit-metrics strong { color: var(--ink); font-size: 1.6rem; font-variant-numeric: tabular-nums; }

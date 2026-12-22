@@ -149,8 +149,8 @@ def save(store, capture, expected_csv, performance=None):
         version += "-manual-close-v1"
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
-        version = ("multicharts-positions-v2" if any(b.positions for b in performance.books)
-                   else "multicharts-performance-v2")
+        version = ("multicharts-positions-v3" if any(b.positions for b in performance.books)
+                   else "multicharts-performance-v3")
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
@@ -172,9 +172,10 @@ def configuration(request: Request):
         versions = [dict(instance=i, effective=e, observed=t, fingerprint=f, chart=json.loads(c))
                     for i,e,t,f,c in db.execute("""SELECT instance,effective,observed,fingerprint,configuration
                         FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
-    return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions,
+    now = datetime.now(timezone.utc)
+    return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
                 desktop_enabled=desktop.desktop_enabled(),
-                positions=[desktop.position_status(item.chart) for item in items],
+                positions=[desktop.position_status(item.chart, now) for item in items],
                 charts=[item.chart.model_dump(mode="json") for item in items])
 
 

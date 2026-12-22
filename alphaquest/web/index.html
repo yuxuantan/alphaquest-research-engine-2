@@ -116,7 +116,11 @@
               <label>Saved audits<select id="audit-history"><option value="">Choose an audit</option></select></label>
             </form>
             <p id="audit-date-hint" hidden>Both dates are included. Today ends at import time. Saved audits keep their original range.</p>
-            <p id="audit-desktop">Checking the historical report source…</p>
+            <div class="report-downloads">
+              <p id="audit-desktop" aria-live="polite">Checking the historical report source…</p>
+              <button type="button" class="button secondary" id="audit-refresh">Check charts</button>
+            </div>
+            <div id="audit-health"></div>
             <details id="audit-setup" hidden><summary>Set up automatic expected trades</summary>
               <p>Install AQExpectedTrades once in the MultiCharts .NET PowerLanguage Editor as a Signal.
                 Open AlphaQuest_Audit.wsp on an isolated paper desktop with Auto Trading off.
@@ -124,7 +128,6 @@
               <p><a id="audit-bundle">Download combined audit workspace, signal and setup guide</a></p>
               <p>Check the first result against a historical Strategy Performance Report. After settings change,
                 replace the audit workspace and confirm the date in Strategy mapping. Close older audit copies before opening the new one.</p>
-              <div id="audit-sources"></div>
             </details>
             <details id="audit-configuration"><summary>Strategy mapping and configuration history</summary>
               <div id="audit-charts"></div>

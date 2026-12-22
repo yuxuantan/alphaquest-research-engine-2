@@ -44,7 +44,7 @@
   let busy = false;
   let mapping;
   function controls() {
-    for (const id of ['period', 'capture', 'history', 'file', 'plan', 'workbook', 'chart']) get(id).disabled = busy;
+    for (const id of ['period', 'capture', 'history', 'file', 'plan', 'workbook', 'chart', 'refresh']) get(id).disabled = busy;
     updateRange();
     get('effective').disabled = busy || !mapping?.hash;
     get('import').disabled = busy || !get('file').files.length;
@@ -294,23 +294,49 @@
       busy = false; controls();
     }
   }
-  async function loadMapping() {
-    mapping = await request('/configuration');
+  let checkNumber = 0;
+  async function loadMapping(background = false) {
+    const id = ++checkNumber;
+    const fresh = await request('/configuration');
+    if (id !== checkNumber || (background && busy)) return;
+    const changed = mapping && mapping.hash !== fresh.hash;
+    if (changed) {
+      get('effective').value = '';
+      get('chart').value = '';
+    }
+    mapping = fresh;
     const sources = mapping.positions || [];
-    const ready = sources.filter(s => s.end).length;
+    const ready = sources.filter(s => ['current', 'closed'].includes(s.state)).length;
     get('desktop').textContent = (mapping.charts.length
-      ? ready + ' of ' + mapping.charts.length + ' chart histories readable. Import checks their time coverage.'
+      ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
       (mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
-    get('setup').hidden = !mapping.hash || !mapping.charts.length;
-    get('setup').open = !mapping.desktop_enabled && ready < mapping.charts.length;
+    get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
+    if (!background && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
-    get('sources').replaceChildren();
+    const health = get('health');
+    const expanded = health.querySelector('details')?.open;
+    const current = el('details');
+    current.open = !!expanded;
+    current.append(el('summary', 'Current chart details'));
+    health.replaceChildren();
+    for (const msg of mapping.issues) health.append(el('p', msg));
     for (const [i, source] of sources.entries()) {
       const c = mapping.charts[i];
-      get('sources').append(el('p', c.strategy + ' · ' + c.account + ' · ' + c.fingerprint.slice(0, 16) +
-        ' · ' + (source.issue || 'Calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions')));
+      const ok = ['current','closed'].includes(source.state);
+      const row = el('div');
+      row.className = ok ? 'audit-source' : 'audit-source audit-warning';
+      row.append(el('strong', c.strategy + ' · ' + c.contract + ' · ' + c.minutes + ' min'),
+        el('div', c.profile + ' / ' + c.account + ' · ' + c.fingerprint.slice(0, 16)));
+      if (source.issue) row.append(el('div', source.issue));
+      else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
+        ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
+      if (source.state === 'stale') row.append(el('div', 'Check the data feed and recalculate this chart in AlphaQuest_Audit.wsp. Earlier dates may still be covered.'));
+      if (source.state === 'missing') row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
+      (ok ? current : health).append(row);
     }
+    if (ready) health.append(current);
+    if (background && !changed) return;
     const list = get('charts'), select = get('chart');
     list.replaceChildren();
     select.length = 1;
@@ -406,6 +432,17 @@
     importAudit(true);
   };
   get('import').onclick = () => importAudit(false);
+  async function checkCharts() {
+    if (busy || document.hidden || location.hash !== '#trade-audit') return;
+    try { await loadMapping(true); }
+    catch (error) {
+      get('desktop').textContent = 'Chart check unavailable. ' + error.message;
+      get('health').replaceChildren();
+    }
+  }
+  get('refresh').onclick = checkCharts;
+  window.setInterval(checkCharts, 60000);
+  document.addEventListener('visibilitychange', checkCharts);
   get('file').onchange = controls;
   get('history').onchange = () => run('Loading audit…', async () => {
     if (get('history').value) await render(await request('/' + get('history').value));

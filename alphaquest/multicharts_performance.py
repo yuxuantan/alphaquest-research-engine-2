@@ -46,6 +46,20 @@ def regular_close(chart, end):
     return datetime.combine(day, time(16), CT)
 
 
+def freshness(chart, last, cutoff):
+    """Assess the last completed bar, using the audit cutoff or the live check time."""
+    close = regular_close(chart, cutoff)
+    required = close or cutoff - timedelta(minutes=chart.minutes)
+    # At reopening the first bar does not exist until its close.
+    if not close:
+        close = regular_close(chart, required + timedelta(microseconds=1))
+        if close:
+            required = close
+    state = "stale" if last < required else "closed" if close and last < cutoff else "current"
+    return dict(state=state, required=stamp(required), checked=stamp(cutoff),
+                session_close=stamp(close) if close else None)
+
+
 def status(finding):
     if finding in {"Matched", "No follower fill due"}:
         return "Matched"
@@ -182,10 +196,10 @@ def compare_reports(source, capture, orders, conflicts):
         info.update({k: v for k, v in report.items() if k != "events"})
         if lo > start:
             gaps.append("Report begins after the interval started")
-        close = regular_close(chart, end)
-        if close and hi >= close and hi < end:
-            info["session_close"] = stamp(close)
-        elif hi < end - timedelta(minutes=chart.minutes) or (close and hi < close):
+        info["freshness"] = freshness(chart, hi, end)
+        if info["freshness"]["state"] == "closed":
+            info["session_close"] = info["freshness"]["session_close"]
+        elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
         if report["open_trades"]:
             gaps.append("Open simulated position at the report cutoff")

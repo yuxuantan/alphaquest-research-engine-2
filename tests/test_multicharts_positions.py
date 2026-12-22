@@ -77,6 +77,25 @@ def simulated():
     return Workbook(chart=chart, positions=history(chart.fingerprint))
 
 
+def test_live_freshness_is_separate_from_requested_history(tmp_path, monkeypatch):
+    from alphaquest.multicharts_export import position_status
+    from alphaquest.multicharts_positions import snapshot_path
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    book = simulated()
+    path = snapshot_path(book.chart)
+    path.parent.mkdir(parents=True)
+    def state(when):
+        return position_status(book.chart, datetime.fromisoformat(when))["state"]
+    assert state("2026-12-08T22:00Z") == "missing"
+    path.write_text(book.positions, encoding="utf-8")
+    assert state("2026-12-08T21:59Z") == "invalid"
+    assert state("2026-12-08T22:30Z") == "closed"
+    assert state("2026-12-08T23:00:30Z") == "closed"
+    assert state("2026-12-08T23:01Z") == "stale"
+    assert state("2026-12-09T15:00Z") == "stale"
+    assert check(books=[book])["coverage"][0]["freshness"]["state"] == "current"
+
+
 @pytest.mark.parametrize("upgrade_observed", [False, True])
 def test_legacy_chart_identity_recovers_first_observation_on_retry(tmp_path, monkeypatch, upgrade_observed):
     from alphaquest.datasets import DatasetStore

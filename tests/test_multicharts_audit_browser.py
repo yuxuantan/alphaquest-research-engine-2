@@ -122,7 +122,8 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     page.get_by_role("button", name="Recalculate this window").click()
     playwright.expect(panel).to_contain_text("MultiCharts SDK positions")
     playwright.expect(panel).to_contain_text("Matched")
-    playwright.expect(page.locator("#audit-desktop")).to_contain_text("1 of 1")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("0 of 1")
+    playwright.expect(page.locator("#audit-health")).to_contain_text("Stale")
     assert panel.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "2"]
     assert not panel.get_by_text("Download Excel workbook").count()
     panel.get_by_label("Check saved SDK history against Excel").set_input_files(
