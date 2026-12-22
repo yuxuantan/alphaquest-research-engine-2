@@ -4,7 +4,7 @@ import math
 import os
 import re
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -51,7 +51,7 @@ def snapshot_path(chart):
     return Path(root) / "AlphaQuest" / "ExpectedTrades" / (chart.fingerprint + ".aqtrades")
 
 
-def read_snapshot(chart):
+def read_snapshot(chart, now=None):
     path = snapshot_path(chart)
     if not path:
         return None
@@ -62,7 +62,15 @@ def read_snapshot(chart):
         return None
     if not data or len(data) > LIMIT:
         raise ValueError("Empty or excessive SDK position history")
-    return data.decode("utf-8")
+    text = data.decode("utf-8")
+    # Apply the clock guard at local acquisition, including the final read after
+    # a failed refresh. Reopening historical report evidence stays deterministic.
+    header = text.partition("\n")[0].split("\t")
+    if len(header) == 9 and header[0] == "AQPositions1":
+        end = chart_clock(datetime.strptime(header[4], "%Y-%m-%dT%H:%M:%S"), ZoneInfo(chart.zone))
+        if end > (now or datetime.now(timezone.utc)):
+            raise ValueError("Last completed bar is in the future. Check the chart clock.")
+    return text
 
 
 def parse_positions(chart, text):

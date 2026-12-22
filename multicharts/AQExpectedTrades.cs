@@ -131,8 +131,9 @@ namespace PowerLanguage.Strategy
             string temp = path + "." + Guid.NewGuid().ToString("N");
             try
             {
-                if (ServiceRefresh(path) || Environment.CalcReason == CalculationReason.Timer ||
-                    Bars.Status != EBarState.Close) return;
+                try { if (ServiceRefresh(path)) return; }
+                catch (Exception ex) { Output.WriteLine("AQExpectedTrades refresh error: " + ex.Message); }
+                if (Environment.CalcReason == CalculationReason.Timer || Bars.Status != EBarState.Close) return;
                 string body;
                 try { body = Snapshot(); }
                 catch (Exception ex)

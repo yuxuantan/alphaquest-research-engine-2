@@ -17,6 +17,7 @@ from .multicharts_workspace import audit_workspace, discover, Historical
 from .multicharts_positions import (SettingsMismatch, differences, parse_positions, read_snapshot,
                                      saved_settings, snapshot_path)
 from .multicharts_performance import freshness
+from . import multicharts_refresh as refresh
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -30,8 +31,7 @@ def workspace_path():
 
 
 def desktop_enabled():
-    # Only an operator-selected server path authorizes launching another MC process.
-    # Discovery and uploaded reports remain available without desktop automation.
+    # Legacy Excel automation requires an operator-selected server path.
     return bool(os.environ.get("ALPHAQUEST_MC_AUDIT_WORKSPACE"))
 
 
@@ -64,7 +64,7 @@ def setup_bundle(items):
 def position_status(chart, now=None, history=()):
     now = now or datetime.now(timezone.utc)
     try:
-        data = read_snapshot(chart)
+        data = read_snapshot(chart, now)
         if data is None:
             # An older file explains why a chart disappeared after a live edit.
             # Never consume that file as the current chart's execution history.
@@ -80,8 +80,6 @@ def position_status(chart, now=None, history=()):
             return dict(state="missing", issue="Waiting for the audit chart")
         parsed = parse_positions(chart, data)
         last = datetime.fromisoformat(parsed["end"])
-        if last > now:
-            return dict(state="invalid", issue="Last completed bar is in the future. Check the chart clock.")
         return dict(start=parsed["start"], end=parsed["end"], executions=len(parsed["events"]),
                     **freshness(chart, last, now))
     except SettingsMismatch as exc:
@@ -185,7 +183,7 @@ def versions(store, items, capture, effective, issues):
             yield item  # provisional only, with unknown effective date
 
 
-def collect(store, capture, path, *, confirmed_hash=None, effective=None):
+def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None):
     source = PerformanceSource(origin="Saved MultiCharts workspace")
     try:
         digest, _, items, gaps = snapshot(path)
@@ -201,9 +199,19 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
         raise ValueError("Another historical export is in progress")
     try:
         size = 0
-        allow_export = desktop_enabled()
+        on_demand = progress is not None and refresh.enabled(path)
+        allow_export = desktop_enabled() and not on_demand
         abort = None
-        for item in versions(store, items, capture, effective if confirmed_hash else None, source.issues):
+        selected = list(versions(store, items, capture, effective if confirmed_hash else None, source.issues))
+        if on_demand and not gaps and items and len(selected) <= 64:
+            try:
+                refresh.ensure_history(items, selected, capture, path, digest, progress)
+            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+                reason = ("MultiCharts did not respond to the workspace check in 20 seconds."
+                          if isinstance(exc, subprocess.TimeoutExpired) else str(exc)[:500])
+                source.issues.append(f"Audit workspace unavailable. {reason}")
+            progress("Comparing simulated executions with retained orders…")
+        for item in selected:
             c = item.chart
             if len(source.books) >= 64:
                 source.issues.append("More than 64 chart versions in this window")
@@ -218,7 +226,7 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
                         raise ValueError("Combined evidence limit exceeded")
                     book.positions = positions
                     continue
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, KeyError, OverflowError) as exc:
                 book.error = f"SDK position history unavailable. {str(exc)[:200]}"
                 continue
             if not allow_export:

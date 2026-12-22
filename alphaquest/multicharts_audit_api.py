@@ -8,6 +8,7 @@ import subprocess
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from threading import Lock
+from contextlib import contextmanager
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -27,6 +28,8 @@ from . import multicharts_export as desktop
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
+_active = {}
+_active_lock = Lock()
 VERSION = "issued-signal-audit-v1"
 
 
@@ -45,6 +48,7 @@ class ExcelCheck(Record):
 
 class Local(Options):
     generate: bool = False
+    workspace_request: UUID | None = None
     period: Literal["24h", "today", "yesterday", "7d", "30d", "custom"] = "24h"
     from_date: date | None = None
     through_date: date | None = None
@@ -174,6 +178,7 @@ def configuration(request: Request):
                         FROM multicharts_chart_versions WHERE workspace=? ORDER BY rowid DESC""", (path.stem,))]
     now = datetime.now(timezone.utc)
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
+                on_demand=desktop.refresh.enabled(path),
                 desktop_enabled=desktop.desktop_enabled(),
                 positions=[desktop.position_status(item.chart, now, versions) for item in items],
                 charts=[item.chart.model_dump(mode="json") for item in items])
@@ -197,8 +202,40 @@ def audit_charts(digest: str):
         "Content-Disposition": 'attachment; filename="AlphaQuest-audit-charts.zip"', "Cache-Control": "no-store"})
 
 
+@router.get("/workspace-progress/{token}")
+def workspace_progress(token: UUID):
+    with _active_lock:
+        return dict(message=_active.get(token))
+
+
+@contextmanager
+def workspace_progress_scope(token):
+    if token is None:
+        yield None
+        return
+    with _active_lock:
+        if _active:
+            raise HTTPException(409, "Another automatic audit is running. Wait for it to finish.")
+        _active[token] = "Reading retained MultiCharts orders…"
+    def update(message):
+        with _active_lock:
+            _active[token] = message
+    try:
+        yield update
+    finally:
+        with _active_lock:
+            _active.pop(token, None)
+
+
 @router.post("/capture")
 def capture_local(request: Request, options: Local):
+    if options.workspace_request and (not options.generate or options.performance is not None):
+        raise HTTPException(422, "Workspace loading requires a local automatic audit.")
+    with workspace_progress_scope(options.workspace_request) as progress:
+        return _capture(request, options, progress)
+
+
+def _capture(request, options, progress):
     store = request.app.state.store
     try:
         bounds = capture_bounds(options, datetime.now(timezone.utc))
@@ -217,6 +254,8 @@ def capture_local(request: Request, options: Local):
             options.expected_csv = saved["expected_csv"]
     else:
         capture = read_local(*bounds)
+    if progress:
+        progress("Checking saved chart settings and coverage for the captured window…")
     performance = options.performance
     if options.generate and performance is None:
         path = desktop.workspace_path()
@@ -225,7 +264,7 @@ def capture_local(request: Request, options: Local):
         else:
             try:
                 performance = desktop.collect(store, capture, path,
-                    confirmed_hash=options.confirmed_hash, effective=options.effective)
+                    confirmed_hash=options.confirmed_hash, effective=options.effective, progress=progress)
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc

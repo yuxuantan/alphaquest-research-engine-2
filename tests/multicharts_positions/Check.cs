@@ -13,13 +13,18 @@ namespace PowerLanguage
     public class Context {
         public CalculationReason CalcReason;
         public int Recalculations;
-        public void RecalcLastBarAfter(TimeSpan interval) {}
+        public bool TimerUnavailable;
+        public void RecalcLastBarAfter(TimeSpan interval) {
+            if (TimerUnavailable) throw new Exception("timer unavailable");
+        }
         public void Recalculate() { ++Recalculations; }
         public bool Optimizing = false, IsAutoTradingMode;
         public EApplicationCode ApplicationCode = EApplicationCode.Charting;
         public ESimulatedTradingMode SimulatedTradingMode = ESimulatedTradingMode.None;
         public IStrategy[] Signals;
-        public void WriteLine(string text) { throw new Exception(text); }
+        public void WriteLine(string text) {
+            if (text != "AQExpectedTrades refresh error: timer unavailable") throw new Exception(text);
+        }
     }
     public class Instrument {
         public string Name = "MNQZ6", DataFeed = "feed", Exchange = "CME", Type = "Minute",
@@ -82,7 +87,9 @@ namespace PowerLanguage
                 s.Environment.IsAutoTradingMode = false;
                 s.Bars.LastBarOnChart = true;
                 s.Bars.TimeValue = new DateTime(2026,12,8,16,0,0);
+                s.ExecControl.TimerUnavailable = true;
                 s.CalcBar();
+                s.ExecControl.TimerUnavailable = false;
                 var file = System.IO.Path.Combine(System.Environment.CurrentDirectory, "AlphaQuest",
                     "ExpectedTrades", args[0] + ".aqtrades");
                 string original = System.IO.File.ReadAllText(file);
