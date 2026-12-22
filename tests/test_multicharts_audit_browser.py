@@ -17,6 +17,51 @@ from test_multicharts_signals import CLOCK, ENTRY, events, source
 @pytest.fixture(autouse=True)
 def isolated_audit_workspace(monkeypatch):
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "0")
+
+
+def test_import_opens_once_reports_progress_and_reuses_history(page, portal, monkeypatch, tmp_path):
+    from alphaquest import multicharts_export as desktop
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_positions import history
+    from test_multicharts_reports import actual, source as retained
+    from test_multicharts_workspace import workspace
+
+    path = tmp_path / "Paper.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(desktop.refresh, "enabled", lambda p: p == path)
+    chart = desktop.snapshot(path)[2][0].chart
+    calls = []
+    def read():
+        calls.append("read")
+        return retained(actual())
+    def launch(digest):
+        calls.append("open")
+        folder = tmp_path / "AlphaQuest" / "AuditWorkspaces" / digest
+        assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp").read_bytes()
+        return "opened 42"
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", read)
+    monkeypatch.setattr(desktop.refresh, "open_workspace", launch)
+    page.goto(portal["url"] + "/#trade-audit")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("automatically opens")
+    assert not calls
+    button = page.get_by_role("button", name="Import past 24 hours")
+    button.click()
+    status = page.locator("#audit-status")
+    playwright.expect(status).to_contain_text("Waiting for OFB_RelStrength_Signal")
+    playwright.expect(button).to_be_disabled()
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_text(history(chart.fingerprint), encoding="utf-8")
+    playwright.expect(page.locator("#audit-performance")).to_contain_text("2 in-window executions")
+    playwright.expect(button).to_be_enabled()
+    assert calls == ["read", "open"]
+    with page.expect_response("**/api/multicharts-audits/capture") as saved:
+        page.get_by_role("button", name="Recalculate this window").click()
+    assert saved.value.ok and saved.value.json()["end"] == "2026-12-08T00:00:00Z"
+    assert calls == ["read", "open"]
 
 
 def test_custom_dates_and_saved_window(page, portal, monkeypatch, tmp_path):

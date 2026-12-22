@@ -310,9 +310,10 @@
     get('desktop').textContent = (mapping.charts.length
       ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
-      (mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
+      (mapping.on_demand ? ' Import automatically opens the isolated audit workspace when needed.' :
+        mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
     get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
-    if (!background && sources.some(s => s.state === 'missing')) get('setup').open = true;
+    if (!background && !mapping.on_demand && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
     const health = get('health');
     const expanded = health.querySelector('.audit-current')?.open;
@@ -324,7 +325,8 @@
     for (const msg of mapping.issues) health.append(el('p', msg));
     const stale = sources.filter(s => s.state === 'stale').length;
     if (stale) health.append(el('p', 'Stale history on ' + stale + (stale === 1 ? ' chart.' : ' charts.') +
-      ' Check the data feed and recalculate in AlphaQuest_Audit.wsp. Earlier dates may still be covered.'));
+      (mapping.on_demand ? ' Import will request a refresh for the selected range.' :
+        ' Check the data feed and recalculate in AlphaQuest_Audit.wsp. Earlier dates may still be covered.')));
     const warnings = el('div');
     warnings.className = 'audit-warnings';
     health.append(warnings);
@@ -338,7 +340,7 @@
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
-      if (source.state === 'missing') row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
+      if (source.state === 'missing' && !mapping.on_demand) row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
       if (source.state === 'mismatch') {
         const details = el('details');
         details.open = true;
@@ -404,6 +406,29 @@
     }
     return {books:[{chart, xlsx:await readWorkbook(file)}]};
   }
+  async function captureWithProgress(payload) {
+    if (!mapping?.on_demand || !payload.generate) return request('/capture', payload);
+    const token = crypto.randomUUID();
+    let active = true;
+    let timer;
+    async function poll() {
+      try {
+        const {message} = await request('/workspace-progress/' + token);
+        if (active && message) get('status').textContent = message;
+      } catch {
+        // The capture response owns success or failure, independent of progress reads.
+      }
+      if (active) timer = setTimeout(poll, 1000);
+    }
+    get('status').textContent = 'Checking retained orders and audit chart history…';
+    timer = setTimeout(poll, 350);
+    try {
+      return await request('/capture', {...payload, workspace_request:token});
+    } finally {
+      active = false;
+      clearTimeout(timer);
+    }
+  }
   async function importAudit(local, prior) {
     await run(local ? 'Checking order evidence and generating strategy reports. This may take several minutes…' : 'Checking saved capture…', async () => {
       const plan = get('plan').files[0];
@@ -433,7 +458,7 @@
         if (!plan && data.evidence) payload.expected_csv = data.evidence.expected_csv;
         if (!book && data.evidence?.performance) payload.performance = data.evidence.performance;
       }
-      const report = await request(local ? '/capture' : '/import', payload);
+      const report = await (local ? captureWithProgress(payload) : request('/import', payload));
       await history(report.id);
       await render(report);
       get('effective').value = '';
