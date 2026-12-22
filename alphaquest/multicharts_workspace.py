@@ -5,6 +5,7 @@ Never interpret a workspace, path or command from an imported audit.
 """
 import hashlib
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -38,6 +39,13 @@ def unique(text, key, replacement, count=1):
 class Historical:
     chart: Chart
     template: str
+    model: list | None = None
+
+    def identify(self, instance):
+        self.chart.instance = instance
+        values = self.chart.model_dump()
+        values.update(fingerprint="", inputs=material_inputs(self.chart.inputs))
+        self.chart.fingerprint = hashlib.sha256(json.dumps([values, self.model], sort_keys=True).encode()).hexdigest()
 
     def render(self, end, cached=False):
         """Preserve existing warmup. Never launch a live or linked chart."""
@@ -145,6 +153,23 @@ def audit_workspace(items):
     return ("\n[Wsp]\n" + main + "[Wsp\\DetachedWindows]\n" + parts[1][1] + "".join(windows)).encode("latin1")
 
 
+def material_inputs(inputs):
+    return {k: v for k, v in inputs.items() if k.lower() not in {
+        "showvalidation", "showtradevalidation", "debuglog", "validationhistorylimit"}}
+
+
+def installed_source(signal):
+    root = os.environ.get("PROGRAMDATA")
+    if root:
+        path = Path(root) / "TS Support/MultiCharts .NET64/StudyServer/Techniques/CS" / (signal + ".Strategy.CS")
+        try:
+            if path.stat().st_size <= 4_000_000:
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            pass
+    return ""
+
+
 def extract(header, window, index, workspace, version):
     prefix = rf"Wsp\Window_{index}\ChartManager"
     strategy = prefix + r"\Strategy"
@@ -213,6 +238,7 @@ def extract(header, window, index, workspace, version):
         followers=inputs["MultiAccountFollowers"])
     study = next(Path(__file__).resolve().parents[1].glob(f"multicharts/signals/*/{signal}.cs"))
     chart.source_sha256 = hashlib.sha256(study.read_bytes()).hexdigest()
+    chart.installed_source_sha256 = installed_source(signal)
     chart.version = version
     # A change to fill assumptions or warmup must also invalidate previous snapshots.
     model = [value for name, value in parts if r"\StrategyHelper\StrategyProperties" in name
@@ -222,8 +248,11 @@ def extract(header, window, index, workspace, version):
             data = dict(VALUE.findall(value))
             model.append([data.get(k) for k in ("RangeName", "CapacityId", "BackTypeName", "AnchorFinishDate",
                                                 "RequestOffline", "StartDateId" if data["RangeName"] == "PERIOD" else "")])
-    chart.fingerprint = hashlib.sha256(json.dumps([chart.model_dump(), model], sort_keys=True).encode()).hexdigest()
-    return Historical(chart, header + text)
+    item = Historical(chart, header + text, model)
+    item.identify(inputs["MultiAccountInstanceId"])
+    if not chart.instance:
+        item.identify(f"{workspace}/{signal}/{chart.fingerprint[:16]}")
+    return item
 
 
 def discover(raw, workspace):

@@ -62,6 +62,14 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
+  if (result.changes?.length) {
+    box.append(el('h3', 'Saved configuration changes'),
+      table(['Strategy / instance', 'Previous', 'Current', 'Change'], result.changes.map(c => ({
+        cells:[pair(c.strategy.replace(/^OFB_|_Signal$/g,''), c.instance), c.previous || '?', c.current || '?', c.field]
+      }))));
+  } else if (result.changes && result.workspace_sha256 && !result.issues.length) {
+    box.append(el('p', 'No saved configuration changes detected.'));
+  }
   const unlinked = result.coverage.filter(c =>
     c.issues?.includes('No chart-linked automation session in retained traces'));
   if (unlinked.length) {

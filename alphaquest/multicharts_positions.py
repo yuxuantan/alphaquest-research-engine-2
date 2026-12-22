@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from .multicharts_audit import stamp
 from .multicharts_workbook import LIMIT, STRATEGIES, Workbook, chart_clock, parse_book, same_value
-from .multicharts_workspace import ROUTING
+from .multicharts_workspace import ROUTING, material_inputs
 
 
 class SettingsMismatch(ValueError):
@@ -147,7 +147,7 @@ def parse_positions(chart, text):
                            price=price, category=category, bar=int(bar)))
     else:
         raise ValueError("Incomplete SDK position history")
-    changes.extend(differences({**chart.inputs, **ROUTING}, inputs, numeric=True))
+    changes.extend(differences({**material_inputs(chart.inputs), **ROUTING}, material_inputs(inputs), numeric=True))
     if changes:
         raise SettingsMismatch(changes)
     if int(header[5]) != trade - len(opened) or int(header[6]) != sum(opened.values()):

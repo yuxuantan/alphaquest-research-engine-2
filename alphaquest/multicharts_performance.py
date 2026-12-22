@@ -355,7 +355,7 @@ def compare_reports(source, capture, orders, conflicts):
     for row in followers:
         row["status"] = status(row["finding"])
     totals = Counter(r["status"] for r in rows)
-    return dict(origin=source.origin, workspace_sha256=source.workspace_sha256,
+    return dict(changes=[c.model_dump() for c in source.changes], origin=source.origin, workspace_sha256=source.workspace_sha256,
                 desktop=source.desktop.model_dump(mode="json") if source.desktop else None,
                 coverage=coverage, issues=list(dict.fromkeys(issues)), rows=rows, followers=followers,
                 complete=bool(coverage) and not issues and not any(info["issues"] for info in coverage)

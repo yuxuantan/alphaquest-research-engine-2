@@ -15,7 +15,7 @@ from .multicharts_workspace import audit_workspace, discover, Historical
 from .multicharts_positions import (SettingsMismatch, differences, parse_positions, read_snapshot,
                                      saved_settings, snapshot_path)
 from .multicharts_performance import freshness
-from . import multicharts_refresh as refresh
+from . import multicharts_refresh as refresh, multicharts_mapping as mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -32,7 +32,7 @@ def desktop_enabled():
     return False
 
 
-def snapshot(path):
+def snapshot(path, store=None):
     if path.suffix.lower() != ".wsp" or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
         raise ValueError("Missing or excessive saved .wsp workspace")
     before = path.stat()
@@ -43,6 +43,9 @@ def snapshot(path):
     identities = [item.chart.instance for item in charts]
     if len(set(identities)) != len(identities):
         raise ValueError("Duplicate instance IDs in the saved workspace. Check chart identity.")
+    if store:
+        with store.connect() as db:
+            mapping.resolve(charts, mapping.latest(db, path.stem))
     return hashlib.sha256(raw).hexdigest(), datetime.fromtimestamp(before.st_mtime, timezone.utc), charts, issues
 
 
@@ -166,7 +169,7 @@ def versions(store, items, capture, effective, issues):
 def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None, keep_open=False):
     source = PerformanceSource(origin="Saved MultiCharts workspace")
     try:
-        digest, _, items, gaps = snapshot(path)
+        digest, _, items, gaps = snapshot(path, store)
     except (ValueError, OSError) as exc:
         source.issues.append(str(exc))
         return source
@@ -178,6 +181,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
     if not desktop_lock.acquire(blocking=False):
         raise ValueError("Another historical export is in progress")
     try:
+        with store.connect() as db:
+            source.changes = list(mapping.changes(items, mapping.latest(db, path.stem), bool(gaps)))
         size = 0
         on_demand = progress is not None and refresh.enabled(path)
         allow_export = desktop_enabled() and not on_demand

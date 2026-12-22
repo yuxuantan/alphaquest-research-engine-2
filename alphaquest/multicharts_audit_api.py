@@ -169,7 +169,7 @@ def configuration(request: Request):
     try:
         if not path:
             raise ValueError("No local workspace configured")
-        digest, modified, items, gaps = desktop.snapshot(path)
+        digest, modified, items, gaps = desktop.snapshot(path, request.app.state.store)
     except (ValueError, OSError) as exc:
         return dict(issues=[str(exc)], charts=[])
     with request.app.state.store.connect() as db:
@@ -185,12 +185,12 @@ def configuration(request: Request):
 
 
 @router.get("/audit-charts.zip")
-def audit_charts(digest: str):
+def audit_charts(request: Request, digest: str):
     path = desktop.workspace_path()
     if not path:
         raise HTTPException(404, "No local workspace configured")
     try:
-        actual, _, items, issues = desktop.snapshot(path)
+        actual, _, items, issues = desktop.snapshot(path, request.app.state.store)
         if actual != digest:
             raise ValueError("Workspace changed. Refresh the chart mapping.")
         if issues:

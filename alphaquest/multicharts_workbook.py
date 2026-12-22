@@ -39,6 +39,7 @@ class Chart(Record):
     provisional_before_effective: bool = Field(default=False, exclude_if=lambda value: not value)
     fingerprint: str = ""
     source_sha256: str = ""
+    installed_source_sha256: str = Field(default="", exclude_if=lambda v: not v)
     version: str = ""
     tick: float | None = Field(default=None, gt=0)
     point_value: float | None = Field(default=None, gt=0)
@@ -51,7 +52,16 @@ class Workbook(Record):
     positions: str = Field(default="", max_length=LIMIT, exclude_if=lambda v: not v)
 
 
+class ConfigurationChange(Record):
+    strategy: Text
+    instance: Text
+    field: Text
+    previous: str
+    current: str
+
+
 class PerformanceSource(Record):
+    changes: list[ConfigurationChange] = Field(default_factory=list, exclude_if=lambda v: not v)
     origin: str = "Uploaded backtest"
     workspace_sha256: str = ""
     issues: list[str] = Field(default_factory=list)
