@@ -310,7 +310,7 @@
     get('desktop').textContent = (mapping.charts.length
       ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
-      (mapping.on_demand ? ' Import automatically opens the isolated audit workspace when needed.' :
+      (mapping.on_demand ? ' Import past 24 hours automatically opens the audit workspace if closed. Other ranges open it only when history needs refreshing.' :
         mapping.desktop_enabled ? ' Missing histories can open temporary backtest charts. Keep the paper desktop unlocked.' : '');
     get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
     if (!background && !mapping.on_demand && sources.some(s => s.state === 'missing')) get('setup').open = true;

@@ -88,9 +88,15 @@ def test_changed_mapping_tamper_and_timeout(setup, monkeypatch):
         refresh.ensure_history(items, items, capture, path, digest, print, timeout=0)
     staged = output.parent.parent / "AuditWorkspaces" / key / "AlphaQuest_Audit.wsp"
     staged.write_bytes(original)
-    with pytest.raises(ValueError, match="modified"):
-        refresh.stage(items)
+    replacement = refresh.stage(items)
+    assert replacement == key + "-1"
+    clean = staged.parent.parent / replacement / staged.name
+    assert clean.read_bytes() == desktop.audit_workspace(items)
+    assert refresh.stage(items) == replacement
     assert staged.read_bytes() == original
+    clean.write_bytes(original)
+    assert refresh.stage(items) == key + "-2"
+    assert clean.read_bytes() == original
 
 
 def test_desktop_failure_saves_orders_and_allows_retry(setup, tmp_path, monkeypatch):

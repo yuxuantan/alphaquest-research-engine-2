@@ -38,10 +38,11 @@ def test_import_opens_once_reports_progress_and_reuses_history(page, portal, mon
         calls.append("read")
         return retained(actual())
     def launch(digest):
-        calls.append("open")
+        existing = "open" in calls
+        calls.append("existing" if existing else "open")
         folder = tmp_path / "AlphaQuest" / "AuditWorkspaces" / digest
         assert chart.fingerprint.encode() in (folder / "AlphaQuest_Audit.wsp").read_bytes()
-        return "opened 42"
+        return "existing" if existing else "opened 42"
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", read)
     monkeypatch.setattr(desktop.refresh, "open_workspace", launch)
     page.goto(portal["url"] + "/#trade-audit")
@@ -56,12 +57,17 @@ def test_import_opens_once_reports_progress_and_reuses_history(page, portal, mon
     output.parent.mkdir(parents=True)
     output.write_text(history(chart.fingerprint), encoding="utf-8")
     playwright.expect(page.locator("#audit-performance")).to_contain_text("2 in-window executions")
+    playwright.expect(page.locator("#audit-performance")).to_contain_text("could not verify Auto Trading for RelStrength")
     playwright.expect(button).to_be_enabled()
     assert calls == ["read", "open"]
     with page.expect_response("**/api/multicharts-audits/capture") as saved:
         page.get_by_role("button", name="Recalculate this window").click()
     assert saved.value.ok and saved.value.json()["end"] == "2026-12-08T00:00:00Z"
     assert calls == ["read", "open"]
+    with page.expect_response("**/api/multicharts-audits/capture") as fresh:
+        button.click()
+    assert fresh.value.ok and calls == ["read", "open", "read", "existing"]
+    assert not output.with_suffix(".aqtrades.refresh").exists()
 
 
 def test_custom_dates_and_saved_window(page, portal, monkeypatch, tmp_path):

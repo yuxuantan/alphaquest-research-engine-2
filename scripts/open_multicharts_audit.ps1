@@ -2,9 +2,11 @@
 # closing windows or attaching to a live strategy. Process discovery survives portal restarts.
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{64}$')][string]$Digest,
+      [ValidateRange(0,2147483647)][int]$Revision=0,
       [switch]$InspectOnly)
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:LOCALAPPDATA "AlphaQuest\AuditWorkspaces\$Digest"
+$key = if ($Revision) { "$Digest-$Revision" } else { $Digest }
+$root = Join-Path $env:LOCALAPPDATA "AlphaQuest\AuditWorkspaces\$key"
 $workspace = Join-Path $root 'AlphaQuest_Audit.wsp'
 $exe = Join-Path $env:ProgramFiles 'TS Support\MultiCharts .NET64\MultiCharts64.exe'
 
@@ -66,11 +68,11 @@ function Get-AuditHost {
         if ($cmd -match '\\Audit_OFB_[^\\"]+\.wsp' -or $title -match ' - Audit_OFB_') {
             throw 'Close the old individual audit workspaces before opening the combined copy. Leave live charts running.'
         }
-        $exact = $cmd -match ([regex]::Escape($workspace) + '"?\s*$')
-        if ($cmd -match '\\AuditWorkspaces\\[a-f0-9]{64}\\AlphaQuest_Audit\.wsp' -and !$exact) {
+        $managed = $cmd -match '\\AuditWorkspaces\\([a-f0-9]{64})(?:-\d+)?\\AlphaQuest_Audit\.wsp'
+        if ($managed -and $Matches[1] -ne $Digest) {
             throw 'A different generated audit workspace is open. Close that audit copy only, then recalculate.'
         }
-        if ($exact -or $cmd -match '\\AlphaQuest_Audit\.wsp' -or $title -match ' - AlphaQuest_Audit( - |$)') {
+        if ($managed -or $cmd -match '\\AlphaQuest_Audit\.wsp' -or $title -match ' - AlphaQuest_Audit( - |$)') {
             $owners += $process.Id
             if (!$process.MainWindowHandle) { continue } # starting, never start another
         }

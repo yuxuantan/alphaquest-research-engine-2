@@ -264,7 +264,8 @@ def _capture(request, options, progress):
         else:
             try:
                 performance = desktop.collect(store, capture, path,
-                    confirmed_hash=options.confirmed_hash, effective=options.effective, progress=progress)
+                    confirmed_hash=options.confirmed_hash, effective=options.effective, progress=progress,
+                    keep_open=options.period == "24h" and not options.recalculate)
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc

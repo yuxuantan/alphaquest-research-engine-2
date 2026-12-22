@@ -62,6 +62,13 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
+  const unlinked = result.coverage.filter(c =>
+    c.issues?.includes('No chart-linked automation session in retained traces'));
+  if (unlinked.length) {
+    const names = [...new Set(unlinked.map(c => c.chart.strategy.replace(/^OFB_|_Signal$/g, '')))];
+    box.append(el('p', 'AlphaQuest could not verify Auto Trading for ' + names.join(', ') +
+      '. The retained logs lack a unique order link to each chart. Refreshing simulated history cannot restore that link.'));
+  }
   const coverage = el('details');
   const sources = [];
   if (strategies?.length) {

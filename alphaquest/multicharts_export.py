@@ -183,7 +183,7 @@ def versions(store, items, capture, effective, issues):
             yield item  # provisional only, with unknown effective date
 
 
-def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None):
+def collect(store, capture, path, *, confirmed_hash=None, effective=None, progress=None, keep_open=False):
     source = PerformanceSource(origin="Saved MultiCharts workspace")
     try:
         digest, _, items, gaps = snapshot(path)
@@ -205,7 +205,7 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
         selected = list(versions(store, items, capture, effective if confirmed_hash else None, source.issues))
         if on_demand and not gaps and items and len(selected) <= 64:
             try:
-                refresh.ensure_history(items, selected, capture, path, digest, progress)
+                refresh.ensure_history(items, selected, capture, path, digest, progress, keep_open=keep_open)
             except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
                 reason = ("MultiCharts did not respond to the workspace check in 20 seconds."
                           if isinstance(exc, subprocess.TimeoutExpired) else str(exc)[:500])
