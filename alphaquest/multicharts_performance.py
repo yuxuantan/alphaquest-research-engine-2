@@ -8,23 +8,12 @@ from .multicharts_context import automation
 from .multicharts_positions import SettingsMismatch
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
+from .multicharts_audit_contract import AUDITS
 from .session_calendar import CT
 
 
-# MirrorMarketNextBar declarations. This-bar exits and resting triggers retain
-# their original matching rules, even on charts with the same compression.
-NEXT_BAR = {
-    "OFB_RelStrength_Signal": {"RS.L", "RS.S"},
-    "OFB_TwinContinuation_Signal": {"MO-L", "MO-S", "MO-LX", "MO-SX", "BO-L0", "BO-S0"},
-    "OFB_Noise_Signal": {"NoiseLong", "NoiseShort", "RevToLong", "RevToShort", "LongRevExit",
-                         "ShortRevExit", "LongEMAExit", "ShortEMAExit", "FlatLong1430", "FlatShort1430"},
-    "OFB_OvernightBiasORB_Signal": {"ORB_L", "ORB_S", "XL", "XS"},
-    "OFB_VwapPullbackADX_Signal": {"Long", "Short", "EOD.L", "EOD.S"},
-}
-
-
 def next_bar_open(chart, event):
-    if event["signal"] in NEXT_BAR.get(chart.strategy, ()):
+    if event["signal"] in AUDITS[chart.strategy].next_bar:
         return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
 
 
@@ -101,10 +90,10 @@ def near(event, order, chart):
             order.generated < left and not order.final and order.kind != "Market")
 
 
-def risk_of_model_difference(event):
-    # A historical emulator fill does not prove a resting instruction traded through.
-    return event["signal"] not in {"RS.LF", "RS.SF", "MO-LX2", "MO-SX2", "BO-LX", "BO-SX"} and not any(
-        event["signal"] in names for names in NEXT_BAR.values())
+def risk_of_model_difference(chart, event):
+    # A simulated resting or unknown order cannot prove a broker trigger.
+    spec = AUDITS[chart.strategy]
+    return event["signal"] not in spec.this_bar + spec.next_bar
 
 
 def order_detail(o):
@@ -142,7 +131,7 @@ def compare_fill(row, chart, event, orders, capture):
                    dollars=delta * chart.point_value * filled if chart.point_value else None,
                    seconds=(max(o.final for o in orders) - at).total_seconds())
     if not filled:
-        return "Execution model difference" if risk_of_model_difference(event) else "Unfilled order"
+        return "Execution model difference" if risk_of_model_difference(chart, event) else "Unfilled order"
     if filled < qty:
         return "Partial fill"
     return "Matched"
@@ -230,6 +219,9 @@ def compare_reports(source, capture, orders, conflicts):
                     and event["role"] == "Exit"):
                 gaps.append("Exit belongs to a position opened before this configuration. Verify manually.")
                 continue
+            spec = AUDITS[chart.strategy]
+            if event["signal"] not in (spec.entries if event["role"] == "Entry" else spec.exits):
+                gaps.append("Execution name or role outside the reviewed strategy contract")
             info["events"] += 1
             matches = [k for k, o in orders.items() if scope(chart, o)
                        and event["signal"] in names(o) and near(event, o, chart)]
@@ -315,7 +307,7 @@ def compare_reports(source, capture, orders, conflicts):
         elif any(scope(c, o) and o.filled and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
                  for k, o in orders.items()):
             finding = "Timing or signal difference"
-        elif risk_of_model_difference(event):
+        elif risk_of_model_difference(c, event):
             finding = "Execution model difference"
         else:
             finding = "Missing execution"

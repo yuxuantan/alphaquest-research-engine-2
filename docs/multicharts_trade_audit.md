@@ -16,6 +16,26 @@ The private portal reads Desktop Live.wsp (or ALPHAQUEST_MC_AUDIT_WORKSPACE), re
 available snapshots. Use isolated evidence transfer or upload a workbook. Never enable audit studies
 on a broker-connected installation. Recalculate keeps the original order evidence and cutoff.
 
+### Registering a strategy
+
+1. Keep the existing order-routing and protection logic. Use the normal
+   [signal template](../multicharts/templates/SignalDecision.cs.txt). Place the reviewed
+   source at `multicharts/signals/<id>/OFB_<Name>_Signal.cs`.
+2. Add a `StrategyAudit` to `AUDITS` in `alphaquest/multicharts_audit_contract.py`.
+   Set the folder ID, exact signal name, series count and sizing inputs. Declare all entries
+   and partition the named orders into next-bar market, this-bar market and resting orders.
+   List native exits, reversal pairs and mirroring support. Only executed OCO legs count.
+   The common adapter requires synchronized regular exchange-time minute bars without IOG.
+   A strategy needing different semantics requires new reviewed support before admission.
+3. Add representative workspace and paired history fixtures in
+   `tests/test_multicharts_audit_contract.py`. Include stop/target, rollover, reversal
+   or follower cases as applicable. Run that file with `tests/test_multicharts_workspace.py`,
+   `tests/test_multicharts_positions.py`, `tests/test_multicharts_reports.py` and
+   `tests/test_multicharts_sync.py` using `python -m pytest -q`.
+4. Rebuild the read-only order reader in a separate checkout for updated declaration evidence.
+   Check the isolated paper history against an identical Excel interval. Never deploy a study
+   or change a trading chart solely to register audit metadata.
+
 ### Daily checks
 
 1. Open **Trade audit**. The page checks the saved live mapping and the latest audit snapshots on arrival, after a local import, when the page becomes visible again and once a minute while visible. **Check charts** refreshes the checks immediately. These checks do not run an import, submit orders or refresh MultiCharts itself.

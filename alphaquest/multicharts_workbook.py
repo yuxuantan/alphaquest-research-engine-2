@@ -15,8 +15,9 @@ from pydantic import AwareDatetime, Field
 from .multicharts_audit import Record, Text, stamp
 from .multicharts_context import DesktopHistory
 
-STRATEGIES = {f"OFB_{s}_Signal" for s in (
-    "RelStrength", "Noise", "OvernightBiasORB", "TwinContinuation", "VwapPullbackADX")}
+from .multicharts_audit_contract import AUDITS
+
+STRATEGIES = frozenset(AUDITS)
 LIMIT = 16 * 1024 * 1024
 
 

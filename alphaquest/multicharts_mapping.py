@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 
 from .multicharts_workspace import Historical, material_inputs
+from .multicharts_audit_contract import AUDITS
 from .multicharts_workbook import Chart, ConfigurationChange
 
 
@@ -23,7 +24,7 @@ def settings(c):
               "Contract": c.contract, "Timeframe": str(c.minutes), "Platform": c.version,
               "Installed source": c.installed_source_sha256, "Repository source": c.source_sha256}
     for key, value in material_inputs(c.inputs).items():
-        kind = ("Quantity" if key in {"Qty", "NumContracts", "Max_Contracts", "ContractsPerTrade"}
+        kind = ("Quantity" if c.strategy in AUDITS and key in AUDITS[c.strategy].quantity_inputs
                 else "Mirroring" if key.startswith("MultiAccount") else "Parameter")
         fields[f"{kind} ? {key}"] = value
     for n, series in enumerate(c.series, 1):

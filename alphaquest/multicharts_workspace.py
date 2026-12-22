@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .multicharts_audit_contract import AUDITS
 from .multicharts_workbook import Chart, STRATEGIES
 
 WINDOW = re.compile(r"(?m)^\[Wsp\\Window_(\d+)\]$")
@@ -155,7 +156,7 @@ def audit_workspace(items):
 
 def material_inputs(inputs):
     return {k: v for k, v in inputs.items() if k.lower() not in {
-        "showvalidation", "showtradevalidation", "debuglog", "validationhistorylimit"}}
+        "showvalidation", "showtradevalidation", "debuglog", "validationhistorylimit", "plottradelevels", "validationhistorybars"}}
 
 
 def installed_source(signal):
@@ -185,6 +186,9 @@ def extract(header, window, index, workspace, version):
     signal = fields["StrategyName"]
     if signal not in STRATEGIES or re.findall(r"(?m)^\tIdName = '(.*)'$", window) != ["\x07s_" + signal]:
         raise ValueError("Unsupported, multiple or unrecognized study")
+    helper = blocks.get(strategy + r"\SignalObject_0\SignalHelper", "")
+    if dict(VALUE.findall(helper)).get("IOGEnabled", "0") != "0":
+        raise ValueError("Intrabar order generation is unsupported")
     profile = fields["Profile"]
     broker = strategy + r"\MCBroker\MCBrokerObject\PluginsProxies\MCPluginProxiesCollection"
     proxies = [name for name, value in parts if re.fullmatch(re.escape(broker) + r"\\Item_\d+", name)
@@ -216,7 +220,7 @@ def extract(header, window, index, workspace, version):
             if key in ROUTING:
                 value = unique(value, "Value", ROUTING[key])
         safe.append(f"[{name}]\n{value}")
-    if not ROUTING.keys() <= inputs.keys() or len(series) != (2 if signal == "OFB_RelStrength_Signal" else 1):
+    if not ROUTING.keys() <= inputs.keys() or len(series) != AUDITS[signal].series:
         raise ValueError("Missing isolation inputs or unexpected data series")
     if any(not re.fullmatch(r"[A-Za-z0-9@][A-Za-z0-9@# ._=-]{0,79}", data["Symbol"]) for data in series):
         raise ValueError("Unsupported chart symbol")
@@ -238,7 +242,9 @@ def extract(header, window, index, workspace, version):
         tick=.25 if point else None, point_value={"MNQ": 2, "MES": 5, "NQ": 20, "ES": 50}[point[1]] if point else None,
         mirroring=inputs["MultiAccountOrderMirroring"] == "True" and inputs["MultiAccountMirrorPreview"] != "True",
         followers=inputs["MultiAccountFollowers"])
-    study = next(Path(__file__).resolve().parents[1].glob(f"multicharts/signals/*/{signal}.cs"))
+    if chart.mirroring and not AUDITS[signal].mirroring:
+        raise ValueError("Mirroring unsupported by the audit contract")
+    study = Path(__file__).resolve().parents[1] / "multicharts/signals" / AUDITS[signal].strategy_id / f"{signal}.cs"
     chart.source_sha256 = hashlib.sha256(study.read_bytes()).hexdigest()
     chart.installed_source_sha256 = installed_source(signal)
     chart.version = version

@@ -22,3 +22,14 @@ using (var mirrorDecision = multiAccount.BeginMirrorDecision())
     // Existing management, protection and exit logic belongs in this same decision.
     mirrorDecision.Complete();
 }
+
+// Trade audit registration checklist (outside the production signal)
+// Add a StrategyAudit in alphaquest/multicharts_audit_contract.py.
+// Example for the declarations above, including the complete exit set in your implementation
+// StrategyAudit("example", "OFB_Example_Signal", 1, ("NumContracts",),
+//               ("LongEntry",), ("LongEntry",), resting=("LongSL", "LongTP"))
+// Declare this-bar, native session/stop/target and reversal legs where used.
+// Preserve distinct pinned chart IDs. Never infer a fill for a cancelled OCO leg.
+// Add a saved-workspace and SDK history fixture, verify quantity and timing,
+// run the audit contract and reconciliation tests, then qualify on isolated paper.
+// No observer, credential, trading switch or custom sender belongs in the strategy.
