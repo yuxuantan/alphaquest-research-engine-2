@@ -4,6 +4,38 @@ from alphaquest.multicharts_audit_trace import attach_broker_events
 from test_multicharts_audit import EXPECTED, binding, capture, order, plan
 
 
+def test_strategy_overview_counts_entries_and_ranks_exceptions():
+    from alphaquest.multicharts_workbook import PerformanceSource
+    from test_multicharts_reports import actual, source, workbook
+    books = [workbook(), workbook(account="Follower", instance="second")]
+    close = actual(id=19, name="Stop Loss", kind="Stop", role="Exit", side="Sell",
+                   generated="2026-12-07T12:02:00Z", final="2026-12-07T13:00:01Z")
+    more = actual(account="Follower", id=20, name="Other", generated="2026-12-07T18:00:00Z",
+                  final="2026-12-07T18:00:03Z")
+    data = source(actual(), actual(), close, more)
+    report = reconcile(data, performance=PerformanceSource(books=books))
+    first, second = investigation(report, {"capture": data.model_dump(mode="json"), "expected_csv": ""})["strategies"]
+    assert first["book"] == 1 and first["status"] == "Discrepancy"
+    assert first["expected_entries"] == first["actual_entries"] == 1
+    assert first["missing"] == first["unexpected"] == 1
+    assert second["book"] == 0 and second["status"] == "Matched"
+    assert second["expected_entries"] == second["actual_entries"] == 1
+    assert second["missing"] == second["unexpected"] == 0
+
+
+def test_overview_preserves_unknowns_and_separates_contracts():
+    from alphaquest.multicharts_workbook import PerformanceSource
+    from test_multicharts_reports import actual, source, workbook
+    data = source(actual(), actual(symbol="MESH7", id=21))
+    book = workbook().model_copy(update={"xlsx": ""})
+    report = reconcile(data, performance=PerformanceSource(books=[book]))
+    summary, = investigation(report, {"capture": data.model_dump(mode="json"), "expected_csv": ""})["strategies"]
+    assert summary["reason"] == "History unavailable"
+    assert summary["actual_entries"] == summary["other_contract_entries"] == 1
+    assert summary["expected_entries"] is None
+    assert summary["missing"] is None and summary["unexpected"] is None
+
+
 def test_failures_group_by_full_account_and_exact_trace(tmp_path):
     failed = order(profile="Rithmic", id=20, filled=0, state="Rejected", price=None)
     data = Capture.model_validate(capture(order(), failed, {**failed, "chart_symbol": "alias"},

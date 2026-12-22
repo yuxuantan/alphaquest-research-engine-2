@@ -75,6 +75,7 @@ def test_custom_dates_and_saved_window(page, portal, monkeypatch, tmp_path):
     playwright.expect(result).to_contain_text("2 in-window executions")
     assert len(calls) == 1
     page.set_viewport_size({"width": 390, "height": 840})
+    assert result.locator("#audit-overview").evaluate("el => el.scrollWidth <= el.clientWidth")
     period.select_option("custom")
     assert page.locator("#audit-range").evaluate("el => el.scrollWidth <= el.clientWidth")
     page.get_by_label("From (Eastern)").fill("2026-11-01")
@@ -107,13 +108,14 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
         page.locator("#audit-bundle").click()
     with ZipFile(setup.value.path()) as package:
         assert "AQExpectedTrades.cs" in package.namelist()
-        assert chart.fingerprint.encode() in package.read(next(n for n in package.namelist() if n.endswith(".wsp")))
+        assert chart.fingerprint.encode() in package.read("AlphaQuest_Audit.wsp")
     page.locator("#audit-configuration > summary").click()
     page.locator("#audit-effective").fill("2026-12-01T00:00")
     page.get_by_role("button", name="Import past 24 hours").click()
     panel = page.locator("#audit-performance")
     playwright.expect(panel).to_contain_text("SDK snapshot missing")
     playwright.expect(panel.locator(".audit-metrics")).to_contain_text("Unknown")
+    playwright.expect(panel.locator("#audit-overview")).to_contain_text("History unavailable")
     original = page.locator("#audit-history").input_value()
     output = snapshot_path(chart)
     output.parent.mkdir(parents=True)
@@ -124,7 +126,11 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     playwright.expect(panel).to_contain_text("Matched")
     playwright.expect(page.locator("#audit-desktop")).to_contain_text("0 of 1")
     playwright.expect(page.locator("#audit-health")).to_contain_text("Stale")
-    assert panel.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "2"]
+    assert panel.locator("#audit-overview tbody td").all_text_contents()[1:3] == ["1", "1"]
+    panel.get_by_role("button", name="Inspect OFB_RelStrength_Signal on Primary").click()
+    assert panel.locator("#audit-executions tbody tr").filter(has_text="RS.L").locator("td").all_text_contents()[3:6] == ["2", "2", "2"]
+    panel.get_by_role("button", name="All charts", exact=True).click()
+    panel.get_by_text("Report coverage and source evidence").click()
     assert not panel.get_by_text("Download Excel workbook").count()
     panel.get_by_label("Check saved SDK history against Excel").set_input_files(
         dict(name="check.xlsx", mimeType="application/octet-stream", buffer=base64.b64decode(workbook().xlsx)))
@@ -133,6 +139,10 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
         page.get_by_role("link", name="Download report and source evidence").click()
     saved = json.loads(download.value.path().read_bytes())
     assert saved["evidence"]["performance"]["books"][0]["positions"] == history(chart.fingerprint)
+    output.write_text(history(chart.fingerprint).replace("NumContracts\t2", "NumContracts\t4"))
+    page.get_by_role("button", name="Check charts").click()
+    playwright.expect(page.locator("#audit-health")).to_contain_text("NumContracts · expected 2 · observed 4")
+    playwright.expect(panel.locator("#audit-overview")).to_contain_text("RelStrength")
     page.locator("#audit-history").select_option(original)
     playwright.expect(panel).to_contain_text("SDK snapshot missing")
 
@@ -175,7 +185,8 @@ def test_desktop_timeline_and_manual_close(page, portal, monkeypatch, tmp_path):
     panel.get_by_text("Desktop history", exact=False).first.click()
     playwright.expect(panel).to_contain_text("1 of 1 automation sessions linked")
     playwright.expect(panel.get_by_text("MESH7", exact=True)).to_be_visible()
-    panel.locator("tr").filter(has_text="RS.L").locator("summary").first.click()
+    panel.get_by_role("button", name="Show all executions").click()
+    panel.locator("#audit-executions tr").filter(has_text="RS.L").locator("summary").first.click()
     playwright.expect(panel.get_by_text("Automation · Active", exact=False)).to_be_visible()
     playwright.expect(panel.get_by_text("Next-bar open", exact=False)).to_contain_text("06:59:00 EST")
     page.get_by_text("1 possible entry", exact=False).click()
@@ -206,9 +217,11 @@ def test_historical_excel_audit(page, portal, monkeypatch, tmp_path):
     playwright.expect(result).to_contain_text("Rejected order")
     playwright.expect(page.locator("#audit-charts")).to_contain_text("Saved configuration versions (1)")
     playwright.expect(result).to_contain_text("Execution model difference")
-    assert result.locator("tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "0"]
+    playwright.expect(result.locator("#audit-overview")).to_contain_text("Rejected order")
+    assert result.locator("#audit-executions tbody tr").first.locator("td").all_text_contents()[3:6] == ["2", "2", "0"]
     page.get_by_label("Comparison status").select_option("Discrepancy")
-    playwright.expect(result.locator("table").first.locator("tbody tr")).to_have_count(1)
+    playwright.expect(result.locator("#audit-executions tbody tr")).to_have_count(1)
+    result.get_by_text("Report coverage and source evidence").click()
     with page.expect_download() as download:
         result.get_by_role("link", name="Download Excel workbook").click()
     assert download.value.path().read_bytes() == base64.b64decode(book.xlsx)

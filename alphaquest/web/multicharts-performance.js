@@ -1,6 +1,6 @@
 "use strict";
 
-window.auditPerformance = function (el, eastern, api, report, retry, check) {
+window.auditPerformance = function (el, eastern, api, report, strategies, retry, check) {
   const result = report.performance;
   const box = el('section');
   box.id = 'audit-performance';
@@ -19,7 +19,11 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     for (const row of rows) {
       const tr = body.insertRow();
       tr.dataset.finding = row.status || '';
-      for (const value of row.cells) tr.insertCell().append(value instanceof Node ? value : format(value));
+      for (const [index, value] of row.cells.entries()) {
+        const cell = tr.insertCell();
+        cell.dataset.label = headers[index];
+        cell.append(value instanceof Node ? value : format(value));
+      }
     }
     wrap.append(grid);
     return wrap;
@@ -45,16 +49,46 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     return start < end && Date.parse(c.start) < end && Date.parse(c.end) >= start;
   };
   const available = result.coverage.filter(overlaps).length;
+  const partial = available < result.coverage.length || strategies?.some(s => s.partial);
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
-    const item = pair(name === 'Expected' ? (available ? result.expected : 'Unknown') : result.totals[name] || 0, name);
+    const expected = !available || (partial && !result.expected) ? 'Unknown' : result.expected;
+    const item = pair(name === 'Expected' ? expected : result.totals[name] || 0,
+      name === 'Expected' && partial && available ? 'Expected (partial)' : name);
     item.dataset.finding = name;
     summary.append(item);
   }
   const status = el('strong', result.complete ? 'Chart coverage available' : 'Incomplete audit');
   status.className = result.complete ? 'coverage-ok' : 'coverage-gap';
   box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
-    el('p', result.origin + ' · ' + available + ' of ' + result.coverage.length +
-      ' chart histories overlap this range. Expected counts cover available leader history only. Follower results are separate.'), summary);
+    el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
+      ' chart histories overlap this range.'));
+  const coverage = el('details');
+  const sources = [];
+  if (strategies?.length) {
+    const overview = table(['Strategy / contract', 'Expected entries', 'Filled entries', 'Missing', 'Unexpected', 'Result', 'Details'],
+      strategies.map(s => {
+        const c = chart(s);
+        const review = el('button', 'Inspect');
+        review.type = 'button';
+        review.className = 'button secondary';
+        review.setAttribute('aria-label', 'Inspect ' + c.strategy + ' on ' + c.account);
+        review.onclick = () => inspect(s.book);
+        const title = pair(c.strategy.replace(/^OFB_|_Signal$/g,''), c.contract + ' · ' + c.minutes + ' min');
+        title.append(el('div', account(c)));
+        if (c.until) title.append(el('div', 'Until ' + time(c.until)));
+        const extra = [s.discrepancies && s.discrepancies + (s.discrepancies === 1 ? ' discrepancy' : ' discrepancies'),
+          s.reviews && s.reviews + ' for review', s.provisional && s.provisional + ' provisional',
+          s.other_contract_entries && s.other_contract_entries + ' on other contracts'].filter(Boolean);
+        const label = s.status === 'Discrepancy' ? s.reason :
+          s.status === 'Needs review' ? 'Review · ' + s.reason : s.reason;
+        return {status:s.status, cells:[title, s.expected_entries == null ? 'Unknown' :
+          s.partial ? s.expected_entries + ' (partial)' : s.expected_entries,
+          s.actual_entries, s.missing, s.unexpected, pair(label, extra.join(' · ')), review]};
+      }));
+    overview.id = 'audit-overview';
+    box.append(overview, el('p', 'Filled entries count distinct filled entry orders on this contract. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
+  }
+  box.append(el('h3', 'Execution findings'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
   const provisional = result.rows.filter(r => r.provisional === 'Matched').length;
   if (provisional) box.append(el('p', 'Provisional matches under Needs review · ' + provisional +
@@ -80,12 +114,12 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
         })));
     box.append(timeline);
   }
-  const coverage = el('details');
-  coverage.open = !result.complete;
+  coverage.open = !strategies?.length && !result.complete;
   coverage.append(el('summary', 'Report coverage and source evidence'));
   for (const [i, info] of result.coverage.entries()) {
     const c = info.chart;
     const row = el('div');
+    sources.push(row);
     row.className = 'audit-source';
     row.append(pair(c.strategy + ' · ' + c.contract, account(c) + ' · ' + c.instance),
       el('p', info.sha256 ? (info.source || 'Excel workbook') + ' · ' + time(info.start) + ' – ' + time(info.end) +
@@ -146,7 +180,6 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     const field = el('label', label), input = el('select');
     input.add(new Option('All', ''));
     for (const v of new Set(values || result.rows.map(read))) input.add(new Option(v, v));
-    input.onchange = draw;
     field.append(input);
     filters.append(field);
     choices.push([input, read]);
@@ -155,6 +188,33 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
   select('Comparison account', r => account(chart(r)));
   select('Comparison strategy', r => chart(r).strategy);
   select('Finding', r => r.finding);
+  const priority = r => r.status === 'Discrepancy' ? 0 : r.provisional === 'Matched' ? 3 :
+    r.status === 'Needs review' ? 1 : r.status === 'Pending' ? 2 : 4;
+  const ranked = [...result.rows].sort((a,b) => priority(a) - priority(b));
+  const focus = el('div'), toggle = el('button');
+  focus.className = 'report-downloads';
+  toggle.type = 'button';
+  toggle.className = 'button secondary';
+  let selected = null;
+  let exceptions = ranked.some(r => priority(r) < 3) && ranked.some(r => priority(r) >= 3);
+  toggle.onclick = () => {
+    exceptions = !exceptions && !choices.some(([input]) => input.value);
+    for (const [input] of choices) input.value = '';
+    draw();
+  };
+  for (const [field] of choices) field.onchange = () => { exceptions = false; draw(); };
+  function inspect(book) {
+    selected = book;
+    exceptions = false;
+    for (const [input] of choices) input.value = '';
+    draw();
+    if (book != null && !ranked.some(r => r.book === book)) {
+      coverage.open = true;
+      sources[book].scrollIntoView({block:'center'});
+    } else {
+      focus.scrollIntoView({block:'center'});
+    }
+  }
   const quality = el('details');
   function evidence(r) {
     const detail = el('details');
@@ -185,7 +245,21 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
     return detail;
   }
   function draw() {
-    const rows = result.rows.filter(r => choices.every(([input, read]) => !input.value || input.value === read(r)));
+    const rows = ranked.filter(r => (selected == null || r.book === selected) && (!exceptions || priority(r) < 3)
+      && choices.every(([input, read]) => !input.value || input.value === read(r)));
+    toggle.textContent = exceptions || choices.some(([input]) => input.value) ? 'Show all executions' : 'Exceptions only';
+    const c = result.coverage[selected]?.chart;
+    const title = c ? c.strategy + ' · ' + account(c) : 'All charts';
+    focus.replaceChildren(el('strong', title + ' · ' + rows.length + ' shown'), toggle);
+    if (selected != null) {
+      const reset = el('button', 'All charts');
+      reset.type = 'button';
+      reset.className = 'button secondary';
+      reset.onclick = () => inspect(null);
+      focus.append(reset);
+      const issues = result.coverage[selected].issues;
+      if (issues.length) focus.append(el('p', issues.join(' · ')));
+    }
     body.replaceChildren(rows.length ? table(['Expected time (Eastern)', 'Account / strategy', 'Signal', 'Expected',
       'Submitted', 'Filled', 'Finding and evidence'], rows.map(r => ({status:r.status, cells:[
       time(r.due_at || r.at), pair(chart(r).account, chart(r).profile + ' · ' + chart(r).strategy),
@@ -198,7 +272,8 @@ window.auditPerformance = function (el, eastern, api, report, retry, check) {
           r.difference, r.ticks, r.dollars, r.seconds_from_due ?? r.seconds]}))));
   }
   draw();
-  box.append(filters, body, quality);
+  body.id = 'audit-executions';
+  box.append(focus, filters, body, quality);
   const routes = el('details');
   routes.open = result.followers.some(r => r.status === 'Discrepancy');
   routes.append(el('summary', 'Mirroring · ' + result.followers.length + ' historical tickets'));

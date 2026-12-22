@@ -1,7 +1,9 @@
 """Investigation views derived from a saved report and its original source capture."""
 from collections import Counter, defaultdict
+from datetime import datetime
 
 from .multicharts_audit import Capture, compare_plan, stamp
+from .multicharts_signals import history_covers
 
 
 def physical(profile, account, number, generated):
@@ -60,6 +62,76 @@ def route_coverage(orders):
             if item not in result:
                 result.append(item)
     return result
+
+
+def strategy_overview(report, capture):
+    """Summarize saved findings, including old reports, without rerunning attribution."""
+    performance = report.get("performance")
+    if not performance:
+        return []
+    grouped = defaultdict(list)
+    for row in performance["rows"]:
+        grouped[row["book"]].append(row)
+    summary = []
+    for index, info in enumerate(performance["coverage"]):
+        chart = info["chart"]
+        start, end = capture.start, capture.end
+        if chart.get("effective") and not chart.get("provisional_before_effective"):
+            start = max(start, datetime.fromisoformat(chart["effective"]))
+        if chart.get("until"):
+            end = min(end, datetime.fromisoformat(chart["until"]))
+        available = (info.get("sha256") and start < end and datetime.fromisoformat(info["start"]) < end
+                     and datetime.fromisoformat(info["end"]) >= start)
+        partial = available and ("Report ends early or data is stale" in info["issues"]
+                                 or "Report begins after the interval started" in info["issues"])
+        rows = grouped[index]
+        entries = sum(r["role"] == "Entry" and r["expected"] is not None for r in rows)
+        counts = Counter(r["finding"] for r in rows)
+        discrepancy = Counter(r["finding"] for r in rows if r["status"] == "Discrepancy")
+        review = Counter(r["finding"] for r in rows if r["status"] == "Needs review"
+                         and r.get("provisional") != "Matched")
+        provisional = sum(r.get("provisional") == "Matched" for r in rows)
+        # A physical order may appear under several ambiguous candidates. Count once.
+        filled, other = set(), set()
+        for r in rows:
+            for order in r["orders"]:
+                if (order.get("role") != "Entry" or not order.get("filled") or not order.get("final")
+                        or order.get("account") != chart["account"] or not order.get("symbol")
+                        or not start <= datetime.fromisoformat(order["generated"]) <=
+                        datetime.fromisoformat(order["final"]) < end):
+                    continue
+                target = filled if order["symbol"] == chart["contract"] else other
+                target.add((order["id"], order["generated"]))
+        gaps = info["issues"] or performance["issues"]
+        if discrepancy:
+            status, reason = "Discrepancy", discrepancy.most_common(1)[0][0]
+        elif not available:
+            status = "Needs review"
+            reason = ("Configuration mismatch" if info.get("differences") else
+                      "Outside selected range" if info.get("sha256") else "History unavailable")
+        elif partial:
+            status, reason = "Needs review", "Partial history"
+        elif review or provisional or gaps or other:
+            status = "Needs review"
+            reason = (review.most_common(1)[0][0] if review else "Provisional matches" if provisional
+                      else "Other contract" if other else gaps[0])
+        elif counts["Pending"]:
+            status, reason = "Pending", "Pending"
+        else:
+            status, reason = "Matched", "Matched" if rows else "No executions"
+        uncertain = bool(gaps or review or provisional or not available or counts["Pending"])
+        actual_known = (not capture.warnings and history_covers(capture, chart["profile"], chart["account"], start)
+                        and "Overlapping chart attribution" not in info["issues"]
+                        and "Conflicting retained order records" not in info["issues"])
+        summary.append(dict(book=index, status=status, reason=reason, provisional=provisional,
+            expected_entries=entries if available and (entries or not partial) else None,
+            actual_entries=len(filled) if filled or actual_known else None,
+            other_contract_entries=len(other), partial=bool(partial),
+            missing=counts.get("Missing execution", None if uncertain else 0),
+            unexpected=counts.get("Unexpected execution", None if uncertain else 0),
+            discrepancies=sum(discrepancy.values()), reviews=sum(review.values())))
+    priority = {"Discrepancy": 0, "Needs review": 1, "Pending": 2, "Matched": 3}
+    return sorted(summary, key=lambda s: (priority[s["status"]], -s["discrepancies"], -s["reviews"]))
 
 
 def investigation(report, evidence):
@@ -124,6 +196,7 @@ def investigation(report, evidence):
     unknown = sum(not orders[row_identity(r)].bindings and row_identity(r) not in plan_links
                   and row_identity(r) not in live for r in report["rows"])
     return dict(filled=filled, boundary=boundary, failures=groups, coverage=coverage, orders=native,
+                strategies=strategy_overview(report, capture),
                 unknown_coverage=unknown, captured=stamp(capture.captured),
                 missing=sum(r["finding"].startswith("Missing") for r in report["expected_findings"]),
                 ambiguous=sum(r["finding"].startswith("Ambiguous") for r in report["expected_findings"]),

@@ -74,7 +74,7 @@
       el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
     if (report.performance) {
-      panel.prepend(window.auditPerformance(el, eastern, api, report, () => importAudit(true, report.id),
+      panel.prepend(window.auditPerformance(el, eastern, api, report, view.strategies, () => importAudit(true, report.id),
         async (index, file) => request('/' + report.id + '/positions/' + index + '/check', {xlsx:await readWorkbook(file)})));
     } else {
       const recalc = el('button', 'Recalculate this window');
@@ -315,12 +315,19 @@
     if (!background && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
     const health = get('health');
-    const expanded = health.querySelector('details')?.open;
+    const expanded = health.querySelector('.audit-current')?.open;
     const current = el('details');
+    current.className = 'audit-current';
     current.open = !!expanded;
     current.append(el('summary', 'Current chart details'));
     health.replaceChildren();
     for (const msg of mapping.issues) health.append(el('p', msg));
+    const stale = sources.filter(s => s.state === 'stale').length;
+    if (stale) health.append(el('p', 'Stale history on ' + stale + (stale === 1 ? ' chart.' : ' charts.') +
+      ' Check the data feed and recalculate in AlphaQuest_Audit.wsp. Earlier dates may still be covered.'));
+    const warnings = el('div');
+    warnings.className = 'audit-warnings';
+    health.append(warnings);
     for (const [i, source] of sources.entries()) {
       const c = mapping.charts[i];
       const ok = ['current','closed'].includes(source.state);
@@ -331,7 +338,6 @@
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
-      if (source.state === 'stale') row.append(el('div', 'Check the data feed and recalculate this chart in AlphaQuest_Audit.wsp. Earlier dates may still be covered.'));
       if (source.state === 'missing') row.append(el('div', 'Open AlphaQuest_Audit.wsp with Auto Trading off and wait for calculation.'));
       if (source.state === 'mismatch') {
         const details = el('details');
@@ -343,7 +349,7 @@
           d.field + ' · expected ' + (d.expected || '(blank)') + ' · observed ' + (d.observed || '(blank)')));
         row.append(details);
       }
-      (ok ? current : health).append(row);
+      (ok ? current : warnings).append(row);
     }
     if (ready) health.append(current);
     if (background && !changed) return;
