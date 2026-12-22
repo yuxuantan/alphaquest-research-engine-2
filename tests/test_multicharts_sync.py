@@ -166,3 +166,59 @@ def test_unsupported_does_not_retire_missing_chart(tmp_path):
     path.write_bytes(combine())
     assert desktop.collect(store, source(), path).changes[0].field == "Removed"
     assert not desktop.collect(store, source(), path).changes
+
+
+def test_prior_sdk_file_is_provisional_and_does_not_follow_a_code_change(tmp_path, monkeypatch):
+    from datetime import datetime
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_positions import history
+    from test_multicharts_reports import actual, check
+    from alphaquest import multicharts_workspace
+    path = tmp_path/"Test.wsp"
+    path.write_bytes(workspace(account="Primary").replace(b"unique", b""))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(multicharts_workspace, "installed_source", lambda _: "a"*64)
+    store = DatasetStore(tmp_path/"test.db")
+    digest, _, items, _ = desktop.snapshot(path)
+    item, = items
+    key = item.previous_key("Test/0/OFB_RelStrength_Signal")
+    output = snapshot_path(item.chart).with_name(key+".aqtrades")
+    output.parent.mkdir(parents=True)
+    output.write_text(history(key))
+    initial = desktop.collect(store, source(), path, confirmed_hash=digest,
+                              effective=datetime.fromisoformat("2026-12-01T00:00Z"))
+    assert initial.books[0].chart.legacy_history and initial.books[0].chart.fingerprint == key
+    assert not initial.books[0].chart.installed_source_sha256
+    r = check(actual(), books=initial.books)
+    assert not r["complete"] and r["rows"][0]["provisional"] == "Matched"
+    assert r["rows"][0]["finding"] == "Coverage unknown"
+    assert not check(books=initial.books)["totals"].get("Discrepancy")
+    monkeypatch.setattr(multicharts_workspace, "installed_source", lambda _: "b"*64)
+    changed = desktop.collect(store, source(), path, confirmed_hash=digest,
+                              effective=datetime.fromisoformat("2026-12-06T00:00Z"))
+    assert len(changed.books) == 1 and not changed.books[0].positions
+    assert changed.books[0].chart.installed_source_sha256 == "b"*64
+
+
+def test_pre_inventory_catalogue_observation_keeps_its_original_key(tmp_path, monkeypatch):
+    from datetime import datetime
+    from alphaquest import multicharts_workspace
+    from alphaquest.multicharts_positions import snapshot_path
+    from test_multicharts_positions import history
+    path = tmp_path/"Test.wsp"
+    path.write_bytes(workspace(account="Primary"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(multicharts_workspace, "installed_source", lambda _: "")
+    store = DatasetStore(tmp_path/"test.db")
+    digest, _, items, _ = desktop.snapshot(path)
+    chart = items[0].chart
+    output = snapshot_path(chart)
+    output.parent.mkdir(parents=True)
+    output.write_text(history(chart.fingerprint))
+    desktop.collect(store, source(), path, confirmed_hash=digest, effective=datetime.fromisoformat("2026-12-01T00:00Z"))
+    monkeypatch.setattr(multicharts_workspace, "installed_source", lambda _: "b"*64)
+    for _ in range(2):
+        result = desktop.collect(store, source(), path)
+        assert len(result.books) == 1 and result.books[0].chart.fingerprint == chart.fingerprint
+        assert result.books[0].chart.legacy_history
+        assert result.books[0].chart.effective == datetime.fromisoformat("2026-12-01T00:00Z")

@@ -153,6 +153,8 @@ def compare_reports(source, capture, orders, conflicts):
         gaps = info["issues"]
         if source.desktop and not any(s.book == index for s in source.desktop.sessions):
             gaps.append("No chart-linked automation session in retained traces")
+        if chart.legacy_history:
+            gaps.append("Legacy SDK key. Installed source unverified. Executions are provisional.")
         if not chart.profile or not chart.account or not chart.contract:
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
@@ -320,6 +322,10 @@ def compare_reports(source, capture, orders, conflicts):
                 finding = "Automation inactive"
             elif finding == "Missing execution" and state["state"] != "Active":
                 finding = "Automation unknown"
+        if c.legacy_history and finding != "Coverage unknown":
+            if evidence:
+                row["provisional"] = finding
+            finding = "Coverage unknown"
         if finding == "Missing execution":
             row.update(submitted=0, filled=0)
         row.update(finding=finding, status=status(finding))
@@ -333,7 +339,7 @@ def compare_reports(source, capture, orders, conflicts):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if (not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+        if (c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
                 or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"

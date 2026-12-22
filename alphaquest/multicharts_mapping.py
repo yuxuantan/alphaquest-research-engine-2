@@ -112,6 +112,7 @@ def timeline(db, workspace, current=None):
         edits = revisions[key]
         history.append(dict(id=key, instance=instance, fingerprint=fingerprint, observed=observed,
                             chart=json.loads(raw), removed=data.get("removed", False),
+                            legacy_key=data.get("legacy_key"), baseline=data.get("baseline", False),
                             saved=data.get("saved"), workspace_sha256=data.get("workspace_sha256"),
                             confirmed=confirmed or bool(edits), corrections=edits, initial_effective=start,
                             effective=edits[-1]["effective"] if edits else start))
@@ -158,6 +159,15 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
         declared = effective if item else None
         meta = dict(removed=not item, saved=modified.isoformat(), workspace_sha256=source.workspace_sha256,
                     confirmed=bool(declared))
+        if item and not histories[instance]:
+            # First inventory only. Never fall back after a code, deployment or settings change.
+            key = item.previous_key(item.legacy_instance)
+            if key != chart.fingerprint:
+                meta["legacy_key"] = key
+        if (item and old and not old.installed_source_sha256 and chart.installed_source_sha256
+                and not any(h["chart"].get("installed_source_sha256") for h in histories[instance])
+                and old.fingerprint == item.previous_key(instance)):
+            meta["baseline"] = True
         if declared and any(e["confirmed"] and datetime.fromisoformat(e["effective"]) >= effective
                              for e in histories[instance]):
             raise ValueError("Effective times must follow the instance history in order.")
@@ -177,7 +187,7 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
             start = datetime.fromisoformat(event["effective"])
             following = history[n+1] if n+1 < len(history) else None
             until = datetime.fromisoformat(following["effective"]) if following else None
-            if following and not following["confirmed"]:
+            if following and not following["confirmed"] and not following["baseline"]:
                 # No proof that the old settings persisted until the next observation.
                 until = start
                 if capture.start < datetime.fromisoformat(following["observed"]) and (capture.end > start or not event["confirmed"]):
@@ -187,7 +197,10 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
             chart = Chart.model_validate(event["chart"])
             chart.effective, chart.until = start, until
             if not event["confirmed"] and capture.start < start:
-                if len(history) == 1:
+                if event["baseline"]:
+                    if start >= capture.end:
+                        continue
+                elif len(history) == 1 or following and following["baseline"]:
                     if capture.end <= start:
                         chart.effective = None
                     else:
@@ -200,7 +213,12 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
             chart.observation_id = event["id"]
             chart.confirmed = event["confirmed"]
             chart.removed_at_end = bool(following and following["removed"] and following["confirmed"])
-            selected.append(Historical(chart, ""))  # never execute a catalogue template
+            # The first installed-file measurement is not a deployment change. Prior evidence
+            # retains its own key and cannot attest to the installed code.
+            legacy = event["legacy_key"] or ""
+            if following and following["baseline"]:
+                chart.legacy_history = True
+            selected.append(Historical(chart, "", legacy_key=legacy))
     if not selected and histories and not source.issues:
         source.issues.append("Outside selected range. No recorded active configuration covers this interval.")
     return selected

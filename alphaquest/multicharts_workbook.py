@@ -39,6 +39,7 @@ class Chart(Record):
     until: AwareDatetime | None = None
     provisional_before_effective: bool = Field(default=False, exclude_if=lambda value: not value)
     observed: AwareDatetime | None = Field(default=None, exclude_if=lambda v: v is None)
+    legacy_history: bool = Field(default=False, exclude_if=lambda v: not v)
     observation_id: str = Field(default="", exclude_if=lambda v: not v)
     confirmed: bool | None = Field(default=None, exclude_if=lambda v: v is None)
     removed_at_end: bool = Field(default=False, exclude_if=lambda v: not v)

@@ -147,6 +147,12 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
             source.books.append(book)
             try:
                 positions = read_snapshot(c)
+                if positions is None and item.legacy_key:
+                    prior = c.model_copy(update=dict(fingerprint=item.legacy_key, legacy_history=True,
+                                                     installed_source_sha256=""))
+                    positions = read_snapshot(prior)
+                    if positions is not None:
+                        book.chart = prior
                 if positions is not None:
                     size += len(positions.encode())
                     if size > 48 * 1024 * 1024:

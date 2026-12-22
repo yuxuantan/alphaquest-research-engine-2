@@ -1,6 +1,6 @@
 """Discover saved MultiCharts 17 charts and make isolated historical copies.
 
-Only the server's trusted local workspace can be used to launch a chart.
+Only the server's trusted local workspace can supply disabled paper copies.
 Never interpret a workspace, path or command from an imported audit.
 """
 import hashlib
@@ -41,6 +41,13 @@ class Historical:
     chart: Chart
     template: str
     model: list | None = None
+    legacy_instance: str = ""
+    legacy_key: str = ""
+
+    def previous_key(self, instance):
+        """Reproduce the exact pre-inventory key including all inputs and model settings."""
+        old = self.chart.model_copy(update=dict(instance=instance, installed_source_sha256="", fingerprint=""))
+        return hashlib.sha256(json.dumps([old.model_dump(), self.model], sort_keys=True).encode()).hexdigest()
 
     def identify(self, instance):
         self.chart.instance = instance
@@ -256,7 +263,7 @@ def extract(header, window, index, workspace, version):
             data = dict(VALUE.findall(value))
             model.append([data.get(k) for k in ("RangeName", "CapacityId", "BackTypeName", "AnchorFinishDate",
                                                 "RequestOffline", "StartDateId" if data["RangeName"] == "PERIOD" else "")])
-    item = Historical(chart, header + text, model)
+    item = Historical(chart, header + text, model, chart.instance)
     item.identify(inputs["MultiAccountInstanceId"])
     if not chart.instance:
         item.identify(f"{workspace}/{signal}/{chart.fingerprint[:16]}")

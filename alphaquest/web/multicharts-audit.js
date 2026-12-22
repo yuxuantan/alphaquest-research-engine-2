@@ -338,6 +338,9 @@
       row.className = ok ? 'audit-source' : 'audit-source audit-warning';
       row.append(el('strong', c.strategy + ' · ' + c.contract + ' · ' + c.minutes + ' min'),
         el('div', c.profile + ' / ' + c.account + ' · ' + c.fingerprint.slice(0, 16)));
+      if (!c.installed_source_sha256) row.append(el('div', 'Installed source unavailable'));
+      else if (c.installed_source_sha256 !== c.source_sha256)
+        row.append(el('div', 'Installed source differs from checkout. Running build unverified.'));
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
