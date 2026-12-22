@@ -102,7 +102,22 @@ def strategy_overview(report, capture):
                     continue
                 target = filled if order["symbol"] == chart["contract"] else other
                 target.add((order["id"], order["generated"]))
-        gaps = info["issues"] or performance["issues"]
+        unlinked = "No chart-linked automation session in retained traces"
+        linked = any(s.get("book") == index and s.get("order_id") is not None for s in
+                     (performance.get("desktop") or {}).get("sessions", []))
+        gaps = [gap for gap in info["issues"] if gap != unlinked] + performance["issues"]
+        actual_known = (not capture.warnings and history_covers(capture, chart["profile"], chart["account"], start)
+                        and "Overlapping chart attribution" not in info["issues"]
+                        and "Conflicting retained order records" not in info["issues"])
+        automation_label = "Automation unverified"
+        if counts["Automation inactive"]:
+            automation_label = "Automation inactive at expected execution"
+        elif linked:
+            automation_label = ("Automation partially linked" if counts["Automation unknown"]
+                                else "Automation session linked")
+        history_label = ("History unavailable" if not available else "Partial history" if partial
+                         else "Simulated history available")
+        account_label = "Account history available" if actual_known else "Account coverage unknown"
         if discrepancy:
             status, reason = "Discrepancy", discrepancy.most_common(1)[0][0]
         elif not available:
@@ -118,13 +133,16 @@ def strategy_overview(report, capture):
         elif counts["Pending"]:
             status, reason = "Pending", "Pending"
         else:
-            status, reason = "Matched", "Matched" if rows else "No executions"
+            status, reason = "Matched", "Matched" if rows else "No trades expected"
+        if not actual_known and status == "Matched":
+            status, reason = "Needs review", "Account coverage unknown"
+        if not linked and performance.get("desktop") is not None and status == "Matched":
+            status = "Needs review"
         uncertain = bool(gaps or review or provisional or not available or counts["Pending"])
-        actual_known = (not capture.warnings and history_covers(capture, chart["profile"], chart["account"], start)
-                        and "Overlapping chart attribution" not in info["issues"]
-                        and "Conflicting retained order records" not in info["issues"])
         summary.append(dict(book=index, status=status, reason=reason, provisional=provisional,
-            expected_entries=entries if available and (entries or not partial) else None,
+            automation=automation_label, history=history_label, account_coverage=account_label,
+            expected_entries=entries if available and (entries or not partial and chart.get("effective")
+                                                         and not chart.get("provisional_before_effective")) else None,
             actual_entries=len(filled) if filled or actual_known else None,
             other_contract_entries=len(other), partial=bool(partial),
             missing=counts.get("Missing execution", None if uncertain else 0),

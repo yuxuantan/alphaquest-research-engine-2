@@ -155,8 +155,8 @@ def save(store, capture, expected_csv, performance=None):
         version += "-manual-close-v1"
     if performance is not None:
         evidence["performance"] = performance.model_dump(mode="json")
-        version = ("multicharts-positions-v3" if any(b.positions for b in performance.books)
-                   else "multicharts-performance-v3")
+        version = ("multicharts-positions-v4" if any(b.positions for b in performance.books)
+                   else "multicharts-performance-v4")
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:

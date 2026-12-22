@@ -85,3 +85,34 @@ def test_liquidation_requires_unique_order_and_explicit_actor(tmp_path):
         attach_broker_events(data, [path])
         assert bool(data.rows[0].broker_event) == expected
         assert reconcile(data)["rows"][0]["status"] == "Needs review"
+
+
+def test_execution_result_separate_from_history_and_automation():
+    from alphaquest.multicharts_context import DesktopHistory
+    from alphaquest.multicharts_workbook import PerformanceSource
+    from test_multicharts_positions import simulated
+    from test_multicharts_reports import source, actual
+
+    book = simulated()
+    book.chart.mirroring = False
+    book.positions = book.positions.split("Entry\t")[0].replace("\t1\t0\tATOff", "\t0\t0\tATOff") + "End\t0\n"
+
+    def assess(data):
+        report = reconcile(data, performance=PerformanceSource(books=[book], desktop=DesktopHistory()))
+        assert not report["performance"]["complete"]
+        row, = investigation(report, {"capture":data.model_dump(mode="json"), "expected_csv":""})["strategies"]
+        assert row["automation"] == "Automation unverified"
+        return row
+
+    empty = assess(source())
+    assert empty["status"] == "Needs review" and empty["reason"] == "No trades expected"
+    assert empty["expected_entries"] == empty["actual_entries"] == 0
+    data = source()
+    data.profiles[0].history_from = {}
+    assert assess(data)["account_coverage"] == "Account coverage unknown"
+    assert assess(data)["reason"] != "No trades expected"
+    assert assess(source(actual()))["reason"] == "Unexpected execution"
+    book.positions = book.positions.replace("2026-12-08T16", "2026-12-07T11")
+    assert assess(source())["reason"] == "Partial history"
+    book.positions = ""
+    assert assess(source())["reason"] == "History unavailable"

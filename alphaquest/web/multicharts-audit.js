@@ -376,7 +376,7 @@
         const item = el('details');
         item.append(el('summary', [v.chart.strategy, v.instance, v.chart.account,
           v.removed ? 'Removed' : 'Configuration', v.confirmed ? 'Confirmed from ' + eastern(v.effective) :
-          'Time unconfirmed', 'Observed ' + eastern(v.observed)].join(' ? ')));
+          'Time unconfirmed', 'Observed ' + eastern(v.observed)].join(' · ')));
         const label = el('label', 'Effective time (Eastern)');
         const input = el('input');
         input.type = 'datetime-local';
@@ -401,9 +401,9 @@
           } finally { save.disabled = false; }
         };
         item.append(label, save, message);
-        if (v.saved) item.append(el('p', 'Saved ' + eastern(v.saved) + ' ? activation unverified'));
+        if (v.saved) item.append(el('p', 'Saved ' + eastern(v.saved) + ' · activation unverified'));
         for (const edit of v.corrections) item.append(el('p', 'Recorded ' + eastern(edit.recorded) +
-          ' ? effective ' + eastern(edit.effective)));
+          ' · effective ' + eastern(edit.effective)));
         item.append(el('pre', JSON.stringify(v.chart, null, 2)));
         versions.append(item);
       }
@@ -453,7 +453,7 @@
     return {books:[{chart, xlsx:await readWorkbook(file)}]};
   }
   function progressText(state) {
-    return 'Audit running ? ' + state.elapsed + 's ? ' + state.message;
+    return 'Audit running · ' + state.elapsed + 's · ' + state.message;
   }
   async function followCapture(token) {
     while (true) {

@@ -471,3 +471,29 @@ def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, mo
     evidence = json.loads(download.value.path().read_bytes())["evidence"]
     assert [book["chart"]["inputs"]["NumContracts"] for book in evidence["performance"]["books"]] == ["1","3"]
     assert not list((tmp_path/"AlphaQuest").rglob("*.wsp"))
+
+
+def test_zero_trades_and_automation_gap(page, portal, tmp_path, monkeypatch):
+    from test_multicharts_sync import sized
+    from test_multicharts_reports import source as retained
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", retained)
+    sized(path, 1)
+    file = next(tmp_path.rglob("*.aqtrades"))
+    file.write_text(file.read_text().split("Entry\t")[0].replace("\t1\t0\tATOff", "\t0\t0\tATOff") + "End\t0\n")
+    page.goto(portal["url"] + "/#trade-audit")
+    page.locator("#audit-configuration > summary").click()
+    page.locator("#audit-effective").fill("2026-12-01T00:00")
+    page.locator("#audit-capture").click()
+    panel = page.locator("#audit-performance")
+    playwright.expect(panel).to_contain_text("Incomplete audit")
+    overview = page.locator("#audit-overview")
+    playwright.expect(overview).to_contain_text("No trades expected")
+    playwright.expect(overview).to_contain_text("Automation unverified")
+    file.write_text("Error\tData2 unavailable\n")
+    panel.get_by_role("button", name="Recalculate this window").click()
+    playwright.expect(overview).to_contain_text("History unavailable")
+    playwright.expect(overview).not_to_contain_text("No trades expected")
+    playwright.expect(panel).to_contain_text("Data2 unavailable")

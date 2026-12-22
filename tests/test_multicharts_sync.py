@@ -32,8 +32,8 @@ def test_mapping_changes_and_unpinned_reordering(tmp_path, monkeypatch):
         b"ResolutionSizeId = '1'", b"ResolutionSizeId = '5'").replace(b"Paper|B", b"Paper|C")
     changed = observe(revised, b)
     assert {c.instance for c in changed.changes} == {first.books[0].chart.instance}
-    assert {"Quantity ? NumContracts", "Account", "Contract", "Timeframe", "Data2 ? Symbol",
-            "Mirroring ? MultiAccountFollowers"} <= {c.field for c in changed.changes}
+    assert {"Quantity · NumContracts", "Account", "Contract", "Timeframe", "Data2 · Symbol",
+            "Mirroring · MultiAccountFollowers"} <= {c.field for c in changed.changes}
     assert "Ambiguous" in observe(a, b.replace(b"Value = '4'", b"Value = '6'")).issues[0]
     assert "Duplicate" in observe(b, b).issues[0]
     assert not observe(b, revised).changes
@@ -64,7 +64,7 @@ def test_parameter_profile_and_cosmetic_edits(tmp_path):
     desktop.collect(store, source(), path)
     path.write_bytes(raw.replace(b"Paper", b"Other").replace(b"Value = '2'", b"Value = '3'"))
     fields = {c.field for c in desktop.collect(store, source(), path).changes}
-    assert {"Parameter ? StopFrac", "Profile"} <= fields
+    assert {"Parameter · StopFrac", "Profile"} <= fields
     path.write_bytes(path.read_bytes().replace(b"WRONG", b"OTHER").replace(b"FinishDateId = '0'", b"FinishDateId = '1'"))
     assert not desktop.collect(store, source(), path).changes
 
@@ -111,7 +111,7 @@ def test_add_change_remove_confirm_and_restart(tmp_path, monkeypatch):
         r = client.post(base+"confirm", json=dict(version=v["id"], revision=revision, eastern=time))
         assert r.status_code == status, r.text
         return r.json()
-    for i, (qty, field, date) in enumerate([(1, "Added", "06T18"), (3, "Quantity ? NumContracts", "07T09"),
+    for i, (qty, field, date) in enumerate([(1, "Added", "06T18"), (3, "Quantity · NumContracts", "07T09"),
                                             (0, "Removed", "07T14")]):
         with TestClient(create_app(tmp_path/"test.db")) as client:
             sized(path, qty)

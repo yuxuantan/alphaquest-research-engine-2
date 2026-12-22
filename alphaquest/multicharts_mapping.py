@@ -26,11 +26,11 @@ def settings(c):
     for key, value in material_inputs(c.inputs).items():
         kind = ("Quantity" if c.strategy in AUDITS and key in AUDITS[c.strategy].quantity_inputs
                 else "Mirroring" if key.startswith("MultiAccount") else "Parameter")
-        fields[f"{kind} ? {key}"] = value
+        fields[f"{kind} · {key}"] = value
     for n, series in enumerate(c.series, 1):
         for key, value in series.items():
             if key != "ResolutionSizeId" and not (n == 1 and key == "RealTimeSymbol"):
-                fields[f"Data{n} ? {key}"] = value
+                fields[f"Data{n} · {key}"] = value
     return fields
 
 
