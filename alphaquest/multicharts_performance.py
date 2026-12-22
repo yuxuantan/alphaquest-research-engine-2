@@ -75,6 +75,17 @@ def scope(chart, order):
     return True
 
 
+def pinned_leader(chart, order, signal):
+    """A unique historical ticket identifies the chart even on a shared account."""
+    pinned = chart.inputs.get("MultiAccountInstanceId")
+    return bool(pinned and pinned == chart.instance and order.bindings
+                and len({(b.episode, b.logical_order) for b in order.bindings}) == 1
+                and all(b.role == "leader" and b.instance == pinned and b.signal == signal
+                        and not b.intervention and not b.route_review
+                        and b.leader_profile in (None, chart.profile)
+                        and b.leader_account in (None, chart.account) for b in order.bindings))
+
+
 def names(order):
     return {order.name, *(b.signal for b in order.bindings if b.role == "leader")}
 
@@ -244,7 +255,9 @@ def compare_reports(source, capture, orders, conflicts):
         due = next_bar_open(source.books[i].chart, event)
         matches[:] = [k for k in matches if (i, k) not in reserved or (i, k, due) in opening_claims]
         uses.update(matches)
-    # A report failure on one chart must not turn its fills into unexpected orders on another.
+    # Concurrent configurations need positive ownership proof per fill. Distinct
+    # IDs alone do not establish who submitted an unbound order.
+    peers = defaultdict(list)
     for i, book in enumerate(source.books):
         c = book.chart
         for j, peer in enumerate(source.books[:i]):
@@ -252,8 +265,12 @@ def compare_reports(source, capture, orders, conflicts):
             if ((c.profile, c.account, c.strategy) == (d.profile, d.account, d.strategy)
                     and (not c.workspace or not d.workspace or c.workspace == d.workspace)
                     and max(intervals[i][0], intervals[j][0]) < min(intervals[i][1], intervals[j][1])):
-                for n in (i, j):
-                    coverage[n]["issues"].append("Overlapping chart attribution")
+                peers[i].append(j)
+                peers[j].append(i)
+                if (not c.inputs.get("MultiAccountInstanceId") or not d.inputs.get("MultiAccountInstanceId")
+                        or c.instance == d.instance):
+                    for n in (i, j):
+                        coverage[n]["issues"].append("Overlapping chart attribution")
     for key, indexes in owners.items():
         if len(indexes) > 1:
             for i in indexes:
@@ -284,8 +301,11 @@ def compare_reports(source, capture, orders, conflicts):
         logical = [{(b.instance, b.logical_order) for b in o.bindings if b.role == "leader"} for o in evidence]
         split = (logical and len(logical[0]) == 1 and all(v == logical[0] for v in logical)
                  and sum(o.quantity for o in evidence) == event["quantity"])
+        overlapping = any(intervals[j][0] <= (due or at) < intervals[j][1] for j in peers[i])
+        attributed = bool(matches) and all(owners[k] == [i] and pinned_leader(c, orders[k], event["signal"])
+                                           for k in matches)
         if (any(uses[k] > 1 or len(owners[k]) > 1 for k in matches) or len(matches) > 1 and not split
-                or "Overlapping chart attribution" in info["issues"]):
+                or (overlapping or "Overlapping chart attribution" in info["issues"]) and not attributed):
             finding = "Ambiguous attribution"
         elif not c.profile or not c.account or not c.contract or any(
                 k[:2] == (c.profile, c.account) for k in conflicts):
@@ -342,6 +362,8 @@ def compare_reports(source, capture, orders, conflicts):
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
         if (c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+                or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
+                    and not pinned_leader(c, o, o.name))
                 or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"

@@ -69,7 +69,10 @@ matches unique full calculation keys, then unique saved settings, then one unmat
 This last step assumes continuity. A simultaneous replacement can look like an edit. Use distinct
 persistent IDs when possible. Duplicate or unresolved identities need review. Unsupported windows
 prevent automatic removal inference. Display layout, chart order and rolling date endpoints
-do not establish configuration changes. Never assign followers from today's allocation alone.
+do not establish configuration changes. When two configurations share a strategy, profile and
+account at the same time, a fill needs a unique leader ticket tied to the pinned instance.
+Conflicting tickets, unlinked executions and interventions need review. Follower checks still
+use the historical allocation attached to the ticket.
 
 ### Registering a strategy
 
