@@ -46,7 +46,7 @@ def test_import_opens_once_reports_progress_and_reuses_history(page, portal, mon
     monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", read)
     monkeypatch.setattr(desktop.refresh, "open_workspace", launch)
     page.goto(portal["url"] + "/#trade-audit")
-    playwright.expect(page.locator("#audit-desktop")).to_contain_text("automatically opens")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("Workspace launch blocked")
     assert not calls
     button = page.get_by_role("button", name="Import past 24 hours")
     button.click()
@@ -410,3 +410,64 @@ def test_import_review_download_and_reopen(page, portal):
     panel.get_by_text("Investigation · Investigated", exact=True).click()
     playwright.expect(panel).to_contain_text("Confirmed with account statement. · Statement row 12")
     playwright.expect(panel).to_contain_text("Needs review")
+
+
+def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, monkeypatch):
+    from threading import Event
+    from test_multicharts_sync import sized, two_entries
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", str(path))
+    release = Event()
+    calls = []
+
+    def reader():
+        calls.append(1)
+        assert release.wait(20)
+        return two_entries()
+
+    monkeypatch.setattr("alphaquest.multicharts_audit_api.read_local", reader)
+    sized(path, 1)
+    page.goto(portal["url"] + "/#trade-audit")
+    button = page.locator("#audit-capture")
+    panel = page.locator("#audit-performance")
+    button.click()
+    try:
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Audit running")
+        page.reload()
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Reading retained")
+        playwright.expect(button).to_be_disabled()
+    finally:
+        release.set()
+    playwright.expect(panel).to_contain_text("Added")
+    playwright.expect(button).to_be_enabled()
+    assert len(calls) == 1
+    original = page.locator("#audit-history").input_value()
+    page.locator("#audit-configuration > summary").click()
+    for qty, field, when in [(1, "Added", "06T18"), (3, "Quantity", "07T09"), (0, "Removed", "07T14")]:
+        if qty != 1:
+            sized(path, qty)
+            with page.expect_response("**/multicharts-audits/capture"):
+                button.click()
+        playwright.expect(panel).to_contain_text(field)
+        versions = page.locator("#audit-charts > details").last
+        versions.locator("summary").first.click()
+        row = versions.locator("details").first
+        row.locator("summary").click()
+        row.get_by_label("Effective time (Eastern)").fill("2026-12-"+when+":00")
+        row.get_by_role("button", name="Confirm time").click()
+        playwright.expect(page.locator("#audit-status")).to_contain_text("Time recorded")
+    page.locator("#audit-history").select_option(original)
+    playwright.expect(panel).to_contain_text("Added")
+    with page.expect_response("**/multicharts-audits/capture") as saved:
+        page.get_by_role("button", name="Recalculate this window").click()
+    rows = saved.value.json()["performance"]["rows"]
+    assert [(r["expected"], r["finding"]) for r in rows if r["role"] == "Entry"] == [
+        (1, "Matched"), (3, "Matched")]
+    playwright.expect(panel.locator("#audit-overview tbody tr")).to_have_count(2)
+    assert len(calls) == 3
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download report and source evidence").click()
+    evidence = json.loads(download.value.path().read_bytes())["evidence"]
+    assert [book["chart"]["inputs"]["NumContracts"] for book in evidence["performance"]["books"]] == ["1","3"]
+    assert not list((tmp_path/"AlphaQuest").rglob("*.wsp"))

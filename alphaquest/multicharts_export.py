@@ -1,4 +1,4 @@
-"""Prefer local simulated positions. Only an explicitly configured WSP can launch Excel export."""
+"""Read saved histories and prepare disabled paper copies. No broker-capable launch."""
 import base64
 import hashlib
 import io
@@ -122,6 +122,12 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
         on_demand = progress is not None and refresh.enabled(path)
         allow_export = desktop_enabled() and not on_demand
         abort = None
+        if progress and not gaps and not on_demand:
+            try:
+                source.workspace_status = refresh.prepare(items, path, progress)
+            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+                source.workspace_status = f"Workspace preparation or inventory unavailable. {str(exc)[:300]}"
+            progress(f"Checking {len(selected)} historical chart versions...")
         if on_demand and not gaps and items and len(selected) <= 64:
             try:
                 refresh.ensure_history(items, selected, capture, path, digest, progress, keep_open=keep_open)
@@ -130,8 +136,10 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
                           if isinstance(exc, subprocess.TimeoutExpired) else str(exc)[:500])
                 source.issues.append(f"Audit workspace unavailable. {reason}")
             progress("Comparing simulated executions with retained orders…")
-        for item in selected:
+        for index, item in enumerate(selected, 1):
             c = item.chart
+            if progress:
+                progress(f"Checking history {index} of {len(selected)} for {c.strategy}...")
             if len(source.books) >= 64:
                 source.issues.append("More than 64 chart versions in this window")
                 break

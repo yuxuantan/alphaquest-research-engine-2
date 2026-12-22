@@ -65,6 +65,7 @@ class ConfigurationChange(Record):
 
 
 class PerformanceSource(Record):
+    workspace_status: str = Field(default="", exclude_if=lambda v: not v)
     changes: list[ConfigurationChange] = Field(default_factory=list, exclude_if=lambda v: not v)
     origin: str = "Uploaded backtest"
     workspace_sha256: str = ""

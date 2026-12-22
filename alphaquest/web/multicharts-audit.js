@@ -53,6 +53,8 @@
     const response = await fetch(api + path, body === undefined ? {} : {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
     });
+    const active = response.headers.get('X-Audit-Token');
+    if (response.status === 409 && active) return followCapture(active);
     const data = await response.json();
     if (!response.ok) throw Error(Array.isArray(data.detail)
       ? data.detail.slice(0, 3).map(x => x.loc.join('.') + ' ' + x.msg).join('. ') : data.detail);
@@ -450,15 +452,30 @@
     }
     return {books:[{chart, xlsx:await readWorkbook(file)}]};
   }
+  function progressText(state) {
+    return 'Audit running ? ' + state.elapsed + 's ? ' + state.message;
+  }
+  async function followCapture(token) {
+    while (true) {
+      const state = await request('/workspace-progress/' + token);
+      if (!state.message) {
+        if (state.report) return request('/' + state.report);
+        throw Error(state.error || 'Capture no longer active. Check saved audits.');
+      }
+      get('status').textContent = progressText(state);
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  }
   async function captureWithProgress(payload) {
-    if (!mapping?.on_demand || !payload.generate) return request('/capture', payload);
-    const token = crypto.randomUUID();
+    if (!payload.generate) return request('/capture', payload);
+    const token = crypto.randomUUID?.();
+    if (!token) return request('/capture', payload);
     let active = true;
     let timer;
     async function poll() {
       try {
-        const {message} = await request('/workspace-progress/' + token);
-        if (active && message) get('status').textContent = message;
+        const state = await request('/workspace-progress/' + token);
+        if (active && state.message) get('status').textContent = progressText(state);
       } catch {
         // The capture response owns success or failure, independent of progress reads.
       }
@@ -533,7 +550,14 @@
     if (get('history').value) await render(await request('/' + get('history').value));
   });
   function navigate() {
-    if (location.hash === '#trade-audit') run('Loading saved audits…', () => Promise.all([history(), loadMapping()]));
+    if (location.hash === '#trade-audit') run('Loading saved audits…', async () => {
+      const {token} = await request('/workspace-progress');
+      if (token) {
+        const result = await followCapture(token);
+        await Promise.all([history(result.id), loadMapping()]);
+        await render(result);
+      } else await Promise.all([history(), loadMapping()]);
+    });
   }
   window.addEventListener('hashchange', navigate);
   navigate();

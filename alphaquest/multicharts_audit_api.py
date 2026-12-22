@@ -10,7 +10,8 @@ from pathlib import Path
 from threading import Lock
 from contextlib import contextmanager
 from typing import Literal
-from uuid import UUID
+from time import monotonic
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
@@ -30,6 +31,7 @@ router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
 _active = {}
 _active_lock = Lock()
+_finished = {}
 VERSION = "issued-signal-audit-v1"
 
 
@@ -228,37 +230,55 @@ def audit_charts(request: Request, digest: str):
         "Content-Disposition": 'attachment; filename="AlphaQuest-audit-charts.zip"', "Cache-Control": "no-store"})
 
 
+@router.get("/workspace-progress")
+def current_progress():
+    with _active_lock:
+        return dict(token=next(iter(_active), None))
+
+
 @router.get("/workspace-progress/{token}")
 def workspace_progress(token: UUID):
     with _active_lock:
-        return dict(message=_active.get(token))
+        if token in _active:
+            state = _active[token]
+            return dict(message=state["message"], elapsed=int(monotonic() - state["start"]))
+        return dict(message=None, **_finished.get(token, {}))
 
 
 @contextmanager
 def workspace_progress_scope(token):
-    if token is None:
-        yield None
-        return
     with _active_lock:
         if _active:
-            raise HTTPException(409, "Another automatic audit is running. Wait for it to finish.")
-        _active[token] = "Reading retained MultiCharts orders…"
-    def update(message):
+            raise HTTPException(409, "Capture in progress", headers={"X-Audit-Token": str(next(iter(_active)))})
+        _finished.pop(token, None)
+        _active[token] = dict(message="Reading retained MultiCharts orders...", start=monotonic())
+
+    def update(message, report=None):
         with _active_lock:
-            _active[token] = message
+            _active[token].update(message=message, report=report)
+
+    error = None
     try:
         yield update
+    except Exception as exc:
+        error = exc.detail if isinstance(exc, HTTPException) else "Audit failed. Check saved audits and retry."
+        raise
     finally:
         with _active_lock:
-            _active.pop(token, None)
+            state = _active.pop(token)
+            _finished[token] = dict(report=state.get("report"), error=error)
+            if len(_finished) > 32:
+                _finished.pop(next(iter(_finished)))
 
 
 @router.post("/capture")
 def capture_local(request: Request, options: Local):
     if options.workspace_request and (not options.generate or options.performance is not None):
         raise HTTPException(422, "Workspace loading requires a local automatic audit.")
-    with workspace_progress_scope(options.workspace_request) as progress:
-        return _capture(request, options, progress)
+    with workspace_progress_scope(options.workspace_request or uuid4()) as progress:
+        report = _capture(request, options, progress)
+        progress("Audit saved", report=report["id"])
+        return report
 
 
 def _capture(request, options, progress):
@@ -295,6 +315,7 @@ def _capture(request, options, progress):
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
+    progress("Reconciling orders and saving the report...")
     return save(store, capture, options.expected_csv, performance)
 
 

@@ -200,4 +200,6 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
             chart.confirmed = event["confirmed"]
             chart.removed_at_end = bool(following and following["removed"] and following["confirmed"])
             selected.append(Historical(chart, ""))  # never execute a catalogue template
+    if not selected and histories and not source.issues:
+        source.issues.append("Outside selected range. No recorded active configuration covers this interval.")
     return selected

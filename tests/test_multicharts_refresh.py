@@ -154,3 +154,79 @@ def test_broker_capable_desktop_never_activated(tmp_path, monkeypatch):
         refresh.open_workspace(chart.fingerprint)
     with pytest.raises(ValueError, match="isolation"):
         desktop.export(None, None)
+
+
+def test_terminal_error_and_modified_legacy_workspace(setup):
+    path, digest, items, output, text = setup
+    output.write_text("Error\tCannot read Data2\n")
+    with pytest.raises(ValueError, match="Cannot read Data2"):
+        refresh.ensure_history(items, items, source(), path, digest, print)
+    key = refresh.stage(items)
+    old = output.parent.parent/"AuditWorkspaces"/key/"AlphaQuest_Audit.wsp"
+    old.write_bytes(b"changed by desktop")
+    assert refresh.stage(items) == key+"-1"
+    assert old.read_bytes() == b"changed by desktop"
+
+
+def test_observe_active_capture_after_refresh_and_reject_tokenless_duplicates(tmp_path, monkeypatch):
+    from threading import Event
+    from concurrent.futures import ThreadPoolExecutor
+    started, release = Event(), Event()
+    def wait():
+        started.set()
+        assert release.wait(10)
+        return source()
+    monkeypatch.setattr(api, "read_local", wait)
+    monkeypatch.setattr(desktop, "workspace_path", lambda: None)
+    with TestClient(create_app(tmp_path/"app.db")) as client, ThreadPoolExecutor() as pool:
+        job = pool.submit(client.post, URL+"/capture", json=dict(generate=True))
+        assert started.wait(5)
+        try:
+            token = client.get(URL+"/workspace-progress").json()["token"]
+            duplicate = client.post(URL+"/capture", json={})
+            assert duplicate.status_code == 409 and duplicate.headers["X-Audit-Token"] == token
+            state = client.get(URL+"/workspace-progress/"+token).json()
+            assert state["elapsed"] >= 0 and "Reading retained" in state["message"]
+        finally:
+            release.set()
+        assert job.result().json()["id"] == client.get(URL+"/workspace-progress/"+token).json()["report"]
+        assert client.get(URL+"/workspace-progress").json()["token"] is None
+
+
+@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows inventory fixture")
+def test_inventory_never_starts_or_controls_a_chart(tmp_path):
+    import subprocess
+    from pathlib import Path
+    script = Path("scripts/open_multicharts_audit.ps1").resolve()
+    fixture = tmp_path/"inventory.ps1"
+    fixture.write_text(r"""
+param($script)
+$ErrorActionPreference = 'Stop'
+$env:LOCALAPPDATA = $PSScriptRoot
+function Get-CimInstance {
+    param($ClassName, $Filter)
+    $global:fixtureHosts
+}
+function Start-Process { throw 'unexpected process start' }
+function Stop-Process { throw 'unexpected process stop' }
+$key = (Get-FileHash -LiteralPath $PSCommandPath).Hash.ToLowerInvariant()
+$folder = Join-Path $PSScriptRoot "AlphaQuest\AuditWorkspaces\$key"
+New-Item -ItemType Directory -Path $folder | Out-Null
+$file = Join-Path $folder "AlphaQuest_Audit.wsp"
+Copy-Item -LiteralPath $PSCommandPath -Destination $file
+$one = [pscustomobject]@{ ProcessId=$PID; CommandLine='"'+$file+'"'
+    ExecutablePath=(Join-Path $env:ProgramFiles 'TS Support\MultiCharts .NET64\MultiCharts64.exe') }
+$global:fixtureHosts = @($one)
+& $script -Digest $key -InspectOnly
+& $script -Digest ('0'*64) -InspectOnly
+Add-Content -LiteralPath $file -Value "ATOn = 'True'"
+& $script -Digest $key -InspectOnly
+$global:fixtureHosts = @($one,$one)
+& $script -Digest $key -InspectOnly
+try { & $script -Digest $key } catch { $_.Exception.Message }
+""")
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(fixture),
+                             str(script)], capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0 and not result.stderr, result.stderr
+    assert result.stdout.splitlines() == ["existing", "obsolete", "modified", "duplicate",
+                                          "Audit launch blocked. Broker isolation cannot be verified."]

@@ -62,6 +62,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   box.append(top, el('p', 'From ' + time(report.start) + ' up to but excluding ' + time(report.end)), status,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
+  if (result.workspace_status) box.append(el('p', result.workspace_status));
   if (result.changes?.length) {
     box.append(el('h3', 'Saved configuration changes'),
       table(['Strategy / instance', 'Previous', 'Current', 'Change'], result.changes.map(c => ({
