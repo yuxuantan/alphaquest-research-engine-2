@@ -113,6 +113,38 @@ class Historical:
         return ("\n" + unique("".join(result), "SignalObjectCount", 2)).encode("latin1")
 
 
+def audit_workspace(items):
+    """Combine only isolated windows from one trusted snapshot. Preserve chart keys and geometry."""
+    if not 1 <= len(items) <= 64 or len({item.chart.fingerprint for item in items}) != len(items):
+        raise ValueError("Expected distinct audit charts")
+    header = None
+    windows = []
+    for index, item in enumerate(items):
+        text = item.audit_copy().decode("latin1")
+        matches = list(WINDOW.finditer(text))
+        if len(matches) != 1 or matches[0][1] != "0":
+            raise ValueError("Invalid audit window")
+        split = matches[0].start()
+        if header is None:
+            header = text[:split]
+        if text[:split] != header:
+            raise ValueError("Inconsistent audit workspace headers")
+        window = text[split:]
+        if any(not (name == r"Wsp\Window_0" or name.startswith("Wsp\\Window_0\\"))
+               for name, _ in sections(window)):
+            raise ValueError("Unexpected section outside isolated chart")
+        windows.append(window.replace("[Wsp\\Window_0", f"[Wsp\\Window_{index}").rstrip("\n") + "\n\n")
+    parts = list(sections(header))
+    if [name for name, _ in parts] != ["Wsp", r"Wsp\DetachedWindows"]:
+        raise ValueError("Unsupported audit workspace header")
+    main = unique(parts[0][1], "WindowCount", len(items))
+    order = "".join(f"{{{i}}}" for i in range(len(items)))
+    main, count = re.subn(r"(?m)^(\t\([0-9A-Fa-f-]+\) = )'\{0\}'$", rf"\g<1>'{order}'", main)
+    if count != 1:
+        raise ValueError("Invalid audit window list")
+    return ("\n[Wsp]\n" + main + "[Wsp\\DetachedWindows]\n" + parts[1][1] + "".join(windows)).encode("latin1")
+
+
 def extract(header, window, index, workspace, version):
     prefix = rf"Wsp\Window_{index}\ChartManager"
     strategy = prefix + r"\Strategy"

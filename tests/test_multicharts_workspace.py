@@ -56,6 +56,32 @@ def test_historical_clone(signal):
     assert raw.count(b"Input_MultiAccountOrderMirroring]\n\tValue = 'False'") == 2
 
 
+def test_combined_audit_workspace_isolates_every_window():
+    from io import BytesIO
+    from zipfile import ZipFile
+    from alphaquest.multicharts_export import setup_bundle
+    from alphaquest.multicharts_workspace import WINDOW
+
+    items = [discover(workspace(signal), "Live")[0][0] for signal in sorted(STRATEGIES)]
+    with ZipFile(BytesIO(setup_bundle(items))) as archive:
+        assert sorted(archive.namelist()) == ["AQExpectedTrades.cs", "AlphaQuest_Audit.wsp", "Setup.md"]
+        text = archive.read("AlphaQuest_Audit.wsp").decode("latin1")
+    assert "'{0}{1}{2}{3}{4}'" in text and "WindowCount = '5'" in text
+    assert "MCBroker" not in text and "FULL-TEST001" not in text
+    windows = list(WINDOW.finditer(text))
+    assert len(windows) == len(items)
+    for i, (window, item) in enumerate(zip(windows, items)):
+        body = text[window.start():windows[i+1].start() if i+1 < len(items) else None]
+        assert window[1] == str(i) and body.count(item.chart.fingerprint) == 2
+        assert body.count("AQExpectedTrades") == 1 and "SignalObjectCount = '2'" in body
+        assert "ATOn = 'False'" in body and "IsConnected = 'False'" in body
+        assert body.count("Input_MultiAccountOrderMirroring]\n\tValue = 'False'") == 2
+        assert body.count(r"\DataSeries\Request]") == len(item.chart.series)
+    items[-1].template = items[-1].template.replace("ATOn = 'False'", "ATOn = 'True'")
+    with pytest.raises(ValueError, match="Unsafe"):
+        setup_bundle(items)
+
+
 def test_unknown_or_malformed_workspace_does_not_launch():
     for raw in (workspace("Other"), workspace().replace(b"MultiAccountOrderMirroring", b"Other"),
                 workspace().replace(b"Account", b"XX"), workspace().replace(b"SignalObjectCount = '1'", b"SignalObjectCount = '2'")):

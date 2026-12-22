@@ -13,7 +13,7 @@ from threading import Lock
 from uuid import uuid4
 
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook, Chart
-from .multicharts_workspace import discover, Historical
+from .multicharts_workspace import audit_workspace, discover, Historical
 from .multicharts_positions import read_snapshot, parse_positions
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,9 +55,7 @@ def setup_bundle(items):
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(ROOT / "multicharts/AQExpectedTrades.cs", "AQExpectedTrades.cs")
         archive.write(ROOT / "docs/multicharts_positions.md", "Setup.md")
-        for item in items:
-            chart = item.chart
-            archive.writestr(f"Audit_{chart.strategy}_{chart.fingerprint[:16]}.wsp", item.audit_copy())
+        archive.writestr("AlphaQuest_Audit.wsp", audit_workspace(items))
     return result.getvalue()
 
 
@@ -204,7 +202,7 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None):
                 book.error = f"SDK position history unavailable. {str(exc)[:200]}"
                 continue
             if not allow_export:
-                book.error = (f"SDK snapshot missing. Open Audit_{c.strategy}_{c.fingerprint[:16]}.wsp "
+                book.error = (f"SDK snapshot missing. Open AlphaQuest_Audit.wsp for {c.strategy} "
                               "with AQExpectedTrades installed and Auto Trading off. Wait for calculation, "
                               "then recalculate this window. Desktop export is off.")
                 continue
