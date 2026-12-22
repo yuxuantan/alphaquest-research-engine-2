@@ -49,11 +49,14 @@ class Historical:
         old = self.chart.model_copy(update=dict(instance=instance, installed_source_sha256="", fingerprint=""))
         return hashlib.sha256(json.dumps([old.model_dump(), self.model], sort_keys=True).encode()).hexdigest()
 
+    def key_for(self, instance):
+        values = self.chart.model_dump()
+        values.update(instance=instance, fingerprint="", inputs=material_inputs(self.chart.inputs))
+        return hashlib.sha256(json.dumps([values, self.model], sort_keys=True).encode()).hexdigest()
+
     def identify(self, instance):
         self.chart.instance = instance
-        values = self.chart.model_dump()
-        values.update(fingerprint="", inputs=material_inputs(self.chart.inputs))
-        self.chart.fingerprint = hashlib.sha256(json.dumps([values, self.model], sort_keys=True).encode()).hexdigest()
+        self.chart.fingerprint = self.key_for(instance)
 
     def render(self, end, cached=False):
         """Preserve existing warmup. Never launch a live or linked chart."""
@@ -185,8 +188,13 @@ def extract(header, window, index, workspace, version):
     blocks = dict(parts)
     if len(parts) != len(blocks):
         raise ValueError("Repeated workspace section")
-    if dict(VALUE.findall(blocks.get(strategy, ""))).get("SignalObjectCount", "0") == "0":
+    count = dict(VALUE.findall(blocks.get(strategy, ""))).get("SignalObjectCount", "0")
+    if count == "0":
+        if any(name.startswith(strategy + r"\SignalObject_") for name in blocks):
+            raise ValueError("Incomplete saved strategy configuration")
         return None
+    if count != "1":
+        raise ValueError("Expected one signal per trading chart")
     if dict(VALUE.findall(blocks.get(strategy + r"\SignalObject_0", ""))).get("Status", "1") != "1":
         raise ValueError("Saved signal disabled. Verify the deployment interval.")
     fields = dict(VALUE.findall(window))

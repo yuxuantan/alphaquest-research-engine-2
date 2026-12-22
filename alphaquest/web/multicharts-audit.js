@@ -8,7 +8,6 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const utc = value => value ? value.replace('T', ' ').slice(0, 19) + ' UTC' : 'Open';
   const easternClock = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
@@ -130,7 +129,7 @@
       panel.append(el('h3', 'Conflicting source records'));
       const list = el('ul');
       for (const r of report.conflicts) list.append(el('li', r.profile + ' / ' + (r.account?.trim() || 'Account unknown') + ' · #' + r.order_id +
-        ' · ' + utc(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
+        ' · ' + eastern(r.generated) + '. Excluded from totals. Both records are in the evidence download.'));
       panel.append(list);
     }
     if (report.route_findings.length) {
@@ -301,7 +300,8 @@
     const id = ++checkNumber;
     const fresh = await request('/configuration');
     if (id !== checkNumber || (background && busy)) return;
-    const changed = mapping && mapping.hash !== fresh.hash;
+    const changed = mapping && (mapping.hash !== fresh.hash ||
+      mapping.charts.some((c, i) => c.fingerprint !== fresh.charts[i]?.fingerprint));
     if (changed) {
       get('effective').value = '';
       get('chart').value = '';
@@ -358,11 +358,25 @@
       (ok ? current : warnings).append(row);
     }
     if (ready) health.append(current);
+    const pending = (mapping.versions || []).filter(v => !v.confirmed && !v.baseline);
+    if (pending.length) {
+      const review = el('button', 'Review unconfirmed times (' + pending.length + ')');
+      review.type = 'button';
+      review.className = 'button secondary';
+      review.onclick = () => {
+        get('configuration').open = true;
+        for (const item of get('charts').querySelectorAll('[data-unconfirmed]')) {
+          item.parentElement.open = item.open = true;
+        }
+        get('charts').querySelector('[data-unconfirmed] input')?.focus();
+      };
+      health.append(review);
+    }
     if (background && !changed) return;
     const list = get('charts'), select = get('chart');
     list.replaceChildren();
     select.length = 1;
-    if (mapping.workspace) list.append(el('p', mapping.workspace + ' · last saved ' + eastern(mapping.modified)));
+    if (mapping.modified) list.append(el('p', mapping.workspace + ' · last saved ' + eastern(mapping.modified)));
     for (const msg of mapping.issues) list.append(el('p', msg));
     for (const [i, c] of mapping.charts.entries()) {
       const title = [c.strategy, c.profile, c.account, c.contract, c.minutes + ' min', c.instance].join(' · ');
@@ -377,6 +391,7 @@
       versions.append(el('summary', 'Saved configuration versions (' + mapping.versions.length + ')'));
       for (const v of mapping.versions) {
         const item = el('details');
+        if (!v.confirmed && !v.baseline) item.dataset.unconfirmed = 'true';
         item.append(el('summary', [v.chart.strategy, v.instance, v.chart.account,
           v.removed ? 'Removed' : 'Configuration', v.confirmed ? 'Confirmed from ' + eastern(v.effective) :
           'Time unconfirmed', 'Observed ' + eastern(v.observed)].join(' · ')));
@@ -384,7 +399,7 @@
         const input = el('input');
         input.type = 'datetime-local';
         input.step = 1;
-        if (v.confirmed || (v.saved && Date.parse(v.saved) <= Date.parse(v.observed))) {
+        if (v.confirmed || (!v.baseline && v.saved && Date.parse(v.saved) <= Date.parse(v.observed))) {
           input.value = localEastern(v.confirmed ? v.effective : v.saved);
         }
         label.append(input);
@@ -393,7 +408,11 @@
         save.className = 'button secondary';
         const message = el('span');
         save.onclick = async () => {
-          if (busy || !input.value) return;
+          if (busy) return;
+          if (!input.value) {
+            message.textContent = 'Enter a known Eastern time or leave unconfirmed.';
+            return;
+          }
           save.disabled = true;
           try {
             await request('/confirm', {version:v.id, revision:v.corrections.length, eastern:input.value});
@@ -425,7 +444,6 @@
   function stamp(id) {
     const value = get(id).value;
     if (!value) return null;
-    if (id !== 'effective') return new Date(value + 'Z').toISOString();
     const matches = ['-04:00', '-05:00'].map(offset => new Date(value + offset))
       .filter(date => localEastern(date) === (value.length === 16 ? value + ':00' : value));
     if (matches.length !== 1) throw Error('Choose an unambiguous Eastern time.');

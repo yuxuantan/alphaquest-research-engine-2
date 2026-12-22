@@ -100,6 +100,7 @@ def test_automatic_configuration_download_and_recalculate(tmp_path, monkeypatch)
     from test_multicharts_reports import actual, source, workbook
     import base64
 
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     path = tmp_path / "Test.wsp"
     path.write_bytes(workspace(account="Primary"))
     digest, _, charts, issues = desktop.snapshot(path)

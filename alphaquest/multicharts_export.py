@@ -56,7 +56,8 @@ def setup_bundle(items):
     with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.write(ROOT / "multicharts/AQExpectedTrades.cs", "AQExpectedTrades.cs")
         archive.write(ROOT / "docs/multicharts_positions.md", "Setup.md")
-        archive.writestr("AlphaQuest_Audit.wsp.disabled", audit_workspace(items))
+        archive.writestr("AlphaQuest_Audit.wsp.disabled",
+                         audit_workspace(sorted(items, key=lambda item: item.chart.instance)))
     return result.getvalue()
 
 
@@ -75,7 +76,7 @@ def position_status(chart, now=None, history=()):
                 if path and path.is_file():
                     changes = differences(saved_settings(chart), saved_settings(old))
                     return dict(state="mismatch", previous=old.fingerprint, differences=changes,
-                                issue="Only an earlier audit key has history. Compare the saved mappings and replace the audit workspace.")
+                                issue="Only an earlier audit key has history. Check the mapping and supply isolated evidence.")
             return dict(state="missing", issue="Waiting for the audit chart")
         parsed = parse_positions(chart, data)
         last = datetime.fromisoformat(parsed["end"])
@@ -114,9 +115,10 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
             try:
                 selected = mapping.observe(db, path, items, capture, effective if confirmed_hash else None,
                                            source, modified, bool(gaps))
-            except OSError as exc:
+            except (ValueError, OSError) as exc:
                 db.rollback()
-                source.issues.append(f"Workspace unavailable during discovery. {exc}")
+                source.changes.clear()
+                source.issues.append(f"Configuration not recorded. {exc}")
                 return source
         size = 0
         on_demand = progress is not None and refresh.enabled(path)

@@ -173,7 +173,9 @@ def configuration(request: Request):
             raise ValueError("No local workspace configured")
         digest, modified, items, gaps = desktop.snapshot(path, request.app.state.store)
     except (ValueError, OSError) as exc:
-        return dict(issues=[str(exc)], charts=[])
+        if not path:
+            return dict(issues=[str(exc)], charts=[])
+        digest, modified, items, gaps = None, None, [], [str(exc)]
     with request.app.state.store.connect() as db:
         groups = desktop.mapping.timeline(db, path.stem, {i.chart.instance: i for i in items})
         versions = sorted((v for group in groups.values() for v in group),

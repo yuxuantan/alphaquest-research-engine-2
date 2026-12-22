@@ -39,12 +39,22 @@ def resolve(items, previous):
     for strategy in {i.chart.strategy for i in items}:
         new = [i for i in items if i.chart.strategy == strategy and not i.chart.inputs["MultiAccountInstanceId"]]
         old = [c for c in previous.values() if c.strategy == strategy and not c.inputs.get("MultiAccountInstanceId")]
-        for item in new.copy():
-            matches = [c for c in old if settings(c) == settings(item.chart)]
-            if len(matches) == 1:
-                item.identify(matches[0].instance)
-                old.remove(matches[0])
-                new.remove(item)
+        # Match only reciprocal singletons. Two charts may differ solely in warmup
+        # or execution settings, which are included in the key but not the labels.
+        for exact in (True, False):
+            candidates = []
+            counts = defaultdict(int)
+            for item in new:
+                matches = [c for c in old if (item.key_for(c.instance) == c.fingerprint if exact
+                                               else settings(c) == settings(item.chart))]
+                candidates.append((item, matches))
+                for c in matches:
+                    counts[c.instance] += 1
+            for item, matches in candidates:
+                if len(matches) == 1 and counts[matches[0].instance] == 1:
+                    item.identify(matches[0].instance)
+                    old.remove(matches[0])
+                    new.remove(item)
         if new and old:
             if len(new) != 1 or len(old) != 1:
                 raise ValueError(f"Ambiguous {strategy} instances. Verify distinct MultiAccountInstanceId values.")
@@ -123,8 +133,9 @@ def correct(db, history, index, at, revision):
     event = history[index]
     if len(event["corrections"]) != revision:
         raise ValueError("Confirmation changed. Refresh the mapping.")
-    if at > datetime.fromisoformat(event["observed"]):
-        raise ValueError("Time must not follow the observation.")
+    # An operator may save a workspace before actually deploying its settings.
+    if at > datetime.now(timezone.utc):
+        raise ValueError("Effective time must be in the past.")
     for n, other in enumerate(history):
         if n == index or not other["confirmed"]:
             continue
@@ -137,6 +148,7 @@ def correct(db, history, index, at, revision):
 
 def observe(db, path, items, capture, effective, source, modified, incomplete):
     workspace = path.stem
+    resolve(items, latest(db, workspace))
     current = {i.chart.instance: i for i in items}
     histories = timeline(db, workspace, current)
     previous = {k: Chart.model_validate(h[-1]["chart"]) for k, h in histories.items() if not h[-1]["removed"]}

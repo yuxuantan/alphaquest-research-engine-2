@@ -20,7 +20,7 @@ class SettingsMismatch(ValueError):
         first = differences[0]
         super().__init__(f"Configuration mismatch for {first['field']} "
                          f"(expected {first['expected']}, observed {first['observed']}). "
-                         "Replace the audit workspace and recalculate.")
+                         "Check the isolated history and recalculate.")
 
 
 def differences(expected, observed, numeric=False):

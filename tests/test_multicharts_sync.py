@@ -222,3 +222,59 @@ def test_pre_inventory_catalogue_observation_keeps_its_original_key(tmp_path, mo
         assert len(result.books) == 1 and result.books[0].chart.fingerprint == chart.fingerprint
         assert result.books[0].chart.legacy_history
         assert result.books[0].chart.effective == datetime.fromisoformat("2026-12-01T00:00Z")
+
+
+def test_same_signal_and_inputs_different_history_reorder(tmp_path):
+    path = tmp_path/"Live.wsp"
+    store = DatasetStore(tmp_path/"test.db")
+    first = workspace().replace(b"unique", b"")
+    second = first.replace(b"CapacityId = '100'", b"CapacityId = '150'")
+    path.write_bytes(combine(first, second))
+    a = desktop.collect(store, source(), path)
+    path.write_bytes(combine(second, first))
+    b = desktop.collect(store, source(), path)
+    assert len(a.books) == len(b.books) == 2 and not b.changes and not b.issues
+    assert [book.chart.instance for book in a.books] == [book.chart.instance for book in reversed(b.books)]
+
+
+def test_configuration_history_survives_unreadable_mapping(tmp_path, monkeypatch):
+    from alphaquest.app import create_app
+    from fastapi.testclient import TestClient
+    path = tmp_path/"Test.wsp"
+    path.write_bytes(workspace())
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        desktop.collect(client.app.state.store, source(), path)
+        path.write_bytes(b"truncated")
+        data = client.get("/api/multicharts-audits/configuration").json()
+        assert data["issues"] and not data["charts"]
+        assert len(data["versions"]) == 1 and not data["versions"][0]["removed"]
+
+
+def test_added_signal_has_independent_timing_and_removal(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from alphaquest.app import create_app
+    from alphaquest import multicharts_audit_api as api
+    path = tmp_path/"Test.wsp"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(desktop, "workspace_path", lambda: path)
+    monkeypatch.setattr(api, "read_local", source)
+    first = workspace(account="Primary")
+    noise = workspace("OFB_Noise_Signal", "Follower").replace(b"unique", b"noise-id")
+    base = "/api/multicharts-audits/"
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        path.write_bytes(first)
+        client.post(base+"capture", json=dict(generate=True, confirmed_hash=desktop.snapshot(path)[0],
+                                               effective="2026-12-01T00:00:00Z")).raise_for_status()
+        path.write_bytes(combine(noise, first))
+        added = client.post(base+"capture", json=dict(generate=True)).json()["performance"]
+        assert [(c["instance"], c["field"]) for c in added["changes"]] == [("noise-id", "Added")]
+        version, original = client.get(base+"configuration").json()["versions"]
+        assert original["confirmed"] and not version["confirmed"]
+        confirm = dict(version=version["id"], revision=0, eastern="2099-12-07T06:00")
+        assert client.post(base+"confirm", json=confirm).status_code == 422
+        client.post(base+"confirm", json=dict(confirm, eastern="2026-12-07T06:00")).raise_for_status()
+        path.write_bytes(first)
+        removed = client.post(base+"capture", json=dict(generate=True)).json()["performance"]
+        assert [(c["instance"], c["field"]) for c in removed["changes"]] == [("noise-id", "Removed")]
+        assert client.get(base+"configuration").json()["versions"][-1] == original

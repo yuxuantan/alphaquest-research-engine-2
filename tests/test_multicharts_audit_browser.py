@@ -15,7 +15,8 @@ from test_multicharts_signals import CLOCK, ENTRY, events, source
 
 
 @pytest.fixture(autouse=True)
-def isolated_audit_workspace(monkeypatch):
+def isolated_audit_workspace(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
     monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_AUTO_OPEN", "0")
 
@@ -443,17 +444,15 @@ def test_sync_after_reload_and_historical_attribution(page, portal, tmp_path, mo
     playwright.expect(button).to_be_enabled()
     assert len(calls) == 1
     original = page.locator("#audit-history").input_value()
-    page.locator("#audit-configuration > summary").click()
     for qty, field, when in [(1, "Added", "06T18"), (3, "Quantity", "07T09"), (0, "Removed", "07T14")]:
         if qty != 1:
             sized(path, qty)
             with page.expect_response("**/multicharts-audits/capture"):
                 button.click()
         playwright.expect(panel).to_contain_text(field)
+        page.get_by_role("button", name="Review unconfirmed times (1)").click()
         versions = page.locator("#audit-charts > details").last
-        versions.locator("summary").first.click()
         row = versions.locator("details").first
-        row.locator("summary").click()
         row.get_by_label("Effective time (Eastern)").fill("2026-12-"+when+":00")
         row.get_by_role("button", name="Confirm time").click()
         playwright.expect(page.locator("#audit-status")).to_contain_text("Time recorded")
