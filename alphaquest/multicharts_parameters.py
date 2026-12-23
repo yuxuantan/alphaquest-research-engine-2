@@ -63,7 +63,7 @@ def typed(key, value, kind):
     if kind is int and re.fullmatch(r"-?\d+", value):
         return int(value)
     if kind is Decimal and re.fullmatch(r"-?\d+(?:\.\d+)?", value):
-        return str(Decimal(value).normalize())
+        return value.rstrip("0").rstrip(".") if "." in value else value
     raise ValueError(f"Invalid {kind.__name__} input {key}")
 
 

@@ -11,6 +11,7 @@ from .multicharts_parameters import history_start
 from .multicharts_parity import compare
 from .multicharts_replay import cached_simulation
 from .multicharts_workbook import Workbook, parse_book
+from .multicharts_workspace import material_inputs
 from .strategies.registry import get_strategy
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +19,7 @@ MC = ROOT.parent / "multicharts"
 FILES = ("execution.py", "strategy.py", "ohlc_path.py", "decimal_math.py", "session_calendar.py",
          "execution_scenarios.py", "datasets.py", "prop/native_market_hours.py",
          "strategies/registry.py", "multicharts_parameters.py", "multicharts_market.py",
+         "multicharts_workspace.py", "multicharts_positions.py", "multicharts_workbook.py",
          "multicharts_replay.py", "multicharts_parity.py", "multicharts_qualification.py")
 SHARED = ("AQMultiAccountRouting.cs", "AQExecutionHost.cs", "AQExecutionGuard.cs")
 
@@ -32,13 +34,17 @@ def identity(chart, mapping, ranges, market):
     except OSError:
         wrapper = ""
     files = {f: digest((ROOT / f).read_bytes()) for f in FILES}
+    if spec.replay.protection == "orb":
+        shared = "strategies/vwap_pullback_adx.py"
+        files[shared] = digest((ROOT / shared).read_bytes())
     files.update({f: digest((MC / f).read_bytes()) for f in SHARED})
     code = dict(repository=chart.source_sha256, installed=chart.installed_source_sha256,
                 installed_wrapper=wrapper, python=strategy.description()["source_sha256"], dependencies=files)
     # Routing and display-only inputs cannot change the expected calculation.
     history = [{k: v for k, v in r.items() if r["RangeName"] != "BACK"
                 or k not in ("StartDateId", "FinishDateId")} for r in ranges]
-    scope = dict(strategy=spec.strategy_id, contract=asdict(spec), platform=chart.version,
+    scope = dict(strategy=spec.strategy_id, contract=asdict(spec), replay_contract=asdict(spec.replay),
+                 platform=chart.version,
                  code=code, parameters=mapping["values"], mapping=mapping["version"],
                  model=mapping["model"], execution=mapping["execution"], history=history,
                  series=chart.series, execution_contract=chart.contract, calendar=market["calendar"],
@@ -77,6 +83,7 @@ def qualify(archive, chart, mapping, ranges, identity, market, result):
         book.chart = chart.model_copy(update={"fingerprint": review["reference_key"]})
         book.positions = raw.decode("utf-8-sig")
     else:
+        book.chart = chart.model_copy(update={"inputs": material_inputs(chart.inputs)})
         book.xlsx = base64.b64encode(raw).decode()
     reference = parse_book(book)
     cutoff = datetime.fromisoformat(reference["end"])

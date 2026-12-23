@@ -180,7 +180,7 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False,
         evidence["performance"] = performance.model_dump(mode="json")
         version = ("multicharts-positions-v4" if any(b.positions for b in performance.books)
                    else "multicharts-performance-v4")
-        if any(b.replay for b in performance.books):
+        if any(b.replay for b in performance.books) or (prior and local_history):
             version = "alphaquest-independent-replay-v1"
             if prior:
                 evidence["recalculated_from"] = prior["id"]

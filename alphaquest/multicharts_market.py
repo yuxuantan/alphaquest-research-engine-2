@@ -81,6 +81,7 @@ class Archive:
         self.store = store
         self.root = root or directory()
         self.files = {}
+        self.calendars = {}
         self.manifest = None
 
     def read(self, name):
@@ -96,14 +97,21 @@ class Archive:
     def sources(self):
         if self.manifest is None:
             try:
-                self.manifest = json.loads(self.read("sources.json"))
+                config = json.loads(self.read("sources.json"))
+                if (not isinstance(config, dict) or not isinstance(config.get("series"), list)
+                        or not isinstance(config.get("references", []), list)
+                        or not all(isinstance(x, dict) for x in config["series"] + config.get("references", []))):
+                    raise ValueError("Invalid sources.json. Supply a series list and optional references list.")
+                self.manifest = config
             except FileNotFoundError:
                 raise ValueError("No approved market archive. Configure sources.json and a scheduled minute export.") from None
         return self.manifest
 
     def calendar(self, symbol):
         name = self.sources().get("calendar")
-        return audit_calendar(symbol, local_file(self.root, name, ".csv") if name else None)
+        if symbol not in self.calendars:
+            self.calendars[symbol] = audit_calendar(symbol, local_file(self.root, name, ".csv") if name else None)
+        return self.calendars[symbol]
 
     def history_calendar(self, chart):
         basis = {s.get("days_back", "calendar") for s in self.resolve(chart)}
@@ -131,6 +139,12 @@ class Archive:
             if (spec["convention"] != "CME-Default-trade-1m-close" or
                     bool(spec.get("file")) == bool(spec.get("dataset")) or not spec["identity"]):
                 raise ValueError("Declare one dated close-labelled minute source with a stable identity")
+            for previous in resolved:
+                if (spec.get("file") and previous.get("file") and
+                        local_file(self.root, spec["file"], ".csv").samefile(
+                            local_file(self.root, previous["file"], ".csv"))
+                        or spec.get("dataset") and spec["dataset"] == previous.get("dataset")):
+                    raise ValueError("Data1 and Data2 require distinct source files or datasets")
             resolved.append(spec)
         return resolved
 
@@ -173,8 +187,14 @@ class Archive:
         missing = next(expected, None)
         if missing or not primary:
             raise ValueError(f"Stale or empty minute archive. First required close {stamp(missing or start)}.")
+        metadata = calendar.metadata()
+        if self.sources().get("calendar"):
+            metadata["file"] = self.sources()["calendar"]
+        elif calendar.end == date(2026, 12, 31):
+            metadata["extension"] = "Audit-only CME equity index exceptions through December 2026"
         evidence = dict(start=stamp(start), cutoff=stamp(cutoff), first=stamp(next(iter(primary))),
-                        last=stamp(next(reversed(primary))), minutes=len(primary), calendar=calendar.metadata(),
+                        last=stamp(next(reversed(primary))), minutes=len(primary), calendar=metadata,
+                        exceptions={d.isoformat(): dict(row) for d, row in calendar.entries.items()},
                         sources=specs, snapshots=[snapshot(s) for s in series])
         evidence["sha256"] = digest(evidence)
 

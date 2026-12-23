@@ -14,7 +14,7 @@ def generate(archive, item, start, end, progress=None):
     chart = item.chart
     stop = min(end, chart.until or end)
     begin = max(start, chart.effective or start)
-    record = dict(source=SOURCE, interval=[stamp(begin), stamp(stop)])
+    record = dict(source=SOURCE, interval=[stamp(begin), stamp(stop)], configuration=chart.model_dump(mode="json"))
     stage = "unsupported configuration"
     try:
         model, ranges = settings(item.template)
@@ -63,4 +63,4 @@ def summary(record):
                 mapping=record.get("mapping"), ranges=record.get("ranges"), identity=record.get("identity"),
                 state=proof["state"], issues=proof["issues"], limitation=proof.get("limitation"),
                 comparison={k: v for k, v in proof.get("comparison", {}).items() if k != "rows"},
-                market={k: v for k, v in market.items() if k != "snapshots"})
+                market={k: v for k, v in market.items() if k not in ("snapshots", "exceptions")})

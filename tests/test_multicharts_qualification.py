@@ -45,6 +45,8 @@ def test_local_binding(tmp_path):
         return qualify(archive, book.chart, dict(warnings=[]), ranges, scope,
                        dict(sha256="fixture", cutoff=ref["end"]), replay)["state"]
     assert state() == "qualified"
+    book.chart.inputs["showValidation"] = "True"
+    assert state() == "qualified"
     review["market_sha256"] = "different"
     assert state() == "provisional"
     review["scope_sha256"] = "old"

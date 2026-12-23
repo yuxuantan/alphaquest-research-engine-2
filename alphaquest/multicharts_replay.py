@@ -1,6 +1,6 @@
 """Expected executions from AlphaQuest only. No order capture, SDK or routing input."""
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from decimal import Decimal as D
 
@@ -59,7 +59,18 @@ class _Trace:
         raise _Cutoff
 
 
-def exit_signal(style, trade, minutes):
+def breakout_stop(plan, position, tick):
+    """The entry bar can have both a named swing exit and a native cap."""
+    if not plan.max_stop_distance:
+        return "swing"
+    cap = replace(plan, stop_price=None, max_stop_distance=None, stop_distance=plan.max_stop_distance)
+    native = protection_bracket(cap, position, tick).stop_price
+    if native == plan.stop_price:
+        return "ambiguous"
+    return "native" if protection_bracket(plan, position, tick).stop_price == native else "swing"
+
+
+def exit_signal(style, trade, minutes, first_stop):
     reason = trade.exit_reason
     if reason == "session_close":
         return "End of Day Exit"
@@ -71,6 +82,11 @@ def exit_signal(style, trade, minutes):
     stop = reason == "stop_loss"
     first = trade.entry_bar_number == trade.exit_bar_number
     if style == "twin" and (not first or stop and trade.entry_reason.startswith("BO-")):
+        if first:
+            if first_stop == "ambiguous":
+                raise ValueError("Twin swing and native stops coincide. Cannot attribute the entry-bar exit.")
+            if first_stop == "native":
+                return "Stop Loss"
         return trade.entry_reason + ("S" if stop else "T")
     if style == "orb":
         same_candle = trade.exit_time_utc - trade.entry_time_utc < timedelta(minutes=minutes)
@@ -95,6 +111,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
         if getattr(strategy, attr, None) is not None:
             setattr(strategy, attr, calendar)
     trace = _Trace(strategy)
+    first_stop = None
     events, sessions = [], set()
     first = last = None
     warm = 0
@@ -129,11 +146,14 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
         events.append(result)
 
     def entered(intent, bar, reference):
+        nonlocal first_stop
         level = None
         if isinstance(trace.pending, StopEntriesIntent):
             level = next(p for order, p in trace.pending.orders if order.side == intent.side)
         pos = Position(intent.contracts, bar.timestamp_utc, reference, bar.bar_number, intent.side)
         trace.levels = protection_bracket(intent.protection, pos, config.tick_size) if intent.protection else None
+        if spec.replay.protection == "twin" and intent.reason.startswith("BO-") and intent.protection:
+            first_stop = breakout_stop(intent.protection, pos, config.tick_size)
         name = intent.reason if intent.reason != "vwap_pullback" else intent.side.title()
         event(len(events)//2 + 1, "Entry", bar.timestamp_utc, intent.side, name, intent.contracts,
               reference, level, intent.reason)
@@ -145,7 +165,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
                 if trace.levels and trade.exit_reason in ("take_profit", "stop_loss"):
                     level = trace.levels.target_price if trade.exit_reason == "take_profit" else trace.levels.stop_price
                 event(trade.trade_number, "Exit", trade.exit_time_utc, trade.side,
-                      exit_signal(spec.replay.protection, trade, chart.minutes), trade.contracts,
+                      exit_signal(spec.replay.protection, trade, chart.minutes, first_stop), trade.contracts,
                       trade.exit_fill_price, level, trade.exit_reason)
     except _Cutoff:
         pass

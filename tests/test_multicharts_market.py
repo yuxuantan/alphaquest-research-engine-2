@@ -59,6 +59,11 @@ def test_incomplete(tmp_path, edit, error):
 
 def test_no_substitution(tmp_path):
     chart, rows = market(tmp_path)
+    archive = Archive(None, tmp_path)
+    specs = archive.sources()["series"]
+    specs[1]["file"] = specs[0]["file"]
+    with pytest.raises(ValueError, match="distinct"):
+        archive.acquire(chart, START, END)
     (tmp_path / "MESZ6.csv").write_text(",".join(COLUMNS) + "\n" + rows.split("\n", 1)[1])
     with pytest.raises(ValueError, match="synchronized"):
         Archive(None, tmp_path).acquire(chart, START, END)

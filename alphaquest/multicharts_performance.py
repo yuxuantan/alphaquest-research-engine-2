@@ -184,7 +184,8 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
             gaps.append("Invalid configuration interval")
-        start = (capture.start if chart.provisional_before_effective else
+        independent = book.replay and book.replay.get("result")
+        start = (capture.start if chart.provisional_before_effective and not independent else
                  max(capture.start, chart.effective or capture.start))
         end = min(capture.end, chart.until or capture.end)
         intervals.append((start, end))
@@ -215,13 +216,10 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
             continue
         lo, hi = map(datetime.fromisoformat, (report["start"], report["end"]))
         info.update({k: v for k, v in report.items() if k != "events"})
-        if book.replay and book.replay.get("result") and chart.provisional_before_effective:
-            start = chart.effective
-            intervals[-1] = (start, end)
         if lo > start:
             gaps.append("Report begins after the interval started")
         info["freshness"] = freshness(chart, hi, end)
-        if book.replay and book.replay.get("result"):
+        if independent:
             # The acquisition calendar already checked every required close,
             # including scheduled early closes and maintenance breaks.
             info["freshness"].update(state="covered", required=report["end"])
@@ -393,15 +391,15 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
             finding = "Missing execution"
         if event.get("qualification"):
             if not evidence:
-                other = [o for o in orders.values() if o.profile == c.profile and o.strategy == c.strategy
+                other = [(k, o) for k, o in orders.items() if o.profile == c.profile and o.strategy == c.strategy
                          and o.account and o.account != c.account and not o.manual and near(event, o, c)
                          and event["signal"] in names(o) and o.symbol == c.contract]
                 if other:
-                    row["other_accounts"] = [order_detail(o) for o in other]
+                    row["other_accounts"] = [order_detail(o) for _, o in other]
                     # A nearby fill can be an independent account's trade.
-                    finding = ("Wrong account" if len(other) == 1 and not owners.get(
-                        next(k for k, o in orders.items() if o is other[0])) and pinned_leader(
-                        c, other[0], event["signal"]) else "Ambiguous attribution")
+                    key, candidate = other[0]
+                    finding = ("Wrong account" if len(other) == 1 and not owners.get(key)
+                               and pinned_leader(c, candidate, event["signal"]) else "Ambiguous attribution")
             row["submission"] = ("Retained submission" if evidence else
                                  "No matching retained submission" if finding == "Missing execution"
                                  else "Submission unconfirmed")

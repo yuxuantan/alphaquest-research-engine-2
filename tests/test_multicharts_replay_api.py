@@ -154,3 +154,8 @@ def test_real_adapter_and_reopen(tmp_path, monkeypatch):
         assert updated["comparison"]["before"] != updated["comparison"]["after"]
         assert client.get(download).json() == saved
         assert client.get(BASE+"/"+updated["id"]+"?download=true").json()["evidence"]["capture"] == saved["evidence"]["capture"]
+        monkeypatch.setenv("ALPHAQUEST_MC_AUDIT_WORKSPACE", "")
+        missing = client.post(BASE+"/capture", json=dict(generate=True,recalculate=report["id"])).json()
+        assert missing["comparison"]["previous"] == report["id"]
+        assert not missing["comparison"]["after"]["versions"]
+        assert missing["id"] != report["id"]
