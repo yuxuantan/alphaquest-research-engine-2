@@ -64,6 +64,16 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
   if (result.workspace_status) box.append(el('p', result.workspace_status));
+  if (report.comparison) {
+    const {previous, before, after} = report.comparison;
+    const link = el('a', 'Download previous report ' + previous.slice(0, 12));
+    link.href = api + '/' + previous + '?download=true';
+    const diff = el('details');
+    diff.append(el('summary', 'Recalculation · ' + (JSON.stringify(before) === JSON.stringify(after) ?
+      'same evidence summary' : 'evidence changed')), link,
+      el('pre', JSON.stringify({before, after}, null, 2)));
+    box.append(diff);
+  }
   if (independent.length) {
     const qualified = independent.filter(s => s.replay.state === 'qualified').length;
     const covered = independent.filter(s => s.replay.market.minutes).length;

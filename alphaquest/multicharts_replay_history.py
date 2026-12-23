@@ -1,12 +1,11 @@
 """Bind one historical version to one replay. No retained executions enter this boundary."""
 import csv
-from datetime import datetime
 
 from .multicharts_audit import stamp
 from .multicharts_market import digest
 from .multicharts_parameters import history_start, settings, translate
 from .multicharts_qualification import identity, qualify
-from .multicharts_replay import SOURCE, simulate
+from .multicharts_replay import SOURCE, cached_simulation
 
 ERRORS = (ValueError, OSError, KeyError, ArithmeticError, TypeError, IndexError, csv.Error, RuntimeError)
 
@@ -21,13 +20,14 @@ def generate(archive, item, start, end, progress=None):
         model, ranges = settings(item.template)
         record["ranges"] = ranges
         mapping = record["mapping"] = translate(chart, model)
-        first = history_start(ranges, len(chart.series), stop)
-        record["required_from"] = stamp(first)
         if not chart.effective or begin >= stop:
+            stage = "deployment time unknown"
             raise ValueError("Confirm deployment time before historical replay")
+        stage = "insufficient market data"
+        first = history_start(ranges, len(chart.series), stop, archive.history_calendar(chart))
+        record["required_from"] = stamp(first)
         if first >= begin:
             raise ValueError("Saved chart range leaves insufficient warmup. Check the historical range.")
-        stage = "insufficient market data"
         if progress:
             progress(f"Updating minute data for {chart.symbol} through {stamp(stop)}...")
         market, bars, calendar = archive.acquire(chart, first, stop)
@@ -37,7 +37,7 @@ def generate(archive, item, start, end, progress=None):
         stage = "replay failed"
         if progress:
             progress(f"Replaying {mapping['strategy']} on {market['minutes']:,} minutes...")
-        result = simulate(chart, mapping, bars, calendar, warm_before=begin)
+        result = cached_simulation(archive, binding, market, chart, mapping, bars, calendar, begin)
         try:
             proof = qualify(archive, chart, mapping, ranges, binding, market, result)
         except ERRORS as exc:

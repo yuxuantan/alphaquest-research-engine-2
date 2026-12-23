@@ -27,13 +27,25 @@ def settings(template):
     return params, ranges
 
 
-def history_start(ranges, count, end):
+def history_start(ranges, count, end, calendar=None):
     if len(ranges) != count or any(r != ranges[0] for r in ranges):
         raise ValueError("Missing or inconsistent chart history ranges")
     r = ranges[0]
     day = end.astimezone(CT).date()
     if r["RangeName"] == "BACK" and r["BackTypeName"] == "Days Back" and r["AnchorFinishDate"] == "0":
-        first = day - timedelta(days=int(r["CapacityId"]))
+        days = int(r["CapacityId"])
+        if days <= 0:
+            raise ValueError("Need positive chart history")
+        if calendar is None:
+            first = day - timedelta(days=days)
+        else:
+            # Count completed prior sessions and include the entire first one.
+            first = day
+            while days:
+                first -= timedelta(days=1)
+                if calendar.plan(first).close:
+                    days -= 1
+            return datetime.combine(first - timedelta(days=1), time(17), CT).astimezone(timezone.utc)
     elif r["RangeName"] == "PERIOD":
         first = date(1899, 12, 30) + timedelta(days=int(r["StartDateId"]))
         if r["AnchorFinishDate"] == "1" and date(1899, 12, 30) + timedelta(days=int(r["FinishDateId"])) < day:

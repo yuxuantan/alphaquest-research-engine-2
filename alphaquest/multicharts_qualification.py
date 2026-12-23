@@ -9,7 +9,7 @@ from .multicharts_audit_contract import AUDITS
 from .multicharts_market import digest, local_file
 from .multicharts_parameters import history_start
 from .multicharts_parity import compare
-from .multicharts_replay import simulate
+from .multicharts_replay import cached_simulation
 from .multicharts_workbook import Workbook, parse_book
 from .strategies.registry import get_strategy
 
@@ -80,15 +80,15 @@ def qualify(archive, chart, mapping, ranges, identity, market, result):
         book.xlsx = base64.b64encode(raw).decode()
     reference = parse_book(book)
     cutoff = datetime.fromisoformat(reference["end"])
-    start = history_start(ranges, len(chart.series), cutoff)
     if cutoff > datetime.fromisoformat(market["cutoff"]):
         evidence["issues"].append("Reference ends after this audit cutoff")
         return evidence
     if reference["end"] == market["cutoff"]:
         historical, replay = market, result
     else:
+        start = history_start(ranges, len(chart.series), cutoff, archive.history_calendar(chart))
         historical, bars, calendar = archive.acquire(chart, start, cutoff)
-        replay = simulate(chart, mapping, bars, calendar)
+        replay = cached_simulation(archive, identity, historical, chart, mapping, bars, calendar)
     comparison = compare(reference, replay)
     evidence.update(comparison=comparison, reference_base64=base64.b64encode(raw).decode(),
                     reference_market_sha256=historical["sha256"])

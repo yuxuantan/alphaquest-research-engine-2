@@ -16,6 +16,24 @@ from .strategy import BracketIntent, CloseIntent, ExecutionConfig, Position, Sto
 SOURCE = "AlphaQuest independent replay v1"
 
 
+def cached_simulation(archive, binding, market, chart, mapping, bars, calendar, begin=None):
+    """Process-local acceleration only. Never reuse an assessment or order result."""
+    from .multicharts_market import digest
+    cache = vars(archive.store).setdefault("_audit_replays", {})
+    key = digest([binding["sha256"], market["sha256"], chart.model_dump(mode="json"), stamp(begin)])
+    if key in cache:
+        expected, encoded = cache[key]
+        if digest(encoded) == expected:
+            return json.loads(encoded)
+    result = simulate(chart, mapping, bars, calendar, warm_before=begin)
+    encoded = json.dumps(result).encode()
+    if len(encoded) <= 4 * 1024 * 1024:
+        if len(cache) >= 16:
+            del cache[next(iter(cache))]
+        cache[key] = (digest(encoded), encoded)
+    return result
+
+
 class _Cutoff(Exception):
     """Stop after consuming the entire stream, before research EOF liquidation."""
 

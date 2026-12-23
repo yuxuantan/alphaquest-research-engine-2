@@ -140,9 +140,17 @@ def test_real_adapter_and_reopen(tmp_path, monkeypatch):
         download = BASE+"/"+report["id"]+"?download=true"
         saved = client.get(download).json()
         assert saved["evidence"]["performance"]["books"][0]["replay"]["market"]["snapshots"]
+        cache = client.app.state.store._audit_replays
+        assert len(cache) == 1
+        cache[next(iter(cache))] = ("wrong", b"{}")
+        retry = client.post(BASE+"/capture", json=dict(generate=True,recalculate=report["id"])).json()
+        assert retry["comparison"]["previous"] == report["id"]
+        assert retry["comparison"]["before"] == retry["comparison"]["after"]
+        assert retry["id"] != report["id"] and retry["performance"]["expected"] == 2
         assert client.post(BASE+"/import", json=saved["evidence"]).status_code == 422
         (tmp_path/"MNQZ6.csv").write_text("bad")
         updated = client.post(BASE+"/capture", json=dict(generate=True,recalculate=report["id"])).json()
         assert updated["performance"]["coverage"][0]["replay"]["state"] == "insufficient market data"
+        assert updated["comparison"]["before"] != updated["comparison"]["after"]
         assert client.get(download).json() == saved
         assert client.get(BASE+"/"+updated["id"]+"?download=true").json()["evidence"]["capture"] == saved["evidence"]["capture"]

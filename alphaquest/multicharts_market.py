@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from functools import lru_cache
+from itertools import groupby
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -104,6 +105,14 @@ class Archive:
         name = self.sources().get("calendar")
         return audit_calendar(symbol, local_file(self.root, name, ".csv") if name else None)
 
+    def history_calendar(self, chart):
+        basis = {s.get("days_back", "calendar") for s in self.resolve(chart)}
+        if basis == {"calendar"}:
+            return None
+        if basis != {"sessions"}:
+            raise ValueError("Need the same verified Days Back convention on every series")
+        return self.calendar(chart.symbol)
+
     def resolve(self, chart):
         resolved = []
         for i, series in enumerate(chart.series, 1):
@@ -186,27 +195,44 @@ def snapshot(series):
     return dict(sha256=digest(raw), csv_zlib_base64=base64.b64encode(zlib.compress(raw, 3)).decode())
 
 
-@lru_cache(maxsize=64)
-def _zone(name):
-    return ZoneInfo(name)
+@lru_cache(maxsize=48)
+def _day(source, zone, rows):
+    """Bounded reuse of validated immutable minutes. Corrections change the key."""
+    previous = None
+    result = []
+    for row in rows:
+        at, values = parse_csv_row(row, zone, previous)
+        previous = at
+        result.append((at, row, values))
+    return tuple(result)
 
 
 def select(raw, spec, start, cutoff):
-    zone = _zone(spec["timezone"])
+    zone = ZoneInfo(spec["timezone"])
     rows = csv.reader(io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8-sig", newline=""), strict=True)
     header = [x.strip("<> ") for x in next(rows, [])]
     header = [{"TotVol": "Volume", "DnVol": "DownVol"}.get(x, x) for x in header]
     if header != COLUMNS:
         raise ValueError("Market archive requires " + ",".join(COLUMNS))
+    first, last = start.astimezone(zone).date(), cutoff.astimezone(zone).date()
     previous = None
+    source = digest(spec)
     result = {}
-    for row in rows:
-        if len(row) == 9 and re.fullmatch(r"\d\d:\d\d:00", row[1]):
-            row[1] = row[1][:5]
-        at, values = parse_csv_row(row, zone, previous)
-        previous = at
-        if start <= at <= cutoff:
-            if any(p <= 0 or p % Decimal(".25") for p in values[:4]):
-                raise ValueError(f"Invalid or off-tick price for {spec['symbol']} at {stamp(at)}")
-            result[at] = (tuple(row), values)
+    for label, group in groupby(rows, lambda r: r[0] if r else ""):
+        day = datetime.strptime(label, "%m/%d/%Y").date()
+        if previous and day <= previous:
+            raise ValueError("Market archive dates must be unique and chronological")
+        previous = day
+        if not first <= day <= last:
+            continue
+        batch = []
+        for row in group:
+            if len(row) == 9 and re.fullmatch(r"\d\d:\d\d:00", row[1]):
+                row[1] = row[1][:5]
+            batch.append(tuple(row))
+        for at, row, values in _day(source, zone, tuple(batch)):
+            if start <= at <= cutoff:
+                if any(p <= 0 or p % Decimal(".25") for p in values[:4]):
+                    raise ValueError(f"Invalid or off-tick price for {spec['symbol']} at {stamp(at)}")
+                result[at] = (row, values)
     return result

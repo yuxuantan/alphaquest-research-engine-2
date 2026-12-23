@@ -145,7 +145,20 @@ def read_local(start=None, end=None):
         capture_lock.release()
 
 
-def save(store, capture, expected_csv, performance=None, *, local_history=False, progress=None):
+def replay_summary(report):
+    result = report.get("performance") or {}
+    versions = []
+    for info in result.get("coverage", []):
+        replay = info.get("replay", {})
+        versions.append(dict(instance=info["chart"]["instance"], configuration=info["chart"].get("observation_id"),
+                             interval=replay.get("interval"), qualification=replay.get("state", "historical"),
+                             scope=(replay.get("identity") or {}).get("sha256"),
+                             market=replay.get("market", {}).get("sha256"),
+                             result=info.get("sha256"), executions=info.get("events")))
+    return dict(expected=result.get("expected"), findings=result.get("totals"), versions=versions)
+
+
+def save(store, capture, expected_csv, performance=None, *, local_history=False, progress=None, prior=None):
     if performance and not local_history:
         for book in performance.books:
             if book.replay is not None and not (book.positions or book.xlsx):
@@ -169,6 +182,10 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False,
                    else "multicharts-performance-v4")
         if any(b.replay for b in performance.books):
             version = "alphaquest-independent-replay-v1"
+            if prior:
+                evidence["recalculated_from"] = prior["id"]
+                report["comparison"] = dict(previous=prior["id"], before=replay_summary(prior),
+                                            after=replay_summary(report))
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
@@ -322,7 +339,7 @@ def _capture(request, options, progress):
         raise HTTPException(422, "Confirm the saved configuration and its effective time in the past.")
     if options.recalculate:
         with store.connect() as db:
-            row = db.execute("SELECT evidence FROM multicharts_audits WHERE id=?", (options.recalculate,)).fetchone()
+            row = db.execute("SELECT evidence,report FROM multicharts_audits WHERE id=?", (options.recalculate,)).fetchone()
         if not row:
             raise HTTPException(404, "Unknown prior audit")
         saved = json.loads(row[0])
@@ -348,7 +365,8 @@ def _capture(request, options, progress):
                 raise HTTPException(409, str(exc)) from exc
     progress("Comparing expected and actual executions...")
     return save(store, capture, options.expected_csv, performance,
-                local_history=options.generate and options.performance is None, progress=progress)
+                local_history=options.generate and options.performance is None, progress=progress,
+                prior=json.loads(row[1]) if options.recalculate else None)
 
 
 @router.post("/import")
