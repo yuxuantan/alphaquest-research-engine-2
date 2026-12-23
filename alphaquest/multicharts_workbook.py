@@ -53,6 +53,7 @@ class Chart(Record):
 
 class Workbook(Record):
     chart: Chart
+    replay: dict | None = Field(default=None, exclude_if=lambda value: value is None)
     archived_from: str = Field(default="", pattern="^(?:[a-f0-9]{64})?$", exclude_if=lambda v: not v)
     error: str = ""
     xlsx: str = Field(default="", max_length=LIMIT * 4 // 3 + 4)
@@ -153,6 +154,10 @@ def same_value(a, b):
 def parse_book(book):
     """The report time belongs to the chart. Excel serials contain no UTC offset."""
     try:
+        if book.replay and book.replay.get("result"):
+            if book.positions or book.xlsx or book.error:
+                raise ValueError("Conflicting replay sources")
+            return book.replay["result"]
         if book.positions:
             from .multicharts_positions import parse_positions
             if book.error or book.xlsx:

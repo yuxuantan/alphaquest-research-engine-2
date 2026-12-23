@@ -143,6 +143,11 @@ def read_local(start=None, end=None):
 
 
 def save(store, capture, expected_csv, performance=None, *, local_history=False):
+    if performance and not local_history:
+        for book in performance.books:
+            if book.replay is not None and not (book.positions or book.xlsx):
+                raise HTTPException(422, "Independent replay is server-generated. Import the original order capture only.")
+            book.replay = None  # Never trust an upload to supply local replay findings.
     if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
         raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
@@ -157,6 +162,8 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False)
         evidence["performance"] = performance.model_dump(mode="json")
         version = ("multicharts-positions-v4" if any(b.positions for b in performance.books)
                    else "multicharts-performance-v4")
+        if any(b.replay for b in performance.books):
+            version = "alphaquest-independent-replay-v1"
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:

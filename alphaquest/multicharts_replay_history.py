@@ -1,0 +1,66 @@
+"""Bind one historical version to one replay. No retained executions enter this boundary."""
+import csv
+from datetime import datetime
+
+from .multicharts_audit import stamp
+from .multicharts_market import digest
+from .multicharts_parameters import history_start, settings, translate
+from .multicharts_qualification import identity, qualify
+from .multicharts_replay import SOURCE, simulate
+
+ERRORS = (ValueError, OSError, KeyError, ArithmeticError, TypeError, IndexError, csv.Error, RuntimeError)
+
+
+def generate(archive, item, start, end, progress=None):
+    chart = item.chart
+    stop = min(end, chart.until or end)
+    begin = max(start, chart.effective or start)
+    record = dict(source=SOURCE, interval=[stamp(begin), stamp(stop)])
+    stage = "unsupported configuration"
+    try:
+        model, ranges = settings(item.template)
+        record["ranges"] = ranges
+        mapping = record["mapping"] = translate(chart, model)
+        first = history_start(ranges, len(chart.series), stop)
+        record["required_from"] = stamp(first)
+        if not chart.effective or begin >= stop:
+            raise ValueError("Confirm deployment time before historical replay")
+        if first >= begin:
+            raise ValueError("Saved chart range leaves insufficient warmup. Check the historical range.")
+        stage = "insufficient market data"
+        if progress:
+            progress(f"Updating minute data for {chart.symbol} through {stamp(stop)}...")
+        market, bars, calendar = archive.acquire(chart, first, stop)
+        record["market"] = market
+        stage = "source identity unavailable"
+        binding = record["identity"] = identity(chart, mapping, ranges, market)
+        stage = "replay failed"
+        if progress:
+            progress(f"Replaying {mapping['strategy']} on {market['minutes']:,} minutes...")
+        result = simulate(chart, mapping, bars, calendar, warm_before=begin)
+        try:
+            proof = qualify(archive, chart, mapping, ranges, binding, market, result)
+        except ERRORS as exc:
+            proof = dict(state="provisional", issues=[f"Reference unavailable or invalid. {str(exc)[:240]}"])
+        if chart.legacy_history or not chart.confirmed:
+            proof["issues"].append("Deployment or historical source unconfirmed")
+            if proof["state"] == "qualified":
+                proof["state"] = "provisional"
+        record["qualification"] = proof
+        for event in result["events"]:
+            event["qualification"] = proof["state"]
+        result["sha256"] = digest([binding["sha256"], market["sha256"], result])
+        record["result"] = result
+    except ERRORS as exc:
+        record["qualification"] = dict(state=stage, issues=[str(exc)[:320]])
+    return record
+
+
+def summary(record):
+    market = record.get("market", {})
+    proof = record["qualification"]
+    return dict(source=SOURCE, interval=record["interval"], required_from=record.get("required_from"),
+                mapping=record.get("mapping"), ranges=record.get("ranges"), identity=record.get("identity"),
+                state=proof["state"], issues=proof["issues"], limitation=proof.get("limitation"),
+                comparison={k: v for k, v in proof.get("comparison", {}).items() if k != "rows"},
+                market={k: v for k, v in market.items() if k != "snapshots"})

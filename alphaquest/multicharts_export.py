@@ -15,6 +15,8 @@ from .multicharts_positions import (SettingsMismatch, differences, parse_positio
                                      saved_settings, snapshot_path)
 from .multicharts_performance import freshness
 from . import multicharts_refresh as refresh, multicharts_mapping as mapping
+from .multicharts_market import Archive
+from .multicharts_replay_history import generate
 
 ROOT = Path(__file__).resolve().parents[1]
 desktop_lock = Lock()
@@ -146,6 +148,8 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
         with store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             try:
+                if progress:
+                    progress("Checking configuration changes and effective times...")
                 selected = mapping.observe(db, path, items, capture, effective if confirmed_hash else None,
                                            source, modified, bool(gaps))
             except (ValueError, OSError) as exc:
@@ -157,12 +161,9 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
         on_demand = progress is not None and refresh.enabled(path)
         allow_export = desktop_enabled() and not on_demand
         abort = None
-        if progress and not gaps and not on_demand:
-            try:
-                source.workspace_status = refresh.prepare(items, path, progress)
-            except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
-                source.workspace_status = f"Workspace preparation or inventory unavailable. {str(exc)[:300]}"
-            progress(f"Checking {len(selected)} historical chart versions...")
+        archive = Archive(store)
+        if progress:
+            progress(f"Checking historical market data for {len(selected)} configurations...")
         if on_demand and not gaps and items and len(selected) <= 64:
             try:
                 refresh.ensure_history(items, selected, capture, path, digest, progress, keep_open=keep_open)
@@ -180,6 +181,12 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
                 break
             book = Workbook(chart=c)
             source.books.append(book)
+            if not on_demand and not allow_export:
+                book.replay = generate(archive, item, capture.start, capture.end, progress)
+                if book.replay.get("result"):
+                    continue
+                # A legacy SDK snapshot can supplement a gap. Never let it
+                # attest to the independent model or seed numerical qualification.
             try:
                 positions = read_snapshot(c)
                 if positions is None:

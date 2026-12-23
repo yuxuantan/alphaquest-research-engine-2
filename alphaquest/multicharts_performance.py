@@ -8,11 +8,14 @@ from .multicharts_context import automation
 from .multicharts_positions import SettingsMismatch
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
+from .multicharts_replay_history import summary
 from .multicharts_audit_contract import AUDITS
 from .session_calendar import CT
 
 
 def next_bar_open(chart, event):
+    if event.get("open_at"):
+        return datetime.fromisoformat(event["open_at"])
     if event["signal"] in AUDITS[chart.strategy].next_bar:
         return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
 
@@ -166,6 +169,11 @@ def compare_reports(source, capture, orders, conflicts):
             info["archived_from"] = book.archived_from
         coverage.append(info)
         gaps = info["issues"]
+        if book.replay:
+            review = info["replay"] = summary(book.replay)
+            if review["state"] != "qualified":
+                gaps.append("Independent replay: " + review["state"])
+                gaps.extend(review["issues"])
         if source.desktop and not any(s.book == index for s in source.desktop.sessions):
             gaps.append("No chart-linked automation session in retained traces")
         if chart.legacy_history:
@@ -213,6 +221,9 @@ def compare_reports(source, capture, orders, conflicts):
         elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
         transition = chart.until if chart.until and start <= chart.until < capture.end else None
+        if transition and report.get("pending"):
+            gaps.append("Simulated order spans a configuration change. Verify cancellation or restart.")
+            carry[index] = capture.end
         if transition and any(scope(chart, o) and o.generated < transition and
                               (not o.final or o.final >= transition) for o in orders.values()):
             gaps.append("Order spans a configuration change. Verify the original submission.")
@@ -256,8 +267,7 @@ def compare_reports(source, capture, orders, conflicts):
         old = source.books[previous].chart
         for i, book in enumerate(source.books):
             c = book.chart
-            if ((old.instance, old.strategy, old.profile, old.account, old.contract)
-                    == (c.instance, c.strategy, c.profile, c.account, c.contract)
+            if (old.instance == c.instance
                     and old.until <= intervals[i][0] < limit):
                 uncertain_until[i] = max(uncertain_until.get(i, limit), limit)
                 coverage[i]["issues"].append("Earlier position may still be open. Verify its exit before comparing sizes.")
