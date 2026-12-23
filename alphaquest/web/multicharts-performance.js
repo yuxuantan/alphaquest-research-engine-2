@@ -49,6 +49,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     return start < end && Date.parse(c.start) < end && Date.parse(c.end) >= start;
   };
   const available = result.coverage.filter(overlaps).length;
+  const independent = result.coverage.filter(s => s.replay);
   const partial = available < result.coverage.length || strategies?.some(s => s.partial);
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
     const expected = !available || (partial && !result.expected) ? 'Unknown' : result.expected;
@@ -63,6 +64,15 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
   if (result.workspace_status) box.append(el('p', result.workspace_status));
+  if (independent.length) {
+    const qualified = independent.filter(s => s.replay.state === 'qualified').length;
+    const covered = independent.filter(s => s.replay.market.minutes).length;
+    box.append(el('p', 'Independent replay · ' + covered + ' of ' + independent.length +
+      ' configurations with minute coverage · ' + qualified + ' qualified · ' + report.filled_orders +
+      ' retained filled orders across accounts'));
+    if (qualified < independent.length) box.append(el('p',
+      'Review gaps below. Provisional comparisons cannot verify an execution or prove a missing order.'));
+  }
   if (result.changes?.length) {
     box.append(el('h3', 'Saved configuration changes'),
       table(['Strategy / instance', 'Previous', 'Current', 'Change'], result.changes.map(c => ({
@@ -101,6 +111,16 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
           s.status === 'Needs review' ? 'Review · ' + s.reason : s.reason;
         const verdict = pair(['Matched','No trades expected'].includes(s.reason) ? s.reason : label, extra.join(' · '));
         verdict.append(el('div', s.history), el('div', s.account_coverage), el('div', s.automation));
+        const replay = result.coverage[s.book].replay;
+        if (replay) {
+          verdict.append(el('div', 'Replay · ' + replay.state));
+          if (replay.market.minutes) verdict.append(el('div', replay.market.minutes.toLocaleString() +
+            ' minutes through ' + time(replay.market.last)));
+          else if (result.coverage[s.book].sha256) verdict.append(el('div',
+            s.expected_entries === 0 && result.coverage[s.book].events === 0 && !s.partial ?
+              'Legacy simulation only · No trades expected' : 'Legacy evidence only'));
+          if (replay.issues.length) verdict.append(el('div', replay.issues[0]));
+        }
         return {status:s.status, cells:[title, s.expected_entries == null ? 'Unknown' :
           s.partial ? s.expected_entries + ' (partial)' : s.expected_entries,
           s.actual_entries, s.missing, s.unexpected, verdict, review]};
@@ -159,7 +179,16 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
       link.href = api + '/' + report.id + '/workbooks/' + i;
       row.append(link);
     }
-    if (info.source && info.sha256) {
+    if (info.replay) {
+      const r = info.replay;
+      const trace = el('details');
+      trace.append(el('summary', 'Replay inputs, market data and qualification · ' + r.state));
+      if (r.mapping) trace.append(table(['MultiCharts input','Original','Purpose','AlphaQuest field','Value'],
+        r.mapping.rows.map(v => ({cells:[v.input,v.original,v.kind,v.parameter,v.value]}))));
+      trace.append(el('pre', JSON.stringify(r, null, 2)));
+      row.append(trace);
+    }
+    if (info.source === 'MultiCharts SDK positions' && info.sha256) {
       const label = el('label', 'Check saved SDK history against Excel (.xlsx)');
       const file = el('input'), output = el('div');
       file.type = 'file';
@@ -244,6 +273,9 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   function evidence(r) {
     const detail = el('details');
     detail.append(el('summary', r.finding));
+    if (r.submission) detail.append(el('p', r.submission + ' · ' + r.kind +
+      (r.level ? ' at ' + r.level : '') + ' · ' + r.qualification));
+    if (r.other_accounts) detail.append(el('pre', JSON.stringify(r.other_accounts, null, 2)));
     const state = r.automation;
     if (state) {
       const session = desktop.sessions[state.session];

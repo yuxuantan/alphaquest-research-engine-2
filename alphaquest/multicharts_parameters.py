@@ -59,13 +59,14 @@ def fold(key):
     return key.lower().replace("_", "")
 
 
-def translate(chart, model):
+def translate(chart, model, *, historical_only=False):
     spec = AUDITS[chart.strategy]
     rules = spec.replay
     definition = get_strategy(spec.strategy_id)
     if len(chart.series) != spec.series or chart.minutes != rules.minutes or chart.zone != CT.key:
         raise ValueError(f"Need {spec.series} synchronized {rules.minutes}-minute series in exchange time")
-    if not chart.tick or not chart.point_value or not re.fullmatch(r"M?NQ[HMUZ]\d{1,4}", chart.contract):
+    if not historical_only and (not chart.tick or not chart.point_value or
+                                not re.fullmatch(r"M?NQ[HMUZ]\d{1,4}", chart.contract)):
         raise ValueError("Verify dated NQ/MNQ broker contract and tick/point mapping")
     for key, expected in MODEL.items():
         if model.get(key) != expected:

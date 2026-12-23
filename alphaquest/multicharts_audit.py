@@ -330,7 +330,7 @@ def annotate_manual_closes(capture, seen, conflicts, rows):
                 trusted = False
 
 
-def reconcile(capture: Capture, expected_csv="", performance=None):
+def reconcile(capture: Capture, expected_csv="", performance=None, *, progress=None):
     start, end = capture.start, capture.end
     if start >= end or capture.captured < end:
         raise ValueError("Capture must have a positive window ending by its capture time")
@@ -388,7 +388,7 @@ def reconcile(capture: Capture, expected_csv="", performance=None):
                 filled_orders=sum(bool(r["filled"] and r["in_window"]) for r in rows))
     if performance is not None:
         from .multicharts_performance import compare_reports
-        report["performance"] = compare_reports(performance, capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts)
+        report["performance"] = compare_reports(performance, capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts, progress)
     if capture.signal_log is not None:
         from .multicharts_signals import compare_signals
         report["automatic"] = compare_signals(capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts)

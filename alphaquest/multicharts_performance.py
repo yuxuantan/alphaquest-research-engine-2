@@ -153,7 +153,7 @@ def compare_fill(row, chart, event, orders, capture):
     return "Matched"
 
 
-def compare_reports(source, capture, orders, conflicts):
+def compare_reports(source, capture, orders, conflicts, progress=None):
     issues = list(source.issues)
     coverage, rows, proposed, intervals = [], [], [], []
     owners, uses = defaultdict(list), Counter()
@@ -467,6 +467,8 @@ def compare_reports(source, capture, orders, conflicts):
                          orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,
                          finding=finding, status=status(finding)))
     preview = {(e.instance, e.logical) for e in capture.signal_log.events if e.preview and e.logical} if capture.signal_log else set()
+    if progress:
+        progress("Checking follower accounts against historical allocations...")
     followers = list(follower_rows(orders, capture, preview))
     for row in followers:
         row["status"] = status(row["finding"])

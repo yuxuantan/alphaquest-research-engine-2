@@ -26,6 +26,9 @@ from .multicharts_signals import read_decisions
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook
 from .multicharts_positions import cross_check
 from . import multicharts_export as desktop
+from .multicharts_market import Archive
+from .multicharts_replay_history import ERRORS
+from .multicharts_parameters import settings, translate
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -142,7 +145,7 @@ def read_local(start=None, end=None):
         capture_lock.release()
 
 
-def save(store, capture, expected_csv, performance=None, *, local_history=False):
+def save(store, capture, expected_csv, performance=None, *, local_history=False, progress=None):
     if performance and not local_history:
         for book in performance.books:
             if book.replay is not None and not (book.positions or book.xlsx):
@@ -151,9 +154,11 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False)
     if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
         raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
-        report = reconcile(capture, expected_csv, performance)
+        report = reconcile(capture, expected_csv, performance, progress=progress)
     except (csv.Error, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
+    if progress:
+        progress("Saving audit report and source evidence...")
     evidence = {"capture": capture.model_dump(mode="json"), "expected_csv": expected_csv}
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
     if any(row["basis"] == "Manual position close" for row in report["rows"]):
@@ -195,7 +200,17 @@ def configuration(request: Request):
         versions = sorted((v for group in groups.values() for v in group),
                           key=lambda v: v["observed"], reverse=True)
     now = datetime.now(timezone.utc)
+    archive = Archive(request.app.state.store)
+    readiness = []
+    for item in items:
+        try:
+            mapping = translate(item.chart, settings(item.template)[0])
+            archive.resolve(item.chart)
+            readiness.append(dict(mapped=True, issues=mapping["warnings"]))
+        except ERRORS as exc:
+            readiness.append(dict(mapped=False, issues=[str(exc)[:200]]))
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
+                readiness=readiness,
                 on_demand=desktop.refresh.enabled(path),
                 desktop_enabled=desktop.desktop_enabled(),
                 positions=[desktop.position_status(item.chart, now, versions) for item in items],
@@ -317,12 +332,12 @@ def _capture(request, options, progress):
     else:
         capture = read_local(*bounds)
     if progress:
-        progress("Checking saved chart settings and coverage for the captured window…")
+        progress("Reading saved MultiCharts configuration…")
     performance = options.performance
     if options.generate and performance is None:
         path = desktop.workspace_path()
         if not path:
-            performance = PerformanceSource(issues=["Desktop export unavailable. Upload a historical workbook."])
+            performance = PerformanceSource(issues=["No saved Live.wsp. Check the local configuration path."])
         else:
             try:
                 performance = desktop.collect(store, capture, path,
@@ -331,9 +346,9 @@ def _capture(request, options, progress):
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
-    progress("Reconciling orders and saving the report...")
+    progress("Comparing expected and actual executions...")
     return save(store, capture, options.expected_csv, performance,
-                local_history=options.generate and options.performance is None)
+                local_history=options.generate and options.performance is None, progress=progress)
 
 
 @router.post("/import")

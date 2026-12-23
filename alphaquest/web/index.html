@@ -99,7 +99,7 @@
       <main id="main-content" tabindex="-1">
         <section id="trade-audit-screen" aria-labelledby="audit-heading" hidden>
           <div class="page-heading"><div><h1 id="audit-heading">MultiCharts trade audit</h1>
-            <p>Compare historical MultiCharts strategy executions with retained orders and fills across accounts.</p></div></div>
+            <p>Replay saved MultiCharts strategies in AlphaQuest and compare expected trades with retained orders and fills.</p></div></div>
           <section class="panel">
             <form class="report-downloads" id="audit-range">
               <label>Audit range<select id="audit-period">
@@ -117,11 +117,13 @@
             </form>
             <p id="audit-date-hint" hidden>Both dates are included. Today ends at import time. Saved audits keep their original range.</p>
             <div class="report-downloads">
-              <p id="audit-desktop" aria-live="polite">Checking the historical report source…</p>
+              <p id="audit-readiness" aria-live="polite">Checking saved strategies and minute sources…</p>
               <button type="button" class="button secondary" id="audit-refresh">Check charts</button>
             </div>
-            <div id="audit-health"></div>
-            <details id="audit-setup" hidden><summary>Isolated paper setup</summary>
+            <div id="audit-preflight"></div>
+            <details id="audit-setup" hidden><summary>Advanced · historical SDK snapshots and isolated paper setup</summary>
+              <p id="audit-desktop"></p>
+              <div id="audit-health"></div>
               <p>Order-capable studies. Never open on a broker-connected desktop. Only use a separate
                 installation without live credentials, broker access or routing. Existing copies remain outside portal control.</p>
               <p><a id="audit-bundle">Download disabled workspace, observer and isolation guide</a></p>

@@ -156,6 +156,7 @@ def test_automatic_position_history(page, portal, monkeypatch, tmp_path):
     chart = desktop.snapshot(path)[2][0].chart
     page.goto(portal["url"] + "/#trade-audit")
     playwright.expect(page.locator("#audit-desktop")).to_contain_text("0 of 1")
+    page.locator("#audit-setup > summary").click()
     with page.expect_download() as setup:
         page.locator("#audit-bundle").click()
     with ZipFile(setup.value.path()) as package:
