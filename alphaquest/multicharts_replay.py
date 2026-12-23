@@ -1,0 +1,145 @@
+"""Expected executions from AlphaQuest only. No order capture, SDK or routing input."""
+import json
+from dataclasses import asdict
+from datetime import timedelta
+from decimal import Decimal as D
+
+from .datasets import COLUMNS, PAIRED_COLUMNS
+from .execution import Trade, execute, protection_bracket
+from .multicharts_audit import stamp
+from .multicharts_audit_contract import AUDITS
+from .multicharts_market import MINUTE
+from .session_calendar import session_date
+from .strategies.registry import get_strategy
+from .strategy import BracketIntent, CloseIntent, ExecutionConfig, Position, StopEntriesIntent
+
+SOURCE = "AlphaQuest independent replay v1"
+
+
+class _Cutoff(Exception):
+    """Stop after consuming the entire stream, before research EOF liquidation."""
+
+
+class _Trace:
+    def __init__(self, strategy):
+        self.strategy = strategy
+        self.pending = self.position = None
+        self.levels = None
+
+    def __getattr__(self, key):
+        return getattr(self.strategy, key)
+
+    def on_bar(self, bar, position):
+        intent = self.strategy.on_bar(bar, position)
+        self.pending = intent if not isinstance(intent, CloseIntent) or intent.timing == "next_open" else None
+        if isinstance(intent, BracketIntent):
+            self.levels = intent
+        return intent
+
+    def on_finish(self, last_bar, position):
+        self.position = position
+        raise _Cutoff
+
+
+def exit_signal(style, trade, minutes):
+    reason = trade.exit_reason
+    if reason == "session_close":
+        return "End of Day Exit"
+    long = trade.side == "long"
+    if reason == "eod_flat":
+        return "EOD.L" if long else "EOD.S"
+    if reason not in ("stop_loss", "take_profit"):
+        return reason
+    stop = reason == "stop_loss"
+    first = trade.entry_bar_number == trade.exit_bar_number
+    if style == "twin" and (not first or stop and trade.entry_reason.startswith("BO-")):
+        return trade.entry_reason + ("S" if stop else "T")
+    if style == "orb":
+        same_candle = trade.exit_time_utc - trade.entry_time_utc < timedelta(minutes=minutes)
+        return ("L-" if long else "S-") + ("SL" if stop else "TP") + ("-FB" if same_candle else "")
+    if style == "vwap":
+        return ("Long " if long else "Short ") + ("SL" if stop else "TP")
+    return "Stop Loss" if stop else "Profit Target"
+
+
+def simulate(chart, mapping, bars, calendar, *, warm_before=None):
+    spec = AUDITS[chart.strategy]
+    definition = get_strategy(spec.strategy_id)
+    params = definition.parameters(mapping["values"])
+    definition.validate_source(params, dict(symbol=chart.symbol, interval_seconds=60,
+                                           columns=PAIRED_COLUMNS if spec.series == 2 else COLUMNS))
+    # Calculation instrument controls strategy risk distances. Broker multipliers
+    # remain on Chart for actual slippage diagnostics.
+    config = ExecutionConfig(D(mapping["model"]["InitCapital"]), D(".25"),
+                             D(2 if chart.symbol.startswith("MNQ") else 20), 0, D(0))
+    strategy = definition.create(params, config, instrument_symbol=chart.symbol)
+    for attr in ("calendar", "_calendar"):
+        if getattr(strategy, attr, None) is not None:
+            setattr(strategy, attr, calendar)
+    trace = _Trace(strategy)
+    events, sessions = [], set()
+    first = last = None
+    warm = 0
+
+    def observed():
+        nonlocal first, last, warm
+        for bar in bars:
+            at = bar.timestamp_utc
+            first, last = first or at, at
+            if warm_before and at <= warm_before:
+                warm += 1
+                if at == calendar.plan(session_date(at)).close:
+                    sessions.add(session_date(at))
+            yield bar
+
+    def event(number, role, at, side, name, qty, price, level=None, reason=None):
+        entry = role == "Entry"
+        if name not in (spec.entries if entry else spec.exits):
+            raise ValueError(f"No reviewed execution name for {name}")
+        kind = ("Limit" if name == "Profit Target" or reason == "take_profit" else
+                "Stop" if name in spec.resting or name == "Stop Loss" else "Market")
+        result = dict(trade=number, number=len(events)+1, at=stamp(at), role=role,
+                      side="Buy" if (side == "long") == entry else "Sell",
+                      quantity=qty, price=float(price), signal=name, kind=kind, reason=reason,
+                      strategy=spec.strategy_id, instance=chart.instance, configuration=chart.observation_id,
+                      account=chart.account, profile=chart.profile, symbol=chart.symbol, contract=chart.contract,
+                      source=SOURCE, qualification="provisional")
+        if name in spec.next_bar:
+            result["open_at"] = stamp(at - MINUTE)
+        if level is not None:
+            result["level"] = str(level)
+        events.append(result)
+
+    def entered(intent, bar, reference):
+        level = None
+        if isinstance(trace.pending, StopEntriesIntent):
+            level = next(p for order, p in trace.pending.orders if order.side == intent.side)
+        pos = Position(intent.contracts, bar.timestamp_utc, reference, bar.bar_number, intent.side)
+        trace.levels = protection_bracket(intent.protection, pos, config.tick_size) if intent.protection else None
+        name = intent.reason if intent.reason != "vwap_pullback" else intent.side.title()
+        event(len(events)//2 + 1, "Entry", bar.timestamp_utc, intent.side, name, intent.contracts,
+              reference, level, intent.reason)
+
+    try:
+        for trade in execute(observed(), trace, config, observe_entry=entered):
+            if isinstance(trade, Trade):
+                level = None
+                if trace.levels and trade.exit_reason in ("take_profit", "stop_loss"):
+                    level = trace.levels.target_price if trade.exit_reason == "take_profit" else trace.levels.stop_price
+                event(trade.trade_number, "Exit", trade.exit_time_utc, trade.side,
+                      exit_signal(spec.replay.protection, trade, chart.minutes), trade.contracts,
+                      trade.exit_fill_price, level, trade.exit_reason)
+    except _Cutoff:
+        pass
+    else:
+        raise ValueError("Replay did not reach the audit cutoff")
+    if warm_before and (len(sessions) < mapping["warmup_sessions"] or
+                        warm < max(1, params.max_bars_back if hasattr(params, "max_bars_back") else 1)*chart.minutes):
+        raise ValueError(f"Insufficient warmup before audit. Observed {len(sessions)} session closes, "
+                         f"need {mapping['warmup_sessions']} and the full leading bars.")
+    return dict(source=SOURCE, start=stamp(first), end=stamp(last), events=events,
+                settings=dict(point_value=str(config.point_value), tick_size=str(config.tick_size),
+                              slippage_ticks=0, commission="0", warmup_minutes=warm),
+                open_trades=[events[-1]["trade"]] if trace.position else [],
+                pending=dict(kind=type(trace.pending).__name__,
+                             intent=json.loads(json.dumps(asdict(trace.pending), default=str))) if trace.pending else None)
