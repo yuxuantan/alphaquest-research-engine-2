@@ -9,6 +9,7 @@ from alphaquest import multicharts_audit_api as api, multicharts_export as deskt
 from alphaquest.app import create_app
 from alphaquest.datasets import COLUMNS
 from alphaquest.multicharts_market import audit_calendar, digest, labels
+from alphaquest.multicharts_context import DesktopHistory, ControllerSession
 from alphaquest.multicharts_parameters import AUDITS, history_start, settings
 from alphaquest.session_calendar import CT
 from test_multicharts_market import publish
@@ -73,6 +74,57 @@ def capture(qty=2):
                   actual(id=18, name="Profit Target", side="Sell", role="Exit", price=20120,
                          quantity=qty, filled=qty, kind="Limit", limit=20120,
                          generated="2026-12-07T15:00:02Z", final="2026-12-07T15:00:30Z"))
+
+
+def linked(*args):
+    def obs(t):
+        return dict(at="2026-12-07T"+t+"Z", file="synthetic", line=1, sha256="a"*64)
+    return DesktopHistory(sessions=[ControllerSession(controller="fixture", contract="MNQZ6",
+        minutes=1, start=obs("12:00"), last=obs("18:00"), order_id=17, book=0)])
+
+
+def bind(root, info):
+    """Independent, hand-written analytical legs. Never authorize real charts."""
+    chart = info["chart"]
+    from test_multicharts_positions import history
+    qty = chart["inputs"]["NumContracts"]
+    text = history(chart["fingerprint"]).replace("2026-11-20", "2026-11-25").replace(
+        "2026-12-08T16:00", "2026-12-07T18:00")
+    text = text[:text.index("Entry\t")].replace("Input\tNumContracts\t2\n", "")
+    text += "".join(f"Input\t{k}\t{v}\n" for k,v in chart["inputs"].items() if not k.startswith("Multi"))
+    text += (f"Entry\t2026-12-07T09:01:00\tBuy\tRS.L\t{qty}\t20100\t301\tMarket\n"
+             f"Exit\t2026-12-07T09:01:00\tSell\tProfit Target\t{qty}\t20120\t301\tLimit\nEnd\t1\n")
+    name = "synthetic.aqtrades"
+    (root/name).write_bytes(text.encode())
+    manifest = json.loads((root/"sources.json").read_text())
+    manifest["references"] = [dict(file=name, signal=SIGNAL, reference_key=chart["fingerprint"],
+        scope_sha256=info["replay"]["identity"]["sha256"], market_sha256=info["replay"]["market"]["sha256"],
+        reference_sha256=digest(text.encode()), data_review="SYNTHETIC", session_review="SYNTHETIC",
+        execution_review="SYNTHETIC", source_review="SYNTHETIC")]
+    (root/"sources.json").write_text(json.dumps(manifest))
+
+
+def test_reconcile_and_disqualify(tmp_path, monkeypatch):
+    key = fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr(api, "desktop_history", linked)
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        def compare(data):
+            monkeypatch.setattr(api, "read_local", lambda: data)
+            return client.post(BASE+"/capture", json=dict(generate=True, confirmed_hash=key,
+                effective="2026-11-01T12:00Z")).json()["performance"]
+        first = compare(capture())
+        assert {r["finding"] for r in first["rows"]} == {"Replay unqualified"}
+        bind(tmp_path, first["coverage"][0])
+        success = compare(capture())
+        assert success["complete"] and success["totals"] == {"Matched":2}, success["coverage"][0]["issues"]
+        assert compare(capture(1))["rows"][0]["finding"] == "Wrong quantity"
+        assert compare(source())["rows"][0]["finding"] == "Missing execution"
+        wrong = capture()
+        wrong.rows[0].symbol = "MNQH7"
+        assert compare(wrong)["rows"][0]["finding"] == "Wrong contract"
+        (tmp_path/"MNQZ6.csv").write_bytes((tmp_path/"MNQZ6.csv").read_bytes().replace(
+            b",20010,", b",20011,", 1))
+        assert compare(capture())["coverage"][0]["replay"]["state"] == "provisional"
 
 
 def test_real_adapter_and_reopen(tmp_path, monkeypatch):
