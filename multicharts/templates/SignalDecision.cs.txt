@@ -1,6 +1,11 @@
 // OFB_<Strategy>_Signal.cs — excerpts for the existing AQMultiAccountRouting host.
 // Keep the existing StartPicker, ServiceMirror, execution guards and account inputs.
 // Use the strategy's real calculations, exit semantics and execution timing.
+// Independent Trade audit onboarding lives in docs/independent_trade_audit.md.
+// Register the signal in AUDITS and REPLAY alongside the existing Python strategy.
+// Map each [Input], sizing unit, clock and series. Test historical legs, OCO and
+// protection against an independent reference. Never add a second chart, writer,
+// order path or live callback for replay. Preserve these native trading decisions.
 
 // Create()
 longEntry = multiAccount.MirrorMarketNextBar(Contracts.UserSpecified, "LongEntry", EOrderAction.Buy);

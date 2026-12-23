@@ -1,5 +1,10 @@
 # Noise
 
+[Independent Trade audit](../independent_trade_audit.md) maps ContractsPerTrade
+and requires 15-minute decisions on dated one-minute history with prior slot
+coverage. Check both reversal legs and same-bar native protection. The observed
+chart lacks minute magnification, so its replay remains provisional.
+
 The [supplied PowerLanguage](noise.pl) is the reference for the
 [AlphaQuest strategy](../../alphaquest/strategies/noise.py) and the
 [MultiCharts .NET signal](../../multicharts/signals/noise/OFB_Noise_Signal.cs).

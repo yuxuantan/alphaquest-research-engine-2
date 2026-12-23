@@ -1,5 +1,11 @@
 # VWAP Pullback ADX — AlphaQuest and MultiCharts .NET
 
+[Independent Trade audit](../independent_trade_audit.md) supports the one-minute
+signal with chart-session liquidation disabled. Review PositionSize or the full
+volatility-sizing configuration, calendar, EOD timing and named bracket legs.
+The 2021–24 NQ comparison covers the archived gross model only. Each deployment
+requires independent review of its own source, inputs and market conventions.
+
 Select **VWAP Pullback ADX** in Backtests. Its strategy ID is
 `vwap_pullback_adx` and the AlphaQuest implementation is
 [`vwap_pullback_adx.py`](../../alphaquest/strategies/vwap_pullback_adx.py).

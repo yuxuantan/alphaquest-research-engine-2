@@ -1,5 +1,10 @@
 # Overnight Bias ORB
 
+[Independent Trade audit](../independent_trade_audit.md) converts Central HHMM
+inputs to Eastern and maps NumContracts. Verify the 15-minute history, one-minute
+fills, signal-close anchors, first-bar gap exits and session boundary. The observed
+chart lacks minute magnification, so its replay remains provisional.
+
 The supplied [PowerLanguage](overnight_bias_orb.pl) is the reference.
 AlphaQuest registers [Overnight Bias ORB](../../alphaquest/strategies/overnight_bias_orb.py)
 as `overnight_bias_orb`. The MultiCharts .NET signal is
