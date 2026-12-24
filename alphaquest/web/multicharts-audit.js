@@ -307,14 +307,29 @@
       get('chart').value = '';
     }
     mapping = fresh;
+    const preflight = get('preflight');
+    const bindings = mapping.readiness || [];
+    const exported = bindings.filter(r => r.quotemanager).length;
+    const count = bindings.filter(r => r.mapped).length;
+    get('readiness').textContent = mapping.charts.length + ' saved strategies · ' +
+      (mapping.versions || []).length + ' historical versions · ' + count + ' with minute sources configured';
+    preflight.replaceChildren(el('p', 'Import checks coverage and numerical qualification. No audit charts are started.'));
+    if (exported) preflight.append(el('p',
+      'Import and recalculation request one fresh QuoteManager export for ' + exported + ' configurations.'));
+    const groups = new Map();
+    bindings.forEach((binding, i) => binding.issues.forEach(issue => {
+      if (!groups.has(issue)) groups.set(issue, []);
+      groups.get(issue).push(mapping.charts[i].strategy.replace(/^OFB_|_Signal$/g, ''));
+    }));
+    for (const [issue, signals] of groups) preflight.append(el('p', signals.join(', ') + ' · ' + issue));
+    for (const msg of mapping.issues) preflight.append(el('p', msg));
     const sources = mapping.positions || [];
-    const ready = sources.filter(s => ['current', 'closed'].includes(s.state)).length;
-    get('desktop').textContent = (mapping.charts.length
+    const ready = sources.filter((s, i) => !bindings[i]?.quotemanager && ['current', 'closed'].includes(s.state)).length;
+    get('desktop').textContent = (exported ? 'QuoteManager configured · coverage checked on import.' : mapping.charts.length
       ? ready + ' of ' + mapping.charts.length + ' charts up to date · checked ' + eastern(mapping.checked)
       : 'No saved strategy charts found. Check the workspace mapping or attach an Excel report.') +
       ' Read-only audit. Workspace launch blocked because broker isolation is unverified.';
     get('setup').hidden = !mapping.hash || !mapping.charts.length || !!mapping.issues.length;
-    if (!background && !mapping.on_demand && sources.some(s => s.state === 'missing')) get('setup').open = true;
     get('bundle').href = api + '/audit-charts.zip?digest=' + encodeURIComponent(mapping.hash);
     const health = get('health');
     const expanded = health.querySelector('.audit-current')?.open;
@@ -324,7 +339,7 @@
     current.append(el('summary', 'Current chart details'));
     health.replaceChildren();
     for (const msg of mapping.issues) health.append(el('p', msg));
-    const stale = sources.filter(s => s.state === 'stale').length;
+    const stale = sources.filter((s, i) => !bindings[i]?.quotemanager && s.state === 'stale').length;
     if (stale) health.append(el('p', 'Stale history on ' + stale + (stale === 1 ? ' chart.' : ' charts.') +
       (mapping.on_demand ? ' Import will request a refresh for the selected range.' :
         ' Check the data feed and refresh the isolated history. Earlier dates may still be covered.')));
@@ -333,7 +348,8 @@
     health.append(warnings);
     for (const [i, source] of sources.entries()) {
       const c = mapping.charts[i];
-      const ok = ['current','closed'].includes(source.state);
+      const qm = bindings[i]?.quotemanager;
+      const ok = qm || ['current','closed'].includes(source.state);
       const row = el('div');
       row.className = ok ? 'audit-source' : 'audit-source audit-warning';
       row.append(el('strong', c.strategy + ' · ' + c.contract + ' · ' + c.minutes + ' min'),
@@ -341,6 +357,11 @@
       if (!c.installed_source_sha256) row.append(el('div', 'Installed source unavailable'));
       else if (c.installed_source_sha256 !== c.source_sha256)
         row.append(el('div', 'Installed source differs from checkout. Running build unverified.'));
+      if (qm) {
+        row.append(el('div', 'QuoteManager · Rithmic CME one-minute trades · UTC'));
+        current.append(row);
+        continue;
+      }
       if (source.issue) row.append(el('div', source.issue));
       else row.append(el('div', (source.state === 'stale' ? 'Stale' : source.state === 'closed' ? 'Scheduled break' : 'Current') +
         ' · calculated through ' + eastern(source.end) + ' · ' + source.executions + ' historical executions'));
@@ -357,7 +378,7 @@
       }
       (ok ? current : warnings).append(row);
     }
-    if (ready) health.append(current);
+    if (ready || exported) health.append(current);
     const pending = (mapping.versions || []).filter(v => !v.confirmed && !v.baseline);
     if (pending.length) {
       const review = el('button', 'Review unconfirmed times (' + pending.length + ')');
@@ -370,7 +391,7 @@
         }
         get('charts').querySelector('[data-unconfirmed] input')?.focus();
       };
-      health.append(review);
+      preflight.append(review);
     }
     if (background && !changed) return;
     const list = get('charts'), select = get('chart');
@@ -502,7 +523,7 @@
       }
       if (active) timer = setTimeout(poll, 1000);
     }
-    get('status').textContent = 'Checking retained orders and audit chart history…';
+    get('status').textContent = 'Reading retained orders and saved configurations…';
     timer = setTimeout(poll, 350);
     try {
       return await request('/capture', {...payload, workspace_request:token});
@@ -538,7 +559,8 @@
         const data = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
         payload.capture = data.evidence?.capture || data;
         if (!plan && data.evidence) payload.expected_csv = data.evidence.expected_csv;
-        if (!book && data.evidence?.performance) payload.performance = data.evidence.performance;
+        if (!book && data.evidence?.performance && !data.evidence.performance.books.some(b => b.replay))
+          payload.performance = data.evidence.performance;
       }
       const report = await (local ? captureWithProgress(payload) : request('/import', payload));
       await history(report.id);
@@ -559,7 +581,7 @@
     if (busy || document.hidden || location.hash !== '#trade-audit') return;
     try { await loadMapping(true); }
     catch (error) {
-      get('desktop').textContent = 'Chart check unavailable. ' + error.message;
+      get('readiness').textContent = 'Chart check unavailable. ' + error.message;
       get('health').replaceChildren();
     }
   }

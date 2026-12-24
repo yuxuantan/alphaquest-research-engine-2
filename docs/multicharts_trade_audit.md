@@ -10,11 +10,14 @@ The portal displays Eastern time. JSON downloads and CSV plan bounds use UTC. An
 
 ## Automatic expected trades
 
-Read the [isolation guide](multicharts_positions.md) before setup. Automatic workspace opening,
-targeted refresh and desktop Excel automation are blocked even with legacy environment variables.
-The private portal reads Desktop Live.wsp (or ALPHAQUEST_MC_AUDIT_WORKSPACE), retained orders and
-available snapshots. Use isolated evidence transfer or upload a workbook. Never enable audit studies
-on a broker-connected installation. Recalculate keeps the original order evidence and cutoff.
+**Import past 24 hours** runs [independent AlphaQuest replay](independent_trade_audit.md).
+The saved Live.wsp supplies settings and instances. The server reads approved minute
+archives or existing datasets and checks historical qualification. It compares simulated
+legs with separately retained orders and historical leader allocations. No additional
+workspace, licence, study or daily file transfer is required. Missing data or a
+changed version leaves a review item. Existing SDK snapshots and workbook recovery
+remain available under the advanced controls. Never enable audit copies on a
+broker-connected installation. Desktop launch, refresh and Excel automation stay blocked.
 
 ### Activate the portal update on Windows
 
@@ -31,8 +34,10 @@ python -X utf8 -m uvicorn alphaquest.app:app --host 127.0.0.1 --port 8000
 ```
 
 Open <http://127.0.0.1:8000/#trade-audit>. Ctrl+C stops that foreground portal.
-Startup extends the existing chart-version table and adds the correction history to the same
-SQLite catalogue. A reference index points to validated SDK history in local audits. Saved reports remain unchanged. New comparisons use v4 identities.
+Startup uses the existing catalogue. New server-generated reports use
+`alphaquest-independent-replay-v1`. Older reports retain their saved identity and findings.
+See the [activation and archive guide](independent_trade_audit.md#installation-and-activation)
+before relying on an independent comparison.
 Use one portal process. Capture exclusion and progress live in that process. Reloading the
 browser rejoins the current operation and shows elapsed seconds. A server restart clears
 in-flight status. Check Saved audits for completion before retrying.
@@ -63,10 +68,11 @@ in-flight status. Check Saved audits for completion before retrying.
    matching tolerance. An open position without an exit leaves the rest of the interval
    uncertain. Check the original entry, exit and size in the downloaded evidence.
    Never scale a previous quantity to today's setting.
-5. If a chart lacks usable history, follow the [isolated evidence procedure](multicharts_positions.md).
-   An empty supported interval can show **No trades expected** alongside **Automation unverified**.
-   A linked session proves activity only at its recorded observations. It cannot establish continuous
-   connectivity or execution. Use the detailed evidence and the separate follower review.
+5. If a chart lacks usable history, check its minute archive, effective interval,
+   warmup and qualification first. Historical SDK and Excel files can supplement a gap.
+   A qualified empty interval can show **No trades expected** alongside **Automation
+   unverified**. A linked session proves activity only at its recorded observations.
+   Review follower allocations separately.
 
 Pinned identities take precedence. For unpinned copies of the same signal the catalogue first
 matches unique full calculation keys, then unique saved settings, then one unmatched pair.
@@ -89,27 +95,33 @@ use the historical allocation attached to the ticket.
    List native exits, reversal pairs and mirroring support. Only executed OCO legs count.
    The common adapter requires synchronized regular exchange-time minute bars without IOG.
    A strategy needing different semantics requires new reviewed support before admission.
-3. Add representative workspace and paired history fixtures in
-   `tests/test_multicharts_audit_contract.py`. Include stop/target, rollover, reversal
-   or follower cases as applicable. Run that file with `tests/test_multicharts_workspace.py`,
-   `tests/test_multicharts_positions.py`, `tests/test_multicharts_reports.py` and
-   `tests/test_multicharts_sync.py` using `python -m pytest -q`.
-4. Rebuild the read-only order reader in a separate checkout for updated declaration evidence.
-   Check the isolated paper history against an identical Excel interval. Never deploy a study
-   or change a trading chart solely to register audit metadata.
+3. Follow [independent onboarding](independent_trade_audit.md#onboarding-and-maintenance).
+   Register the ReplayContract, exact input mapping and independent reference.
+   Test strategy-specific order behavior and continuity in the normal import.
+   Preserve earlier evidence. No trading study upgrade or chart copy is needed.
 
 ### Daily checks
 
-1. Open **Trade audit**. The page checks the saved live mapping and the latest audit snapshots on arrival, after a local import, when the page becomes visible again and once a minute while visible. **Check charts** refreshes the checks immediately. These checks do not run an import, submit orders or refresh MultiCharts itself.
-2. Check the time of the last completed bar. A readable snapshot can still be stale. During normal trading, one chart interval is allowed for the open bar. During supported regular breaks, history must reach the preceding close. A stale snapshot can still cover a historical date range. Each saved report checks coverage against its own cutoff.
-3. Resolve any configuration warnings. The page compares the saved source workspace with the audit key, strategy, series and input values reported by the audit study. Routing and mirroring must remain off on the copy. If a previous key for that chart still has a file, the page can compare the new mapping with its saved predecessor. This does not extend the predecessor's historical coverage. The check cannot see unsaved live edits, independently verify the installed strategy binary or prove uninterrupted execution.
-4. Import the chosen range. Check the strategy overview first. **Inspect** selects one chart and its account. Review discrepancies and evidence gaps before expanding **Show all executions**. **Report coverage and source evidence** includes the detailed mapping, differences and source downloads. The overview works on older saved reports using their original findings.
+1. Save Live.wsp after each authorized configuration change. Open **Trade audit**.
+   **Check charts** rereads the saved mapping and minute source declarations.
+   Coverage and numerical equivalence are checked during import.
+2. Select **Import past 24 hours**. Resolve newly observed deployment times using
+   **Review unconfirmed times** only when known. Recalculate after corrections.
+3. Check the strategy overview, **Inspect**, **Show all executions** and
+   **Report coverage and source evidence**. Expand **Replay inputs, market data
+   and qualification**. Download the report to inspect the full simulated history,
+   comparison rows, original capture and source snapshots.
+4. Use **Saved audits** to open the original unchanged. **Recalculate this window**
+   preserves the order capture and cutoff and records the previous report ID.
+   Server replay evidence cannot be imported as a qualification.
 
 **Incomplete audit** can appear with all chart histories up to date and every execution matched. Chart freshness checks the simulated bars. Verifying historical Auto Trading separately requires an accepted order ID that links the controller session to one specific chart. Two strategies on the same contract and interval cannot be distinguished by those fields alone. A session with no link leaves automation unverified even if the strategy simulated zero trades. Reopening the workspace cannot rebuild missing order links.
 
 **Expected entries** counts simulated entries, including entries into still-open trades. **Filled entries** counts unique physical entry orders with a fill on that account and contract, wholly inside the interval. A partial fill counts as one order. A split submission can have multiple order IDs. Entries on other contracts appear separately. Manual orders and follower routes have their own reviews. The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit. The execution totals below include both entry and exit legs. Provisional matches remain under review even when hidden from the exceptions list.
 
-The installed COM server allowed status and title queries but rejected Workspaces with 0x80070005. This implementation uses the chart SDK's StrategyInfo.Signals and Positions collections. It never requires COM control of an active workspace. Old Excel downloads, workbook uploads and expected-execution CSVs remain supported. An invalid snapshot is reported for investigation.
+The [legacy SDK guide](multicharts_positions.md) describes the historical snapshot
+format. The portal never requires COM control. Old Excel downloads, workbook uploads
+and expected-execution CSVs remain supported.
 
 ## Historical Strategy Performance Reports
 
@@ -136,8 +148,9 @@ and source evidence** includes the normalized trace records, filenames, line
 numbers and SHA-256 digests. Reopening a saved report requires no local logs.
 
 - **Expected time** uses the opening time for the maintained strategies' named
-  next-bar market orders. Subtract one chart interval from the simulated bar
-  timestamp. The opening time determines window membership. The finding shows
+  next-bar market orders. For independent replay subtract one execution minute
+  from its close label. For legacy reports subtract one chart interval.
+  The opening time determines window membership. The finding shows
   both timestamps in Eastern time. An order generated from one second before
   until three seconds after the open takes priority over an overlapping adjacent
   bar. Duplicate candidates at the same open still need review. Execution
@@ -167,10 +180,11 @@ numbers and SHA-256 digests. Reopening a saved report requires no local logs.
   standalone workbook keeps the existing historical comparison rules.
   The audit never treats the disabled simulation workspace as evidence
   that live trading was off.
-- **Session coverage** recognizes the regular daily break and Friday close
+- **Legacy session coverage** recognizes the regular daily break and Friday close
   through Sunday reopening in Chicago time for default CME NQ, MNQ, ES and MES
   trade series. History must reach the regular close. Custom sessions, holidays
-  and early closes receive no special allowance. See the
+  and early closes receive no special allowance there. Independent minute
+  replay checks the reviewed calendar including early closes. See the
   [CME equity-index trading hours](https://www.cmegroup.com/markets/equities/sp-500-and-nasdaq-100-futures.html).
 - **Manual position closes** lists unbound manual `Close Position` fills.
   Expand a close to inspect possible earlier strategy entries on the same
@@ -265,7 +279,7 @@ The Windows browser test runs the real Relative Strength CalcBar and shared Send
    ```
 
 2. Run the AlphaQuest portal from this branch in the same Windows desktop session and user account as MultiCharts. Open **Trade audit → Import past 24 hours**. The button reads history and saves a local audit. The helper subscribes to a private SDK context and reads the active and archived AlphaQuest routing journals. It sends no orders or connection commands.
-3. Review the findings, expand **Accounts in capture**, and use **Show orders** to inspect discrepancies and unresolved attributions. **Saved audits** reopens prior results. **Download report and source evidence** includes the capture and any expected-execution CSV. Reimport under the same comparison version preserves the report identity. A newer comparison version can produce a different report.
+3. Review the findings, expand **Accounts in capture**, and use **Show orders** to inspect discrepancies and unresolved attributions. **Saved audits** reopens prior results. **Download report and source evidence** includes the capture and any expected-execution CSV. Independent replay evidence stays local. Only the server can generate its findings. Use the original order capture alone for a portable orders-only import.
 
 The default reader path is `build/multicharts-audit/ReadMultiChartsAudit.exe` under the checkout. For a separately installed portal, set `ALPHAQUEST_MC_AUDIT_READER` to the absolute path of the built executable. For a custom vendor install, build with `-Installation <directory>` and set `ALPHAQUEST_MC_SDK` to that directory at runtime.
 

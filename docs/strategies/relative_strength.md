@@ -1,5 +1,11 @@
 # Relative Strength
 
+[Independent Trade audit](../independent_trade_audit.md) requires two aligned
+dated one-minute trade series (NQ or MNQ and ES or MES). NumContracts is the
+leader size. Test RS.L/RS.S next opens, native brackets and RS.LF/RS.SF exits.
+Older Data2 values cannot fill missing closes. The observed installation lacks
+a verified pair for historical qualification.
+
 Relative Strength tests whether an unusually large NQ move, after accounting for ES, continues intraday. The supplied [RelStrength_v3 PowerLanguage](relative_strength.pl) is the reference. The ports are [AlphaQuest](../../alphaquest/strategies/relative_strength.py) and [MultiCharts .NET](../../multicharts/signals/relative_strength/OFB_RelStrength_Signal.cs). In AlphaQuest open **Campaign → Relative Strength** to read the explanation before choosing a dataset.
 
 As of 2026-12-08, AQ and C# activate enabled exits on entry fill. This is an

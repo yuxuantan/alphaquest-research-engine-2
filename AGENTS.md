@@ -461,5 +461,20 @@ declarations and a synthetic historical round trip. Repository and installed
 source hashes cannot prove running code. Never change production logic for audit
 registration. Keep automatic desktop launch and refresh blocked until independent
 broker isolation is proven. Never operate production windows, studies or accounts.
+
+## Independent Trade audit replay
+
+Use `docs/independent_trade_audit.md` for the normal import and qualification
+contract. Register both AUDITS and REPLAY, classify every input and preserve
+strategy, session, fill, order and protection semantics. Use the ordinary
+StrategyDefinition and execution.execute. Replay receives no actual orders,
+SDK connection or router. Keep the hard blocks on all desktop automation.
+Read only approved exact dated sources with complete causal coverage. Reject
+substitution, incomplete transitions and unknown settings. Preserve prior
+reports and require independent nonempty exact historical comparison and
+review for each material scope. Never authorize from a synthetic pass, old
+source digest or live order. Keep private sources and references outside Git.
+Run affected tests/test_multicharts_{market,parameters,replay,parity,qualification,replay_api}.py
+and select tests/test_multicharts_replay_browser.py for portal changes.
 Use focused tests/test_multicharts_audit_contract.py, test_multicharts_sync.py,
 test_multicharts_reports.py and affected fixture or Chrome audit journeys.

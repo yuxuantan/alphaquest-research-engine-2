@@ -26,6 +26,9 @@ from .multicharts_signals import read_decisions
 from .multicharts_workbook import LIMIT, PerformanceSource, Workbook
 from .multicharts_positions import cross_check
 from . import multicharts_export as desktop
+from .multicharts_market import Archive
+from .multicharts_replay_history import ERRORS
+from .multicharts_parameters import settings, translate
 
 router = APIRouter(prefix="/api/multicharts-audits")
 capture_lock = Lock()
@@ -142,13 +145,33 @@ def read_local(start=None, end=None):
         capture_lock.release()
 
 
-def save(store, capture, expected_csv, performance=None, *, local_history=False):
+def replay_summary(report):
+    result = report.get("performance") or {}
+    versions = []
+    for info in result.get("coverage", []):
+        replay = info.get("replay", {})
+        versions.append(dict(instance=info["chart"]["instance"], configuration=info["chart"].get("observation_id"),
+                             interval=replay.get("interval"), qualification=replay.get("state", "historical"),
+                             scope=(replay.get("identity") or {}).get("sha256"),
+                             market=replay.get("market", {}).get("sha256"),
+                             result=info.get("sha256"), executions=info.get("events")))
+    return dict(expected=result.get("expected"), findings=result.get("totals"), versions=versions)
+
+
+def save(store, capture, expected_csv, performance=None, *, local_history=False, progress=None, prior=None):
+    if performance and not local_history:
+        for book in performance.books:
+            if book.replay is not None and not (book.positions or book.xlsx):
+                raise HTTPException(422, "Independent replay is server-generated. Import the original order capture only.")
+            book.replay = None  # Never trust an upload to supply local replay findings.
     if performance and sum(len(b.xlsx) + len(b.positions.encode()) for b in performance.books) > 48 * 1024 * 1024:
         raise HTTPException(422, "Combined chart evidence exceeds 48 MiB of encoded data.")
     try:
-        report = reconcile(capture, expected_csv, performance)
+        report = reconcile(capture, expected_csv, performance, progress=progress)
     except (csv.Error, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
+    if progress:
+        progress("Saving audit report and source evidence...")
     evidence = {"capture": capture.model_dump(mode="json"), "expected_csv": expected_csv}
     version = "live-signal-audit-v2" if capture.signal_log is not None else VERSION
     if any(row["basis"] == "Manual position close" for row in report["rows"]):
@@ -157,6 +180,12 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False)
         evidence["performance"] = performance.model_dump(mode="json")
         version = ("multicharts-positions-v4" if any(b.positions for b in performance.books)
                    else "multicharts-performance-v4")
+        if any(b.replay for b in performance.books) or (prior and local_history):
+            version = "alphaquest-independent-replay-v1"
+            if prior:
+                evidence["recalculated_from"] = prior["id"]
+                report["comparison"] = dict(previous=prior["id"], before=replay_summary(prior),
+                                            after=replay_summary(report))
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:
@@ -188,7 +217,18 @@ def configuration(request: Request):
         versions = sorted((v for group in groups.values() for v in group),
                           key=lambda v: v["observed"], reverse=True)
     now = datetime.now(timezone.utc)
+    archive = Archive(request.app.state.store)
+    readiness = []
+    for item in items:
+        try:
+            specs = archive.resolve(item.chart)
+            mapping = translate(item.chart, settings(item.template)[0], chart_bars=bool(specs[0].get("quotemanager")))
+            readiness.append(dict(mapped=True, quotemanager=bool(specs[0].get("quotemanager")),
+                                  issues=mapping["warnings"]))
+        except ERRORS as exc:
+            readiness.append(dict(mapped=False, issues=[str(exc)[:200]]))
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),
+                readiness=readiness,
                 on_demand=desktop.refresh.enabled(path),
                 desktop_enabled=desktop.desktop_enabled(),
                 positions=[desktop.position_status(item.chart, now, versions) for item in items],
@@ -300,7 +340,7 @@ def _capture(request, options, progress):
         raise HTTPException(422, "Confirm the saved configuration and its effective time in the past.")
     if options.recalculate:
         with store.connect() as db:
-            row = db.execute("SELECT evidence FROM multicharts_audits WHERE id=?", (options.recalculate,)).fetchone()
+            row = db.execute("SELECT evidence,report FROM multicharts_audits WHERE id=?", (options.recalculate,)).fetchone()
         if not row:
             raise HTTPException(404, "Unknown prior audit")
         saved = json.loads(row[0])
@@ -310,12 +350,12 @@ def _capture(request, options, progress):
     else:
         capture = read_local(*bounds)
     if progress:
-        progress("Checking saved chart settings and coverage for the captured window…")
+        progress("Reading saved MultiCharts configuration…")
     performance = options.performance
     if options.generate and performance is None:
         path = desktop.workspace_path()
         if not path:
-            performance = PerformanceSource(issues=["Desktop export unavailable. Upload a historical workbook."])
+            performance = PerformanceSource(issues=["No saved Live.wsp. Check the local configuration path."])
         else:
             try:
                 performance = desktop.collect(store, capture, path,
@@ -324,9 +364,10 @@ def _capture(request, options, progress):
                 performance.desktop = desktop_history(capture, performance.books)
             except ValueError as exc:
                 raise HTTPException(409, str(exc)) from exc
-    progress("Reconciling orders and saving the report...")
+    progress("Comparing expected and actual executions...")
     return save(store, capture, options.expected_csv, performance,
-                local_history=options.generate and options.performance is None)
+                local_history=options.generate and options.performance is None, progress=progress,
+                prior=json.loads(row[1]) if options.recalculate else None)
 
 
 @router.post("/import")

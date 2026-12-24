@@ -230,7 +230,12 @@ def observe(db, path, items, capture, effective, source, modified, incomplete):
             legacy = event["legacy_key"] or ""
             if following and following["baseline"]:
                 chart.legacy_history = True
-            selected.append(Historical(chart, "", legacy_key=legacy))
+            # Only the immutable observed template carries this version's execution
+            # model and warmup. The current workspace may no longer contain it.
+            raw = db.execute("""SELECT historical_template FROM multicharts_chart_versions
+                WHERE workspace=? AND instance=? AND observed=?""",
+                (workspace, instance, event["observed"])).fetchone()
+            selected.append(Historical(chart, raw[0].decode("latin1") if raw else "", legacy_key=legacy))
     if not selected and histories and not source.issues:
         source.issues.append("Outside selected range. No recorded active configuration covers this interval.")
     return selected

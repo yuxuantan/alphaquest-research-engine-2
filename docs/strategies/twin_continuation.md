@@ -1,5 +1,11 @@
 # Twin Continuation — AlphaQuest and MultiCharts .NET
 
+[Independent Trade audit](../independent_trade_audit.md) uses dated one-minute
+history and Qty. Qualify immediate protection separately from delayed protection.
+Check OCO breakout stops, native targets, momentum and exit clocks. Tied native
+and swing stops on the entry bar need review. Dated history remains unavailable
+for the observed installation.
+
 The supplied PowerLanguage signal is preserved byte for byte in
 [`twin_continuation.pl`](twin_continuation.pl), SHA-256
 `b4a6c1cdd82f12c27e703d94a01ba5f0c9e8b69541dc4b7529ca60bdde8a1861`.

@@ -20,6 +20,10 @@ class StrategyAudit:
     execution: str = "regular exchange-time minute bars, synchronized series, no IOG"
 
     @property
+    def replay(self):
+        return REPLAY[self.strategy_id]
+
+    @property
     def exits(self):
         return (set(self.next_bar + self.this_bar + self.resting) - set(self.entries)) | set(self.native)
 
@@ -50,3 +54,46 @@ AUDITS = {spec.signal: spec for spec in (
                   ("Long", "Short"), ("Long", "Short", "EOD.L", "EOD.S"),
                   resting=("Long SL", "Long TP", "Short SL", "Short TP"), native=SESSION),
 )}
+
+
+@dataclass(frozen=True)
+class ReplayContract:
+    minutes: int
+    inputs: str  # Exact C# names. Case and underscores fold only for Python field lookup.
+    protection: str
+    minimum_sessions: tuple[str, ...] = ()
+    eastern: tuple[str, ...] = ()
+    constants: tuple[tuple[str, object], ...] = ()
+    cosmetic: tuple[str, ...] = ("showValidation",)
+
+
+REPLAY = {
+    "relative_strength": ReplayContract(1,
+        "DecideHHMM ZMin BetaDays StopFrac TgtFrac AtrDays TradeDir NumContracts "
+        "RthStartHHMM RthEndHHMM FlatHHMM SkipHolidays", "native", ("beta_days", "atr_days")),
+    "noise": ReplayContract(15,
+        "LookbackDays VolatilityMultiplier EMALength StopLossPoints ContractsPerTrade RewardRisk "
+        "LongTrade ShortTrade MaxTradesPerDay MaxStopsPerDay FirstEvalTime LastEntryTime FlatSignalTime",
+        "native", ("lookback_days",)),
+    "overnight_bias_orb": ReplayContract(15,
+        "SessStart OREnd LastEntry FlatTime SessEnd MaxTradesPerDay BiasLongMin BiasShortMax ADXLen "
+        "ADXMin BreakSkipMult BarAvgLen MinORx MaxORx ORMedianDays ATR_k ATR_Days TakeProfitRR NumContracts",
+        "orb", ("or_median_days", "atr_days"), ("SessStart", "OREnd", "LastEntry", "FlatTime", "SessEnd"),
+        (("use_session_calendar", True), ("chart_session_close", 1700))),
+    "twin_continuation": ReplayContract(1,
+        "UseBreakout UseMomentum Qty BO_TargetMult BO_MaxStopMult BO_ATRPeriod BO_VolCap BO_VolLookback "
+        "BO_SessionOpen BO_SessionClose BO_LastFill BO_ExitTime BO_PivotTF MO_BasisLen MO_RangeLen "
+        "MO_SignalLen MO_Trigger MO_WindowStart MO_WindowEnd MO_ExitTime MO_StopPoints MO_Warmup "
+        "MO_FullBarsOnly MO_AllowLong MO_AllowShort ClockShift ImmediateProtection", "twin",
+        constants=(("use_session_calendar", True), ("replay_data_gaps", False), ("debug_log", False)),
+        cosmetic=("DebugLog", "ShowTradeValidation", "ValidationHistoryLimit")),
+    "vwap_pullback_adx": ReplayContract(1,
+        "UseVolSizing PositionSize MM_Capital_USD MM_Risk_Pct Max_Contracts TradeLongs TradeShorts MinRR "
+        "MaxStopPoints UseADXElev ADXElev_Thr UseADXDecay ADXDecay_LB ADX_Len RetestMode StopMode "
+        "MaxTradesPerDay StopSwingLen TargetSwingLen BufferMode BufferAmount ORStartTime OREndTime "
+        "VwapStartTime VwapEndTime EntryStartTime EntryEndTime DayResetTime UseEODFlat UseExternalCalendar "
+        "EODFlatTime CloseBufferMinutes", "vwap",
+        constants=(("use_order_flow", False), ("minimum_delta_pct", "10"), ("maximum_unknown_volume_pct", "10"),
+                   ("minimum_trade_records", 1), ("plot_trade_levels", False)),
+        cosmetic=("ShowTradeValidation", "ValidationHistoryBars", "PlotTradeLevels")),
+}

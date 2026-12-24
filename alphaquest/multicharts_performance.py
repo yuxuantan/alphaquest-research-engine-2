@@ -8,11 +8,14 @@ from .multicharts_context import automation
 from .multicharts_positions import SettingsMismatch
 from .multicharts_signals import follower_rows, history_covers
 from .multicharts_workbook import parse_book
+from .multicharts_replay_history import summary
 from .multicharts_audit_contract import AUDITS
 from .session_calendar import CT
 
 
 def next_bar_open(chart, event):
+    if event.get("open_at"):
+        return datetime.fromisoformat(event["open_at"])
     if event["signal"] in AUDITS[chart.strategy].next_bar:
         return datetime.fromisoformat(event["at"]) - timedelta(minutes=chart.minutes)
 
@@ -55,7 +58,7 @@ def status(finding):
         return "Matched"
     if finding == "Pending":
         return "Pending"
-    if finding in {"Wrong terms", "Rejected order", "Missing execution", "Unexpected execution",
+    if finding in {"Wrong terms", "Wrong contract", "Wrong account", "Rejected order", "Missing execution", "Unexpected execution",
                    "Wrong direction", "Wrong quantity", "Partial fill", "Unfilled order",
                    "Follower shortfall", "Excess follower fill"}:
         return "Discrepancy"
@@ -93,7 +96,8 @@ def names(order):
 def near(event, order, chart):
     # MC reports the bar clock. A resting order can have been placed much earlier.
     at = datetime.fromisoformat(event["at"])
-    left = at - timedelta(minutes=chart.minutes, seconds=1)
+    left = at - timedelta(minutes=event.get("bar_minutes", 1) if event.get("qualification") else chart.minutes,
+                          seconds=1)
     right = at + timedelta(seconds=60)
     if order.kind != "Market" and order.filled and order.final:
         return left <= order.final < right
@@ -128,6 +132,8 @@ def compare_fill(row, chart, event, orders, capture):
         return "Rejected order"
     if any(o.side != event["side"] for o in orders):
         return "Wrong direction"
+    if event.get("qualification") and any(o.symbol != chart.contract for o in orders):
+        return "Wrong contract"
     if any(o.symbol != chart.contract or o.role != event["role"] for o in orders):
         return "Wrong terms"
     if submitted != qty or any(o.filled > o.quantity for o in orders):
@@ -148,7 +154,7 @@ def compare_fill(row, chart, event, orders, capture):
     return "Matched"
 
 
-def compare_reports(source, capture, orders, conflicts):
+def compare_reports(source, capture, orders, conflicts, progress=None):
     issues = list(source.issues)
     coverage, rows, proposed, intervals = [], [], [], []
     owners, uses = defaultdict(list), Counter()
@@ -166,6 +172,11 @@ def compare_reports(source, capture, orders, conflicts):
             info["archived_from"] = book.archived_from
         coverage.append(info)
         gaps = info["issues"]
+        if book.replay:
+            review = info["replay"] = summary(book.replay)
+            if review["state"] != "qualified":
+                gaps.append("Independent replay: " + review["state"])
+                gaps.extend(review["issues"])
         if source.desktop and not any(s.book == index for s in source.desktop.sessions):
             gaps.append("No chart-linked automation session in retained traces")
         if chart.legacy_history:
@@ -174,7 +185,8 @@ def compare_reports(source, capture, orders, conflicts):
             gaps.append("Incomplete account or contract mapping")
         if chart.until and chart.effective and chart.until <= chart.effective:
             gaps.append("Invalid configuration interval")
-        start = (capture.start if chart.provisional_before_effective else
+        independent = book.replay and book.replay.get("result")
+        start = (capture.start if chart.provisional_before_effective and not independent else
                  max(capture.start, chart.effective or capture.start))
         end = min(capture.end, chart.until or capture.end)
         intervals.append((start, end))
@@ -208,11 +220,18 @@ def compare_reports(source, capture, orders, conflicts):
         if lo > start:
             gaps.append("Report begins after the interval started")
         info["freshness"] = freshness(chart, hi, end)
-        if info["freshness"]["state"] == "closed":
+        if independent:
+            # The acquisition calendar already checked every required close,
+            # including scheduled early closes and maintenance breaks.
+            info["freshness"].update(state="covered", required=report["end"])
+        elif info["freshness"]["state"] == "closed":
             info["session_close"] = info["freshness"]["session_close"]
         elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
         transition = chart.until if chart.until and start <= chart.until < capture.end else None
+        if transition and report.get("pending"):
+            gaps.append("Simulated order spans a configuration change. Verify cancellation or restart.")
+            carry[index] = capture.end
         if transition and any(scope(chart, o) and o.generated < transition and
                               (not o.final or o.final >= transition) for o in orders.values()):
             gaps.append("Order spans a configuration change. Verify the original submission.")
@@ -256,8 +275,7 @@ def compare_reports(source, capture, orders, conflicts):
         old = source.books[previous].chart
         for i, book in enumerate(source.books):
             c = book.chart
-            if ((old.instance, old.strategy, old.profile, old.account, old.contract)
-                    == (c.instance, c.strategy, c.profile, c.account, c.contract)
+            if (old.instance == c.instance
                     and old.until <= intervals[i][0] < limit):
                 uncertain_until[i] = max(uncertain_until.get(i, limit), limit)
                 coverage[i]["issues"].append("Earlier position may still be open. Verify its exit before comparing sizes.")
@@ -324,7 +342,8 @@ def compare_reports(source, capture, orders, conflicts):
             row["due_at"] = stamp(due)
             row["opening_match"] = bool(matches) and all((i, k, due) in opening_claims for k in matches)
         if source.desktop:
-            row["automation"] = automation(source.desktop, i, due or at - timedelta(minutes=c.minutes), due or at)
+            row["automation"] = automation(source.desktop, i, due or at - timedelta(
+                minutes=1 if event.get("qualification") else c.minutes), due or at)
             # A profile object is not a chart ID. Show evidence of a conflicting
             # instrument without changing the symbol of the simulated fill.
             switches = [j for j, change in enumerate(source.desktop.changes)
@@ -357,10 +376,10 @@ def compare_reports(source, capture, orders, conflicts):
                                                    and e["role"] != event["role"] and e["side"] == event["side"]
                                                    for j, e, _ in proposed):
                 finding = "Combined reversal needs both legs"
-        elif at + timedelta(seconds=60) > capture.end:
+        elif at + timedelta(seconds=60) > min(capture.end, intervals[i][1]):
             finding = "Pending"
-        elif (not c.effective or capture.warnings or not history_covers(capture, c.profile, c.account, at - timedelta(minutes=c.minutes))
-              or at - timedelta(minutes=c.minutes) < max(intervals[i][0], c.effective)
+        elif (not c.effective or capture.warnings or not history_covers(capture, c.profile, c.account, due or at - timedelta(minutes=c.minutes))
+              or (due or at - timedelta(minutes=c.minutes)) < max(intervals[i][0], c.effective)
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
         elif any(scope(c, o) and o.filled and not uncertain(i, o.final or o.generated)
@@ -371,6 +390,24 @@ def compare_reports(source, capture, orders, conflicts):
             finding = "Execution model difference"
         else:
             finding = "Missing execution"
+        if event.get("qualification"):
+            if not evidence:
+                other = [(k, o) for k, o in orders.items() if o.profile == c.profile and o.strategy == c.strategy
+                         and o.account and o.account != c.account and not o.manual and near(event, o, c)
+                         and event["signal"] in names(o) and o.symbol == c.contract]
+                if other:
+                    row["other_accounts"] = [order_detail(o) for _, o in other]
+                    # A nearby fill can be an independent account's trade.
+                    key, candidate = other[0]
+                    finding = ("Wrong account" if len(other) == 1 and not owners.get(key)
+                               and pinned_leader(c, candidate, event["signal"]) else "Ambiguous attribution")
+            row["submission"] = ("Retained submission" if evidence else
+                                 "No matching retained submission" if finding == "Missing execution"
+                                 else "Submission unconfirmed")
+            if finding == "Matched" and any(o.kind != event["kind"] for o in evidence):
+                finding = "Execution model difference"
+            if finding == "Matched" and due and not row["opening_match"]:
+                finding = "Timing difference"
         if source.desktop:
             state = row["automation"]
             if state["state"] == "Active" and state["contract"] != c.contract:
@@ -380,7 +417,10 @@ def compare_reports(source, capture, orders, conflicts):
                 finding = "Automation inactive"
             elif finding == "Missing execution" and state["state"] != "Active":
                 finding = "Automation unknown"
-        if c.legacy_history and finding != "Coverage unknown":
+        if event.get("qualification") and event["qualification"] != "qualified":
+            row.setdefault("provisional", finding)
+            finding = "Replay unqualified"
+        elif c.legacy_history and finding != "Coverage unknown":
             if evidence:
                 row["provisional"] = finding
             finding = "Coverage unknown"
@@ -397,7 +437,8 @@ def compare_reports(source, capture, orders, conflicts):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if (c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+        if (info.get("replay", {}).get("state") not in (None, "qualified") and info.get("replay", {}).get("market")
+                or c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
                 or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
                     and not pinned_leader(c, o, o.name))
                 or uncertain(i, o.final)
@@ -425,6 +466,8 @@ def compare_reports(source, capture, orders, conflicts):
                          orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,
                          finding=finding, status=status(finding)))
     preview = {(e.instance, e.logical) for e in capture.signal_log.events if e.preview and e.logical} if capture.signal_log else set()
+    if progress:
+        progress("Checking follower accounts against historical allocations...")
     followers = list(follower_rows(orders, capture, preview))
     for row in followers:
         row["status"] = status(row["finding"])
