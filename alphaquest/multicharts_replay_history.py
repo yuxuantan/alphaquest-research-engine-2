@@ -3,7 +3,7 @@ import csv
 
 from .multicharts_audit import stamp
 from .multicharts_market import digest
-from .multicharts_parameters import history_start, settings, translate
+from .multicharts_parameters import settings, translate
 from .multicharts_qualification import identity, qualify
 from .multicharts_replay import SOURCE, cached_simulation
 
@@ -24,14 +24,24 @@ def generate(archive, item, start, end, progress=None):
             stage = "deployment time unknown"
             raise ValueError("Confirm deployment time before historical replay")
         stage = "insufficient market data"
-        first = history_start(ranges, len(chart.series), stop, archive.history_calendar(chart))
+        specs = archive.resolve(chart)
+        if specs[0].get("quotemanager"):
+            record["quotemanager"] = dict(status="requested")
+            mapping = record["mapping"] = translate(chart, model, chart_bars=True)
+        first = archive.first_bar(chart, ranges, stop, specs)
         record["required_from"] = stamp(first)
         if first >= begin:
             raise ValueError("Saved chart range leaves insufficient warmup. Check the historical range.")
         if progress:
             progress(f"Updating minute data for {chart.symbol} through {stamp(stop)}...")
-        market, bars, calendar = archive.acquire(chart, first, stop)
+        market, bars, calendar = archive.acquire(chart, first, stop, audit_start=begin)
         record["market"] = market
+        if market.get("observed_warmup"):
+            mapping["warnings"].append("Pinned QuoteManager warmup has missing minute labels. "
+                                       "These estimates cannot establish execution parity.")
+            if mapping["strategy"] == "twin_continuation":
+                mapping["values"]["replay_data_gaps"] = True
+                mapping["warnings"].append("Twin warmup uses observed prices for overdue exits.")
         stage = "source identity unavailable"
         binding = record["identity"] = identity(chart, mapping, ranges, market)
         stage = "replay failed"
@@ -53,6 +63,9 @@ def generate(archive, item, start, end, progress=None):
         record["result"] = result
     except ERRORS as exc:
         record["qualification"] = dict(state=stage, issues=[str(exc)[:320]])
+    if record.get("quotemanager"):
+        record["quotemanager"] = dict(status="failed" if archive.export_error else
+                                      "exported" if archive.export else "not run", **(archive.export or {}))
     return record
 
 
@@ -60,6 +73,7 @@ def summary(record):
     market = record.get("market", {})
     proof = record["qualification"]
     return dict(source=SOURCE, interval=record["interval"], required_from=record.get("required_from"),
+                quotemanager=record.get("quotemanager"),
                 mapping=record.get("mapping"), ranges=record.get("ranges"), identity=record.get("identity"),
                 state=proof["state"], issues=proof["issues"], limitation=proof.get("limitation"),
                 comparison={k: v for k, v in proof.get("comparison", {}).items() if k != "rows"},

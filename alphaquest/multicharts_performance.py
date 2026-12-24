@@ -96,7 +96,8 @@ def names(order):
 def near(event, order, chart):
     # MC reports the bar clock. A resting order can have been placed much earlier.
     at = datetime.fromisoformat(event["at"])
-    left = at - timedelta(minutes=1 if event.get("qualification") else chart.minutes, seconds=1)
+    left = at - timedelta(minutes=event.get("bar_minutes", 1) if event.get("qualification") else chart.minutes,
+                          seconds=1)
     right = at + timedelta(seconds=60)
     if order.kind != "Market" and order.filled and order.final:
         return left <= order.final < right

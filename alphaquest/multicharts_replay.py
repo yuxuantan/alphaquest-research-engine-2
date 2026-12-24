@@ -1,8 +1,10 @@
 """Expected executions from AlphaQuest only. No order capture, SDK or routing input."""
 import json
+from contextlib import nullcontext
 from dataclasses import asdict, replace
 from datetime import timedelta
 from decimal import Decimal as D
+from itertools import groupby
 
 from .datasets import COLUMNS, PAIRED_COLUMNS
 from .execution import Trade, execute, protection_bracket
@@ -11,7 +13,7 @@ from .multicharts_audit_contract import AUDITS
 from .multicharts_market import MINUTE
 from .session_calendar import session_date
 from .strategies.registry import get_strategy
-from .strategy import BracketIntent, CloseIntent, ExecutionConfig, Position, StopEntriesIntent
+from .strategy import Bar, BracketIntent, CloseIntent, ExecutionConfig, Position, StopEntriesIntent
 
 SOURCE = "AlphaQuest independent replay v1"
 
@@ -38,9 +40,36 @@ class _Cutoff(Exception):
     """Stop after consuming the entire stream, before research EOF liquidation."""
 
 
+def completed_candles(minutes):
+    """Unmagnified quarter hours. A partial final candle never contributes an execution."""
+    def close(bar):
+        at = bar.timestamp_utc
+        return at + MINUTE * ((-at.minute) % 15)
+
+    pending = None
+    for n, (end, group) in enumerate(groupby(minutes, close), 1):
+        if pending is not None:
+            yield pending
+        rows = list(group)
+        # The last observed minute can precede a closed, sparse historical boundary.
+        # Only the independently pinned warmup can have such missing price records.
+        values = (rows[0].open, max(r.high for r in rows), min(r.low for r in rows), rows[-1].close,
+                  sum(r.volume for r in rows), sum(r.up_vol for r in rows), sum(r.down_vol for r in rows))
+        day, clock = end.strftime("%m/%d/%Y"), end.strftime("%H:%M")
+        pending = Bar(n, end, day, clock, *values, (day, clock, *map(str, values)))
+        if rows[-1].timestamp_utc == end:
+            yield pending
+            pending = None
+
+
 class _Trace:
-    def __init__(self, strategy):
+    def __init__(self, strategy, chart_orb=False):
         self.strategy = strategy
+        self.chart_orb = chart_orb
+        if chart_orb:
+            # ORB normally converts magnified minutes to decisions in prepare_replay.
+            # This stream already consists exclusively of completed decision candles.
+            self.prepare_replay = nullcontext
         self.pending = self.position = None
         self.levels = None
 
@@ -48,6 +77,8 @@ class _Trace:
         return getattr(self.strategy, key)
 
     def on_bar(self, bar, position):
+        if self.chart_orb:
+            self.strategy._decision_stamp = bar.timestamp_utc
         intent = self.strategy.on_bar(bar, position)
         self.pending = intent if not isinstance(intent, CloseIntent) or intent.timing == "next_open" else None
         if isinstance(intent, BracketIntent):
@@ -110,11 +141,14 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
     for attr in ("calendar", "_calendar"):
         if getattr(strategy, attr, None) is not None:
             setattr(strategy, attr, calendar)
-    trace = _Trace(strategy)
+    chart_bars = mapping.get("chart_bars", False)
+    width = chart.minutes if chart_bars else 1
+    trace = _Trace(strategy, chart_bars and spec.replay.protection == "orb")
     first_stop = None
     events, sessions = [], set()
     first = last = None
     warm = 0
+    completed = 0
 
     def observed():
         nonlocal first, last, warm
@@ -127,9 +161,26 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
                     sessions.add(session_date(at))
             yield bar
 
+    def execution_bars():
+        nonlocal completed, last
+        if not chart_bars:
+            yield from observed()
+            return
+        close = None
+        for candle in completed_candles(observed()):
+            close = candle.timestamp_utc
+            if warm_before and close <= warm_before:
+                completed += 1
+            yield candle
+        if close is None:
+            raise ValueError("No completed 15-minute chart candle at the audit cutoff")
+        last = close
+
     def event(number, role, at, side, name, qty, price, level=None, reason=None):
         entry = role == "Entry"
-        if name not in (spec.entries if entry else spec.exits):
+        diagnostic = (reason == "gap_overdue_flatten" and mapping["values"].get("replay_data_gaps")
+                      and warm_before and at < warm_before)
+        if not diagnostic and name not in (spec.entries if entry else spec.exits):
             raise ValueError(f"No reviewed execution name for {name}")
         kind = ("Limit" if name == "Profit Target" or reason == "take_profit" else
                 "Stop" if name in spec.resting or name == "Stop Loss" else "Market")
@@ -139,8 +190,12 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
                       strategy=spec.strategy_id, instance=chart.instance, configuration=chart.observation_id,
                       account=chart.account, profile=chart.profile, symbol=chart.symbol, contract=chart.contract,
                       source=SOURCE, qualification="provisional")
+        if chart_bars:
+            result["bar_minutes"] = width
+        if diagnostic:
+            result["warmup_only"] = True
         if name in spec.next_bar:
-            result["open_at"] = stamp(at - MINUTE)
+            result["open_at"] = stamp(at - width * MINUTE)
         if level is not None:
             result["level"] = str(level)
         events.append(result)
@@ -159,7 +214,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
               reference, level, intent.reason)
 
     try:
-        for trade in execute(observed(), trace, config, observe_entry=entered):
+        for trade in execute(execution_bars(), trace, config, observe_entry=entered):
             if isinstance(trade, Trade):
                 level = None
                 if trace.levels and trade.exit_reason in ("take_profit", "stop_loss"):
@@ -171,13 +226,18 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
         pass
     else:
         raise ValueError("Replay did not reach the audit cutoff")
+    leading = max(1, getattr(params, "max_bars_back", 1))
     if warm_before and (len(sessions) < mapping["warmup_sessions"] or
-                        warm < max(1, params.max_bars_back if hasattr(params, "max_bars_back") else 1)*chart.minutes):
+                        warm < leading * chart.minutes or (chart_bars and completed < leading)):
         raise ValueError(f"Insufficient warmup before audit. Observed {len(sessions)} session closes, "
                          f"need {mapping['warmup_sessions']} and the full leading bars.")
-    return dict(source=SOURCE, start=stamp(first), end=stamp(last), events=events,
+    result = dict(source=SOURCE, start=stamp(first), end=stamp(last), events=events,
                 settings=dict(point_value=str(config.point_value), tick_size=str(config.tick_size),
-                              slippage_ticks=0, commission="0", warmup_minutes=warm),
+                              slippage_ticks=0, commission="0", warmup_minutes=warm, bar_minutes=width),
                 open_trades=[events[-1]["trade"]] if trace.position else [],
                 pending=dict(kind=type(trace.pending).__name__,
                              intent=json.loads(json.dumps(asdict(trace.pending), default=str))) if trace.pending else None)
+    if mapping["values"].get("replay_data_gaps"):
+        result["settings"]["warmup_gaps"] = {k: v for k, v in strategy.gap_replay_report.items()
+                                             if k not in ("largest_gaps", "trades")}
+    return result

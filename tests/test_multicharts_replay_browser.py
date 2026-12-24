@@ -34,6 +34,28 @@ def run(page, retry=False):
     return saved.value.json()
 
 
+def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
+    from test_multicharts_quotemanager import binding as bind_export
+    _, data, calls, _ = bind_export(tmp_path, monkeypatch)
+    page.goto(portal["url"] + "/#trade-audit")
+    playwright.expect(page.locator("#audit-desktop")).to_contain_text("QuoteManager configured")
+    page.locator("#audit-configuration > summary").click()
+    page.locator("#audit-effective").fill("2026-11-01T12:00")
+    page.locator("#audit-configuration > summary").click()
+    assert not calls
+    report = run(page)
+    panel = page.locator("#audit-performance")
+    playwright.expect(panel).to_contain_text("QuoteManager · exported")
+    assert report["performance"]["expected"] == 2 and calls == [1]
+    data.pop("MESZ6")
+    retry = run(page, True)
+    assert retry["id"] != report["id"] and calls == [1, 2]
+    playwright.expect(panel).to_contain_text("QuoteManager · failed")
+    page.locator("#audit-history").select_option(report["id"])
+    playwright.expect(panel).to_contain_text("QuoteManager · exported")
+    assert calls == [1, 2]
+
+
 def test_independent_daily(page, portal, tmp_path, monkeypatch):
     data = capture()
     monkeypatch.setattr(api, "read_local", lambda: data)

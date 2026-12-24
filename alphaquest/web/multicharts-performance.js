@@ -75,6 +75,15 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     box.append(diff);
   }
   if (independent.length) {
+    const qm = independent.map(s => s.replay).filter(r => r.quotemanager);
+    if (qm.length) {
+      const receipt = qm.find(r => r.quotemanager.status === 'exported')?.quotemanager;
+      box.append(el('p', receipt ? 'QuoteManager · exported ' + time(receipt.started) + ' · ' +
+        Object.keys(receipt.files).join(', ') : 'QuoteManager · ' + qm[0].quotemanager.status + ' · ' +
+        (qm[0].issues[0] || 'Check the export task.')));
+      if (qm.some(r => r.market.observed_warmup)) box.append(el('p',
+        'Historical warmup contains gaps. Expected executions are provisional. Review the missing minutes and Data2 timing in source evidence.'));
+    }
     const qualified = independent.filter(s => s.replay.state === 'qualified').length;
     const covered = independent.filter(s => s.replay.market.minutes).length;
     box.append(el('p', 'Independent replay · ' + covered + ' of ' + independent.length +

@@ -221,9 +221,10 @@ def configuration(request: Request):
     readiness = []
     for item in items:
         try:
-            mapping = translate(item.chart, settings(item.template)[0])
-            archive.resolve(item.chart)
-            readiness.append(dict(mapped=True, issues=mapping["warnings"]))
+            specs = archive.resolve(item.chart)
+            mapping = translate(item.chart, settings(item.template)[0], chart_bars=bool(specs[0].get("quotemanager")))
+            readiness.append(dict(mapped=True, quotemanager=bool(specs[0].get("quotemanager")),
+                                  issues=mapping["warnings"]))
         except ERRORS as exc:
             readiness.append(dict(mapped=False, issues=[str(exc)[:200]]))
     return dict(hash=digest, modified=modified, workspace=path.name, issues=gaps, versions=versions, checked=stamp(now),

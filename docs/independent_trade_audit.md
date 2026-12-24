@@ -132,14 +132,115 @@ launchers under their current owner's control.
 
 ## One-time source binding
 
-The importer automatically reads current published files on each requested
-audit. It does not request a feed, drive QuoteManager or install a scheduler.
-No suitable recurring publication was present during inspection. An authorized
-operator must supply an existing automatically updated archive or approve a
-noninterfering scheduled publication. The vendor ASCII scheduler is a possible
-upstream source. Its actual header, bar labels, completeness, correction
-behavior and latency on this installation remain unverified. Do not change
-production settings or try a historical download to work around this gap.
+### On-demand QuoteManager publication, 24 December 2026
+
+Open **Trade audit** and look for **QuoteManager configured**. **Import past
+24 hours**, custom ranges and **Recalculate this window** request one ASCII
+publication across all eligible charts. Recalculation retains the original
+order capture and creates a separate report. Viewing configuration, browsing
+history and downloading a saved audit never start the task. The normal order
+reader and workspace mapping must still succeed. Confirm actual deployment
+times through the existing configuration history when the start is uncertain.
+
+The private binding is a single JSON file named **quotemanager.json** in
+the replay directory below. An existing **sources.json** can hold the same
+fields instead. Keep only one manifest. Use a local directory protected from
+untrusted writers. The following shortened example illustrates the dense
+history case. Replace the placeholders with reviewed local values and list
+every exported contract, including Data2.
+
+~~~json
+{
+  "quotemanager": {
+    "inbox": "C:\\private\\quotes",
+    "exporter_sha256": "<lowercase SHA-256 of qmExportASCII.exe>",
+    "settings_sha256": "<reviewed stable settings fingerprint>"
+  },
+  "series": [
+    {"symbol":"MNQH7","provider":"Rithmic","identity":"reviewed-mnqh7-v1","quotemanager":true,"timezone":"UTC","days_back":"chart_sessions","convention":"CME-Default-trade-1m-close"},
+    {"symbol":"MESH7","provider":"Rithmic","identity":"reviewed-mesh7-v1","quotemanager":true,"timezone":"UTC","days_back":"chart_sessions","convention":"CME-Default-trade-1m-close"}
+  ],
+  "references":[]
+}
+~~~
+
+The Windows adapter requires the signed-in user's existing
+**MultiCharts .NET64 / ASCII Export Schedule 0**. Verify its single action
+is the installed **qmExportASCII.exe** with argument **ASCIIExportSchedule0**.
+Review the full settings before recording hashes. Require dated Rithmic CME
+Futures, Minute Trade, 1 minute, GMT close labels, full history with append
+off, date, time, OHLC, TotalVolume, UpVolume and DownVolume. Keep the inbox
+dedicated to the task. The portal never creates or edits tasks, opens a
+window, requests a feed download or operates a chart. A changed task, install,
+export settings or contract roll requires a new local review.
+
+QuoteManager writes a separate **LastTimeExport** for each instrument during
+every task. The file names can cross a second boundary. The stable fingerprint
+covers the reviewed MC .NET 17 settings bytes with only those eight-byte clock
+values zeroed. Before launch, the task wrapper also verifies the exact file
+bytes just inspected. Afterward, each clock must have advanced during that run
+and agree with its own new file's local timestamp and write time. Never
+automatically adopt changed settings. After independent inspection of the task,
+use the first command to obtain its stable fingerprint. The second command
+verifies the private binding and Windows task without starting an export.
+
+~~~powershell
+.\.venv\Scripts\python.exe -c "from alphaquest.multicharts_quotemanager import SETTINGS, settings_snapshot; print(settings_snapshot(SETTINGS.read_bytes())[0])"
+.\.venv\Scripts\python.exe -c "from alphaquest.multicharts_market import Archive, qm; print(qm.preflight(Archive(None).sources()))"
+~~~
+
+Check the export time, symbols and per-chart coverage in the report. The
+download retains the publication receipt, original file hashes and compressed
+selected minute series. The receipt varies by run. Prices, volume and scope
+determine replay reuse. Missing, mixed, stale or changing publications fail
+without retrying for each chart or falling back to previously exported files.
+Check Task Scheduler status and the inbox if a run fails. The exporter writes
+a new file per symbol on each run. Monitor free space and retain original
+evidence privately. AlphaQuest never deletes these files.
+
+**Warmup and qualification.** The **chart_sessions** option counts the current
+trading session in Days Back, including the prior evening. The observed
+100-session request on December 24 began August 6 at 22:00 UTC. The optional
+per-series **warmup** object binds a previously inspected sparse historical
+prefix by **through** (UTC close in ISO format ending in Z) and **sha256**
+(normalized CSV data rows through that close, no header, LF endings). Use
+only with independently checked chart history. The local check used the
+December 11 22:00 UTC boundary. Any change to the prefix blocks import.
+Missing minutes after it or in the audit and its preceding bar block replay.
+This pin establishes repeatability only. Estimates using sparse warmup
+remain unqualified even if the execution comparison matches. No absent
+minute is classified as a no-trade minute or replaced with a synthetic bar.
+
+Relative Strength starts after both streams have data and uses the latest
+available secondary close at each primary calculation during sparse warmup.
+The evidence records skipped leading bars, as-of counts and maximum age.
+Twin uses its existing observed-price gap mode only for pinned sparse history.
+Overdue warmup exits are diagnostic. The chart model uses the ordinary
+strategy callbacks and execution engine. With magnification off, ORB and
+Noise use completed 15-minute OHLC buckets. A partial final candle cannot
+generate a fill. Check the report cutoff before interpreting a pending order.
+
+**Local verification.** The prior on-demand task trial completed in about
+1.7 seconds and added 51 minutes to each file. An isolated API recalculation
+using those exported files replayed all four charts for the saved 24 hours
+ending December 24 at 11:42:53 UTC. Noise produced six estimated round trips.
+All 12 legs required review. A separate diagnostic compared the observed
+history model through the earlier December 22 SDK cutoffs.
+
+| Legacy SDK comparison | Exact legs | Differences | Interpretation |
+|---|---:|---:|---|
+| Relative Strength | 30/30 | 0 | Equal gross cash |
+| Noise | 70/70 | 0 | Equal gross cash |
+| Overnight Bias ORB | 38/38 | 0 | Equal gross cash |
+| Twin Continuation | 97/112 | 15 | Exit timing or prices around gaps, start coverage and gross cash differ |
+
+The SDK keys are historical. These comparisons do not establish the loaded
+build, deployment time, operation of live automation or complete coverage.
+No strategy was authorized from them. Run the isolated checks in
+**tests/test_multicharts_quotemanager.py** and **tests/test_multicharts_replay_browser.py**.
+They replace the publisher with synthetic files and never invoke Task Scheduler.
+
+### Existing archives and datasets
 
 Use `%LOCALAPPDATA%\AlphaQuest\TradeAuditReplay` or set `ALPHAQUEST_MC_REPLAY_DIR`
 before portal start. The directory holds `sources.json` and referenced files.
@@ -294,8 +395,9 @@ and snapshots. `multicharts_replay` calls the ordinary registered strategy
 and execution engine through a cutoff observer. It retains open positions and
 pending intents without generating a research end-of-file liquidation. The
 saved result includes initialization history. Only applicable interval legs
-enter reconciliation. The execution minute's close labels the bar. Its start
-is the next-open comparison time even for 15-minute decisions.
+enter reconciliation. The execution bar's close labels the bar. Its start
+is the next-open comparison time. The execution interval is one minute for
+magnified models and 15 minutes for unmagnified QuoteManager chart candles.
 
 `multicharts_qualification` binds the strategy, historical signal digests,
 observed local wrapper, checkout dependencies, Python model, mapping, calendar,
@@ -310,12 +412,12 @@ receives broker executions, an order sender or a mirroring controller.
 Supported automated models use regular CME exchange-time minute bars, no
 IOG, declared sizing, zero chart slippage and commission, and the exact chart
 settings checked in `multicharts_parameters.MODEL`. Nonmagnified 15-minute
-charts can only be provisional. Tick series, synthetic continuous rolls,
+charts on the older one-minute execution path remain provisional. Tick series, synthetic continuous rolls,
 custom sessions, unsupported chart liquidation, incomplete Data2 and ambiguous
 native protection remain outside qualification. The 64-version import bound
 still applies. Data gaps may require a separately reviewed no-trade convention.
-No production data availability, scheduled export latency or broker behavior
-was measured.
+The December 24 measurements above cover one local publication and historical
+replays. They do not measure broker behavior or guarantee future availability.
 
 The bounded process caches reuse parsed days and digest-verified replay results
 for identical chart, scope, data and interval. Files are read again per import

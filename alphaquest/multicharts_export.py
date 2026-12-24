@@ -161,7 +161,7 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
         on_demand = progress is not None and refresh.enabled(path)
         allow_export = desktop_enabled() and not on_demand
         abort = None
-        archive = Archive(store)
+        archive = Archive(store, enable_export=True, progress=progress)
         if progress:
             progress(f"Checking historical market data for {len(selected)} configurations...")
         if on_demand and not gaps and items and len(selected) <= 64:
@@ -184,6 +184,9 @@ def collect(store, capture, path, *, confirmed_hash=None, effective=None, progre
             if not on_demand and not allow_export:
                 book.replay = generate(archive, item, capture.start, capture.end, progress)
                 if book.replay.get("result"):
+                    continue
+                if archive.qm_configured:
+                    book.error = book.replay["qualification"]["issues"][0]
                     continue
                 # A legacy SDK snapshot can supplement a gap. Never let it
                 # attest to the independent model or seed numerical qualification.

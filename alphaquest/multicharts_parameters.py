@@ -6,7 +6,7 @@ import re
 
 from .multicharts_audit_contract import AUDITS
 from .multicharts_workspace import ROUTING, VALUE, sections
-from .session_calendar import CT
+from .session_calendar import CT, session_date
 from .strategies.registry import get_strategy
 
 VERSION = "mc17-minute-v1"
@@ -27,7 +27,7 @@ def settings(template):
     return params, ranges
 
 
-def history_start(ranges, count, end, calendar=None):
+def history_start(ranges, count, end, calendar=None, *, inclusive=False):
     if len(ranges) != count or any(r != ranges[0] for r in ranges):
         raise ValueError("Missing or inconsistent chart history ranges")
     r = ranges[0]
@@ -40,7 +40,7 @@ def history_start(ranges, count, end, calendar=None):
             first = day - timedelta(days=days)
         else:
             # Count completed prior sessions and include the entire first one.
-            first = day
+            first = session_date(end) + timedelta(days=1) if inclusive else day
             while days:
                 first -= timedelta(days=1)
                 if calendar.plan(first).close:
@@ -71,7 +71,7 @@ def fold(key):
     return key.lower().replace("_", "")
 
 
-def translate(chart, model, *, historical_only=False):
+def translate(chart, model, *, historical_only=False, chart_bars=False):
     spec = AUDITS[chart.strategy]
     rules = spec.replay
     definition = get_strategy(spec.strategy_id)
@@ -87,7 +87,7 @@ def translate(chart, model, *, historical_only=False):
             (chart.minutes == 1 or model.get("LIBSize") != "1" or model.get("LIBType") != "1")):
         raise ValueError("Unsupported Bar Magnifier settings")
     warnings = []
-    if chart.minutes == 15 and model["LIBEnabled"] == "0":
+    if not chart_bars and chart.minutes == 15 and model["LIBEnabled"] == "0":
         warnings.append("15-minute chart without magnification differs from one-minute protection and fills")
     if model.get("Commission") != "0":
         raise ValueError("Only zero-commission chart models supported for automated gross comparisons")
@@ -136,6 +136,12 @@ def translate(chart, model, *, historical_only=False):
         raise ValueError("Incomplete Python mapping. Review the strategy contract.")
     params = definition.parameters(values)
     definition.validate_instrument(params, chart.symbol)
-    return dict(version=VERSION, strategy=spec.strategy_id, rows=rows, values=values, model=model,
+    mapping = dict(version=VERSION, strategy=spec.strategy_id, rows=rows, values=values, model=model,
                 warnings=warnings, warmup_sessions=max([1, *(values[k] for k in rules.minimum_sessions)]),
                 execution=definition.execution_assumption)
+    if chart_bars and chart.minutes == 15 and model["LIBEnabled"] == "0":
+        if spec.strategy_id not in ("noise", "overnight_bias_orb"):
+            raise ValueError("Unsupported unmagnified chart execution")
+        mapping.update(version="mc17-closed-15m-v1", chart_bars=True,
+                       execution="Completed 15-minute trade OHLC using the MultiCharts path, magnifier off")
+    return mapping

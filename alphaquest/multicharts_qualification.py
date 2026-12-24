@@ -7,7 +7,6 @@ from pathlib import Path
 
 from .multicharts_audit_contract import AUDITS
 from .multicharts_market import digest, local_file
-from .multicharts_parameters import history_start
 from .multicharts_parity import compare
 from .multicharts_replay import cached_simulation
 from .multicharts_workbook import Workbook, parse_book
@@ -34,6 +33,10 @@ def identity(chart, mapping, ranges, market):
     except OSError:
         wrapper = ""
     files = {f: digest((ROOT / f).read_bytes()) for f in FILES}
+    if any(isinstance(s, dict) and s.get("quotemanager") for s in market["sources"]):
+        from .multicharts_quotemanager import SCRIPT
+        files[SCRIPT.name] = digest(SCRIPT.read_bytes())
+        files["multicharts_quotemanager.py"] = digest((ROOT / "multicharts_quotemanager.py").read_bytes())
     if spec.replay.protection == "orb":
         shared = "strategies/vwap_pullback_adx.py"
         files[shared] = digest((ROOT / shared).read_bytes())
@@ -49,6 +52,8 @@ def identity(chart, mapping, ranges, market):
                  model=mapping["model"], execution=mapping["execution"], history=history,
                  series=chart.series, execution_contract=chart.contract, calendar=market["calendar"],
                  sources=market["sources"], zone=chart.zone, tick=chart.tick, multiplier=chart.point_value)
+    if market.get("publisher"):
+        scope["publisher"] = market["publisher"]
     return dict(scope=scope, sha256=digest(scope))
 
 
@@ -93,7 +98,7 @@ def qualify(archive, chart, mapping, ranges, identity, market, result):
     if reference["end"] == market["cutoff"]:
         historical, replay = market, result
     else:
-        start = history_start(ranges, len(chart.series), cutoff, archive.history_calendar(chart))
+        start = archive.first_bar(chart, ranges, cutoff)
         historical, bars, calendar = archive.acquire(chart, start, cutoff)
         replay = cached_simulation(archive, identity, historical, chart, mapping, bars, calendar)
     comparison = compare(reference, replay)
