@@ -50,9 +50,10 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   };
   const available = result.coverage.filter(overlaps).length;
   const independent = result.coverage.filter(s => s.replay);
-  const partial = available < result.coverage.length || strategies?.some(s => s.partial);
+  const shortened = independent.filter(s => s.freshness?.state === 'partial');
+  const partial = shortened.length > 0 || available < result.coverage.length || strategies?.some(s => s.partial);
+  const expected = available ? result.expected : 'Unknown';
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
-    const expected = !available || (partial && !result.expected) ? 'Unknown' : result.expected;
     const item = pair(name === 'Expected' ? expected : result.totals[name] || 0,
       name === 'Expected' && partial && available ? 'Expected (partial)' : name);
     item.dataset.finding = name;
@@ -64,6 +65,21 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     el('span', ' · ' + result.origin + ' · ' + available + ' of ' + result.coverage.length +
       ' chart histories overlap this range.'));
   if (result.workspace_status) box.append(el('p', result.workspace_status));
+  if (shortened.length) {
+    box.append(el('p', 'Partial replay · Expected executions cover completed chart bars only. ' +
+      'Later orders and exits remain unverified. Recalculate this window when the missing data is available.'));
+    const gaps = new Set();
+    for (const info of shortened) {
+      const tail = info.replay.market.missing_tail;
+      for (const [symbol, source] of Object.entries(tail.sources)) {
+        if (!source.missing_minutes) continue;
+        gaps.add(symbol + ' · ' + source.missing_minutes + ' missing ' +
+          (source.missing_minutes === 1 ? 'minute' : 'minutes') + ' · last available ' +
+          time(source.last) + ' · required through ' + time(tail.last_required));
+      }
+    }
+    for (const gap of gaps) box.append(el('p', gap));
+  }
   if (report.comparison) {
     const {previous, before, after} = report.comparison;
     const link = el('a', 'Download previous report ' + previous.slice(0, 12));
@@ -138,10 +154,16 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
           else if (result.coverage[s.book].sha256) verdict.append(el('div',
             s.expected_entries === 0 && result.coverage[s.book].events === 0 && !s.partial ?
               'Legacy simulation only · No trades expected' : 'Legacy evidence only'));
-          if (replay.issues.length) verdict.append(el('div', replay.issues[0]));
+          const info = result.coverage[s.book];
+          if (info.freshness?.state === 'partial') {
+            verdict.append(el('div', 'Replayed through ' + time(info.end)));
+            if (info.open_trades?.length) verdict.append(el('div', 'Simulated position open at cutoff · exit unknown'));
+            if (info.pending) verdict.append(el('div', 'Simulated order pending at cutoff'));
+          } else if (replay.issues.length) verdict.append(el('div', replay.issues[0]));
         }
-        return {status:s.status, cells:[title, s.expected_entries == null ? 'Unknown' :
-          s.partial ? s.expected_entries + ' (partial)' : s.expected_entries,
+        // Partial implies overlapping history. A null total here means zero entries in the covered period.
+        const entries = s.partial ? (s.expected_entries ?? 0) + ' (partial)' : s.expected_entries ?? 'Unknown';
+        return {status:s.status, cells:[title, entries,
           s.actual_entries, s.missing, s.unexpected, verdict, review]};
       }));
     overview.id = 'audit-overview';

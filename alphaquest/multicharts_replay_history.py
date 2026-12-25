@@ -1,5 +1,6 @@
 """Bind one historical version to one replay. No retained executions enter this boundary."""
 import csv
+from datetime import datetime
 
 from .multicharts_audit import stamp
 from .multicharts_market import digest
@@ -34,8 +35,13 @@ def generate(archive, item, start, end, progress=None):
             raise ValueError("Saved chart range leaves insufficient warmup. Check the historical range.")
         if progress:
             progress(f"Updating minute data for {chart.symbol} through {stamp(stop)}...")
-        market, bars, calendar = archive.acquire(chart, first, stop, audit_start=begin)
+        market, bars, calendar = archive.acquire(chart, first, stop, audit_start=begin, allow_partial=True)
         record["market"] = market
+        tail = market.get("missing_tail")
+        if tail:
+            mapping["warnings"].append(
+                f"Partial replay. First missing close {tail['first_missing']}. "
+                "Orders and exits after the last completed chart bar are unverified.")
         if market.get("observed_warmup"):
             mapping["warnings"].append("Pinned QuoteManager warmup has missing minute labels. "
                                        "These estimates cannot establish execution parity.")
@@ -48,6 +54,9 @@ def generate(archive, item, start, end, progress=None):
         if progress:
             progress(f"Replaying {mapping['strategy']} on {market['minutes']:,} minutes...")
         result = cached_simulation(archive, binding, market, chart, mapping, bars, calendar, begin)
+        if tail and datetime.fromisoformat(result["end"]) <= begin:
+            stage = "insufficient market data"
+            raise ValueError("No completed chart bar in the requested interval before the missing data.")
         try:
             proof = qualify(archive, chart, mapping, ranges, binding, market, result)
         except ERRORS as exc:

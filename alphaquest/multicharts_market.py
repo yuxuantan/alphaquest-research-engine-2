@@ -202,7 +202,7 @@ class Archive:
             self.files[key] = raw
         return self.files[key]
 
-    def acquire(self, chart, start, cutoff, *, audit_start=None):
+    def acquire(self, chart, start, cutoff, *, audit_start=None, allow_partial=False):
         specs = self.resolve(chart)
         calendar = self.calendar(chart.symbol)
         series = []
@@ -217,6 +217,17 @@ class Archive:
                 series.append(select(raw, spec, start, cutoff))
             except FileNotFoundError:
                 raise ValueError(f"Scheduled {spec['symbol']} export missing. Check archive publication.") from None
+        tail = None
+        if allow_partial and audit_start is not None and all(series):
+            # Keep reference acquisitions strict. For an audit only, a missing suffix
+            # can shorten the replay, never the saved order or configuration window.
+            common = min(next(reversed(data)) for data in series)
+            if common > audit_start:
+                tail = missing_tail(calendar, specs, series, common, cutoff)
+                if tail:
+                    cutoff = common
+                    series = [{t: row for t, row in data.items() if t <= common}
+                              if next(reversed(data)) > common else data for data in series]
         primary = series[0]
         warmup = None
         aligned = {}
@@ -240,6 +251,8 @@ class Archive:
                         sources=specs, snapshots=[snapshot(s) for s in series])
         if warmup:
             evidence["observed_warmup"] = warmup
+        if tail:
+            evidence["missing_tail"] = tail
         if specs[0].get("quotemanager"):
             binding = self.sources()["quotemanager"]
             evidence["publisher"] = {k: binding[k] for k in ("exporter_sha256", "settings_sha256")}
@@ -251,6 +264,22 @@ class Archive:
                 fields = row + ((str(secondary),) if secondary is not None else ())
                 yield Bar(index, at, *row[:2], *values, fields, es_close=secondary)
         return evidence, bars(), calendar
+
+
+def missing_tail(calendar, specs, series, common, requested):
+    """Check each longer stream before trimming. A gap followed by data is internal."""
+    scheduled = list(labels(calendar, common + MINUTE, requested)) if common + MINUTE <= requested else []
+    if not scheduled:
+        return None
+    sources = {}
+    for spec, data in zip(specs, series, strict=True):
+        last = next(reversed(data))
+        extra = [at for at in data if at > common] if last > common else []
+        if extra != scheduled[:len(extra)]:
+            raise ValueError(f"Interior gap or out-of-session minute for {spec['symbol']} after {stamp(common)}")
+        sources[spec["symbol"]] = dict(last=stamp(last), missing_minutes=len(scheduled) - len(extra))
+    return dict(requested_cutoff=stamp(requested), first_missing=stamp(scheduled[0]),
+                last_required=stamp(scheduled[-1]), missing_minutes=len(scheduled), sources=sources)
 
 
 def require_minutes(primary, expected, start):
