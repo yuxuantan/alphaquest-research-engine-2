@@ -160,6 +160,7 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     owners, uses = defaultdict(list), Counter()
     opening_claims = set()
     carry = {}
+    partial_ends = {}
     candidates = []
     if not source.books:
         issues.append("No historical strategy reports available.")
@@ -220,7 +221,14 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if lo > start:
             gaps.append("Report begins after the interval started")
         info["freshness"] = freshness(chart, hi, end)
-        if independent:
+        tail = info.get("replay", {}).get("market", {}).get("missing_tail")
+        if independent and tail:
+            partial_ends[index] = hi
+            info["freshness"].update(state="partial", required=tail["last_required"], through=report["end"])
+            gaps.append(f"Partial replay through {report['end']}. First missing minute {tail['first_missing']}.")
+            if report.get("pending"):
+                gaps.append("Pending simulated order at the last completed bar. Subsequent execution unknown.")
+        elif independent:
             # The acquisition calendar already checked every required close,
             # including scheduled early closes and maintenance breaks.
             info["freshness"].update(state="covered", required=report["end"])
@@ -229,6 +237,9 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         elif info["freshness"]["state"] == "stale":
             gaps.append("Report ends early or data is stale")
         transition = chart.until if chart.until and start <= chart.until < capture.end else None
+        if transition and index in partial_ends:
+            gaps.append("Missing market data before a configuration change. Position at transition unknown.")
+            carry[index] = capture.end
         if transition and report.get("pending"):
             gaps.append("Simulated order spans a configuration change. Verify cancellation or restart.")
             carry[index] = capture.end
@@ -283,6 +294,11 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     def uncertain(i, at):
         return i in uncertain_until and at < uncertain_until[i]
 
+    def within_replay(i, order):
+        # Do not extend a bar's matching tolerance into an unreplayed interval.
+        end = partial_ends.get(i)
+        return end is None or (order.generated < end and order.final is not None and order.final < end)
+
     withheld = set()
     for index, event, due, when in candidates:
         chart = source.books[index].chart
@@ -291,7 +307,8 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if (index, event["trade"]) in withheld:
             continue
         coverage[index]["events"] += 1
-        matches = [k for k, o in orders.items() if scope(chart, o) and not uncertain(index, o.final or o.generated)
+        matches = [k for k, o in orders.items() if scope(chart, o) and within_replay(index, o)
+                   and not uncertain(index, o.final or o.generated)
                    and event["signal"] in names(o) and near(event, o, chart)]
         executed = [k for k in matches if orders[k].filled or orders[k].state in {"Rejected", "Ignored"}]
         if executed:
@@ -376,13 +393,13 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
                                                    and e["role"] != event["role"] and e["side"] == event["side"]
                                                    for j, e, _ in proposed):
                 finding = "Combined reversal needs both legs"
-        elif at + timedelta(seconds=60) > min(capture.end, intervals[i][1]):
+        elif at + timedelta(seconds=60) > partial_ends.get(i, intervals[i][1]):
             finding = "Pending"
         elif (not c.effective or capture.warnings or not history_covers(capture, c.profile, c.account, due or at - timedelta(minutes=c.minutes))
               or (due or at - timedelta(minutes=c.minutes)) < max(intervals[i][0], c.effective)
               or any(not o.account and event["signal"] in names(o) for o in orders.values())):
             finding = "Coverage unknown"
-        elif any(scope(c, o) and o.filled and not uncertain(i, o.final or o.generated)
+        elif any(scope(c, o) and o.filled and within_replay(i, o) and not uncertain(i, o.final or o.generated)
                  and (near(event, o, c) or not uses[k] and event["signal"] in names(o))
                  for k, o in orders.items()):
             finding = "Timing or signal difference"
@@ -393,7 +410,8 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if event.get("qualification"):
             if not evidence:
                 other = [(k, o) for k, o in orders.items() if o.profile == c.profile and o.strategy == c.strategy
-                         and o.account and o.account != c.account and not o.manual and near(event, o, c)
+                         and o.account and o.account != c.account and not o.manual and within_replay(i, o)
+                         and near(event, o, c)
                          and event["signal"] in names(o) and o.symbol == c.contract]
                 if other:
                     row["other_accounts"] = [order_detail(o) for _, o in other]
@@ -437,7 +455,7 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
             continue
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
-        if (info.get("replay", {}).get("state") not in (None, "qualified") and info.get("replay", {}).get("market")
+        if (not within_replay(i, o) or info.get("replay", {}).get("state") not in (None, "qualified") and info.get("replay", {}).get("market")
                 or c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
                 or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
                     and not pinned_leader(c, o, o.name))
@@ -460,7 +478,7 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if source.desktop:
             state = automation(source.desktop, i, o.generated, o.generated)
             context["automation"] = state
-            if state.get("contract") == o.symbol and o.symbol != c.contract and finding == "Coverage unknown":
+            if within_replay(i, o) and state.get("contract") == o.symbol and o.symbol != c.contract and finding == "Coverage unknown":
                 finding = "Live contract differs"
         rows.append(dict(book=i, signal=o.name, role=o.role, side=o.side, at=None, expected=None, **context,
                          orders=[order_detail(o)], submitted=o.quantity, filled=o.filled,

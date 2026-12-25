@@ -57,6 +57,55 @@ def test_incomplete(tmp_path, edit, error):
         Archive(None, tmp_path).acquire(chart, START, END)
 
 
+def test_partial_replay_counts_only_scheduled_minutes_and_checks_both_series(tmp_path):
+    chart, rows = market(tmp_path)
+    parts = rows.splitlines(True)
+    # Two Friday closes followed by two Sunday closes in this interval.
+    publish(tmp_path, chart.series, "".join(parts[:2]))
+    secondary = tmp_path / "MESZ6.csv"
+    secondary.write_text(secondary.read_text() + parts[2])
+
+    def read(begin=START):
+        return Archive(None, tmp_path).acquire(chart, START, END, audit_start=begin, allow_partial=True)
+
+    with pytest.raises(ValueError, match="synchronized"):
+        Archive(None, tmp_path).acquire(chart, START, END)
+    market_info, bars, _ = read()
+    assert [b.timestamp_utc for b in bars] == [START, START + timedelta(minutes=1)]
+    assert market_info["cutoff"] == "2026-03-06T22:00:00Z"
+    tail = market_info["missing_tail"]
+    assert tail["first_missing"] == "2026-03-08T22:01:00Z"
+    assert tail["last_required"] == tail["requested_cutoff"] == "2026-03-08T22:02:00Z"
+    assert tail["missing_minutes"] == 2
+    assert tail["sources"]["MESZ6"]["missing_minutes"] == 1
+    with pytest.raises(ValueError):
+        read(START+timedelta(minutes=1))
+    # Do not hide a gap in the longer series by shortening to the shorter one.
+    secondary.write_text(secondary.read_text().replace(parts[2], parts[3]))
+    with pytest.raises(ValueError, match="Interior gap"):
+        read()
+    publish(tmp_path, chart.series, parts[0]+parts[2])
+    with pytest.raises(ValueError, match="Missing minute"):
+        read()
+
+
+def test_partial_replay_early_close(tmp_path):
+    chart, _ = market(tmp_path)
+    start = datetime.fromisoformat("2026-12-24T18:10Z")
+    end = datetime.fromisoformat("2026-12-24T22:21Z")
+    parts = [f"{at:%m/%d/%Y,%H:%M},100,110,90,105,10,4,6\n"
+             for at in labels(audit_calendar(chart.symbol), start, end)]
+    assert len(parts) == 6
+    for count in (5, 6):
+        publish(tmp_path, chart.series, "".join(parts[:count]))
+        info, _, _ = Archive(None, tmp_path).acquire(chart, start, end, audit_start=start, allow_partial=True)
+        if count == 5:
+            assert info["missing_tail"]["missing_minutes"] == 1
+            assert info["missing_tail"]["first_missing"] == "2026-12-24T18:15:00Z"
+        else:
+            assert "missing_tail" not in info
+
+
 def test_no_substitution(tmp_path):
     chart, rows = market(tmp_path)
     archive = Archive(None, tmp_path)

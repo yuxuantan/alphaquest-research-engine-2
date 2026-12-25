@@ -190,10 +190,50 @@ def test_pinned_prefix_asof_and_audit_gaps(tmp_path, monkeypatch):
         archive.acquire(chart, start, cutoff, audit_start=start)
     with pytest.raises(ValueError, match="Missing"):
         archive.acquire(chart, start, cutoff + timedelta(minutes=1), audit_start=cutoff)
+    saved, _, _ = archive.acquire(chart, start, cutoff + timedelta(minutes=1),
+                                  audit_start=cutoff - timedelta(minutes=2), allow_partial=True)
+    assert saved["observed_warmup"] == market["observed_warmup"]
+    assert saved["missing_tail"]["missing_minutes"] == 1
+    with pytest.raises(ValueError, match="Missing MESZ6"):
+        archive.acquire(chart, start, cutoff + timedelta(minutes=1), audit_start=start, allow_partial=True)
     assert calls == [1]
     data["MESZ6"] = data["MESZ6"].replace(b",101,", b",100,", 1)
     with pytest.raises(ValueError, match="warmup changed"):
         Archive(None, tmp_path, enable_export=True).acquire(chart, start, cutoff, audit_start=cutoff)
+
+
+def test_partial_audit_keeps_orders_beyond_replay_unresolved(tmp_path, monkeypatch):
+    _, files, _, key = binding(tmp_path, monkeypatch)
+    original = files["MESZ6"]
+    # The entry and target occur in the final available minute. Move the actual
+    # exit just past its close, inside the ordinary matching tolerance.
+    data = capture()
+    data.rows[1].final = datetime.fromisoformat("2026-12-07T15:01:01Z")
+    monkeypatch.setattr(api, "read_local", lambda: data)
+    files["MESZ6"] = original.split(b"12/7/2026,15:02:00,")[0]
+    with TestClient(create_app(tmp_path/"test.db")) as client:
+        report = client.post(BASE+"/capture", json=dict(generate=True, confirmed_hash=key,
+                             effective="2026-11-01T12:00Z")).json()
+        result = report["performance"]
+        info, = result["coverage"]
+        assert not result["complete"] and result["expected"] == 2
+        assert info["end"] == info["freshness"]["through"] == "2026-12-07T15:01:00Z"
+        assert info["freshness"]["state"] == "partial"
+        assert info["replay"]["market"]["missing_tail"]["sources"]["MNQZ6"]["missing_minutes"] == 0
+        entry, target, late = result["rows"]
+        assert entry["provisional"] == "Matched" and entry["filled"] == 2
+        assert target["orders"] == [] and target["provisional"] == "Pending"
+        assert late["expected"] is None and late["finding"] == "Coverage unknown"
+        assert all(r["status"] == "Needs review" for r in result["rows"])
+        path = BASE+"/"+report["id"]
+        summary, = client.get(path+"/investigation").json()["strategies"]
+        assert summary["partial"] and summary["expected_entries"] == 1
+        assert summary["missing"] is None and summary["unexpected"] is None
+        files["MESZ6"] = original
+        retry = client.post(BASE+"/capture", json=dict(generate=True, recalculate=report["id"])).json()
+        assert retry["end"] == report["end"] and retry["id"] != report["id"]
+        assert retry["performance"]["coverage"][0]["freshness"]["state"] == "covered"
+        assert client.get(path).json() == report
 
 
 def test_chart_session_count_and_unmagnified_candle():

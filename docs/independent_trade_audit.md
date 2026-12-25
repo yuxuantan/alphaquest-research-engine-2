@@ -206,7 +206,8 @@ prefix by **through** (UTC close in ISO format ending in Z) and **sha256**
 (normalized CSV data rows through that close, no header, LF endings). Use
 only with independently checked chart history. The local check used the
 December 11 22:00 UTC boundary. Any change to the prefix blocks import.
-Missing minutes after it or in the audit and its preceding bar block replay.
+Unexplained gaps in warmup, the preceding bar or between observations in
+the audit block replay. The exception for missing final minutes is below.
 This pin establishes repeatability only. Estimates using sparse warmup
 remain unqualified even if the execution comparison matches. No absent
 minute is classified as a no-trade minute or replaced with a synthetic bar.
@@ -219,6 +220,29 @@ Overdue warmup exits are diagnostic. The chart model uses the ordinary
 strategy callbacks and execution engine. With magnification off, ORB and
 Noise use completed 15-minute OHLC buckets. A partial final candle cannot
 generate a fill. Check the report cutoff before interpreting a pending order.
+
+**Partial replay.** If only the end of the requested history is missing,
+Trade audit stops at the last complete chart bar supported by every required
+series. Each series must pass the gap checks, even if another series ends
+earlier. At least one chart bar must close in the requested interval.
+The report keeps the full audit window and shows the missing scheduled
+minutes per symbol and the replay cutoff per chart. In the download,
+`replay.market.missing_tail` records the original cutoff, the first missing
+close, the last required close and the counts by symbol.
+
+Expected trades in the covered period can be compared provisionally.
+An order still open or finalized at or after the cutoff cannot match across
+that boundary. Open positions and pending orders remain unresolved. The
+audit stays incomplete and partial history cannot qualify a strategy.
+Reference comparisons still require full coverage. When more data becomes
+available, select the saved report and choose **Recalculate this window**
+to reuse the captured orders and preserve the earlier report.
+
+An isolated recalculation of the 24 hours ending December 24, 2026 at
+16:21 Central found the 12:15 close missing for MNQH7 and MESH7.
+Twin and Relative Strength replayed through 12:14, Noise and Overnight
+Bias ORB through 12:00. One Twin BO-L entry matched provisionally.
+Its exit remained unknown.
 
 **Local verification.** The prior on-demand task trial completed in about
 1.7 seconds and added 51 minutes to each file. An isolated API recalculation
