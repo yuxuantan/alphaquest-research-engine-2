@@ -2,13 +2,13 @@
 
 **0.1 · 27 December 2026 · M1 authorized under D11**
 
-M1 demonstrated. Review the [evidence packet](evidence/M1/README.md) and [capacity limits](evidence/M1/capacity.md). No further implementation is authorized by [D11](09_decision_log.md).
+M1 demonstrated. Review the [evidence packet](evidence/M1/README.md) and [capacity limits](evidence/M1/capacity.md). [D12](09_decision_log.md) authorizes M2 implementation with external calls disabled pending separate approval.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
-| M2 | Not started | M1, AT05–06, explicit provider limits for online verification |
+| M2 | In progress | AAR-M2-001–006, AT05–06. Online verification requires explicit approval. |
 | M3 | Not started | M2, AT07 |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |

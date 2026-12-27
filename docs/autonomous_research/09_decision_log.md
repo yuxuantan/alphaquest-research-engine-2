@@ -34,3 +34,7 @@ Date • decision ID and predecessor • actor and authority • approved, rejec
 ## 27 December 2026 · D11 · M1 implementation
 
 The operator directed implementation and demonstration of M1 with retraceable commits before any M2 work. This authorizes the fixed offline scope in 0.1, AAR-M1-001 through 008 and AT01–04. D01–D10 apply to that scope only. M2, provider use, scheduling, production data and desktop operations remain outside this increment.
+
+## 27 December 2026 · D12 · M2 implementation
+
+The operator requested M2 following the M1 demonstration. This authorizes AAR-M2-001 through 006, AT05–06, the offline default and a separately gated adapter. D11 and the existing synthetic-only, development-only and operator-control boundaries remain in force. The request grants no external transmission, paid calls, production access, scheduling, deployment or M3 work. Online verification needs the explicit provider decisions in [AI permissions](06_ai_permissions.md).
