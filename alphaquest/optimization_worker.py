@@ -145,8 +145,9 @@ def run_trial(trial, values, run_id):
             raise BacktestStopped('Session deadline reached.')
         progress('starting', 0, 0)
         cpu_start = time.process_time()
-        with bounded_output(_context.output_root, limits['trial_write_bytes']):
+        with bounded_output(_context.output_root, limits['trial_write_bytes']) as usage:
             result = compute_trial(_context, trial, values, run_id, progress)
+        result['execution'].update(usage)
         result['execution']['cpu_seconds'] = time.process_time() - cpu_start
         return result
     return compute_trial(_context, trial, values, run_id, progress)

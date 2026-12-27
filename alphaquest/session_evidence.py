@@ -1,6 +1,8 @@
 """Read-through verification of optimization evidence and sealed M1 exports."""
 import csv
 import json
+from pathlib import Path
+from hashlib import sha256
 from tempfile import TemporaryDirectory
 
 from .optimization import trial_parameters
@@ -41,6 +43,8 @@ def claims(runs, session, job):
             raise ResearchConflict(f'Trial {trial} differs from the frozen grid.')
         output.append(dict(trial=trial, run_id=run_id, parameters=item['parameters'],
                            trades=item['metrics']['trades_taken'], net_usd=item['metrics']['total_net_pnl'],
+                           worker_written_bytes=item['execution']['worker_written_bytes'],
+                           cpu_seconds=item['execution']['cpu_seconds'],
                            evidence_sha256=item['session_evidence'], trial_sha256=digest(item)))
     return output
 
@@ -53,12 +57,11 @@ def publish(root, session, rows, events):
                               trades='runs.manifest.summary.trades_taken (count)'),
                   conclusion='Synthetic development only. No selection, OOS, prop or live qualification.')
     with TemporaryDirectory(dir=root) as temp:
-        from pathlib import Path
         stage = Path(temp) / 'export'
         stage.mkdir()
         with (stage/'trials.csv').open('w', newline='', encoding='utf-8') as stream:
             writer = csv.DictWriter(stream, fieldnames=['trial', 'run_id', 'parameters', 'trades', 'net_usd',
-                                                        'evidence_sha256', 'trial_sha256'])
+                                                        'worker_written_bytes', 'cpu_seconds', 'evidence_sha256', 'trial_sha256'])
             writer.writeheader()
             for row in rows:
                 writer.writerow(dict(row, parameters=json.dumps(row['parameters'], sort_keys=True)))
@@ -81,6 +84,10 @@ def read(owner, session):
         if sealed_checks(path) != session['checks']:
             raise ResearchConflict('Sealed report changed.')
         report = json.loads((path/'report.json').read_text(encoding='utf-8'))
+        if sha256((path/'trials.csv').read_bytes()).hexdigest() != report['files']['trials.csv']['sha256']:
+            raise ResearchConflict('Trial export differs from its seal.')
+        if owner.events(session['id']) != report['ledger']:
+            raise ResearchConflict('Session ledger differs from its seal.')
         rows = [] if session['verification_error'] else claims(owner.runs, session, owner.jobs.get(session['job_id']))
         if rows != report['trials'] or report['session'] != {k:v for k,v in session.items() if k != 'checks'}:
             raise ResearchConflict('Evidence differs from the session report.')

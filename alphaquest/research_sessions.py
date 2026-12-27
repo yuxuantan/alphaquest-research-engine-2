@@ -1,4 +1,5 @@
 """One fixed action per session, executed on the ordinary optimization queue."""
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
 import logging
@@ -16,6 +17,34 @@ from .session_limits import check_space
 
 log = logging.getLogger(__name__)
 ACTIVE = ('queued', 'running', 'draining')
+
+
+def enabled(root):
+    selected = os.getenv('ALPHAQUEST_RESEARCH_SESSION_ROOT')
+    return bool(selected and Path(selected).is_absolute()
+                and Path(selected).resolve() == root.resolve() != Path('data').resolve())
+
+
+@contextmanager
+def root_lease(root):
+    """Fence a second portal before OptimizationStore performs restart recovery."""
+    marker = root / '.research-session-owner'
+    if not enabled(root) and not marker.exists():
+        yield
+        return
+    root.mkdir(exist_ok=True, parents=True)
+    with marker.open('a+b') as handle:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise RuntimeError('Research root already owned or locking unavailable.') from exc
+        yield
 
 
 def now():
@@ -42,9 +71,7 @@ class Sessions:
     def __init__(self, state):
         self.state, self.jobs, self.runs = state, state.optimizations, state.runs
         self.root = self.runs.root.parent / 'research_sessions'
-        selected = os.getenv('ALPHAQUEST_RESEARCH_SESSION_ROOT')
-        self.enabled = bool(selected and Path(selected).is_absolute()
-                            and Path(selected).resolve() == state.store.path.parent.resolve() != Path('data').resolve())
+        self.enabled = enabled(state.store.path.parent)
         self.lock = threading.RLock()
         self.owner = uuid4().hex
         self.deadlines = {}
@@ -132,7 +159,7 @@ class Sessions:
 
     def expired(self, session):
         entry = self.deadlines.get(session['job_id'])
-        return now().isoformat() >= session['cutoff_utc'] or (entry and time.monotonic() >= entry[1])
+        return now().isoformat() >= session['cutoff_utc'] or bool(entry and time.monotonic() >= entry[1])
 
     def fenced(self, job_id):
         if job_id not in self.deadlines:
@@ -236,6 +263,8 @@ class Sessions:
             finished = now()
             usage = dict(verified=completed, uncertain=issued-completed, released=total-issued,
                          released_slots=session['budget']['workers'], external_usd='0.00',
+                         verified_worker_write_bytes=sum(row['worker_written_bytes'] for row in rows),
+                         verified_cpu_seconds=sum(row['cpu_seconds'] for row in rows),
                          retained_trial_bytes=sum(p.stat().st_size for row in rows
                              for p in (self.runs.root / row['run_id']).iterdir() if p.is_file()))
             if stopped:
@@ -267,7 +296,12 @@ class Sessions:
             sid = session['id']
             job = self.jobs.get(session['job_id'])
             if session['status'] not in ACTIVE:
-                self.export(session, [] if session['verification_error'] else evidence.claims(self.runs, session, job))
+                try:
+                    rows = [] if session['verification_error'] else evidence.claims(self.runs, session, job)
+                except Exception as error:
+                    session.update(status='failed', verification_error=str(error), reason='Lost child evidence')
+                    rows = []
+                self.export(session, rows)
                 continue
             session.update(owner=self.owner, generation=session['generation']+1)
             with self.runs.connect() as db:

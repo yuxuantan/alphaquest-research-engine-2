@@ -80,7 +80,11 @@ def validate(state, mandate, *, check_capacity=True):
     if raw.hexdigest() != dataset['sha256']:
         raise ResearchConflict('Source bytes changed.')
     plan = state.research.resolve(state.store, dataset, STRATEGY, request.sample_split)
-    state.research_access.check_development(dataset, coverage(dataset, dates_for(plan)))
+    window = coverage(dataset, dates_for(plan))
+    # The fixture contains only morning session bars. A civil date ending
+    # at midnight would unnecessarily include the following CME session.
+    window.update(first_session=plan['is_start'], last_session=plan['is_end'])
+    state.research_access.check_development(dataset, window)
     budget = capacity(state.runs.root, mandate, dataset, total, check_space_now=check_capacity)
     identity = dict(plan=plan, strategy=definition.description(), axes=axes, engine=engine_identity(),
                     role='synthetic_development', benchmark=request.market_benchmark.model_dump(),

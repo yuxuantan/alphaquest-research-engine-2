@@ -1,7 +1,7 @@
 """Exact exhaustive grids and durable optimization jobs using normal backtests."""
 
 from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, wait, FIRST_COMPLETED
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from datetime import datetime, timezone
 from dataclasses import asdict
 from decimal import Decimal, localcontext
@@ -596,7 +596,18 @@ class OptimizationStore:
         job = self._claim_queued(job['id'])
         if job is None:
             return
-        with self.prop_analyses.runtime.optimization(job['worker_count']):
+        runtime = self.prop_analyses.runtime
+        with ExitStack() as stack:
+            if (job.get('research') or {}).get('session_id'):
+                from .prop.parallel import CAPACITY
+                # Claim only immediately available slots. A busy manual consumer
+                # must never cause an uninterruptible wait past this cutoff.
+                with runtime.condition:
+                    if runtime.occupied + job['worker_count'] > CAPACITY:
+                        raise ValueError('Shared workers busy. No trials admitted.')
+                    stack.enter_context(runtime.optimization(job['worker_count']))
+            else:
+                stack.enter_context(runtime.optimization(job['worker_count']))
             return self._run(job,source,definition,config,date_range)
 
     def _run(self, job, source, definition, config, date_range):

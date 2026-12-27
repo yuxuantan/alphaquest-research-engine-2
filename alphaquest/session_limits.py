@@ -83,6 +83,7 @@ def bounded_output(root, allowance):
     """Charge writes by the compact Python CSV/JSON/gzip writers in one private worker."""
     original, original_io = builtins.open, io.open
     root = root.resolve()
+    usage = dict(worker_written_bytes=0)
 
     def open_file(file, mode='r', *args, **kwargs):
         if not any(flag in mode for flag in 'wax+'):
@@ -100,6 +101,7 @@ def bounded_output(root, allowance):
             if size > allowance:
                 raise ValueError('Trial output quota exhausted.')
             allowance -= size
+            usage['worker_written_bytes'] += size
             return write(data)
 
         stream.write = charge
@@ -108,6 +110,6 @@ def bounded_output(root, allowance):
     try:
         check_space(root, allowance + REPORT)
         builtins.open = io.open = open_file
-        yield
+        yield usage
     finally:
         builtins.open, io.open = original, original_io

@@ -87,6 +87,13 @@ def create_app(db_path: Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         dataset_path=db_path or Path(os.environ.get("ALPHAQUEST_DATA_DIR", "data")) / "datasets.sqlite3"
+        from .research_sessions import root_lease
+        with root_lease(dataset_path.parent):
+            async with application_lifetime(app, dataset_path):
+                yield
+
+    @asynccontextmanager
+    async def application_lifetime(app, dataset_path):
         fresh_scope=not dataset_path.exists()
         app.state.store = DatasetStore(dataset_path)
         app.state.runs = RunStore(app.state.store.path.parent)
