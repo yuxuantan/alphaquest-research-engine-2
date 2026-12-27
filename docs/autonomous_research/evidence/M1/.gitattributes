@@ -1,0 +1,5 @@
+# Preserve fixture, manifest and downloaded artifact bytes on Windows.
+*.csv -text
+*.json -text
+*.zip binary
+*.png binary

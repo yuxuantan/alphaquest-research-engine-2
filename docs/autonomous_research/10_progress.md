@@ -2,12 +2,12 @@
 
 **0.1 · 27 December 2026 · M1 authorized under D11**
 
-Current task AAR-M1-001. Demonstrate M1 before further work. See [D11](09_decision_log.md).
+M1 demonstrated. Review the [evidence packet](evidence/M1/README.md) and [capacity limits](evidence/M1/capacity.md). No further implementation is authorized by [D11](09_decision_log.md).
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
-| M1 | In progress | Approved scope, AT01–04 |
+| M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
 | M2 | Not started | M1, AT05–06, explicit provider limits for online verification |
 | M3 | Not started | M2, AT07 |
 | M4 | Not started | M3, AT08–09 |
@@ -27,3 +27,4 @@ Current task AAR-M1-001. Demonstrate M1 before further work. See [D11](09_decisi
 ## History
 
 * 27 December 2026 · M0 · D00. Completed static planning and produced the review package. No runtime features, provider credentials, live jobs or data access grants introduced. Next item AAR-M0-005.
+* 27 December 2026 · M1 · D11 · AAR-M1-001–008 verified for two public synthetic fixtures. f025cb0 records authority, dc4065a implements the session owner, 44e33be connects Research and Job history, 967ec35 adds interruption and capacity evidence, and 2a3f512 hardens contention, archive checks and rollback. See the [review and user steps](evidence/M1/README.md). The next decision is whether to authorize M2. Provider, spend and data permissions remain unset.

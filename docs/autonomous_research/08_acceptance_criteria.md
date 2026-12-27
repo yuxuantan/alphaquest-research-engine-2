@@ -1,6 +1,6 @@
 # 08 · Acceptance criteria and verification
 
-**Status** — Proposed tests. None has passed by virtue of this document. See [progress](10_progress.md) for authorization and [evidence](evidence/README.md) for dated observations. M0 uses its own document review.
+**Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). Later criteria remain proposed. See [progress](10_progress.md) for authorization and [evidence](evidence/README.md) for dated observations. M0 uses its own document review.
 
 ## Test protocol
 

@@ -1,5 +1,7 @@
 # M1 · Unattended fixed research sessions
 
+**Verified 27 December 2026** within the [measured operating envelope](../evidence/M1/capacity.md). See the [demonstration, checks and rollback](../evidence/M1/README.md). The implementation uses automatic continuation at verified checkpoints. Uncertain work stays charged and requires a fresh mandate.
+
 **G1, G3, G5 · R01–03, R08, R11 · AT01–04.** Requires approved M0. Deliver an offline fixed-plan session using real portal workflows. No model, arbitrary commands, schedule, production source, OOS launch, new gates or automatic attestations.
 
 ## Vertical slice

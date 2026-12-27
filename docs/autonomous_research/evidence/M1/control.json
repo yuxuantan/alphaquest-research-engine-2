@@ -1,0 +1,175 @@
+{
+  "manual_job": "7a26743f6de848d0b409f9bd26da7742",
+  "session": "675d85f66cec41d286acd08f68b451cf",
+  "after_close": "running",
+  "completed_at_close": 0,
+  "manual_parameters_metrics_trade_hashes": [
+    [
+      {
+        "green_bar_count": 2,
+        "hold_minutes": 2,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "-30.00",
+        "total_gross_pnl": "0.00",
+        "total_commissions": "30.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "49970.00",
+        "trades_taken": 30,
+        "winning_trades": 26,
+        "losing_trades": 4,
+        "breakeven_trades": 0,
+        "win_rate_pct": "86.66666666666666666666666667",
+        "max_drawdown_amount": "60.00",
+        "max_drawdown_pct": "0.1199784038873002859485292647",
+        "max_drawdown_duration_seconds": "89280",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "ff11fd78cd84c852259c4ed1062a5e878e11825bc050902324966569f0cbf1c9"
+    ],
+    [
+      {
+        "green_bar_count": 2,
+        "hold_minutes": 3,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "120.00",
+        "total_gross_pnl": "144.00",
+        "total_commissions": "24.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "50120.00",
+        "trades_taken": 24,
+        "winning_trades": 24,
+        "losing_trades": 0,
+        "breakeven_trades": 0,
+        "win_rate_pct": "100",
+        "max_drawdown_amount": "0",
+        "max_drawdown_pct": "0",
+        "max_drawdown_duration_seconds": "0",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "d1e476ebe43980528bc8e4ecca3ba8847a68f45f754a6b449bbdcb3df827d0a6"
+    ],
+    [
+      {
+        "green_bar_count": 2,
+        "hold_minutes": 4,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "20.00",
+        "total_gross_pnl": "40.00",
+        "total_commissions": "20.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "50020.00",
+        "trades_taken": 20,
+        "winning_trades": 16,
+        "losing_trades": 4,
+        "breakeven_trades": 0,
+        "win_rate_pct": "80",
+        "max_drawdown_amount": "23.00",
+        "max_drawdown_pct": "0.04598712360539049066261446795",
+        "max_drawdown_duration_seconds": "84600",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "6397da2b10d6207657637c497fea5311fad5b08705ecf6a81501959d39008a4c"
+    ],
+    [
+      {
+        "green_bar_count": 3,
+        "hold_minutes": 2,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "72.00",
+        "total_gross_pnl": "96.00",
+        "total_commissions": "24.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "50072.00",
+        "trades_taken": 24,
+        "winning_trades": 24,
+        "losing_trades": 0,
+        "breakeven_trades": 0,
+        "win_rate_pct": "100",
+        "max_drawdown_amount": "0",
+        "max_drawdown_pct": "0",
+        "max_drawdown_duration_seconds": "0",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "643a4de529c8ef41734155d42d48e437382b9b738b35547fe5799241efbd7afc"
+    ],
+    [
+      {
+        "green_bar_count": 3,
+        "hold_minutes": 3,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "-20.00",
+        "total_gross_pnl": "0.00",
+        "total_commissions": "20.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "49980.00",
+        "trades_taken": 20,
+        "winning_trades": 16,
+        "losing_trades": 4,
+        "breakeven_trades": 0,
+        "win_rate_pct": "80",
+        "max_drawdown_amount": "40.00",
+        "max_drawdown_pct": "0.07998400319936012797440511898",
+        "max_drawdown_duration_seconds": "89280",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "468f0fd8109e33ef68b0cf05ec0fcd328da67ab659c4dafa20a29462881629ec"
+    ],
+    [
+      {
+        "green_bar_count": 3,
+        "hold_minutes": 4,
+        "contracts": 1
+      },
+      {
+        "total_net_pnl": "54.00",
+        "total_gross_pnl": "72.00",
+        "total_commissions": "18.00",
+        "total_slippage_cost": "0.00",
+        "final_equity": "50054.00",
+        "trades_taken": 18,
+        "winning_trades": 15,
+        "losing_trades": 3,
+        "breakeven_trades": 0,
+        "win_rate_pct": "83.33333333333333333333333333",
+        "max_drawdown_amount": "43.00",
+        "max_drawdown_pct": "0.08592782063067023700091922785",
+        "max_drawdown_duration_seconds": "86880",
+        "planned_net_r_mean": null,
+        "planned_net_r_median": null,
+        "planned_net_r_total": null,
+        "risk_coverage_pct": "0"
+      },
+      "d67af39b7ae453b1b1634c617a4b550c7ebad53c983c3d3ac4176dc11e8f2811"
+    ]
+  ],
+  "downloads": {
+    "csv": "research-675d85f66cec41d286acd08f68b451cf.csv",
+    "json": "research-675d85f66cec41d286acd08f68b451cf.json",
+    "zip": "research-675d85f66cec41d286acd08f68b451cf.zip"
+  }
+}

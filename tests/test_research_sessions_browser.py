@@ -73,6 +73,22 @@ def test_close_and_reopen(browser, tmp_path, monkeypatch):
                 downloads[kind] = event.value.suggested_filename
             page.set_viewport_size(dict(width=390,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.set_viewport_size(dict(width=1440,height=1050))
+            form.get_by_role('link',name='Research sessions').click()
+            limit = form.locator('[name=executions]')
+            limit.fill('5')
+            form.get_by_role('button',name='Preview plan').click()
+            playwright.expect(form.locator('#session-preview')).to_contain_text('exceeds')
+            playwright.expect(form.get_by_role('button',name='Start session')).to_be_hidden()
+            assert client.get(API).json()['total']==1
+            limit.fill('6')
+            form.get_by_role('button',name='Preview plan').click()
+            form.get_by_role('button',name='Start session').click()
+            form.get_by_role('button',name='Stop session').click()
+            playwright.expect(form.get_by_role('link',name='Download ZIP')).to_be_visible(timeout=15000)
+            stopped = client.get(API+'/'+page.url.split('/')[-1]).json()
+            assert stopped['status'] in ('cancelled','partial') and stopped['stop_reason']=='operator'
+            form.screenshot(path=out/'stop.png')
             page.close()
             assert results(client, session['job_id']) == expected
             assert not errors
