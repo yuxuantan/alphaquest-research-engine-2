@@ -244,6 +244,8 @@ class OptimizationStore:
             conn.execute('BEGIN IMMEDIATE')
             job = json.loads(conn.execute('SELECT payload FROM optimizations WHERE id=?', (job_id,)).fetchone()[0])
             stopped = bool(job.get('stop_requested_at_utc')) and not failures and job['completed_trials'] < job['total_trials']
+            if (job.get('research') or {}).get('session_id') and not stopped and not failures and job['completed_trials'] != job['total_trials']:
+                failures.append(dict(trial='unknown', error='Session worker ended before all trials were published.'))
             status = 'failed' if failures else 'cancelled' if stopped else 'complete'
             job.update(status=status, stage='failed' if failures else 'cancelled' if stopped else 'done',
                        active_trials=[], failed_trials=failures,

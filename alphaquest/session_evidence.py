@@ -1,6 +1,7 @@
 """Read-through verification of optimization evidence and sealed M1 exports."""
 import csv
 import json
+import zipfile
 from pathlib import Path
 from hashlib import sha256
 from tempfile import TemporaryDirectory
@@ -69,8 +70,13 @@ def publish(root, session, rows, events):
         checks = sealed_checks(stage)
         if destination.exists():
             # Rename succeeded before a crash. Accept only the same terminal snapshot.
-            if sealed_checks(destination)['report.json'] != checks['report.json']:
+            if (sealed_checks(destination)['report.json'] != checks['report.json']
+                    or (destination/'trials.csv').read_bytes() != (stage/'trials.csv').read_bytes()):
                 raise ResearchConflict('Existing export differs from the terminal snapshot.')
+            with zipfile.ZipFile(destination/'analysis.zip') as archive:
+                if sorted(archive.namelist()) != ['report.json','trials.csv'] or any(
+                        archive.read(name) != (stage/name).read_bytes() for name in archive.namelist()):
+                    raise ResearchConflict('Archive differs from the terminal snapshot.')
             return sealed_checks(destination)
         stage.rename(destination)
         return checks

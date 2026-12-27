@@ -149,15 +149,16 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         try:
             yield
         finally:
+            app.state.sessions.closing = True
             if timer:
                 timer.cancel()
                 await asyncio.gather(timer, return_exceptions=True)
-        app.state.prop_sim_preparation.close()
-        app.state.prop_sim_automation.close()
-        if app.state.mechanic_tasks:
-            await asyncio.gather(*list(app.state.mechanic_tasks), return_exceptions=True)
-        await run_in_threadpool(app.state.optimizations.close)
-        app.state.prop_analyses.close()
+            app.state.prop_sim_preparation.close()
+            app.state.prop_sim_automation.close()
+            if app.state.mechanic_tasks:
+                await asyncio.gather(*list(app.state.mechanic_tasks), return_exceptions=True)
+            await run_in_threadpool(app.state.optimizations.close)
+            app.state.prop_analyses.close()
 
     app = FastAPI(title="AlphaQuest dataset portal", lifespan=lifespan)
     from .session_api import router as session_router

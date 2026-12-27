@@ -125,16 +125,19 @@ def test_protected_session_rejects(portal):
 
 
 def test_contention(portal):
+    import time
     from alphaquest.prop.parallel import CAPACITY
     client, dataset = portal
     runtime = client.app.state.prop_analyses.runtime
     with runtime.reserve(CAPACITY,exact=True):
         session = start(client,prepare(client,mandate(dataset)))
         path = API+'/'+session['id']
-        final = wait_for(client,path)
-        assert final['status'] == 'failed' and 'busy' in final['reason']
-        assert runtime.occupied == CAPACITY and not final['dispatches']
-        assert client.get(path+'/report').json()['trials'] == []
+        until = time.monotonic()+5
+        while not client.get(path).json().get('waiting_for_workers'):
+            assert time.monotonic()<until
+            time.sleep(.02)
+        assert runtime.occupied == CAPACITY and not client.get(path).json()['dispatches']
+    assert wait_for(client,path)['status']=='complete'
 
 
 @pytest.mark.parametrize('reason',['operator','deadline'])
@@ -320,3 +323,18 @@ def test_rollback_and_lease(tmp_path,monkeypatch):
         assert client.get(API+'/'+session['id']+'/report').is_success
         assert results(client,ordinary['id'])==before
         assert client.get('/api/jobs?kind=research_session').json()['total']==1
+
+def test_failed_publication_has_no_false_claims(portal,monkeypatch):
+    client,dataset=portal
+    owner=client.app.state.sessions
+    def unavailable(*args):
+        raise ValueError('Injected failure at publication')
+    monkeypatch.setattr(owner.jobs,'publish',unavailable)
+    session=start(client,prepare(client,mandate(dataset)))
+    path=API+'/'+session['id']
+    final=wait_for(client,path)
+    assert final['status']=='failed' and 'publication' in final['reason']
+    assert final['usage']['uncertain']==1 and final['usage']['released']==5
+    assert client.get(path+'/report').json()['trials']==[]
+    (owner.root/session['id']/'trials.csv').write_bytes(b'changed')
+    assert client.get(path+'/downloads/zip').status_code==409

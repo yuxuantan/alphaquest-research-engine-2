@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import logging
 import os
+import sqlite3
 from pathlib import Path
 import threading
 import time
@@ -75,6 +76,8 @@ class Sessions:
         self.lock = threading.RLock()
         self.owner = uuid4().hex
         self.deadlines = {}
+        self.deferred = set()
+        self.closing = False
         self.jobs.session_owner = self
         with self.runs.connect() as db:
             db.executescript("""
@@ -85,6 +88,8 @@ class Sessions:
                   session_id TEXT, action TEXT, executions INTEGER, PRIMARY KEY(session_id,action));
                 CREATE TABLE IF NOT EXISTS session_events(
                   session_id TEXT, sequence INTEGER, payload TEXT, PRIMARY KEY(session_id,sequence));
+                CREATE TABLE IF NOT EXISTS session_schema(version INTEGER PRIMARY KEY);
+                INSERT OR IGNORE INTO session_schema VALUES (1);
             """)
 
     def get(self, sid):
@@ -118,7 +123,7 @@ class Sessions:
                 if session['request_sha256'] != request_hash:
                     raise ResearchConflict('Request ID already binds a different mandate.')
                 return session
-            if not self.enabled:
+            if not self.enabled or self.closing:
                 raise ResearchConflict('Fixed research is disabled for this data root.')
             preview, dataset, definition, config = validate(self.state, body.mandate)
             budget = preview['budget']
@@ -151,7 +156,7 @@ class Sessions:
 
     def enqueue(self, session):
         seconds = (datetime.fromisoformat(session['cutoff_utc']) - now()).total_seconds()
-        self.deadlines[session['job_id']] = (session['id'], time.monotonic() + seconds)
+        self.deadlines.setdefault(session['job_id'], (session['id'], time.monotonic() + seconds))
         try:
             self.jobs.executor.submit(self.execute, session['id'], session['generation'])
         except RuntimeError as error:
@@ -174,8 +179,24 @@ class Sessions:
             return bool(session.get('stop_reason')) or session['owner'] != self.owner
 
     def tick(self):
-        for job_id in list(self.deadlines):
-            self.fenced(job_id)
+        with self.lock:
+            for job_id in list(self.deadlines):
+                try:
+                    if self.fenced(job_id):
+                        continue
+                    if job_id in self.deferred and not self.closing:
+                        session = self.get(self.deadlines[job_id][0])
+                        if self.slots_available(session):
+                            self.deferred.remove(job_id)
+                            self.enqueue(session)
+                except sqlite3.OperationalError:
+                    log.exception('Retrying session reconciliation on the next tick')
+
+    def slots_available(self, session):
+        from .prop.parallel import CAPACITY
+        runtime = self.jobs.prop_analyses.runtime
+        with runtime.condition:
+            return runtime.occupied + session['budget']['workers'] <= CAPACITY
 
     def stop(self, sid, revision, reason='operator'):
         with self.lock:
@@ -188,7 +209,11 @@ class Sessions:
             if job['status'] in ('queued', 'running'):
                 with self.runs.connect() as db:
                     db.execute('BEGIN IMMEDIATE')
-                    job = self.jobs.request_stop(job['id'], connection=db)
+                    try:
+                        job = self.jobs.request_stop(job['id'], connection=db)
+                    except ValueError:
+                        # A concurrent child publication won the race with Stop.
+                        return session
                     session.update(status='draining', stop_reason=reason, stop_requested_at_utc=now().isoformat())
                     save(db, session, 'stop', reason=reason)
             if job['status'] == 'cancelled':
@@ -218,13 +243,20 @@ class Sessions:
                 session = self.get(sid)
                 if session['generation'] != generation or session['owner'] != self.owner or session['status'] != 'queued':
                     return
-                if self.fenced(session['job_id']):
+                if self.closing or self.fenced(session['job_id']):
+                    return
+                if not self.slots_available(session):
+                    self.deferred.add(session['job_id'])
+                    if not session.get('waiting_for_workers'):
+                        session['waiting_for_workers'] = True
+                        with self.runs.connect() as db:
+                            save(db, session, 'waiting_for_workers')
                     return
                 preview, _, definition, config = validate(self.state, Mandate(**session['mandate']))
                 job = self.jobs.get(session['job_id'])
                 if preview['preview_sha256'] != session['preview_sha256'] or evidence.binding(job) != session['binding']:
                     raise ResearchConflict('Stale plan or child identity.')
-                session.update(status='running', started_at_utc=now().isoformat())
+                session.update(status='running', started_at_utc=now().isoformat(), waiting_for_workers=False)
                 with self.runs.connect() as db:
                     save(db, session, 'running')
             self.jobs.run(job, self.state.store, definition, config, dates_for(preview['plan']))
@@ -262,6 +294,7 @@ class Sessions:
                 status = 'cancelled' if stopped and not session['verification_error'] else 'failed'
             finished = now()
             usage = dict(verified=completed, uncertain=issued-completed, released=total-issued,
+                         overrun_seconds=max(0, (finished-datetime.fromisoformat(session['deadline_utc'])).total_seconds()),
                          released_slots=session['budget']['workers'], external_usd='0.00',
                          verified_worker_write_bytes=sum(row['worker_written_bytes'] for row in rows),
                          verified_cpu_seconds=sum(row['cpu_seconds'] for row in rows),
@@ -273,6 +306,7 @@ class Sessions:
             with self.runs.connect() as db:
                 save(db, session, 'settled', usage=usage, reason=reason)
             self.deadlines.pop(session['job_id'], None)
+            self.deferred.discard(session['job_id'])
             return self.export(session, rows)
 
     def export(self, session, rows):
@@ -303,11 +337,15 @@ class Sessions:
                     rows = []
                 self.export(session, rows)
                 continue
+            last_seen = self.events(sid)[-1]['at_utc']
             session.update(owner=self.owner, generation=session['generation']+1)
             with self.runs.connect() as db:
                 save(db, session, 'recovered')
             if not job or job['status'] != 'interrupted':
                 self.settle(sid)
+                continue
+            if now().isoformat() < last_seen:
+                self.settle(sid, 'Clock moved backwards. Admission closed.')
                 continue
             if session.get('stop_reason') or self.expired(session) or not self.enabled:
                 self.settle(sid, session.get('stop_reason') or ('deadline' if self.enabled else 'disabled'))

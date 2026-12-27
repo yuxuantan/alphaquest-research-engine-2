@@ -100,6 +100,10 @@
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`),
       link("Open backtest batch","#backtests/batches/"+s.job_id));
     if (["queued","running","draining"].includes(s.status)) {
+      const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
+      const state = s.stop_reason ? "Draining active trials" : s.waiting_for_workers ? "Waiting for shared workers" :
+        s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
+      panel.append(element("p", `${state} · ${remaining}s to cutoff · ${Object.keys(s.dispatches).length} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved · $0.00 external spend`));
       const stop = element("button",s.stop_reason ? "Stopping…" : "Stop session");
       stop.className = "button secondary";
       stop.disabled = !!s.stop_reason;

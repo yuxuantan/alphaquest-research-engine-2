@@ -22,7 +22,7 @@ def check_space(root, required):
         raise ValueError('Insufficient free disk above the 256 MiB safety floor.')
 
 
-def capacity(root, mandate, dataset, total, *, check_space_now=True):
+def capacity(root, mandate, dataset, total):
     workers = mandate.grid.workers
     if workers > min(2, total):
         raise ValueError('Select one or two workers, at most one per trial.')
@@ -36,8 +36,7 @@ def capacity(root, mandate, dataset, total, *, check_space_now=True):
     required = per_trial*total + dataset['bytes'] + REPORT
     if required > mandate.storage_mib*MIB:
         raise ValueError(f'Artifact budget requires at least {required} bytes.')
-    if check_space_now:
-        check_space(root, required)
+    check_space(root, required)
     if (mandate.duration_seconds - mandate.reserve_seconds)*workers < total*10:
         raise ValueError('Allow 10 worker-seconds per execution plus the report reserve.')
     return dict(workers=workers, worker_memory_bytes=mandate.worker_memory_mib*MIB,

@@ -9,8 +9,8 @@ from .backtest_requests import OptimizationRequest
 from .datasets import supported_bar_columns
 from .optimization import combinations, grid
 from .optimization_cache import digest, engine_identity
-from .research import ResearchConflict, dates_for
-from .research_access import coverage, source_identity
+from .research import ResearchConflict
+from .research_access import source_identity
 from .session_limits import capacity
 from .strategies.registry import get_strategy
 
@@ -53,7 +53,7 @@ def eligible(data):
             and data['instrument_settings'] == dict(tick_size='0.25', point_value='2'))
 
 
-def validate(state, mandate, *, check_capacity=True):
+def validate(state, mandate):
     request = mandate.grid
     if (request.strategy_id != STRATEGY or request.automatic_prop or request.prepare_data or request.reuse_results
             or request.sample_split.mode != 'dates' or request.from_date is not None or request.to_date is not None
@@ -80,12 +80,11 @@ def validate(state, mandate, *, check_capacity=True):
     if raw.hexdigest() != dataset['sha256']:
         raise ResearchConflict('Source bytes changed.')
     plan = state.research.resolve(state.store, dataset, STRATEGY, request.sample_split)
-    window = coverage(dataset, dates_for(plan))
-    # The fixture contains only morning session bars. A civil date ending
+    # The fixtures contain only daytime bars. A civil date ending
     # at midnight would unnecessarily include the following CME session.
-    window.update(first_session=plan['is_start'], last_session=plan['is_end'])
+    window = dict(first_session=plan['is_start'], last_session=plan['is_end'])
     state.research_access.check_development(dataset, window)
-    budget = capacity(state.runs.root, mandate, dataset, total, check_space_now=check_capacity)
+    budget = capacity(state.runs.root, mandate, dataset, total)
     identity = dict(plan=plan, strategy=definition.description(), axes=axes, engine=engine_identity(),
                     role='synthetic_development', benchmark=request.market_benchmark.model_dump(),
                     costs=settings.model_dump(), instrument=dataset['instrument_settings'],
