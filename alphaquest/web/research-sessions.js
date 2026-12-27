@@ -18,19 +18,32 @@
     return data;
   }
 
-  function form(datasets) {
+  function form({datasets,approval}) {
     const field = (label, name, value, type="number") =>
       `<label>${label}<input required type="${type}" name="${name}" value="${value}"></label>`;
     const group = (name, content) => `<fieldset><legend>${name}</legend>${content}</fieldset>`;
     const panel = document.createElement("form");
     panel.className = "panel";
-    panel.innerHTML = `<h2>Fixed research session</h2>
-      <p>Offline · synthetic MNQ · development only. The portal continues running after you close this tab.</p>
+    panel.innerHTML = `<h2>Research session</h2>
+      <p>Synthetic MNQ · development only. The portal continues running after you close this tab.</p>
+      <label>Session type<select name="mode">
+        <option value="fixed">Fixed grid</option><option value="adaptive">Adaptive planner</option>
+      </select></label>
       ${group("Mandate", field("Research question","purpose","Check the six green-bar configurations","text")+
         '<label>Source<select name="dataset" required></select></label>')}
       ${group("Source dates · Chicago", field("Development start","is_start","2026-01-05","date")+
         field("Development end","is_end","2026-01-06","date")+field("Held out from","oos_start","2026-01-07","date")+
         field("Held out through","oos_end","2026-01-07","date"))}
+      <fieldset id="planner-controls" hidden disabled>
+        <legend>Approved planner actions</legend>
+        <label>Planner<select name="adapter"><option value="scripted">Scripted · offline</option></select></label>
+        ${field("Proposal limit","calls",3)}${field("Repairs per action","repairs",1)}
+        <div class="planner-strategies">
+          <label><input type="checkbox" name="strategies" value="consecutive_green_hold" checked>Consecutive green bars</label>
+          <label><input type="checkbox" name="strategies" value="vwap_pullback_adx" checked>VWAP pullback ADX</label>
+        </div>
+        <p id="planner-explanation"></p>
+      </fieldset>
       ${group("Consecutive green bars · one contract · step 1",field("Minimum bars","gMin",2)+field("Maximum bars","gMax",3)+
         field("Min hold (min)","hMin",2)+field("Max hold (min)","hMax",4))}
       ${group("Execution", field("Initial capital (USD)","capital","50000","text")+field("Slippage (ticks)","slippage",0)+
@@ -49,6 +62,26 @@
       panel.append(element("p","Import the reviewed SYNTHETIC MNQ CSV in Datasets, then return here."));
     }
     const preview = $("#session-preview"), start = $("button.primary");
+    const fields = panel.elements;
+    const fixed = fields.gMin.closest("fieldset");
+    const planner = $("#planner-controls");
+    if (approval) fields.adapter.add(new Option("OpenAI · approved transfer","openai"));
+    function explain() {
+      $("#planner-explanation").textContent = fields.adapter.value === "scripted"
+        ? "Offline policy, no model calls. Test two configurations at a time. Compare strategies after a positive result, otherwise check another setting. The research question is a local label."
+        : "Online mode sends approved synthetic summaries to the pinned provider. Review the transfer details and maximum cost below.";
+    }
+    fields.adapter.onchange = explain;
+    fields.mode.onchange = () => {
+      const adaptive = fields.mode.value === "adaptive";
+      fixed.disabled = fixed.hidden = adaptive;
+      planner.disabled = planner.hidden = !adaptive;
+      fields.executions.value = adaptive ? 4 : 6;
+      if (["Check the six green-bar configurations","Compare development results after costs"].includes(fields.purpose.value)) {
+        fields.purpose.value = adaptive ? "Compare development results after costs" : "Check the six green-bar configurations";
+      }
+      explain();
+    };
     let generation = 0;
     panel.oninput = () => {generation++; start.hidden = true; preview.replaceChildren();};
     panel.onsubmit = async event => {
@@ -70,10 +103,27 @@
       for (const key of ["executions","duration_seconds","reserve_seconds","worker_memory_mib","storage_mib"]) {
         mandate[key] = Number(values[key]);
       }
+      if (values.mode === "adaptive") {
+        mandate.version = "adaptive-is-v1";
+        mandate.grid.strategy_id = "planner";
+        mandate.grid.parameter_ranges = {};
+        mandate.planner = {adapter:values.adapter, strategies:new FormData(panel).getAll("strategies"),
+          max_calls:+values.calls, repairs:+values.repairs};
+        if (values.adapter === "openai") mandate.planner.approval = approval;
+      }
       try {
-        const {preview_sha256, budget:b, plan} = await api("/preview",mandate);
+        const {preview_sha256, budget:b, plan, menu, planner_policy:policy} = await api("/preview",mandate);
         if (current !== generation) return;
         preview.textContent = `${b.executions} runs · ${plan.is_bars} development bars · ${b.workers} ${b.workers === 1 ? "worker" : "workers"} · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external spend. No stress, OOS or prop runs.`;
+        if (menu) {
+          preview.textContent = `Up to ${b.executions} runs in ${b.executions/2} grids · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external cap`;
+          preview.append(element("p",`${policy.model} · at most ${policy.max_calls} proposals including repairs. No OOS, prop or stress runs.`));
+          for (const [code,label] of Object.entries(menu)) preview.append(element("div",code+" · "+label));
+          if (policy.grant) {
+            preview.append(element("p","Outbound fields include option descriptions, random scope, revision, development bar count, net USD, trade counts, claim references, remaining trials and correction codes. No raw prices or operator text."));
+            preview.append(element("pre",JSON.stringify(policy.grant,null,2)));
+          }
+        }
         const body = {mandate, preview_sha256, request_id:crypto.randomUUID(), confirmed_executions:b.executions};
         start.hidden = false;
         start.onclick = async () => {
@@ -97,13 +147,27 @@
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
       element("strong",`${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} development bars`),
-      element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`),
-      link("Open backtest batch","#backtests/batches/"+s.job_id));
+      element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
+    if (s.children) {
+      panel.append(element("h3",s.planner_policy.model+" · decision trace"));
+      for (const x of s.exchanges) {
+        const proposal = x.proposal;
+        const message = proposal
+          ? [proposal.reason, s.menu[proposal.option] || proposal.action, proposal.claims.join(", ")].filter(Boolean).join(" · ")
+          : x.outcome.replaceAll("_"," ");
+        panel.append(element("p",`${x.attempt}. ${message}`));
+      }
+      for (const c of s.children) panel.append(link("Open "+c.option+" grid","#backtests/batches/"+c.job_id));
+      panel.append(element("p",`${s.wallet.calls} proposals · $${s.wallet.spent/1e9} spent · $${s.wallet.reserved/1e9} reserved · $${s.wallet.uncertain/1e9} uncertain`));
+    }
+    if (s.job_id) panel.append(link("Open backtest batch","#backtests/batches/"+s.job_id));
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active trials" : s.waiting_for_workers ? "Waiting for shared workers" :
         s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
-      panel.append(element("p", `${state} · ${remaining}s to cutoff · ${Object.keys(s.dispatches).length} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved · $0.00 external spend`));
+      const stage = s.step==="planning" && !s.stop_reason ? "Checking the next decision" : state;
+      const dispatched = (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
+      panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       const stop = element("button",s.stop_reason ? "Stopping…" : "Stop session");
       stop.className = "button secondary";
       stop.disabled = !!s.stop_reason;
@@ -116,18 +180,27 @@
       timer = setTimeout(() => detail(sid,current).catch(error => panel.append(element("p",error.message))), 750);
       return;
     }
-    if (s.reason !== "complete") panel.append(element("p",s.reason));
+    if (s.reason !== "complete") panel.append(element("p","Session ended · "+s.reason.replaceAll("_"," ")));
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · $${s.usage.external_usd} external spend`));
     if (!s.checks) return;
     const report = await api(path+"/report");
     panel.append(element("p",report.conclusion));
     const table = document.createElement("table");
     table.innerHTML = "<thead><tr><th>Trial</th><th>Green bars</th><th>Hold (min)</th><th>Trades</th><th>Net USD</th></tr></thead>";
+    if (report.review) {
+      table.innerHTML = "<thead><tr><th>Claim</th><th>Grid</th><th>Configuration</th><th>Trades</th><th>Net USD</th></tr></thead>";
+      const contrary = report.review.contrary.join(", ") || "none";
+      panel.append(element("p","No trades or nonpositive net USD · "+contrary+". "+report.review.next_step));
+    }
     const body = table.createTBody();
     for (const t of report.trials) {
       const row = body.insertRow();
-      row.insertCell().append(link(String(t.trial),"#backtests/report/"+t.run_id));
-      for (const value of [t.parameters.green_bar_count,t.parameters.hold_minutes,t.trades,t.net_usd]) {
+      row.insertCell().append(link(t.claim || String(t.trial),"#backtests/report/"+t.run_id));
+      const p = t.parameters;
+      const config = t.strategy === "vwap_pullback_adx" ? `Retest ${p.retest_mode}, target swing ${p.target_swing_len}`
+        : `${p.green_bar_count} green bars, hold ${p.hold_minutes} min`;
+      const values = t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];
+      for (const value of [...values,t.trades,t.net_usd]) {
         row.insertCell().textContent = value;
       }
     }
@@ -136,6 +209,19 @@
     scroll.append(table);
     panel.append(scroll);
     for (const kind of ["csv","json","zip"]) panel.append(link("Download "+kind.toUpperCase(),base+path+"/downloads/"+kind));
+    if (s.children) {
+      const replay = element("button","Replay decisions offline");
+      replay.className = "button secondary";
+      const output = element("p","");
+      output.setAttribute("role","status");
+      replay.onclick = async () => {
+        try {
+          const result = await api(path+"/replay",{});
+          output.textContent = `${result.decisions.filter(d=>d.replayed).length} decisions reproduced · 0 provider calls · $0.00`;
+        } catch (error) { output.textContent = error.message; }
+      };
+      panel.append(replay,output);
+    }
     const ledger = document.createElement("details");
     ledger.append(element("summary","Frozen plan, budget and event ledger"), element("pre",JSON.stringify(s,null,2)));
     panel.append(ledger);
@@ -153,7 +239,7 @@
       if (version !== current) return;
       host.hidden = !settings.enabled && !history.total;
       host.nextElementSibling.hidden = !host.hidden;
-      if (settings.enabled) form(settings.datasets);
+      if (settings.enabled) form(settings);
       else host.append(element("p","Fixed research is disabled. Saved sessions remain readable."));
       if (!history.total) return;
       const list = document.createElement("section");

@@ -17,3 +17,10 @@
 #fixed-sessions details { margin-top: 12px; }
 #fixed-sessions summary { cursor: pointer; }
 #session-preview:not(:empty) { padding: 16px; margin: 16px 0; background: var(--accent-soft); }
+#fixed-sessions fieldset[hidden] { display: none; }
+#fixed-sessions .planner-strategies, #planner-explanation { grid-column: 1 / -1; }
+#fixed-sessions .planner-strategies { display: flex; gap: 20px; flex-wrap: wrap; }
+#fixed-sessions .planner-strategies label { display: flex; align-items: center; }
+#fixed-sessions .planner-strategies input { width: auto; accent-color: var(--accent); }
+#fixed-sessions h3 { color: var(--accent); margin: 18px 0 8px; }
+#fixed-sessions #planner-explanation { margin: 0; line-height: 1.5; }
