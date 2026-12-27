@@ -1,0 +1,4 @@
+# Keep recorded exchanges and downloaded archives byte-identical.
+*.json -text
+*.png binary
+*.zip binary

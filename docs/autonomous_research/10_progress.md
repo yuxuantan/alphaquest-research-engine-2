@@ -1,14 +1,14 @@
 # 10 · Program progress
 
-**0.1 · 27 December 2026 · M1 authorized under D11**
+**0.1 · 27 December 2026 · M2 offline review under D12–D13**
 
-M1 demonstrated. Review the [evidence packet](evidence/M1/README.md) and [capacity limits](evidence/M1/capacity.md). [D12](09_decision_log.md) authorizes M2 implementation with external calls disabled pending separate approval.
+M2 implemented and demonstrated offline. Review the [results](evidence/M2/README.md) and [operating limits](evidence/M2/contract.md). The operator explicitly deferred live verification under [D13](09_decision_log.md).
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
-| M2 | In progress | AAR-M2-001–006, AT05–06. Online verification requires explicit approval. |
+| M2 | Ready for review | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 live comparison pending. |
 | M3 | Not started | M2, AT07 |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |
@@ -28,3 +28,5 @@ M1 demonstrated. Review the [evidence packet](evidence/M1/README.md) and [capaci
 
 * 27 December 2026 · M0 · D00. Completed static planning and produced the review package. No runtime features, provider credentials, live jobs or data access grants introduced. Next item AAR-M0-005.
 * 27 December 2026 · M1 · D11 · AAR-M1-001–008 verified for two public synthetic fixtures. f025cb0 records authority, dc4065a implements the session owner, 44e33be connects Research and Job history, 967ec35 adds interruption and capacity evidence, and 2a3f512 hardens contention, archive checks and rollback. See the [review and user steps](evidence/M1/README.md). The next decision is whether to authorize M2. Provider, spend and data permissions remain unset.
+
+* 27 December 2026 · M2 · D12 and D13. AAR-M2-001–005 implemented, AT05 and simulated AT06 passed. 9a24048 records authority, cf97b79 implements bounded planning, 995617d adds the portal and browser journey, and e59e317 checks interruption, charges and cancellation. [AAR-M2-006 offline evidence](evidence/M2/README.md) is ready for review. The live half remains pending by operator choice. No provider or M3 work is scheduled.

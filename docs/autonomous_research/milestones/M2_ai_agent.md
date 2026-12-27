@@ -1,5 +1,7 @@
 # M2 · Bounded AI planning for registered strategies
 
+**27 December 2026 · Ready for offline review.** [Scripted demonstration and AT05–06 results](../evidence/M2/README.md) · [Implementation and limits](../evidence/M2/contract.md). AAR-M2-006 live comparison is pending under [D13](../09_decision_log.md).
+
 **G1, G3, G5 · R03–04, R11 · AT05–06.** Requires verified M1. Deliver a planner that responds to observed development evidence. No new strategies, external literature, production access, human confirmations or validation feedback.
 
 | Task | Depends on | Required work | Done when |

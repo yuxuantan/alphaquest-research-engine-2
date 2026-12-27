@@ -32,7 +32,7 @@ A child reference carries catalogue kind, ID, policy, source digest, artifact di
 
 ## Suggested portal interfaces
 
-The M1 implementation under `/api/research-sessions` includes settings, preview, launch, history, detail, stop, report and downloads. It automatically continues verified interruptions on startup. The explicit resume route below remains a proposal. The [pilot scope](evidence/M1/README.md) describes current limitations.
+The M1 implementation under `/api/research-sessions` includes settings, preview, launch, history, detail, stop, report and downloads. It automatically continues verified interruptions on startup. M2 adds an adaptive mandate and POST `/{id}/replay` for offline decision verification. The explicit resume route below remains a proposal. See the [M1 pilot](evidence/M1/README.md) and [M2 implementation contract](evidence/M2/contract.md).
 
 | Operation | Contract |
 |---|---|

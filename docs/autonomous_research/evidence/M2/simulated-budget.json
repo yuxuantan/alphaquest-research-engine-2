@@ -1,0 +1,18 @@
+[
+  {
+    "simulated": true,
+    "maximum_usd": "0.60",
+    "budget_usd": "1.00",
+    "balance_usd": "0.700000000",
+    "spent_usd": "0.300000000",
+    "uncertain_usd": "0.00"
+  },
+  {
+    "simulated": true,
+    "maximum_usd": "0.60",
+    "budget_usd": "1.00",
+    "balance_usd": "0.400000000",
+    "spent_usd": "0.00",
+    "uncertain_usd": "0.600000000"
+  }
+]

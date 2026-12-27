@@ -4,7 +4,8 @@
 |---|---|---|
 | M0 | [Audit and document checks](M0_review.md) | Specification only |
 | M1 | [Browser demonstration and downloads](M1/README.md) · [Capacity](M1/capacity.md) | Verified within the synthetic pilot |
-| M2–M8 | No implementation demonstrations | Pending approval and work |
+| M2 | [Offline demonstration, simulations and downloads](M2/README.md) · [Contract](M2/contract.md) | Offline verified. Live comparison pending under D13. |
+| M3–M8 | No implementation demonstrations | Pending approval and work |
 
 ## Template for future evidence
 

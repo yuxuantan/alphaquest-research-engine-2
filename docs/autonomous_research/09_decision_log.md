@@ -38,3 +38,7 @@ The operator directed implementation and demonstration of M1 with retraceable co
 ## 27 December 2026 · D12 · M2 implementation
 
 The operator requested M2 following the M1 demonstration. This authorizes AAR-M2-001 through 006, AT05–06, the offline default and a separately gated adapter. D11 and the existing synthetic-only, development-only and operator-control boundaries remain in force. The request grants no external transmission, paid calls, production access, scheduling, deployment or M3 work. Online verification needs the explicit provider decisions in [AI permissions](06_ai_permissions.md).
+
+## 27 December 2026 · D13 · Offline comparison only
+
+The operator explicitly chose “Keep it offline and mark live verification pending” for M2. Use public synthetic fixtures, the scripted planner, recorded proposal replay and simulated provider responses only. AAR-M2-006 remains pending for the online half. No live comparison, key access, real spend, provider readiness, recurrence or M3 authorization follows from offline tests. The [M2 review](evidence/M2/README.md) records the implementation choices and scope.

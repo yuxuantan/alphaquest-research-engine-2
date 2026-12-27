@@ -1,5 +1,7 @@
 # 06 · AI permissions and information handling
 
+**M2 implementation note · 27 December 2026.** [D13](09_decision_log.md) keeps verification offline. The [implemented proposal boundary](evidence/M2/contract.md) and [simulated failures](evidence/M2/README.md) document the tested subset. The broader authority below remains proposed for later milestones.
+
 ## Authority
 
 The proposed model adapter takes a sanitized document and returns a typed proposal. The server alone resolves references and decides whether to act. Use least privilege at the application and operating-system boundaries. Treat prompts, generated text, external literature, data labels and imported reports as untrusted content.
