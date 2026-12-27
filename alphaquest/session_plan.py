@@ -1,11 +1,13 @@
-"""Closed M1 mandate. Only the measured public synthetic fixtures are admissible."""
+"""Closed synthetic mandates with either a fixed grid or a server-defined menu."""
 from hashlib import sha256
 from uuid import UUID
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 
-from .backtest_requests import OptimizationRequest
+from .backtest_requests import OptimizationRequest, ParameterRange
+from .planner_contract import Planner, PRESETS, GREEN
+from .planner_provider import policy, usd
 from .datasets import supported_bar_columns
 from .optimization import combinations, grid
 from .optimization_cache import digest, engine_identity
@@ -33,10 +35,15 @@ class Mandate(BaseModel):
     storage_mib: StrictInt = Field(ge=1, le=512)
 
 
+class Adaptive(Mandate):
+    version: Literal['adaptive-is-v1']
+    planner: Planner
+
+
 class Start(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
-    mandate: Mandate
+    mandate: Mandate | Adaptive
     preview_sha256: StrictStr = Field(pattern='^[a-f0-9]{64}$')
     confirmed_executions: StrictInt
 
@@ -53,9 +60,38 @@ def eligible(data):
             and data['instrument_settings'] == dict(tick_size='0.25', point_value='2'))
 
 
+def preset(request, option):
+    strategy = PRESETS[option][0]
+    definition = get_strategy(strategy)
+    fields = definition.description()['parameters']
+    values = {f['name']: f['default'] for f in fields}
+    if strategy == GREEN:
+        values.update(green_bar_count=int(option[1]), contracts=1)
+        axis, start = 'hold_minutes', 2
+    else:
+        values.update(retest_mode=int(option[1]), use_eod_flat=True, eod_flat_time=925,
+                      use_vol_sizing=False, position_size=1, entry_end_time=920,
+                      use_adx_decay=False, use_adx_elev=False)
+        axis, start = 'target_swing_len', 4
+    ranges = {name:ParameterRange(start=value,end=value,step='0' if type(value) is str else 0)
+              for name,value in values.items()}
+    ranges[axis] = ParameterRange(start=start,end=start+1,step=1)
+    return request.model_copy(update=dict(strategy_id=strategy,parameter_ranges=ranges))
+
+
 def validate(state, mandate):
     request = mandate.grid
-    if (request.strategy_id != STRATEGY or request.automatic_prop or request.prepare_data or request.reuse_results
+    adaptive = isinstance(mandate, Adaptive)
+    menu = {}
+    if adaptive:
+        config = mandate.planner
+        if request.strategy_id != 'planner' or request.parameter_ranges:
+            raise ValueError('The planner accepts only approved menu choices.')
+        if len(set(config.strategies)) != len(config.strategies) or mandate.executions not in (2,4,6):
+            raise ValueError('Select distinct strategies and a cap of 2, 4 or 6 trials.')
+        planner_policy = policy(config)
+        menu = {k:label for k,(strategy,label) in PRESETS.items() if strategy in config.strategies}
+    if ((not adaptive and request.strategy_id != STRATEGY) or request.automatic_prop or request.prepare_data or request.reuse_results
             or request.sample_split.mode != 'dates' or request.from_date is not None or request.to_date is not None
             or request.market_benchmark.contracts != 1):
         raise ValueError('Use a fixed green-bar grid with explicit dates, no preparation, reuse or prop.')
@@ -68,22 +104,31 @@ def validate(state, mandate):
                    for v in (settings.initial_capital, settings.commission_per_contract_per_side))):
         raise ValueError('Use plain decimal costs and the fixture instrument settings.')
     config = settings.execution_config(dataset)
-    definition = get_strategy(STRATEGY)
-    axes, total = grid(definition, request.parameter_ranges)
-    if total > mandate.executions or axes['contracts'] != [1] or any(max(axis) > 60 for axis in axes.values()):
-        raise ValueError('Grid exceeds the execution or parameter limit (one contract, axes up to 60).')
-    for values in combinations(axes):
-        definition.validate_source(definition.parameters(values), dataset)
+    choices = {}
+    for option in menu or ['fixed']:
+        candidate = preset(request, option) if adaptive else request
+        definition = get_strategy(candidate.strategy_id)
+        axes, total = grid(definition, candidate.parameter_ranges)
+        if adaptive:
+            if total != 2:
+                raise ValueError('Unexpected planner grid size.')
+            choices[option] = dict(strategy=definition.description(),axes=axes)
+        elif total > mandate.executions or axes['contracts'] != [1] or any(max(axis) > 60 for axis in axes.values()):
+            raise ValueError('Grid exceeds the execution or parameter limit (one contract, axes up to 60).')
+        for values in combinations(axes):
+            definition.validate_source(definition.parameters(values), dataset)
     raw = sha256()
     for chunk in state.store.iter_csv(dataset['id']):
         raw.update(chunk)
     if raw.hexdigest() != dataset['sha256']:
         raise ResearchConflict('Source bytes changed.')
-    plan = state.research.resolve(state.store, dataset, STRATEGY, request.sample_split)
+    plan = state.research.resolve(state.store, dataset, request.strategy_id, request.sample_split)
     # The fixtures contain only daytime bars. A civil date ending
     # at midnight would unnecessarily include the following CME session.
     window = dict(first_session=plan['is_start'], last_session=plan['is_end'])
     state.research_access.check_development(dataset, window)
+    if adaptive:
+        total = min(mandate.executions, len(menu)*2, mandate.planner.max_calls*2)
     budget = capacity(state.runs.root, mandate, dataset, total)
     identity = dict(plan=plan, strategy=definition.description(), axes=axes, engine=engine_identity(),
                     role='synthetic_development', benchmark=request.market_benchmark.model_dump(),
@@ -91,5 +136,9 @@ def validate(state, mandate):
                     source=source_identity(dataset), policy=mandate.version)
     preview = dict(experiment_sha256=digest(identity), engine=identity['engine'], plan=plan, axes=axes,
                    budget=budget, mandate=mandate.model_dump(mode='json'))
+    if adaptive:
+        budget['external_usd'] = usd(planner_policy['cap_nusd'])
+        preview.update(menu=menu, planner_policy=planner_policy, axes={k:v['axes'] for k,v in choices.items()},
+                       experiment_sha256=digest(dict(identity, strategy=choices, axes=None, planner=planner_policy)))
     preview['preview_sha256'] = digest(preview)
     return preview, dataset, definition, config

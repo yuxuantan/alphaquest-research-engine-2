@@ -8,7 +8,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import session_evidence as evidence
 from .research import ResearchConflict
-from .session_plan import Mandate, Revision, Start, eligible, validate
+from .session_plan import Adaptive, Mandate, Revision, Start, eligible, validate
+from .planner_contract import replay
+from .planner_provider import approved, digest
 
 router = APIRouter(prefix='/api/research-sessions')
 
@@ -28,12 +30,14 @@ def checked(call, *args):
 def settings(request: Request):
     state = request.app.state
     enabled = state.sessions.enabled
-    return dict(enabled=enabled, datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
+    grant = approved() if enabled else None
+    return dict(enabled=enabled, approval=digest(grant.model_dump()) if grant else None,
+                datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
                 for d in state.store.list() if eligible(d)] if enabled else [])
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate):
+def preview(request: Request, body: Mandate | Adaptive):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]
@@ -58,7 +62,8 @@ def detail(request: Request, sid: UUID):
     with owner.lock:
         item = checked(owner.get, sid.hex)
         job = owner.jobs.get(item['job_id'])
-        return dict(item, events=owner.events(sid.hex), completed_trials=job['completed_trials'] if job else None)
+        completed = sum(len(child['dispatches']) for child in item.get('children',[]))
+        return dict(item, events=owner.events(sid.hex), completed_trials=completed+(job['completed_trials'] if job else 0))
 
 
 @router.post('/{sid}/stop')
@@ -70,6 +75,14 @@ def stop(request: Request, sid: UUID, body: Revision):
 def report(request: Request, sid: UUID):
     owner = request.app.state.sessions
     return checked(evidence.read, owner, checked(owner.get, sid.hex))
+
+
+@router.post('/{sid}/replay')
+def recheck(request: Request, sid: UUID):
+    data = report(request, sid)
+    if 'exchanges' not in data['session']:
+        raise HTTPException(409, 'This session has no planner decisions.')
+    return checked(replay, data)
 
 
 @router.get('/{sid}/downloads/{kind}')

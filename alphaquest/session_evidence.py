@@ -1,5 +1,6 @@
 """Read-through verification of optimization evidence and sealed M1 exports."""
 import csv
+from decimal import Decimal
 import json
 import zipfile
 from pathlib import Path
@@ -50,6 +51,31 @@ def claims(runs, session, job):
     return output
 
 
+def all_claims(owner, session):
+    if 'children' not in session:
+        return claims(owner.runs,session,owner.jobs.get(session['job_id']))
+    output = []
+    for child in session['children'] + ([session] if session['job_id'] else []):
+        job = owner.jobs.get(child['job_id'])
+        rows = claims(owner.runs,child,job)
+        if (job['research'].get('session_id') != session['id']
+                or job['research'].get('option') != child['option']
+                or ('claims_sha256' in child and digest(rows) != child['claims_sha256'])):
+            raise ResearchConflict('Development claim binding changed.')
+        for row in rows:
+            output.append(dict(row,claim=f'D{len(output)+1}',option=child['option'],job_id=child['job_id'],
+                               strategy=job['strategy']['id']))
+    return output
+
+
+def review(rows):
+    contrary = [r['claim'] for r in rows if not r['trades'] or Decimal(r['net_usd']) <= 0]
+    return dict(contrary=contrary, next_step=(
+        'Inspect zero-trade coverage and nonpositive development outcomes before further research.'
+        if contrary else 'Review the limited development coverage before proposing more tests.'
+        if rows else 'Review the decision trace. No verified development observations are available.'))
+
+
 def publish(root, session, rows, events):
     root.mkdir(exist_ok=True)
     destination = root / session['id']
@@ -57,11 +83,15 @@ def publish(root, session, rows, events):
                   fields=dict(net_usd='runs.manifest.summary.total_net_pnl (USD)',
                               trades='runs.manifest.summary.trades_taken (count)'),
                   conclusion='Synthetic development only. No selection, OOS, prop or live qualification.')
+    extra = []
+    if 'children' in session:
+        extra = ['claim','option','job_id','strategy']
+        report.update(version='planner-evidence-v1',review=review(rows))
     with TemporaryDirectory(dir=root) as temp:
         stage = Path(temp) / 'export'
         stage.mkdir()
         with (stage/'trials.csv').open('w', newline='', encoding='utf-8') as stream:
-            writer = csv.DictWriter(stream, fieldnames=['trial', 'run_id', 'parameters', 'trades', 'net_usd',
+            writer = csv.DictWriter(stream, fieldnames=extra+['trial', 'run_id', 'parameters', 'trades', 'net_usd',
                                                         'worker_written_bytes', 'cpu_seconds', 'evidence_sha256', 'trial_sha256'])
             writer.writeheader()
             for row in rows:
@@ -94,7 +124,7 @@ def read(owner, session):
             raise ResearchConflict('Trial export differs from its seal.')
         if owner.events(session['id']) != report['ledger']:
             raise ResearchConflict('Session ledger differs from its seal.')
-        rows = [] if session['verification_error'] else claims(owner.runs, session, owner.jobs.get(session['job_id']))
+        rows = [] if session['verification_error'] else all_claims(owner,session)
         if rows != report['trials'] or report['session'] != {k:v for k,v in session.items() if k != 'checks'}:
             raise ResearchConflict('Evidence differs from the session report.')
         return report

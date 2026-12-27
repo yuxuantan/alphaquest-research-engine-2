@@ -1,4 +1,4 @@
-"""One fixed action per session, executed on the ordinary optimization queue."""
+"""Fixed and adaptive research sessions using the ordinary optimization queue."""
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
@@ -13,7 +13,8 @@ from uuid import uuid4
 from . import session_evidence as evidence
 from .optimization_cache import digest
 from .research import ResearchConflict, dates_for, metadata
-from .session_plan import Mandate, validate
+from .session_plan import Adaptive, Mandate, validate
+from .planner_provider import usd
 from .session_limits import check_space
 
 log = logging.getLogger(__name__)
@@ -70,6 +71,9 @@ def save(db, session, event, **details):
 
 class Sessions:
     def __init__(self, state):
+        from . import planner_loop
+        self.planner = planner_loop
+        self.delays = {}
         self.state, self.jobs, self.runs = state, state.optimizations, state.runs
         self.root = self.runs.root.parent / 'research_sessions'
         self.enabled = enabled(state.store.path.parent)
@@ -90,6 +94,10 @@ class Sessions:
                   session_id TEXT, sequence INTEGER, payload TEXT, PRIMARY KEY(session_id,sequence));
                 CREATE TABLE IF NOT EXISTS session_schema(version INTEGER PRIMARY KEY);
                 INSERT OR IGNORE INTO session_schema VALUES (1);
+                CREATE TABLE IF NOT EXISTS session_grids(
+                  session_id TEXT, option TEXT, job_id TEXT UNIQUE, PRIMARY KEY(session_id,option));
+                CREATE TABLE IF NOT EXISTS planner_throttle(adapter TEXT PRIMARY KEY, until_utc TEXT);
+                INSERT OR IGNORE INTO session_schema VALUES (2);
             """)
 
     def get(self, sid):
@@ -137,34 +145,48 @@ class Sessions:
                 db.execute('BEGIN IMMEDIATE')
                 if db.execute("SELECT 1 FROM research_sessions WHERE status IN ('queued','running','draining')").fetchone():
                     raise ResearchConflict('One session is already active. Retry after settlement.')
-                reservation(db, sid, 'grid', total, body.mandate.executions)
-                research = metadata(preview['plan'], session_id=sid, session_limits=budget, cutoff_utc=cutoff.isoformat())
-                job = self.jobs.create(body.mandate.grid, dataset, definition, config, preview['axes'], total,
-                                       research, connection=db)
-                if job['engine_identity'] != preview['engine']:
-                    raise ResearchConflict('Engine changed during launch.')
                 session = dict(preview, id=sid, request_id=key, request_sha256=request_hash,
                                status='queued', revision=0, owner=self.owner, generation=1,
-                               actor='local_operator', action='grid', job_id=job['id'], binding=evidence.binding(job),
+                               actor='local_operator', action='grid',
                                dataset_name=dataset['name'], created_at_utc=started.isoformat(),
                                cutoff_utc=cutoff.isoformat(), deadline_utc=end.isoformat(), dispatches={})
+                if isinstance(body.mandate,Adaptive):
+                    session.update(self.planner.initial(preview),action='adaptive')
+                else:
+                    reservation(db, sid, 'grid', total, body.mandate.executions)
+                    research = metadata(preview['plan'], session_id=sid, session_limits=budget, cutoff_utc=cutoff.isoformat())
+                    job = self.jobs.create(body.mandate.grid, dataset, definition, config, preview['axes'], total,
+                                           research, connection=db)
+                    if job['engine_identity'] != preview['engine']:
+                        raise ResearchConflict('Engine changed during launch.')
+                    session.update(job_id=job['id'],binding=evidence.binding(job))
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
-                           (sid, key, job['id'], started.isoformat(), 'queued', '{}'))
-                save(db, session, 'reserved', job_id=job['id'], reserved=budget)
+                           (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
+                save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
             self.enqueue(session)
             return session
 
     def enqueue(self, session):
         seconds = (datetime.fromisoformat(session['cutoff_utc']) - now()).total_seconds()
-        self.deadlines.setdefault(session['job_id'], (session['id'], time.monotonic() + seconds))
+        sid = session['id']
+        deadline = time.monotonic() + seconds
+        for key,(owner,until) in list(self.deadlines.items()):
+            if owner == sid:
+                deadline = min(deadline,until)
+                self.deadlines.pop(key)
+        self.deadlines[session['job_id'] or sid] = (sid,deadline)
         try:
             self.jobs.executor.submit(self.execute, session['id'], session['generation'])
         except RuntimeError as error:
             self.settle(session['id'], str(error))
 
+    def remaining(self, session):
+        seconds = (datetime.fromisoformat(session['cutoff_utc']) - now()).total_seconds()
+        entry = self.deadlines.get(session['job_id'] or session['id'])
+        return min(seconds,entry[1]-time.monotonic()) if entry else seconds
+
     def expired(self, session):
-        entry = self.deadlines.get(session['job_id'])
-        return now().isoformat() >= session['cutoff_utc'] or bool(entry and time.monotonic() >= entry[1])
+        return self.remaining(session) <= 0
 
     def fenced(self, job_id):
         if job_id not in self.deadlines:
@@ -183,6 +205,10 @@ class Sessions:
             for job_id in list(self.deadlines):
                 try:
                     if self.fenced(job_id):
+                        continue
+                    if job_id in self.delays and now().isoformat() >= self.delays[job_id] and not self.closing:
+                        self.delays.pop(job_id)
+                        self.enqueue(self.get(job_id))
                         continue
                     if job_id in self.deferred and not self.closing:
                         session = self.get(self.deadlines[job_id][0])
@@ -205,6 +231,11 @@ class Sessions:
                 return session
             if revision is not None and session['revision'] != revision:
                 raise ResearchConflict('Session changed. Refresh before stopping.')
+            if session.get('step')=='planning':
+                session.update(status='draining',stop_reason=reason,stop_requested_at_utc=now().isoformat())
+                with self.runs.connect() as db:
+                    save(db,session,'stop',reason=reason)
+                return session if session.get('pending') else self.settle(sid)
             job = self.jobs.get(session['job_id'])
             if job['status'] in ('queued', 'running'):
                 with self.runs.connect() as db:
@@ -228,7 +259,7 @@ class Sessions:
             if session['status'] != 'running' or str(trial) in session['dispatches']:
                 raise ResearchConflict('Session dispatch fence closed.')
             budget = session['budget']
-            remaining = budget['executions'] - len(session['dispatches'])
+            remaining = budget['executions'] - self.planner.issued(session)
             if remaining <= 0:
                 raise ResearchConflict('Execution reservation exhausted.')
             check_space(self.runs.root, remaining*budget['trial_write_bytes'] + budget['report_bytes'])
@@ -239,6 +270,8 @@ class Sessions:
 
     def execute(self, sid, generation):
         try:
+            if self.get(sid).get('step') == 'planning':
+                return self.planner.plan(self,sid,generation)
             with self.lock:
                 session = self.get(sid)
                 if session['generation'] != generation or session['owner'] != self.owner or session['status'] != 'queued':
@@ -252,15 +285,28 @@ class Sessions:
                         with self.runs.connect() as db:
                             save(db, session, 'waiting_for_workers')
                     return
-                preview, _, definition, config = validate(self.state, Mandate(**session['mandate']))
+                adaptive = 'children' in session
+                mandate = (Adaptive if adaptive else Mandate)(**session['mandate'])
+                preview, _, definition, config = validate(self.state, mandate)
                 job = self.jobs.get(session['job_id'])
+                if adaptive:
+                    from .strategies.registry import get_strategy
+                    evidence.all_claims(self,session)
+                    definition = get_strategy(job['strategy']['id'])
                 if preview['preview_sha256'] != session['preview_sha256'] or evidence.binding(job) != session['binding']:
                     raise ResearchConflict('Stale plan or child identity.')
-                session.update(status='running', started_at_utc=now().isoformat(), waiting_for_workers=False)
+                session.setdefault('started_at_utc',now().isoformat())
+                session.update(status='running', waiting_for_workers=False)
                 with self.runs.connect() as db:
                     save(db, session, 'running')
             self.jobs.run(job, self.state.store, definition, config, dates_for(preview['plan']))
         except Exception as error:
+            if self.get(sid).get('step')=='planning':
+                with self.lock:
+                    session = self.get(sid)
+                    if session.get('pending'):
+                        return self.planner.interrupted(self,session)
+                    return self.settle(sid,'planner_validation_failed')
             log.exception('Session execution blocked')
             self.settle(sid, str(error))
             return
@@ -272,21 +318,31 @@ class Sessions:
             if session['status'] not in ACTIVE or session['owner'] != self.owner:
                 return session
             job = self.jobs.get(session['job_id'])
+            adaptive = 'children' in session
+            if (adaptive and not error and job and job['status']=='complete'
+                    and not session.get('stop_reason') and not self.expired(session) and self.enabled):
+                try:
+                    return self.planner.observed(self,session,job)
+                except Exception:
+                    session = self.get(sid)
+                    error = 'observation_failed'
             if error and job and job['status'] in ('queued', 'running', 'interrupted'):
                 job = self.jobs.update(job['id'], status='failed', stage='failed', error=error,
                                        finished_at_utc=now().isoformat())
             session['verification_error'] = None
             try:
-                rows = evidence.claims(self.runs, session, job)
+                rows = evidence.all_claims(self,session)
             except Exception as exc:
                 rows = []
                 session['verification_error'] = str(exc)
             total = session['budget']['executions']
             completed = len(rows)
-            issued = len(session['dispatches'])
+            issued = self.planner.issued(session)
             stopped = session.get('stop_reason')
-            reason = session['verification_error'] or error or stopped or job.get('error') or job['status']
-            if completed == total and job['status'] == 'complete' and not error:
+            reason = session['verification_error'] or stopped or error or session.get('planner_end') or (job or {}).get('error') or (job or {}).get('status','blocked')
+            if adaptive and session.get('planner_end') and not (stopped or error or session['verification_error']):
+                status = 'complete'
+            elif completed == total and job and job['status'] == 'complete' and not error:
                 status = 'complete'
             elif completed:
                 status = 'partial'
@@ -302,10 +358,15 @@ class Sessions:
                              for p in (self.runs.root / row['run_id']).iterdir() if p.is_file()))
             if stopped:
                 usage['drain_seconds'] = (finished-datetime.fromisoformat(session['stop_requested_at_utc'])).total_seconds()
+            if adaptive:
+                account = session['wallet']
+                usage.update(external_usd=usd(account['spent']), uncertain_usd=usd(account['uncertain']),
+                             calls=account['calls'])
             session.update(status=status, reason=reason, finished_at_utc=finished.isoformat(), usage=usage)
             with self.runs.connect() as db:
                 save(db, session, 'settled', usage=usage, reason=reason)
-            self.deadlines.pop(session['job_id'], None)
+            self.deadlines.pop(session['job_id'] or sid, None)
+            self.delays.pop(sid,None)
             self.deferred.discard(session['job_id'])
             return self.export(session, rows)
 
@@ -331,7 +392,7 @@ class Sessions:
             job = self.jobs.get(session['job_id'])
             if session['status'] not in ACTIVE:
                 try:
-                    rows = [] if session['verification_error'] else evidence.claims(self.runs, session, job)
+                    rows = [] if session['verification_error'] else evidence.all_claims(self,session)
                 except Exception as error:
                     session.update(status='failed', verification_error=str(error), reason='Lost child evidence')
                     rows = []
@@ -341,6 +402,14 @@ class Sessions:
             session.update(owner=self.owner, generation=session['generation']+1)
             with self.runs.connect() as db:
                 save(db, session, 'recovered')
+            if session.get('step')=='planning':
+                if session.get('pending'):
+                    self.planner.interrupted(self,session)
+                elif session['status']!='queued' or session.get('stop_reason') or self.expired(session) or not self.enabled or now().isoformat()<last_seen:
+                    self.settle(sid,session.get('planner_end') or 'interrupted_decision')
+                else:
+                    self.enqueue(session)
+                continue
             if not job or job['status'] != 'interrupted':
                 self.settle(sid)
                 continue

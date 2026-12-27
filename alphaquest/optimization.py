@@ -336,6 +336,8 @@ class OptimizationStore:
             ) as (conn, stage):
                 if conn.execute("SELECT 1 FROM sqlite_master WHERE name='research_sessions'").fetchone():
                     link = conn.execute("SELECT id FROM research_sessions WHERE job_id=?", (job_id,)).fetchone()
+                    if not link and conn.execute("SELECT 1 FROM sqlite_master WHERE name='session_grids'").fetchone():
+                        link = conn.execute("SELECT session_id FROM session_grids WHERE job_id=?", (job_id,)).fetchone()
                     if link:
                         raise ValueError(f'Activity retained by research session {link[0]}.')
                 if conn.execute("SELECT 1 FROM sqlite_master WHERE name='campaign_broad_jobs'").fetchone():
