@@ -1,0 +1,29 @@
+# 10 · Program progress
+
+**0.1 · 27 December 2026 · M1 authorized under D11**
+
+Current task AAR-M1-001. Demonstrate M1 before further work. See [D11](09_decision_log.md).
+
+| Milestone | State | Evidence and exit dependency |
+|---|---|---|
+| M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
+| M1 | In progress | Approved scope, AT01–04 |
+| M2 | Not started | M1, AT05–06, explicit provider limits for online verification |
+| M3 | Not started | M2, AT07 |
+| M4 | Not started | M3, AT08–09 |
+| M5 | Not started | M4, AT10–11 |
+| M6 | Not started | M5, AT12–14 |
+| M7 | Not started | M6, AT15–16 |
+| M8 | Not started | M7, AT17–18 |
+
+## Continuity between work sessions
+
+1. Read [entry point](README.md), approved version and latest decisions, then this record and the next authorized task. Check current AGENTS instructions and checkout changes. Do not assume draft defaults are operator choices.
+2. Reconcile changes since the [audit baseline](03_current_system_audit.md). Record impacts on calculations, artifacts, admission, releases and compatibility. Never treat a new engine identity as permission to relabel evidence.
+3. Name the goal, task ID, dependencies, exclusions and expected demonstration before work. If a change exceeds scope, record it for decision. Continue independent authorized tasks.
+4. At handoff append date, version, task, state, files, evidence, remaining work and next ID. Update the milestone row and link approval or exceptions. Keep historical evidence unchanged.
+5. Use Planned, In progress, Blocked, Ready for review and Verified for task entries. A milestone becomes Verified only when its [exit requirements](08_acceptance_criteria.md#exit-rule-for-each-milestone) and relevant decisions are recorded.
+
+## History
+
+* 27 December 2026 · M0 · D00. Completed static planning and produced the review package. No runtime features, provider credentials, live jobs or data access grants introduced. Next item AAR-M0-005.

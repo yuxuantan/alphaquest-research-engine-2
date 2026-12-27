@@ -1,0 +1,44 @@
+# 07 · Delivery sequence, effort and cost
+
+## Delivery sequence
+
+Estimates are planning ranges in engineering person-days including focused tests, user journey and documentation. They assume one engineer working incrementally with AI assistance and supported local data. Calendar duration depends on staffing, evidence availability and review. Re-estimate after M1 and M5. The sequential order below is the proposed default.
+
+| Milestone | Depends on | First usable outcome | Effort | Evidence |
+|---|---|---|---:|---|
+| [M0 · Specification](milestones/M0_specification.md) | Operator brief | Reviewable project contract | Current review | [Audit record](evidence/M0_review.md) |
+| [M1 · Research sessions](milestones/M1_research_sessions.md) | Approved baseline | Unattended fixed development plan and report | 10–18 | AT01–04 |
+| [M2 · AI agent](milestones/M2_ai_agent.md) | M1 | AI adapts experiments for existing strategies | 8–15 | AT05–06 |
+| [M3 · Hypotheses](milestones/M3_hypotheses.md) | M2 | Sourced hypotheses and memory across sessions | 7–13 | AT07 |
+| [M4 · Empirical research](milestones/M4_empirical_research.md) | M3 | Costed event studies and explicit rejection | 10–18 | AT08–09 |
+| [M5 · Strategy generation](milestones/M5_strategy_generation.md) | M4 | Verified new rule combinations and ordinary backtests | 18–35 | AT10–11 |
+| [M6 · Statistical validation](milestones/M6_statistical_validation.md) | M5 | Bounded selection and independent evaluation | 15–28 | AT12–14 |
+| [M7 · Economic qualification](milestones/M7_economic_qualification.md) | M6 | Checked account and portfolio comparisons | 12–25 | AT15–16 |
+| [M8 · Overnight system](milestones/M8_overnight_research.md) | M7 | Integrated eight-hour sessions and repeatability | 10–20 | AT17–18 |
+| **M1–M8** | | **Core program** | **90–172** | All applicable gates |
+
+First useful AI research with existing strategies is M1–M2, approximately 18–33 person-days. The highest uncertainties are enforceable worker quotas, historical compatibility, as-of data separation, generated rule identity and support for nested research. Excludes procurement, new market feeds, collecting prospective observations, platform porting, large statistical calibration studies and a new portfolio Monte Carlo engine. Add elapsed time for overnight tests and operator review. Do not schedule subsequent milestones on the strength of a demo alone.
+
+## Capacity and operating cost
+
+[Audit observations](03_current_system_audit.md#operational-findings-that-affect-the-design) suggest starting calibration with one CPU worker and then two on a separate test root. Leave headroom for other Windows activity. Do not assume four usable workers or a fixed number of nightly backtests. A 20,000-trial example would need multiple grids even before stress replays.
+
+**M1 sizing protocol.** For a small and a representative workload record engine hash, source role, dates, bars, controls, cold and warm elapsed seconds, per-trial CPU, peak process-tree memory, written and retained bytes, available disk, queue delay and stop latency. Repeat each three times at one and two workers under permitted load. Use conservative observed maxima plus a declared margin, never a mean alone. Project admitted work as the minimum of operator limits, floor of available worker-seconds divided by conservative seconds per execution, and floor of available storage divided by conservative bytes per execution. Include retries, stress, warm-up, contention and finalization. Estimates do not enforce hard quotas. Use the measured host controls in AT02. Publish measurements before scaling.
+
+**Reference model for estimation only.** The [OpenAI GPT-5.4 mini model page](https://developers.openai.com/api/docs/models/gpt-5.4-mini) lists standard text prices of USD 0.75 per million input and USD 4.50 per million output tokens at M0 review. The [API price schedule](https://developers.openai.com/api/docs/pricing/) varies by model, context, tier and tools. Verify again before M2. Neither availability nor an account-specific price is established.
+
+| Example usage, uncached input | Input tokens | Billed output tokens | USD per session | USD for 30 such sessions |
+|---|---:|---:|---:|---:|
+| Offline fixed plan or scripted responses | 0 | 0 | 0 | 0 |
+| 20 calls averaging 4,000 in and 1,000 out | 80,000 | 20,000 | 0.15 | 4.50 |
+| 100 calls averaging 10,000 in and 2,000 out | 1,000,000 | 200,000 | 1.65 | 49.50 |
+| 200 calls averaging 20,000 in and 4,000 out | 4,000,000 | 800,000 | 6.60 | 198.00 |
+
+Calculate USD as (input × 0.75 + billed output × 4.50) / 1,000,000 for this example. Include hidden billed output in usage totals without collecting private reasoning. No subscription allowance, discounts, web retrieval, taxes, data licences, incremental hosting, power or hardware costs assumed. Actual aggregate expense adds provider fees, retries, incremental VM hours, storage and licensed source costs. Unpriced external work stays disabled. The operator's cap is independent of these illustrations.
+
+## Rollout discipline
+
+1. Establish explicit scope and acceptance before implementation. Start M1 with a single registered strategy, fixed split and no network.
+2. Exercise synthetic sources in the normal portal, compare against ordinary reports and preserve old reports. Pilot only with explicitly permitted research sources.
+3. Use disabled-by-default controls until relevant acceptance passes. A failure closes new admission and retains diagnostics. Roll back via the existing portal deployment process after preserving evidence.
+4. Revisit architecture only through the [decision log](09_decision_log.md). Treat generated Python, autonomous production signals, wider asset classes and new portfolio Monte Carlo laws as separate proposals.

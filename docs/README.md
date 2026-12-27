@@ -6,6 +6,7 @@
 
 ## Architecture and research
 
+- [AlphaQuest Autonomous Research](autonomous_research/README.md) covers the overnight research proposal, current system audit and implementation approval status.
 - [Architecture](architecture.md): requirements, workflow, code map and trade-offs.
 - [Technical reference](architecture_reference.md): current storage and export contracts.
 - [Research workflow](research_workflow.md#first-complete-campaign-a-practical-walkthrough):

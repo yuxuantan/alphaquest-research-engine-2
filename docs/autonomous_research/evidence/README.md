@@ -1,0 +1,12 @@
+# Evidence register
+
+| Milestone | Evidence | Status |
+|---|---|---|
+| M0 | [Audit and document checks](M0_review.md) | Specification only |
+| M1–M8 | No implementation demonstrations | Pending approval and work |
+
+## Template for future evidence
+
+Record the task and acceptance ID, date, authorized scope, immutable code and policy versions, fixture generator and seed, data role, clock, source identities and disclosure. Include the user path starting from Datasets or an existing permitted backtest, every relevant setting, predeclared independent expectations and actual observations, including one rejection or boundary. Link verified report IDs and checksummed downloads through normal product storage. Preserve earlier results.
+
+Include selected test commands, counts, failures or skips, browser server shutdown, time, memory, disk, spend, stop or recovery traces, rollback check and outstanding qualifications. Redact identifying information. Keep private sources, credentials and live account evidence outside Git. For prop work also update the existing [review log](../../prop_simulation_review.md). No synthetic demonstration establishes strategy, provider, broker or live parity.

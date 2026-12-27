@@ -1,0 +1,36 @@
+# 09 · Decision log and operator review
+
+## Authorized scope
+
+**D00 · Operator request, 27 December 2026.** Begin M0, audit the existing system and create the complete specification. Preserve fully autonomous overnight quantitative research as the objective. Application implementation awaits operator review and explicit approval. No data sharing, provider usage, schedule, installation or live action authorized by this entry.
+
+## Proposed baseline for review
+
+The following recommendations form draft 0.1. They are **pending**, including where an earlier discussion expressed a preference. Record a later decision by appending a dated entry with the approved version, scope, deviations, decision maker and evidence. Never change a historical approval in place.
+
+| ID | Proposed choice | Why and trade-off | Revisit when |
+|---|---|---|---|
+| D01 | Start with session-flat registered NQ/MNQ strategies, approved minute histories and isolated test roots. | Small, testable first scope. Paired and ordered sources add calendar and transfer checks. | M4–M5 capability review |
+| D02 | M1 deterministic, M2 one constrained planner with a replaceable adapter. | Separates orchestration faults from model behavior. Several independent agents would multiply cost and permission checks. | Measured shortfall on the benchmark bank |
+| D03 | Reuse portal, queues, Runtime, existing catalogues and report owners. | Avoids split authority. Requires transactional binding and explicit handling of different restart behavior. | Before schema migration or a new runtime dependency |
+| D04 | AI gets development summaries only. The independent evaluator retains validation and final outcomes. No autonomous final authorization. | Protects later observations. Morning reports may require operator follow-up. | Any proposal to expose assessment results to planning |
+| D05 | Compile bounded data-only strategies into existing execution. No generated Python. | Limits novelty to reviewed primitives. Reduces unattended execution and identity risks. | A justified new primitive or isolated extension proposal |
+| D06 | Preserve user attestations. Report separate exploratory status and qualify only through existing owners. | Prevents false approvals. Newly generated ideas may stop before full prop evidence. | Before any change to mechanics or prop admission |
+| D07 | Hard admission, cost and resource limits, cooperative draining and report after cutoff. | Retains completed work. The last worker may remain busy past the deadline. | If the operator requires a hard process-stop time |
+| D08 | Use existing chronological portfolio economics. Defer new portfolio lifecycle Monte Carlo and personal-capital allocation. | Avoids a new numerical law before confirming autonomous discovery. No expected portfolio return or portfolio GO claim. | M7 review |
+| D09 | Manual start first, opt-in recurrence in M8. No automatic deployment or unsolicited reporting. | Limits unintended work and exposure. The portal host must be available. | After AT17–18 and schedule authorization |
+| D10 | Judge by reproducibility, prospective usefulness and correct abstention. Keep tentative statistical controls advisory until evaluated. | Avoids incentives to manufacture profitable results. Requires longer observation. | After blinded control and prospective evidence review |
+
+## Approval procedure
+
+Review the [project charter](01_project_charter.md), [roadmap](07_implementation_roadmap.md) and [M1 tasks](milestones/M1_research_sessions.md). Approval can be narrow. For example, “Approve AAR 0.1 with D01–D10 for M1 only. Keep all model calls disabled.” This is example wording with no effect until the operator actually approves. A request for revisions keeps M0 open.
+
+Record approved milestones, exceptions and hold points in [progress](10_progress.md) before code. The implementation mandate does not grant real provider spend, deployment, scheduling or external transmission unless explicitly covered. Avoid repeat approvals for decisions already made within scope.
+
+## Amendment format
+
+Date • decision ID and predecessor • actor and authority • approved, rejected or deferred • change and rationale • alternatives and trade-offs • affected goals, tasks and tests • new version • rollout and rollback • link to evidence.
+
+## 27 December 2026 · D11 · M1 implementation
+
+The operator directed implementation and demonstration of M1 with retraceable commits before any M2 work. This authorizes the fixed offline scope in 0.1, AAR-M1-001 through 008 and AT01–04. D01–D10 apply to that scope only. M2, provider use, scheduling, production data and desktop operations remain outside this increment.

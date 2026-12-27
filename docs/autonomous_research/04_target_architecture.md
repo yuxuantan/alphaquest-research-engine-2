@@ -1,0 +1,74 @@
+# 04 · Proposed architecture and contracts
+
+## One portal, bounded operations
+
+The operator submits a versioned mandate in Research. The FastAPI application owns validation and durable state. An application-lifetime coordinator advances ready actions via short callbacks and bounded reconciliation on startup and completion. It reuses current queues, stores, shared Runtime, catalogue locks and report readers. No second job runner, results database or waiting browser. In-flight provider I/O must have a timeout and release database locks. No analysis worker blocks waiting for a child on its own executor.
+
+```text
+Operator → preview → sealed session → ready action → policy and resource checks
+                           ↑                         ↓
+            scoped next proposal ← verified event ← ordinary job / model adapter
+                           ↓
+                  frozen assessment → evidence report → human review
+```
+
+M1 supplies known actions from the approved plan. M2 adds a proposal source behind the same validator. M3–M5 add typed research actions. M6–M7 introduce a separate assessment context. M8 reuses start for an authorized recurrence. A provider has no direct call path to the portal.
+
+## Logical records and ownership
+
+Use additive, versioned metadata in existing catalogues. Proposed names specify semantics and uniqueness. Review schema migrations in M1. Store authoritative child results only with their original owners.
+
+| Record | Key and required content |
+|---|---|
+| Session, backtest catalogue | Session UUID, unique operator request ID and canonical request hash, frozen mandate and preview hashes, actor, scope, UTC start/end, zone, policy versions, stop intent, revision, lease generation, state, next eligible action and report reference |
+| Action, same catalogue | Unique session + decision sequence + action ID, parent, canonical inputs, source and code identities, budget reservation, child kind/ID, attempt, timestamps, terminal reason, verification outcome |
+| Ledger, same catalogue | Append-only ordered events, old/new state, idempotency key, reserved/spent/released/uncertain resources and units. Materialized totals reconcile to ledger. No prompts containing credentials. |
+| Family and thesis, same catalogue | Family ID, thesis revision, parent hypotheses, normalized rule identity, evidence links and scope, first seen, experiment membership, negative results, retirement reason and separately logged annotations |
+| Provider exchange, restricted metadata | Request hash, model/version, prompt/schema versions, sanitized context and validated proposal or refusal, attempt ID, usage, price snapshot, external response ID if available and reason. No private model reasoning. |
+| Analysis link, analysis catalogue | Unique session action key to child analysis ID and evidence digest, created in the analysis owner's transaction. Preserve shared-consumer identity. |
+| Report, existing publication infrastructure | Immutable manifest, selected claims with source pointers, funnel, limitations, expense reconciliation and archived JSON/CSV. New session report kind must support zero child runs without inventing a source backtest. |
+
+A child reference carries catalogue kind, ID, policy, source digest, artifact digest, permitted role and date span. Use canonical decimal units for money, integer token/worker/trial counts and UTC instants. Keep model, planner and selection policy hashes separate from strategy, execution and provider numerical versions.
+
+## Suggested portal interfaces
+
+Proposed under `/api/research-sessions`. These do not exist yet.
+
+| Operation | Contract |
+|---|---|
+| POST /preview | Validate schema, dataset scopes, split, execution costs, capability, total work and downstream side effects. Return bounds, blockers, preview hash and policy versions. No price read outside approved coverage. |
+| POST collection | Supply request ID, mandate, preview hash and confirmed fixed counts where required. Recompute under admission guard. Same ID and body returns canonical session. Different body or stale preview conflicts. |
+| GET collection or /{id} | Paged history, revision, progress, budget and verified child links. No planning on read. |
+| POST /{id}/stop | Record monotonic stop intent and expected revision atomically. Repeated stop is safe. Never cancel another consumer's work. |
+| POST /{id}/resume | Explicitly retry a recoverable interruption under the same scope, deadline and evidence. A stopped or expired session needs a new approved run. |
+| GET /{id}/report and /{id}/downloads/{kind} | Serve checked artifacts for the caller's role and allowed kinds only. Never regenerate or trigger assessment from GET. |
+
+Use validation errors for invalid contracts, conflicts for stale revisions or changed evidence, explicit unavailable reasons for missing prerequisites and a retry time for transient contention. No mutation by GET. Use strict schema versions and reject unknown fields.
+
+## State and admission
+
+* Proposed session states are DRAFT → QUEUED → RUNNING → DRAINING → COMPLETE, PARTIAL, STOPPED or FAILED. PREVIEW is a projection of a draft. RECOVERING reconciles nonterminal states before any new claim. Record terminal reason independently, including deadline, budget, operator stop, lost evidence and provider fault.
+* A branch can finish REJECTED, BLOCKED, INCONCLUSIVE or RETAINED. Job completion alone has no scientific verdict. COMPLETE with an empty shortlist differs from PARTIAL with missing work. FAILED means a trustworthy report or execution contract could not be established. Preserve diagnostic metadata even if publication fails.
+* Each action transitions proposed → validated → reserved → submitted → running → verified → settled. Rejection, deduplication, failure, cancellation and uncertain external delivery have explicit events. Write the order of observed completions and decision inputs. Concurrent work cannot change tie-breaking.
+* An idempotent session request is distinct from an experiment identity. Include hypothesis version, full canonical rules and effective parameters, exact data and auxiliary series, clock, ordered window membership, costs, engine, phase, seed, policy, benchmark and data role in the latter. A new attempt is still logged on a validated cache hit. A changed scope is a new assessment. Invalid cached evidence can never count as a pass.
+
+## Dispatch and recovery protocol
+
+1. Claim one session revision with a fenced lease. Check stop and time, prerequisites, source access, fingerprints and all budget dimensions. In a short backtest DB transaction append the decision and reserve its worst case. No model or simulation inside a transaction.
+2. For a grid, factor the ordinary validation path so the agent uses a pinned session plan without calling the manual split upsert. Set automatic_prop false on exploratory grids. Bind OptimizationStore.create using its existing connection argument and save the child ID in that same transaction. Submit only after commit. Preserve manually created records.
+3. For an analysis, commit intent first. In the owning database atomically find or bind the unique action key and child. Attach the ID back to the session. After a crash, query the binding before issuing any retry. If an owner lacks this guarantee, block integration until it has it. Maintain existing lock order and callbacks, never hold both DB transactions across a wait.
+4. Collect terminal evidence, verify source and publication checks, settle once, then advance or drain. Reconcile lost notifications via a bounded internal sweep of active sessions. An expired lease cannot submit or settle. During shutdown stop claims and retain durable state.
+5. At startup reconcile queued, running and interrupted child identities against actual owner status. Reuse complete verified artifacts, reattach to active children, resume only supported incomplete work with unchanged identities, and record all new attempts. A changed engine, source or ambiguous provider charge requires a visible blocker. Recovery never renews budgets, deadlines or authorizations.
+6. A terminal report freezes input references and charges, including conservative uncertain amounts. Later settlements are linked amendments. Pin active evidence and make deletions disclose dependencies. If a referenced object is later removed under the normal authorized workflow, preserve the manifest and history, mark unavailable and refuse fresh reuse.
+
+## Hard limits and estimates
+
+Before admitting work require **spent + outstanding + worst new charge ≤ authorized limit** for each additive resource. An uncertain charge remains outstanding. Reject overflows and unknown bounds. Use cold-work upper bounds before reuse. Store counts for proposals, unique configurations, native executions including stressed reruns, forecast paths, sampled events and provider attempts separately. Actual cache hits release unused compute reservations without erasing attempted searches.
+
+Use Runtime slots for instantaneous CPU limits. Enforce peak memory and scratch/retained bytes through a tested child or OS quota and conservative admission, with space reserved for settlement and reports. If a required hard boundary is unavailable, disable that workload. Do not place the portal or unrelated processes inside a destructive watchdog. Observe shared load and defer on contention. Bound model calls by maximum billed input, output including reasoning, tool fees and published tier. Disable unbounded fees, hidden transport retries and unpriced tools.
+
+An elapsed-time budget closes new admission. Use a fixed UTC deadline plus a monotonic elapsed clock while running. On clock uncertainty after restart, stop admission. Preflight expected work against a shutdown reserve. At cutoff request cooperative stop, drain owned work and expose overrun in the report. A hard kill at the deadline is outside the proposed contract. If hard elapsed termination is required, qualify an isolated worker design first. Existing exact-count confirmations cannot be synthesized by AI. Use a preconfirmed exact plan or defer that branch.
+
+## Failure containment and rollout
+
+Start with a disabled-by-default portal feature and a temporary local root. Use reversible additive migrations with a backup check, schema version and old-record reader tests. Rehearse rollback by disabling new admissions, draining, keeping evidence readable and restoring the earlier application against a compatible test copy. Never drop history. Review global engine fingerprint changes before rollout. Do not exclude any calculation source to preserve cache hits. Audit generated-definition identity through processes, caches, deletion paths and sealed downloads. Keep production desktop access outside this design.

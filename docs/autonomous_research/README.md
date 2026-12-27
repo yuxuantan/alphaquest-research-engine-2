@@ -1,0 +1,36 @@
+# AlphaQuest Autonomous Research
+
+**0.1 · 27 December 2026 · M1 authorized under D11. See [progress](10_progress.md).**
+
+Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
+
+## What a night can deliver
+
+| Starting point | Proposed autonomous stopping point |
+|---|---|
+| New supported trading idea | Generate and test a recipe. Estimate development-only phase economics if the resulting saved IS source meets the independent sizing contract. Supply a reproducible review packet. |
+| Already verified configuration | Within the mandate, run eligible historical and economic assessments through their owners. Keep assessment outcomes isolated from future planning. |
+| Unavailable data, unsupported sizing or missing independent review | Explain the exact gap. Continue eligible branches. An empty qualified shortlist is acceptable. |
+
+The first useful release runs fixed plans offline. AI-directed searches of existing strategies arrive in M2, new strategy generation in M5 and overnight economic comparisons in M7–M8. The operator can approve one milestone at a time.
+
+## Review in this order
+
+1. Read the [charter](01_project_charter.md) and [product walkthrough](02_product_requirements.md). Check the outcomes, limits and distinction between exploration and qualification.
+2. Review the [decisions for approval](09_decision_log.md). The main choices concern data access, AI permissions, generated strategies and how far a session can advance without a person.
+3. Inspect the [roadmap and cost estimates](07_implementation_roadmap.md), [M1 backlog](milestones/M1_research_sessions.md) and [acceptance tests](08_acceptance_criteria.md). M1 proves unattended execution without buying model access.
+4. Record approval or revisions against a named draft. [Progress](10_progress.md) records what is authorized. Until approval the only work in scope is refining this specification.
+
+## Technical review
+
+| Review question | Document |
+|---|---|
+| What exists, what breaks, where is the evidence? | [Repository audit](03_current_system_audit.md) |
+| What runs where, what is saved and how does recovery work? | [Architecture and contracts](04_target_architecture.md) |
+| What counts as independent evidence? | [Research methodology](05_research_methodology.md) |
+| What can an agent read, write or send? | [AI permissions](06_ai_permissions.md) |
+| What must be decided or measured before each launch? | [Risks and open questions](11_risks_and_open_questions.md) |
+| Which tasks implement each objective? | [Milestone index](07_implementation_roadmap.md#delivery-sequence) |
+| Where will demonstrations be recorded? | [Evidence register](evidence/README.md) |
+
+This directory specifies proposed behavior. The audit describes the checkout. Backlog entries, hypothetical reports and tests in this directory carry no implementation or trading authority. Existing campaign, provider, reporting and desktop safety contracts remain in force.

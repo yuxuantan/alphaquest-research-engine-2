@@ -1,3 +1,13 @@
+# AlphaQuest Autonomous Research
+
+For work on autonomous overnight research, start with
+`docs/autonomous_research/README.md`, `09_decision_log.md` and `10_progress.md`
+in that directory. Check the latest operator authorization and the applicable
+milestone before implementation. Keep proposed requirements distinct from
+verified behavior. Record task IDs, evidence, limitations and the next item at
+handoff. The initial M0 request covers documentation only, pending review and
+approval of the specification. This section applies only to this program.
+
 # Temporary test scope during the workflow revamp
 
 - Use the smallest test set relevant to the current change. A plain pytest run
