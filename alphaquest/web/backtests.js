@@ -663,7 +663,7 @@
   let previousPath;
   function navigate() {
     const hash = location.hash;
-    const screen = hash === "#research" ? "research"
+    const screen = /^#research(?:[/]|$)/.test(hash) ? "research"
       : hash === "#trade-audit" ? "trade-audit"
       : hash.startsWith("#backtests/research") ? "research-workspace"
       : /^#jobs(?:[/?]|$)/.test(hash) ? "jobs"

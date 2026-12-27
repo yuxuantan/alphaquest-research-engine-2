@@ -1,0 +1,19 @@
+#fixed-sessions { overflow-wrap: anywhere; }
+#fixed-sessions:not([hidden]) + .workflow-empty { display: none; }
+#fixed-sessions .panel { padding: clamp(16px, 3vw, 32px); margin-bottom: 18px; }
+#fixed-sessions fieldset { border: 0; padding: 0; margin: 20px 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit,minmax(min(160px,100%),1fr)); }
+#fixed-sessions legend { color: var(--accent); margin-bottom: 10px; font-weight: 600; }
+#fixed-sessions label { display: grid; gap: 6px; min-width: 0; color: var(--muted); }
+#fixed-sessions :is(input,select) { width: 100%; min-width: 0; }
+#fixed-sessions a { display: inline-block; color: var(--accent); margin: 12px 20px 12px 0; }
+#fixed-sessions section + section a, #fixed-sessions form + section a { display: block; }
+#fixed-sessions pre { white-space: pre-wrap; }
+#fixed-sessions h2 { margin: 0 0 12px; font-size: 1.35rem; }
+#fixed-sessions strong { color: var(--accent); }
+#fixed-sessions table { width: 100%; font-variant-numeric: tabular-nums; }
+#fixed-sessions :is(th,td):not(:first-child) { text-align: right; }
+#fixed-sessions td a { margin: 0; }
+#fixed-sessions p { color: var(--muted); margin: 10px 0; }
+#fixed-sessions details { margin-top: 12px; }
+#fixed-sessions summary { cursor: pointer; }
+#session-preview:not(:empty) { padding: 16px; margin: 16px 0; background: var(--accent-soft); }

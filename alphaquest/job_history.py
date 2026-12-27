@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .prop.desk import REQUEST_PREFIX
 
-JobKind = Literal['mechanic_validation', 'backtest_batch', 'backtest', 'prop_analysis', 'prop_preparation', 'monte_carlo']
+JobKind = Literal['mechanic_validation', 'backtest_batch', 'backtest', 'prop_analysis', 'prop_preparation', 'monte_carlo', 'research_session']
 JobFilter = Literal['all', 'active', 'completed', 'attention']
 
 # Only metadata is queried. Numerical reports stay in their existing stores.
@@ -23,6 +23,9 @@ SOURCES = '''
                     'stop_requested_at_utc',json_extract(w.payload,'$.stop_requested_at_utc'),
                     'review_status',json_extract(w.payload,'$.status')) AS payload
  FROM mechanic_job_attempts j JOIN campaign_workflows w ON w.id=j.workflow_id LEFT JOIN runs r ON r.id=j.id
+ UNION ALL
+ SELECT 'research_session',id,created,status,json_extract(payload,'$.plan.strategy_id'),
+        json_extract(payload,'$.dataset_name'),payload FROM research_sessions
  UNION ALL
  SELECT 'backtest_batch',id,created_at,
         CASE json_extract(payload,'$.status') WHEN 'error' THEN 'failed' ELSE json_extract(payload,'$.status') END,
@@ -67,7 +70,13 @@ def public_job(row, tracker):
                   error=payload.get('error'), progress=None, links=[], stop_requested_at_utc=payload.get('stop_requested_at_utc'))
     result['href'] = f'#jobs/{kind}/{id}'
     links = result['links']
-    if kind == 'mechanic_validation':
+    if kind == 'research_session':
+        result.update(started_at_utc=payload.get('started_at_utc'), finished_at_utc=payload.get('finished_at_utc'),
+                      error=payload.get('report_error') or (payload.get('reason') if status != 'complete' else None))
+        result['progress'] = dict(stage=status, completed=payload.get('usage', {}).get('verified'),
+                                  total=payload['budget']['executions'], unit='trials')
+        links.append(dict(label='Open research session', href=f'#research/{id}'))
+    elif kind == 'mechanic_validation':
         result.update(workflow_id=payload['workflow_id'], review_status=payload['review_status'],
                       started_at_utc=payload['started_at'], finished_at_utc=payload['finished_at'])
         links.append(dict(label='Open mechanic validation' if payload['current_run_id']==id else 'Open current mechanic workflow',
@@ -129,7 +138,7 @@ def public_job(row, tracker):
 
 
 def history(request, *, status='all', kind='all', q='', offset=0, limit=25, id=None):
-    states = {'all':None,'active':('queued','running'),'completed':('complete',),'attention':('failed','interrupted','cancelled','deleting')}
+    states = {'all':None,'active':('queued','running','draining'),'completed':('complete',),'attention':('failed','interrupted','cancelled','deleting','partial')}
     where, params = [], []
     if states[status]:
         where.append('status IN ('+','.join('?' for _ in states[status])+')');params.extend(states[status])
@@ -152,7 +161,7 @@ router = APIRouter()
 
 
 @router.get('/api/jobs')
-async def list_jobs(request: Request, status: JobFilter='all', kind: Literal['all','mechanic_validation','backtest_batch','backtest','prop_analysis','prop_preparation','monte_carlo']='all',
+async def list_jobs(request: Request, status: JobFilter='all', kind: Literal['all','mechanic_validation','backtest_batch','backtest','prop_analysis','prop_preparation','monte_carlo','research_session']='all',
                     q: str=Query('',max_length=200),offset: int=Query(0,ge=0),limit: int=Query(25,ge=1,le=100)):
     return await run_in_threadpool(history,request,status=status,kind=kind,q=q,offset=offset,limit=limit)
 
