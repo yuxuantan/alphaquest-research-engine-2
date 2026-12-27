@@ -114,6 +114,11 @@ _stop_event = None
 def initialize_worker(context, progress_queue, stop_event=None):
     global _context, _progress_queue, _stop_event
     _context, _progress_queue, _stop_event = context, progress_queue, stop_event
+    if limits := (context.research or {}).get('session_limits'):
+        import tempfile
+        tempfile.tempdir = str(context.output_root.resolve())
+        from .session_limits import isolate_worker
+        isolate_worker(limits['worker_memory_bytes'])
 
 
 def run_trial(trial, values, run_id):
@@ -133,4 +138,15 @@ def run_trial(trial, values, run_id):
                 pass
             previous_stage, last_update = stage, now
 
+    research = _context.research or {}
+    if limits := research.get('session_limits'):
+        from .session_limits import bounded_output
+        if datetime.now(timezone.utc).isoformat() >= research['cutoff_utc']:
+            raise BacktestStopped('Session deadline reached.')
+        progress('starting', 0, 0)
+        cpu_start = time.process_time()
+        with bounded_output(_context.output_root, limits['trial_write_bytes']):
+            result = compute_trial(_context, trial, values, run_id, progress)
+        result['execution']['cpu_seconds'] = time.process_time() - cpu_start
+        return result
     return compute_trial(_context, trial, values, run_id, progress)

@@ -128,7 +128,23 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         app.state.prop_sim_automation.recover()
         from .prop_portfolio import recover as recover_portfolios
         recover_portfolios(app)
-        yield
+        from .research_sessions import Sessions
+        app.state.sessions = Sessions(app.state)
+        app.state.sessions.recover()
+
+        async def session_deadlines():
+            while True:
+                await asyncio.sleep(.25)
+                if app.state.sessions.deadlines:
+                    await run_in_threadpool(app.state.sessions.tick)
+
+        timer = asyncio.create_task(session_deadlines()) if app.state.sessions.enabled else None
+        try:
+            yield
+        finally:
+            if timer:
+                timer.cancel()
+                await asyncio.gather(timer, return_exceptions=True)
         app.state.prop_sim_preparation.close()
         app.state.prop_sim_automation.close()
         if app.state.mechanic_tasks:
@@ -137,6 +153,8 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         app.state.prop_analyses.close()
 
     app = FastAPI(title="AlphaQuest dataset portal", lifespan=lifespan)
+    from .session_api import router as session_router
+    app.include_router(session_router)
     from .multicharts_audit_api import router as multicharts_audit_router
     app.include_router(multicharts_audit_router)
     from .tick_data import router as tick_router
@@ -317,7 +335,7 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             try:request.app.state.research_access.assert_deletable(dataset)
             except ResearchConflict as exc:raise HTTPException(409,str(exc)) from exc
         try:
-            deleted=request.app.state.store.delete(dataset_id)
+            deleted=request.app.state.sessions.delete_dataset(dataset_id)
         except ValueError as exc:
             raise HTTPException(409,str(exc)) from exc
         if not deleted:

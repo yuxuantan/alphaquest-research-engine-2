@@ -195,6 +195,7 @@ class OptimizationStore:
 
     def update(self, job_id, **values):
         with self.runs.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT payload FROM optimizations WHERE id=?", (job_id,)).fetchone()
             job = {**json.loads(row[0]), **values}
             if job.get('stop_requested_at_utc') and job['status'] == 'running':
@@ -205,14 +206,17 @@ class OptimizationStore:
         return job
 
     def stop_requested(self, job_id):
+        if getattr(self, 'session_owner', None) and self.session_owner.fenced(job_id):
+            return True
         with self.runs.connect() as conn:
             row = conn.execute("SELECT json_extract(payload,'$.stop_requested_at_utc') FROM optimizations WHERE id=?", (job_id,)).fetchone()
         return bool(row and row[0])
 
-    def request_stop(self, job_id):
+    def request_stop(self, job_id, *, connection=None):
         """Request a checkpoint stop without discarding completed trial reports."""
-        with self.runs.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+        with (self.runs.connect() if connection is None else nullcontext(connection)) as conn:
+            if connection is None:
+                conn.execute("BEGIN IMMEDIATE")
             row = conn.execute("SELECT payload FROM optimizations WHERE id=?", (job_id,)).fetchone()
             if row is None:
                 raise KeyError("Backtest activity not found.")
@@ -328,6 +332,10 @@ class OptimizationStore:
                 'Backtest reports removed from the library, but file cleanup failed. '
                 'Retry Delete activity and reports to finish cleanup.'
             ) as (conn, stage):
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE name='research_sessions'").fetchone():
+                    link = conn.execute("SELECT id FROM research_sessions WHERE job_id=?", (job_id,)).fetchone()
+                    if link:
+                        raise ValueError(f'Activity retained by research session {link[0]}.')
                 if conn.execute("SELECT 1 FROM sqlite_master WHERE name='campaign_broad_jobs'").fetchone():
                     if conn.execute('SELECT 1 FROM campaign_broad_jobs WHERE job_id=?',(job_id,)).fetchone():
                         raise ValueError('This IS Broad job is retained by a campaign workflow and cannot be deleted.')
@@ -507,6 +515,8 @@ class OptimizationStore:
             row['prop_companions']=[{key:item[key] for key in ('id','status','historical_net','reason')} for item in prop.get('companions',[])]
             row["metrics"]["historical_net"] = prop["historical_net"]
             row['metrics']['lucid_historical_net']=next((p['historical_net'] for p in prop.get('companions',[])),None)
+        if (context.research or {}).get('session_id'):
+            row['session_evidence'] = digest([record, artifacts(self.runs.root, record)])
         self._record_trial(job_id, row)
         job = self.get(job_id)
         if job.get("engine_identity") and job["request"].get("reuse_results", True) and (not prop or prop["status"] != "error"):
@@ -645,7 +655,13 @@ class OptimizationStore:
                     with snapshot.open("wb") as stream:
                         for chunk in source.iter_csv(job["dataset"]["id"]):
                             check_stop()
+                            if (job.get('research') or {}).get('session_id') and stream.tell() + len(chunk) > job['dataset']['bytes']:
+                                raise ValueError('Session snapshot grew.')
                             stream.write(chunk)
+                    if (job.get('research') or {}).get('session_id'):
+                        from hashlib import sha256
+                        if sha256(snapshot.read_bytes()).hexdigest() != job['dataset']['sha256']:
+                            raise ValueError('Session snapshot differs from approved bytes.')
                     if job["request"].get("prepare_data", True) and len(pending) > job["worker_count"]:
                         from .optimization_worker import FrozenSource
                         def preparation_progress(stage, processed, total):
@@ -667,7 +683,7 @@ class OptimizationStore:
                                        research=job.get('research'),market_benchmark=job['request'].get('market_benchmark'), runs_root=self.runs.root)
                 trials = iter(pending)
                 workers = job["worker_count"]
-                if workers == 1:
+                if workers == 1 and not (context.research or {}).get('session_id'):
                     for trial, values in trials:
                         check_stop()
                         run_id = execution_run_id(job.get('research'), trial)
@@ -717,6 +733,10 @@ class OptimizationStore:
                         return False
                     run_id = execution_run_id(context.research, trial)
                     try:
+                        if (context.research or {}).get('session_id'):
+                            if not self.session_owner.dispatch(job_id, trial, run_id):
+                                stop_event.set()
+                                return False
                         future = pool.submit(run_trial, trial, values, run_id)
                     except Exception as exc:
                         failures.append({"trial": trial, "error": str(exc), "phase": "submission"})

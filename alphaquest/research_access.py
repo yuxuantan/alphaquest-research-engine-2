@@ -434,6 +434,16 @@ class ResearchAccess:
         with self.analyses.lock, self.analyses.connect() as db:
             return self._preview(db, source, sessions, 'not_declared')
 
+    def check_development(self, dataset, window):
+        """Fixed sessions cannot use even previously consumed final windows."""
+        source = source_identity(dataset)
+        with self.analyses.lock, self.analyses.connect() as db:
+            for raw, in db.execute("SELECT payload FROM research_holdout_reservations WHERE status IN ('RESERVED','BOUND','CONSUMED')"):
+                item = json.loads(raw)
+                common = self._interpreted_intersection(window, item['sessions'], source, item['source'])
+                if common and self._relation(db, source, item['source'], common) != 'different':
+                    raise ResearchConflict('Protected final sessions overlap development.')
+
     def observe(self,dataset,window,*,kind='price_read',origin='internal',request_id=None):
         if _metadata.get():return None
         source,_=self.register(dataset)

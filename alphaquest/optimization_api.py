@@ -107,6 +107,10 @@ def delete_activity(job_id: UUID, request: Request):
 @router.post("/api/optimizations/{job_id}/cancel")
 def cancel_activity(job_id: UUID, request: Request):
     try:
+        job = get_job(request, job_id)
+        if sid := (job.get('research') or {}).get('session_id'):
+            request.app.state.sessions.stop(sid, None)
+            return get_job(request, job_id)
         return request.app.state.optimizations.request_stop(job_id.hex)
     except KeyError as exc:
         raise HTTPException(404, str(exc.args[0])) from None
@@ -123,6 +127,8 @@ def resume(job_id: UUID, request: Request):
         job = get_job(request, job_id)
     except sqlite3.OperationalError as exc:
         raise HTTPException(503, str(exc)) from None
+    if (job.get('research') or {}).get('session_id'):
+        raise HTTPException(409, 'Only the owning research session can continue this grid.')
     if not can_resume(job):
         raise HTTPException(409, "Only failed, interrupted or stopped running optimizations can be resumed.")
     try:

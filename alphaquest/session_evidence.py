@@ -1,0 +1,89 @@
+"""Read-through verification of optimization evidence and sealed M1 exports."""
+import csv
+import json
+from tempfile import TemporaryDirectory
+
+from .optimization import trial_parameters
+from .optimization_cache import artifacts, digest
+from .prop.store import seal_report, sealed_checks
+from .research import ResearchConflict
+from .session_limits import REPORT
+
+
+def binding(job):
+    return digest({key: job.get(key) for key in (
+        'id', 'request', 'strategy', 'dataset', 'axes', 'engine_identity', 'research',
+        'total_trials', 'execution_settings', 'worker_count', 'default_prop_profile', 'candidate_parameters')})
+
+
+def claims(runs, session, job):
+    if not job or binding(job) != session['binding']:
+        raise ResearchConflict('Child identity mismatch.')
+    with runs.connect() as db:
+        rows = db.execute('SELECT trial,payload FROM optimization_trials WHERE optimization_id=? ORDER BY trial',
+                          (job['id'],)).fetchall()
+    if len(rows) != job['completed_trials']:
+        raise ResearchConflict('Incomplete trial catalogue.')
+    expected = list(trial_parameters(job))
+    output = []
+    for trial, payload in rows:
+        item = json.loads(payload)
+        run_id = session['dispatches'].get(str(trial))
+        if not run_id or run_id != item['run_id'] or item['trial'] != trial:
+            raise ResearchConflict('Unbound trial.')
+        record = runs.get(run_id)
+        if record is None or digest([record, artifacts(runs.root, record)]) != item['session_evidence']:
+            raise ResearchConflict(f'Trial {trial} evidence changed.')
+        meta = record['run_metadata']
+        if (meta['research'] != job['research'] or meta['strategy']['parameters'] != expected[trial-1]
+                or item['parameters'] != expected[trial-1] or 'prop_analysis' in item
+                or any(item['metrics'][key] != record['summary'][key] for key in ('trades_taken', 'total_net_pnl'))):
+            raise ResearchConflict(f'Trial {trial} differs from the frozen grid.')
+        output.append(dict(trial=trial, run_id=run_id, parameters=item['parameters'],
+                           trades=item['metrics']['trades_taken'], net_usd=item['metrics']['total_net_pnl'],
+                           evidence_sha256=item['session_evidence'], trial_sha256=digest(item)))
+    return output
+
+
+def publish(root, session, rows, events):
+    root.mkdir(exist_ok=True)
+    destination = root / session['id']
+    report = dict(version='session-evidence-v1', session=session, ledger=events, trials=rows,
+                  fields=dict(net_usd='runs.manifest.summary.total_net_pnl (USD)',
+                              trades='runs.manifest.summary.trades_taken (count)'),
+                  conclusion='Synthetic development only. No selection, OOS, prop or live qualification.')
+    with TemporaryDirectory(dir=root) as temp:
+        from pathlib import Path
+        stage = Path(temp) / 'export'
+        stage.mkdir()
+        with (stage/'trials.csv').open('w', newline='', encoding='utf-8') as stream:
+            writer = csv.DictWriter(stream, fieldnames=['trial', 'run_id', 'parameters', 'trades', 'net_usd',
+                                                        'evidence_sha256', 'trial_sha256'])
+            writer.writeheader()
+            for row in rows:
+                writer.writerow(dict(row, parameters=json.dumps(row['parameters'], sort_keys=True)))
+        seal_report(stage, report, session['id'], session['finished_at_utc'], size_limit_bytes=REPORT//3)
+        checks = sealed_checks(stage)
+        if destination.exists():
+            # Rename succeeded before a crash. Accept only the same terminal snapshot.
+            if sealed_checks(destination)['report.json'] != checks['report.json']:
+                raise ResearchConflict('Existing export differs from the terminal snapshot.')
+            return sealed_checks(destination)
+        stage.rename(destination)
+        return checks
+
+
+def read(owner, session):
+    path = owner.root / session['id']
+    if not session.get('checks'):
+        raise ResearchConflict('No sealed report is available.')
+    try:
+        if sealed_checks(path) != session['checks']:
+            raise ResearchConflict('Sealed report changed.')
+        report = json.loads((path/'report.json').read_text(encoding='utf-8'))
+        rows = [] if session['verification_error'] else claims(owner.runs, session, owner.jobs.get(session['job_id']))
+        if rows != report['trials'] or report['session'] != {k:v for k,v in session.items() if k != 'checks'}:
+            raise ResearchConflict('Evidence differs from the session report.')
+        return report
+    except (OSError, KeyError, ValueError, TypeError) as error:
+        raise ResearchConflict(f'Cannot verify research evidence. {error}') from error

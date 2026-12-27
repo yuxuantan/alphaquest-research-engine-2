@@ -97,6 +97,10 @@ class RunStore:
                     conn.execute('BEGIN IMMEDIATE')
                     def stage(run_id):
                         run_id=UUID(run_id).hex
+                        if conn.execute("SELECT 1 FROM sqlite_master WHERE name='research_sessions'").fetchone():
+                            link = conn.execute("SELECT json_extract(manifest,'$.run_metadata.research.session_id') FROM runs WHERE id=?", (run_id,)).fetchone()
+                            if link and link[0]:
+                                raise ValueError(f'Backtest retained by research session {link[0]}.')
                         if run_id in self.detail_active:
                             raise ValueError('Full detail is being generated for this backtest. Wait for it to finish before deleting.')
                         if conn.execute("SELECT 1 FROM sqlite_master WHERE name='campaign_workflows'").fetchone():
