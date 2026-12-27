@@ -10,7 +10,8 @@ from . import session_evidence as evidence
 from .research import ResearchConflict
 from .session_plan import Adaptive, Mandate, Revision, Start, eligible, validate
 from .planner_contract import replay
-from .planner_provider import approved, digest
+from .planner_provider import approved
+from .optimization_cache import digest
 
 router = APIRouter(prefix='/api/research-sessions')
 

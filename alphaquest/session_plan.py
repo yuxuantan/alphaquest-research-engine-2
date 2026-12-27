@@ -129,7 +129,7 @@ def validate(state, mandate):
     state.research_access.check_development(dataset, window)
     if adaptive:
         total = min(mandate.executions, len(menu)*2, mandate.planner.max_calls*2)
-    budget = capacity(state.runs.root, mandate, dataset, total)
+    budget = capacity(state.runs.root, mandate, dataset, total, snapshots=total//2 if adaptive else 1)
     identity = dict(plan=plan, strategy=definition.description(), axes=axes, engine=engine_identity(),
                     role='synthetic_development', benchmark=request.market_benchmark.model_dump(),
                     costs=settings.model_dump(), instrument=dataset['instrument_settings'],

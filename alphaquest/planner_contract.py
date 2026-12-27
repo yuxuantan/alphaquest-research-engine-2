@@ -127,6 +127,9 @@ class Recorded:
 def replay(report):
     """Reconstruct each decision from the verified prefix without consulting any adapter service."""
     session = report['session']
+    if (session['planner_policy']['template_sha256'] != digest(TEMPLATE)
+            or session['planner_policy']['schema_sha256'] != digest(Proposal.model_json_schema())):
+        raise ValueError('Replay requires the original proposal contract.')
     results = []
     for exchange in session['exchanges']:
         context = exchange['context']
@@ -135,6 +138,10 @@ def replay(report):
                             report['trials'][:count])
         if expected != context or digest(context) != exchange['context_sha256']:
             raise ValueError('Cannot reproduce recorded development evidence.')
+        if session['planner_policy']['grant']:
+            from .planner_provider import wire
+            if digest(wire(context)) != exchange['request_sha256']:
+                raise ValueError('Recorded provider request has changed.')
         if exchange['proposal'] is None:
             results.append(dict(attempt=exchange['attempt'], outcome=exchange['outcome'], replayed=False))
             continue

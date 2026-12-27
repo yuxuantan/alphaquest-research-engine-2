@@ -1,6 +1,7 @@
 """AT05 and AT06. All provider traffic in tests is simulated."""
 import json
-from uuid import uuid4
+import os
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +9,13 @@ from alphaquest import planner_provider as provider
 from alphaquest.planner_contract import GREEN, VWAP, Scripted, decide
 from session_fixtures import wait_for
 from test_research_sessions import API, mandate, portal, prepare, start
+
+
+def retain(name, data):
+    if target := os.getenv('M2_EVIDENCE'):
+        path = Path(target)
+        path.mkdir(exist_ok=True, parents=True)
+        (path/name).write_bytes(data)
 
 
 def adaptive(dataset, **options):
@@ -117,6 +125,7 @@ def test_unauthorized_provider(portal,monkeypatch):
 
 def test_cost_and_unknown_charge():
     policy = dict(cap_nusd=1_000_000_000,reserve_nusd=600_000_000,max_calls=3)
+    cases=[]
     for cost, left in [(300_000_000,700_000_000),(None,400_000_000)]:
         account = provider.wallet(policy)
         provider.reserve(account,policy)
@@ -124,6 +133,8 @@ def test_cost_and_unknown_charge():
             provider.reserve(account,policy)
         provider.settle(account,policy['reserve_nusd'],cost)
         assert provider.available(account)==left and account['reserved']==0
+        cases.append(dict(simulated=True,maximum_usd='0.60',budget_usd='1.00',balance_usd=provider.usd(left),
+                          spent_usd=provider.usd(account['spent']),uncertain_usd=provider.usd(account['uncertain'])))
         if cost is None:
             assert account['uncertain']==600_000_000
             with pytest.raises(ValueError,match='cost_limit'):
@@ -131,6 +142,7 @@ def test_cost_and_unknown_charge():
         else:
             provider.reserve(account,policy)
             assert provider.available(account)==100_000_000
+    retain('simulated-budget.json',json.dumps(cases,indent=2).encode())
 
 
 def test_response_filter():
@@ -180,13 +192,15 @@ def test_simulated_failures(portal,monkeypatch,failure):
             response.pop('usage')
         return SimpleNamespace(stdout=json.dumps(response).encode())
     monkeypatch.setattr(subprocess,'run',simulated)
-    _,s,report=run(client,adaptive(dataset,adapter='openai',approval=approval))
+    path,s,report=run(client,adaptive(dataset,adapter='openai',approval=approval))
     assert len(calls)==1 and calls[0]['store'] is False
     assert s['reason']==failure and not report['trials'] and 'private refusal' not in json.dumps(report)
     if failure in ('refused','truncated'):
         assert s['wallet']['spent']==30000 and not s['wallet']['uncertain']
     else:
         assert s['wallet']['uncertain']==provider.MAXIMUM and s['wallet']['reserved']==0
+    if failure in ('timeout','refused'):
+        retain('simulated-'+failure+'.zip', client.get(path+'/downloads/zip').content)
 
 
 def test_stop_during_response(portal,monkeypatch):
@@ -208,3 +222,159 @@ def test_stop_during_response(portal,monkeypatch):
     final=wait_for(client,path)
     assert final['status']=='cancelled' and final['wallet']['calls']==1
     assert not final['children']
+
+def test_scripted_different_observation_and_exhausted_menu(portal):
+    client,dataset=portal
+    plan=adaptive(dataset,strategies=[GREEN],max_calls=4)
+    plan.update(executions=6)
+    plan['grid']['execution_settings']['commission_per_contract_per_side']='5.00'
+    _,s,report=run(client,plan)
+    assert s['reason']=='menu_exhausted' and s['wallet']['calls']==2
+    assert [x['option'] for x in s['children']]==['G2','G3']
+    assert s['budget']['executions']==4 and s['usage']['verified']==4
+    assert len(report['review']['contrary'])==4
+
+
+@pytest.mark.parametrize('action',['finish','reject'])
+def test_explicit_abstention(portal,monkeypatch,action):
+    client,dataset=portal
+    propose=Scripted.propose
+    monkeypatch.setattr(Scripted,'propose',lambda self,c: dict(propose(self,c),action=action,option='none',reason='stop'))
+    path,s,report=run(client,adaptive(dataset))
+    assert s['status']=='complete' and s['reason']==action and not report['trials']
+    assert s['usage']['released']==4 and client.post(path+'/replay').json()['decisions'][0]['replayed']
+
+
+def test_outage_retains_verified_prefix(portal,monkeypatch):
+    client,dataset=portal
+    propose=Scripted.propose
+    def lost(self,c):
+        if c['facts']:
+            raise RuntimeError('PRIVATE EXCEPTION')
+        return propose(self,c)
+    monkeypatch.setattr(Scripted,'propose',lost)
+    path,s,report=run(client,adaptive(dataset))
+    assert s['status']=='partial' and s['reason']=='connector_unavailable'
+    assert len(report['trials'])==2 and s['usage']['released']==2
+    assert 'PRIVATE EXCEPTION' not in json.dumps(report)
+    assert client.post(path+'/replay').json()['provider_calls']==0
+    assert client.get(path+'/downloads/zip').is_success
+    retain('simulated-outage.zip',client.get(path+'/downloads/zip').content)
+
+
+def test_first_grid_cannot_cancel_followup(portal,monkeypatch):
+    from threading import Event
+    client,dataset=portal
+    reached,release=Event(),Event()
+    propose=Scripted.propose
+    def delayed(self,c):
+        if c['facts']:
+            reached.set()
+            release.wait(5)
+        return propose(self,c)
+    monkeypatch.setattr(Scripted,'propose',delayed)
+    s=start(client,prepare(client,adaptive(dataset)))
+    assert reached.wait(20)
+    path=API+'/'+s['id']
+    first=client.get(path).json()['children'][0]
+    try:
+        assert client.post('/api/optimizations/'+first['job_id']+'/cancel').status_code==409
+        assert client.delete('/api/optimizations/'+first['job_id']).status_code==409
+    finally:
+        release.set()
+    assert wait_for(client,path)['status']=='complete'
+
+
+@pytest.mark.parametrize('boundary',['observed','pending'])
+def test_planner_restart(tmp_path,monkeypatch,boundary):
+    from threading import Event
+    from fastapi.testclient import TestClient
+    from alphaquest.app import create_app
+    from session_fixtures import upload
+
+    class Crash(BaseException):
+        pass
+
+    monkeypatch.setenv('ALPHAQUEST_RESEARCH_SESSION_ROOT',str(tmp_path))
+    db=tmp_path/'datasets.sqlite3'
+    reached=Event()
+    with TestClient(create_app(db)) as client:
+        owner=client.app.state.sessions
+        dataset=upload(client)
+        if boundary=='observed':
+            enqueue=owner.enqueue
+            def interrupt(session):
+                if session['children']:
+                    reached.set()
+                    return
+                return enqueue(session)
+            monkeypatch.setattr(owner,'enqueue',interrupt)
+            plan=adaptive(dataset)
+        else:
+            def interrupt(*args):
+                reached.set()
+                raise Crash()
+            monkeypatch.setattr(provider,'exchange',interrupt)
+            plan=adaptive(dataset,adapter='openai',approval=simulated_grant(monkeypatch))
+        body=prepare(client,plan)
+        s=start(client,body)
+        path=API+'/'+s['id']
+        assert reached.wait(20)
+        checkpoint=client.get(path).json()
+    for _ in range(2):
+        with TestClient(create_app(db)) as client:
+            restored=wait_for(client,path)
+            assert restored['deadline_utc']==s['deadline_utc']
+            assert client.get(path+'/report').is_success
+            assert start(client,body)['id']==s['id']
+            if boundary=='observed':
+                assert restored['children'][0]==checkpoint['children'][0]
+                assert restored['usage']['verified']==4 and restored['wallet']['calls']==2
+                assert client.get('/api/optimizations').json()['total']==2
+            else:
+                assert restored['reason']=='interrupted_call' and restored['wallet']['calls']==1
+                assert restored['wallet']['uncertain']==provider.MAXIMUM and restored['wallet']['reserved']==0
+                assert client.get('/api/optimizations').json()['total']==0
+
+
+def test_second_grid_tampering_prevents_replay(portal):
+    client,dataset=portal
+    path,s,report=run(client,adaptive(dataset))
+    root=client.app.state.runs.root
+    (root/report['trials'][-1]['run_id']/'trades.csv').write_bytes(b'isolated corruption')
+    assert client.post(path+'/replay').status_code==409
+    assert client.get(path+'/report').status_code==409
+    assert client.get(path+'/downloads/zip').status_code==409
+
+def test_provider_boundary_successful_repair_no_network(portal,monkeypatch):
+    """Exercise the actual adapter with a stubbed subprocess and a priced repair."""
+    from types import SimpleNamespace
+    from time import monotonic
+    client,dataset=portal
+    approval=simulated_grant(monkeypatch)
+    timestamps=[]
+    def simulated(*args,**kwargs):
+        timestamps.append(monotonic())
+        wire=json.loads(kwargs['input'])
+        assert wire['model']==provider.MODEL and wire['store'] is False
+        assert wire['text']['format']['strict'] is True and 'tools' not in wire
+        context=json.loads(wire['input'])
+        answer=Scripted().propose(context)
+        if len(timestamps)==1:
+            answer['claims']=['invented']
+        else:
+            assert context['correction']=='invalid_claims'
+            answer.update(action='finish',reason='stop',option='none')
+        data=dict(model=provider.MODEL,status='completed',usage=dict(input_tokens=100,output_tokens=10),
+                  output=[dict(type='reasoning',content='NEVER RETAIN'),
+                          dict(type='message',content=[dict(type='output_text',text=json.dumps(answer))])])
+        return SimpleNamespace(stdout=json.dumps(data).encode())
+    monkeypatch.setattr(provider.subprocess,'run',simulated)
+    path,s,report=run(client,adaptive(dataset,adapter='openai',approval=approval))
+    assert len(timestamps)==2 and timestamps[1]-timestamps[0]>=.95
+    assert s['reason']=='finish' and s['wallet']['spent']==240000
+    assert s['wallet']['reserved']==s['wallet']['uncertain']==0
+    assert 'NEVER RETAIN' not in json.dumps(report)
+    assert client.post(path+'/replay').json()['decisions'][1]['replayed']
+    assert len(timestamps)==2
+    retain('simulated-repair.zip',client.get(path+'/downloads/zip').content)

@@ -132,7 +132,7 @@ class Sessions:
                     raise ResearchConflict('Request ID already binds a different mandate.')
                 return session
             if not self.enabled or self.closing:
-                raise ResearchConflict('Fixed research is disabled for this data root.')
+                raise ResearchConflict('Research sessions are disabled for this data root.')
             preview, dataset, definition, config = validate(self.state, body.mandate)
             budget = preview['budget']
             total = budget['executions']

@@ -22,7 +22,7 @@ def check_space(root, required):
         raise ValueError('Insufficient free disk above the 256 MiB safety floor.')
 
 
-def capacity(root, mandate, dataset, total):
+def capacity(root, mandate, dataset, total, *, snapshots=1):
     workers = mandate.grid.workers
     if workers > min(2, total):
         raise ValueError('Select one or two workers, at most one per trial.')
@@ -33,7 +33,7 @@ def capacity(root, mandate, dataset, total):
     # Quotas cover the worker scratch files, snapshot and final session export.
     # The portal catalogue and other host processes require separate headroom.
     per_trial = (2 if dataset['row_count'] <= 180 else 8)*MIB
-    required = per_trial*total + dataset['bytes'] + REPORT
+    required = per_trial*total + dataset['bytes']*snapshots + REPORT
     if required > mandate.storage_mib*MIB:
         raise ValueError(f'Artifact budget requires at least {required} bytes.')
     check_space(root, required)

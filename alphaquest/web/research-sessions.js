@@ -112,13 +112,16 @@
         if (values.adapter === "openai") mandate.planner.approval = approval;
       }
       try {
-        const {preview_sha256, budget:b, plan, menu, planner_policy:policy} = await api("/preview",mandate);
+        const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy} = await api("/preview",mandate);
         if (current !== generation) return;
         preview.textContent = `${b.executions} runs · ${plan.is_bars} development bars · ${b.workers} ${b.workers === 1 ? "worker" : "workers"} · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external spend. No stress, OOS or prop runs.`;
         if (menu) {
           preview.textContent = `Up to ${b.executions} runs in ${b.executions/2} grids · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external cap`;
           preview.append(element("p",`${policy.model} · at most ${policy.max_calls} proposals including repairs. No OOS, prop or stress runs.`));
           for (const [code,label] of Object.entries(menu)) preview.append(element("div",code+" · "+label));
+          const options = document.createElement("details");
+          options.append(element("summary","Inspect all approved parameters"),element("pre",JSON.stringify(axes,null,2)));
+          preview.append(options);
           if (policy.grant) {
             preview.append(element("p","Outbound fields include option descriptions, random scope, revision, development bar count, net USD, trade counts, claim references, remaining trials and correction codes. No raw prices or operator text."));
             preview.append(element("pre",JSON.stringify(policy.grant,null,2)));
@@ -240,7 +243,7 @@
       host.hidden = !settings.enabled && !history.total;
       host.nextElementSibling.hidden = !host.hidden;
       if (settings.enabled) form(settings);
-      else host.append(element("p","Fixed research is disabled. Saved sessions remain readable."));
+      else host.append(element("p","Research sessions are disabled. Saved sessions remain readable."));
       if (!history.total) return;
       const list = document.createElement("section");
       list.className = "panel";

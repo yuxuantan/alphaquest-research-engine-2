@@ -105,6 +105,10 @@ def wire(context):
                                       schema=Proposal.model_json_schema())))
 
 
+def encoded(context):
+    return json.dumps(wire(context),sort_keys=True,separators=(',',':')).encode()
+
+
 def parse_response(data):
     """Discard everything except the typed candidate, usage and a bounded failure code."""
     if data.get('model') != MODEL or data.get('service_tier','default') != 'default':
@@ -138,7 +142,7 @@ def exchange(context, config, pinned, seconds):
         return dict(outcome='proposal',candidate=Scripted().propose(context),cost=0)
     if policy(config) != pinned:
         return dict(outcome='approval_changed',cost=0)
-    payload = json.dumps(wire(context),separators=(',',':')).encode()
+    payload = encoded(context)
     if len(payload) > INPUT//2:
         return dict(outcome='context_limit',cost=0)
     # Only the fixed connector reads the credential. No key in the portal,

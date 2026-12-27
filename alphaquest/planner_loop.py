@@ -1,7 +1,6 @@
 """One bounded proposal per callback. The existing optimizer owns every trial."""
-from datetime import datetime, timedelta
-import json
-import time
+from copy import deepcopy
+from datetime import timedelta
 from uuid import uuid4
 
 from . import planner_provider as provider
@@ -102,7 +101,7 @@ def plan(owner, sid, generation):
         config = mandate.planner
         if issued(session) >= session['budget']['executions']:
             return end(owner,session,'menu_exhausted' if len(session['children'])==len(session['menu']) else 'execution_limit')
-        preview,dataset,_,execution = validate(owner.state,mandate)
+        preview,_,_,_ = validate(owner.state,mandate)
         if preview['preview_sha256']!=session['preview_sha256']:
             return end(owner,session,'stale_preview',failed=True)
         facts = evidence.all_claims(owner,session)
@@ -132,7 +131,7 @@ def plan(owner, sid, generation):
             save(db,session,'proposal_reserved',attempt=pending['attempt'],wallet=session['wallet'])
     # No session or catalogue lock across the connector boundary.
     try:
-        result = provider.exchange(context,config,policy,timeout)
+        result = provider.exchange(deepcopy(context),config,deepcopy(policy),timeout)
     except Exception:
         result = dict(outcome='connector_unavailable',cost=None if grant else 0)
     with owner.lock:

@@ -109,7 +109,11 @@ def cancel_activity(job_id: UUID, request: Request):
     try:
         job = get_job(request, job_id)
         if sid := (job.get('research') or {}).get('session_id'):
-            request.app.state.sessions.stop(sid, None)
+            sessions = request.app.state.sessions
+            with sessions.lock:
+                if sessions.get(sid)['job_id'] != job_id.hex:
+                    raise ValueError('This grid is no longer the current session action.')
+                sessions.stop(sid, None)
             return get_job(request, job_id)
         return request.app.state.optimizations.request_stop(job_id.hex)
     except KeyError as exc:
