@@ -53,7 +53,11 @@ def compute(spec,bars,check):
         contents['trace.csv']=trace.getvalue()
         if set(contents)!=FILES:
             raise ValueError('Unexpected native outputs.')
-        summary = dict(native['summary'], **written, decision_count=len(strategy.trace),
+        fills = [{k:t[k] for k in ('side','entry_time_utc','exit_time_utc','entry_fill_price','exit_fill_price',
+                                  'exit_reason','net_pnl')} for t in csv.DictReader(io.StringIO(contents['trades.csv']))]
+        if len(fills) != native['summary']['trades_taken'] or len(fills)>len(spec['days']):
+            raise ValueError('Native trade count exceeds the daily limit or disagrees with the report.')
+        summary = dict(native['summary'], **written, decision_count=len(strategy.trace),fills=fills,
                        submissions=[r for r in strategy.trace if r['action']!='no_signal'],
                        reconciliation=native['reconciliation'])
         return dict(summary=summary,artifacts=contents)

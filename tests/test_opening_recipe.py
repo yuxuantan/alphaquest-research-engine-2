@@ -83,3 +83,26 @@ def test_short_and_prefix():
         assert trace2==trace[:-1]
         assert trades[0].side=='short' and trades[0].exit_fill_price==D('101.25')
         data=bars()[:110]
+
+
+def test_coverage_and_private_inputs():
+    data=bars()[:110]
+    strategy = rule.DEFINITION.create(rule.Parameters(),CONFIG,instrument_symbol='MNQ')
+    with pytest.raises(ValueError,match='public minute'):
+        strategy.on_bar(replace(data[0],tick_window=object()),None)
+    with pytest.raises(ValueError,match='Incomplete session'):
+        strategy.on_bar(data[1],None)
+    with pytest.raises(ValueError,match='signal stop'):
+        replay(data[:86]+[replace(data[86],low=D('99.13'))]+data[87:])
+    # Flatten on an earlier calendar cutoff, even if the requested horizon is longer.
+    from types import SimpleNamespace
+    from datetime import timedelta
+    class Early:
+        def plan(self,day,flat):
+            stamp = data[0].timestamp_utc if day == data[0].timestamp_utc.astimezone(CT).date() else data[55].timestamp_utc
+            return SimpleNamespace(cutoff=stamp+timedelta(minutes=33))
+    strategy.calendar=Early()
+    block=data[55:89]
+    block=[replace(b,bar_number=i+1,low=D(100) if i==33 else b.low) for i,b in enumerate(block)]
+    trades=[e for e in execute(block,strategy,CONFIG) if isinstance(e,Trade)]
+    assert len(trades)==1 and trades[0].exit_reason=='recipe_time_exit' and trades[0].exit_bar_number==34

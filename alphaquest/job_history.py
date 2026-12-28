@@ -76,7 +76,7 @@ def public_job(row, tracker):
         result['progress'] = dict(stage=status, completed=payload.get('usage', {}).get('verified'),
                                   total=payload['budget']['executions'], unit='trials')
         if 'recipe' in payload:
-            result['progress'].update(stage='Generated strategy ? '+status,unit='backtests')
+            result['progress'].update(stage='Generated strategy · '+status,unit='backtests')
         elif 'study' in payload:
             reused = payload.get('usage',{}).get('reused',0)
             result['progress'].update(stage='Event study · verified reuse' if reused else 'Event study · '+status,

@@ -33,6 +33,15 @@ def test_native(portal):
     path=API+'/'+s['id']
     trades=list(csv.DictReader(c.get(path+'/downloads/trades').text.splitlines()))
     assert len(trades)==12 and D(trades[0]['net_pnl'])==-7
+    # Rehydrate the actual exported definition, then compare direct and worker trade bytes.
+    from alphaquest.recipe_report import compute
+    from alphaquest.event_detection import selected
+    saved=json.loads((c.app.state.sessions.root/s['id']/'definition.json').read_bytes())
+    bars=selected(c.app.state,s)
+    direct=compute(dict(definition=saved,costs=s['study']['costs'],initial_capital='50000',
+                        days=list(bars),count=1320),bars,lambda:None)
+    for name in ('trades.csv','equity.csv','execution_decisions.jsonl','trace.csv'):
+        assert direct['artifacts'][name].encode()==(c.app.state.sessions.root/s['id']/name).read_bytes()
     assert c.get(path+'/downloads/trace').is_success
     assert c.get(path+'/downloads/matches').status_code==404
     assert c.delete('/api/datasets/'+dataset['id']).status_code==409

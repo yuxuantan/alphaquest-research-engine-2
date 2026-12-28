@@ -213,7 +213,7 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
+      element("strong",s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
         "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} development bars`),
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
@@ -238,6 +238,7 @@
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active work" : s.waiting_for_workers ? "Waiting for shared workers" :
+        s.recipe ? "Checking generated strategy" :
         s.study ? (s.status==="queued" ? "Queued study" : "Measuring development events") :
         s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
       const stage = s.quota_pause && !s.stop_reason ? `Paused · ${s.quota_pause.reason.replaceAll("_"," ")} · checking again at ${stamp(s.quota_pause.retry_at_utc)}` :
@@ -261,7 +262,8 @@
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
-    if (s.study) return events.report(panel,report,base+path);
+    if (s.recipe) return window.researchRecipes.report(panel,report,base+path);
+    if (s.study) return events.report(panel,report,base+path,api);
     if (s.discovery) {
       let links = {};
       if ((s.decisions || []).some(d=>d.action==="investigate")) {

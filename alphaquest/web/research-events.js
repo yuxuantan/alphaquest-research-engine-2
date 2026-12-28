@@ -81,7 +81,7 @@ window.researchEvents = (() => {
     wrap.append(grid);
     host.append(node("h3",title),wrap);
   }
-  function report(host, data, path) {
+  function report(host, data, path, api) {
     const s=data.session, design=s.study, summary=data.summary;
     if (s.parent) host.append(link("Open parent hypothesis","#research/"+s.parent.revision.split("/")[0]));
     if (s.previous_design && !s.reuse) host.append(link("Open previous design","#research/"+s.previous_design.id));
@@ -92,7 +92,7 @@ window.researchEvents = (() => {
         link("Open original study","#research/"+data.original.id));
     } else if (summary) {
       const p=summary.primary;
-      const action={advance:"Review this exploratory lead. Strategy generation remains on hold.",
+      const action={advance:"Review this lead before exploring a protected strategy.",
         rejected:"Retain the rejection. Skip an identical repeat.",
         inconclusive:summary.reason.includes("sensitive") ? "Review sensitivity before proposing a different test." :
           "Check missing observations and matched coverage. No additional data access is authorized."};
@@ -114,6 +114,7 @@ window.researchEvents = (() => {
         node("p","Net USD "+number(p.net_usd.total)+" total · "+number(p.net.mean)+" points per event · "+number(p.difference.mean)+" vs control · "+number(p.break_even_points)+" points break-even cost."),
         node("p","Positive moves after costs "+(p.net.positive??0)+" of "+p.labels+" · median "+number(p.net.median)+" points · stress adds one tick per side."),
         node("p",summary.limits));
+      window.researchRecipes.controls(host,s,api);
       const missed=Object.entries(p.pair_exclusions).map(([k,n])=>n+" "+k.replaceAll("_"," "));
       if (missed.length) host.append(node("p","Missing comparisons · "+missed.join(" · ")));
       const horizons=Object.entries(summary.horizons);
