@@ -72,7 +72,8 @@ def save(db, session, event, **details):
 
 class Sessions:
     def __init__(self, state):
-        from . import planner_loop
+        from . import planner_loop, event_sessions
+        self.studies = event_sessions
         self.planner = planner_loop
         self.delays = {}
         self.state, self.jobs, self.runs = state, state.optimizations, state.runs
@@ -101,6 +102,7 @@ class Sessions:
                 INSERT OR IGNORE INTO session_schema VALUES (2);
             """)
             discovery_memory.migrate(db)
+            event_sessions.evidence.migrate(db)
 
     def get(self, sid):
         with self.runs.connect() as db:
@@ -116,7 +118,9 @@ class Sessions:
 
     def delete_dataset(self, dataset_id):
         with self.lock, self.runs.connect() as db:
-            link = db.execute("SELECT id FROM research_sessions WHERE json_extract(payload,'$.mandate.grid.dataset_id')=?",
+            link = db.execute("""SELECT id FROM research_sessions WHERE COALESCE(
+                              json_extract(payload,'$.mandate.grid.dataset_id'),
+                              json_extract(payload,'$.mandate.dataset_id'))=?""",
                               (dataset_id,)).fetchone()
             if link:
                 raise ResearchConflict(f'Dataset retained by research session {link[0]}.')
@@ -152,7 +156,10 @@ class Sessions:
                                actor='local_operator', action='grid',
                                dataset_name=dataset['name'], created_at_utc=started.isoformat(),
                                cutoff_utc=cutoff.isoformat(), deadline_utc=end.isoformat(), dispatches={})
-                if isinstance(body.mandate,Adaptive):
+                if 'study' in preview:
+                    session.update(action='event_study',job_id=None)
+                    reservation(db,sid,'study',0,0)
+                elif isinstance(body.mandate,Adaptive):
                     session.update(self.planner.initial(preview),action='adaptive')
                 else:
                     reservation(db, sid, 'grid', total, body.mandate.executions)
@@ -165,6 +172,12 @@ class Sessions:
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
                            (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
                 save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
+                if 'study' in session:
+                    spec = session['study']
+                    for h in spec['horizons']:
+                        save(db,session,'horizon_declared',minutes=h,primary=h==spec['primary'])
+                    for field,value in spec['policy'].items():
+                        save(db,session,'policy_declared',field=field,value=value)
             self.enqueue(session)
             return session
 
@@ -236,6 +249,8 @@ class Sessions:
                 return session
             if revision is not None and session['revision'] != revision:
                 raise ResearchConflict('Session changed. Refresh before stopping.')
+            if 'study' in session:
+                return self.studies.stop(self,session,reason)
             if session.get('step')=='planning':
                 session.update(status='draining',stop_reason=reason,stop_requested_at_utc=now().isoformat())
                 with self.runs.connect() as db:
@@ -274,6 +289,8 @@ class Sessions:
             return True
 
     def execute(self, sid, generation):
+        if 'study' in self.get(sid):
+            return self.studies.run(self,sid,generation)
         try:
             if self.get(sid).get('step') == 'planning':
                 return self.planner.plan(self,sid,generation)
@@ -320,6 +337,8 @@ class Sessions:
     def settle(self, sid, error=None):
         with self.lock:
             session = self.get(sid)
+            if 'study' in session:
+                return self.studies.finish(self,session,error)
             if session['status'] not in ACTIVE or session['owner'] != self.owner:
                 return session
             job = self.jobs.get(session['job_id'])
@@ -399,6 +418,9 @@ class Sessions:
                 (json_extract(payload,'$.checks') IS NULL AND json_extract(payload,'$.report_error') IS NULL)""").fetchall()
         for raw, in pending:
             session = json.loads(raw)
+            if 'study' in session:
+                self.studies.recover(self,session)
+                continue
             sid = session['id']
             job = self.jobs.get(session['job_id'])
             if session['status'] not in ACTIVE:

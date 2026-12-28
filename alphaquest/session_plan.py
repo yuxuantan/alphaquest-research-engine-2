@@ -18,6 +18,7 @@ from .strategies.registry import get_strategy
 from . import discovery_memory, discovery_thesis
 from .discovery_sources import Approval
 from .planner_contract import VWAP
+from . import event_plan
 
 FIXTURES = {
     'b8094911f76252e4914c93aad7b573a55af544729022f709cc95f01dc26fd07e': 180,
@@ -59,7 +60,7 @@ def restore(session):
 class Start(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
-    mandate: Mandate | Adaptive | Discovery
+    mandate: Mandate | Adaptive | Discovery | event_plan.Study
     preview_sha256: StrictStr = Field(pattern='^[a-f0-9]{64}$')
     confirmed_executions: StrictInt
 
@@ -97,6 +98,8 @@ def preset(request, option):
 
 
 def validate(state, mandate):
+    if isinstance(mandate, event_plan.Study):
+        return event_plan.validate(state,mandate)
     request = mandate.grid
     adaptive = isinstance(mandate, Adaptive)
     discovery = isinstance(mandate, Discovery)

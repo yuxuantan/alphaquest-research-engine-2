@@ -75,6 +75,10 @@ def public_job(row, tracker):
                       error=payload.get('report_error') or (payload.get('reason') if status != 'complete' else None))
         result['progress'] = dict(stage=status, completed=payload.get('usage', {}).get('verified'),
                                   total=payload['budget']['executions'], unit='trials')
+        if 'study' in payload:
+            reused = payload.get('usage',{}).get('reused',0)
+            result['progress'].update(stage='Event study · verified reuse' if reused else 'Event study · '+status,
+                                      completed=int(status=='complete'),total=1,unit='studies')
         if 'discovery' in payload and status=='complete':
             reused = sum(r['action']=='reuse' for r in payload.get('decisions', []))
             verified = payload['usage']['verified']

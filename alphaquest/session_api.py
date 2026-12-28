@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from . import session_evidence as evidence
 from .research import ResearchConflict
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
-from . import discovery_sources, discovery_planner
+from . import discovery_sources, discovery_planner, event_plan, event_evidence
 from .planner_provider import discovery_grant
 from .planner_contract import replay
 from .planner_codex import grant as codex_grant
@@ -36,6 +36,8 @@ def settings(request: Request):
     grant = codex_grant() if enabled else None
     rival_grant = discovery_grant() if grant else None
     return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
+                studies=[dict(id=d['id'],name=d['name'],bars=d['row_count'],dates=event_plan.dates(d))
+                         for d in state.store.list() if event_plan.eligible(d)] if enabled else [],
                 discovery=dict(external=False, references=discovery_sources.library(),
                     approval=digest(rival_grant) if rival_grant else None,
                     datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
@@ -45,7 +47,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]
@@ -93,18 +95,32 @@ def recheck(request: Request, sid: UUID):
     return checked(discovery_planner.replay if 'discovery' in data['session'] else replay, data)
 
 
+@router.get('/{sid}/studies')
+def linked_studies(request: Request, sid: UUID):
+    owner = request.app.state.sessions
+    item = checked(owner.get,sid.hex)
+    if 'discovery' not in item:
+        raise HTTPException(404,'Expected a discovery session.')
+    dataset = owner.state.store.get(item['mandate']['grid']['dataset_id'])
+    checked(event_plan.scope,owner.state,dataset)
+    return {d['revision']:checked(event_evidence.lookup,owner,dataset,None,d['revision'])
+            for d in item.get('decisions',[]) if d['action']=='investigate'}
+
+
 @router.get('/{sid}/downloads/{kind}')
-def download(request: Request, sid: UUID, kind: Literal['json', 'csv', 'zip', 'hypotheses']):
+def download(request: Request, sid: UUID, kind: Literal['json','csv','zip','hypotheses','matches','exclusions','sessions']):
     owner = request.app.state.sessions
     item = checked(owner.get, sid.hex)
     data = checked(evidence.read, owner, item)
     if kind == 'hypotheses' and 'discovery' not in item:
         raise HTTPException(404, 'No hypotheses export for this session.')
-    filename = dict(json='report.json', csv='trials.csv', zip='analysis.zip', hypotheses='hypotheses.csv')[kind]
+    filename = {'json':'report.json','zip':'analysis.zip','csv':'events.csv' if 'study' in item else 'trials.csv'}.get(kind,kind+'.csv')
+    if filename.endswith('.csv') and filename not in data['files']:
+        raise HTTPException(404,'No such evidence for this session.')
     content = (owner.root / sid.hex / filename).read_bytes()
     expected = data['files'][filename]['sha256'] if filename.endswith('.csv') else item['checks'][filename]
     if sha256(content).hexdigest() != expected:
         raise HTTPException(409, 'Export checksum changed.')
-    suffix = 'hypotheses.csv' if kind == 'hypotheses' else kind
-    return Response(content, media_type=dict(json='application/json', csv='text/csv', zip='application/zip', hypotheses='text/csv')[kind],
+    suffix = filename if kind not in ('json','csv','zip') else kind
+    return Response(content, media_type={'json':'application/json','zip':'application/zip'}.get(kind,'text/csv'),
                     headers={'Content-Disposition': f'attachment; filename="research-{sid.hex}.{suffix}"'})

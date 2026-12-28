@@ -150,12 +150,14 @@ def validate(state, m):
                  trigger=m.trigger, rule=rule, rule_id=digest(rule), primary=m.primary, horizons=HORIZONS,
                  endpoint=m.endpoint, policy=POLICY, costs=costs)
     key = digest(dict(protocol=m.version, study=study, engine=engine))
+    from .event_evidence import lookup
+    prior = lookup(state.sessions, dataset, experiment=key)
     budget = dict(executions=0, prop_executions=0, external_usd='0.00', workers=1, studies=1,
                   reserved_bytes=12*MIB, report_bytes=8*MIB, worker_memory_bytes=m.worker_memory_mib*MIB,
                   max_bars=bars, max_candidates=len(days)//2, max_trigger_checks=len(days)*20,
                   max_matches=len(days)//2*3, max_label_rows=len(days)*len(HORIZONS))
     preview = dict(mandate=m.model_dump(), engine=engine, experiment_sha256=key,
-                   study=study, parent=parent, budget=budget,
+                   study=study, parent=parent, budget=budget, reuse=prior[0] if prior else None,
                    plan=dict(is_start=days[0], is_end=days[-1], is_bars=bars, strategy_id='event_study'))
     preview['preview_sha256'] = digest(preview)
     return preview, dataset, None, None
