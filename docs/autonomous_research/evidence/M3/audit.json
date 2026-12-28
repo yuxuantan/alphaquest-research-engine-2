@@ -1,0 +1,139 @@
+{
+  "archives": {
+    "signed-in1": {
+      "defer": 1,
+      "duplicate": 0,
+      "execute": 1,
+      "investigate": 0,
+      "proposed": 2,
+      "reuse": 0
+    },
+    "signed-in2": {
+      "defer": 0,
+      "duplicate": 0,
+      "execute": 0,
+      "investigate": 1,
+      "proposed": 2,
+      "reuse": 1
+    },
+    "scripted1": {
+      "defer": 1,
+      "duplicate": 0,
+      "execute": 1,
+      "investigate": 0,
+      "proposed": 2,
+      "reuse": 0
+    },
+    "scripted2": {
+      "defer": 0,
+      "duplicate": 0,
+      "execute": 0,
+      "investigate": 1,
+      "proposed": 2,
+      "reuse": 1
+    },
+    "codex.zip": [
+      "G2",
+      "G3"
+    ],
+    "scripted.zip": [
+      "G2",
+      "V1"
+    ]
+  },
+  "offline_capacity": {
+    "tree_rss": 381677568,
+    "largest_child_rss": 124669952,
+    "engine": "1d6d0deb07bc7a4300ca583ddcfd443539e60dbb9fe47cd1e361b7472ac532ba",
+    "usage": {
+      "verified": 2,
+      "uncertain": 0,
+      "released": 0,
+      "overrun_seconds": 0,
+      "released_slots": 1,
+      "external_usd": "0.00",
+      "verified_worker_write_bytes": 99104,
+      "verified_cpu_seconds": 0.078125,
+      "retained_trial_bytes": 82017,
+      "uncertain_usd": "0.00",
+      "calls": 1
+    }
+  },
+  "copies_verified": true,
+  "disabled_reader": true,
+  "projection": {
+    "preview": "249bac951b4307ecbbbe73bfcb26a9ff22dff1e6172db9a47b12eb838f4e9ba9",
+    "context": {
+      "version": "opening-rival-v1",
+      "scope": "fixed",
+      "revision": 1,
+      "role": "development",
+      "anchor": "VWAP touch and close above",
+      "facts": [
+        {
+          "claim": "D1",
+          "trades": 1,
+          "net_usd": "-13.00"
+        },
+        {
+          "claim": "D2",
+          "trades": 1,
+          "net_usd": "-13.00"
+        }
+      ],
+      "references": [
+        "contradicts_continuation",
+        "supports_continuation"
+      ],
+      "investigated": [],
+      "remaining": 1
+    },
+    "proposal": {
+      "trigger": "inside_range",
+      "latest": "09:10",
+      "horizon": "5",
+      "mechanism": "trapped_buyers",
+      "version": "opening-rival-v1",
+      "scope": "fixed",
+      "revision": 1,
+      "role": "development",
+      "claims": [
+        "D1",
+        "D2"
+      ]
+    },
+    "ranking": [
+      {
+        "rank": 1,
+        "assessment_id": "14e86fba819fddbd75596ae07e52efddd9d1c1e2a834710a85f0cd868db73801",
+        "action": "investigate",
+        "priority": [
+          0,
+          1,
+          0,
+          3,
+          0
+        ],
+        "result": "awaiting_event_study"
+      },
+      {
+        "rank": 2,
+        "assessment_id": "a847d0f5d15b964e52c56c8db9a1d3902c8b69fe899b96e1047eeccfe13e8b08",
+        "action": "reuse",
+        "priority": [
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "result": "rejected"
+      }
+    ],
+    "prior": 1,
+    "quota": 1,
+    "verified": 0
+  },
+  "clean_digest": "80702d35c2e28925df587114d33e1d21760695925a510a2754554b73e8ae3f2d",
+  "restricted_digest": "80702d35c2e28925df587114d33e1d21760695925a510a2754554b73e8ae3f2d"
+}

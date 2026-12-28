@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 27 December 2026 · M3 implementation under D16**
+**0.1 · 27 December 2026 · M3 verified under D16**
 
-Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Codex setup and limits](evidence/M2.1/README.md). The original [M2 results](evidence/M2/README.md) remain available. [D15](09_decision_log.md) authorized one comparison. Both requests have been used.
+Review the [M3 demonstration](evidence/M3/README.md). D16's two signed-in requests were used. External discovery stays disabled. Await explicit operator approval before M4.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -10,7 +10,7 @@ Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Cod
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
 | M2 | Verified | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 completed under D15. |
 | M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
-| M3 | In progress | [D16](09_decision_log.md) approves the [plan](milestones/M3_plan.md). AT07 pending. |
+| M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |
 | M6 | Not started | M5, AT12–14 |
@@ -39,3 +39,5 @@ Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Cod
 * 27 December 2026 · 0.1 · AAR-M3-001–006 planned against `fee7f1c`. The operator requested an audit and plan before application changes. [M3 review](milestones/M3_plan.md) records the implementation gaps, 49 matching evidence checksums, offline replay, proposed synthetic fixture and AT07 expectations. Documentation only. No new provider request, application changes or M3 verification. Next item is operator approval, then record scope before AAR-M3-001. M4 requires separate explicit approval.
 
 * 27 December 2026 · D16 · Begin AAR-M3-001. Local discovery only, two signed-in requests available for the demonstration. Pre-change test overlay engine `70c0efea117e81f836da872973ab3f1dc73fd187201e7d918d371e38095f166f`. See the approved plan for AT07 and limitations. Hold at M3.
+
+* 27 December 2026 · D16 · AAR-M3-001–006 verified within the local pilot. f5294e7 defines the thesis and fixture, 2fb6d96 verifies references, 2771e46 indexes scoped revisions, 7c71bfb adds proposal and reuse decisions, c306197 checks permission at transfer, f59ed6c delivers Research, Job history and downloads, and 89af9b6 adds filtering and the protected-copy audit. [AT07](evidence/M3/README.md) recorded two signed-in requests, one reuse and zero duplicate executions. No external discovery or reversal measurement. Next decision is M4 authorization before AAR-M4-001.

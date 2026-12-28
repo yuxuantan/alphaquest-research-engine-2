@@ -13,6 +13,8 @@ See [operating instructions and limits](evidence/M2.1/README.md). The general ar
 
 ## One portal, bounded operations
 
+**Implemented M3 pilot.** [Discovery sessions](evidence/M3/README.md) use a separate `discovery-is-v1` mandate, closed `opening-rival-v1` proposal and `discovery-evidence-v1` export. The [memory index](../../alphaquest/discovery_memory.py) is additive in the backtest catalogue. A revision references the verified session seal. Family and thesis snapshots, parents, approved sources, dispositions and prior links live in the immutable report. Scope filtering precedes loading reports. The [planner](../../alphaquest/discovery_planner.py) replays from the frozen development projection. Only a registered eligible anchor can bind a child. Reuse and proposed reversal designs can settle without a child. The pilot reads all eligible prior revisions on verification and has no large-library throughput claim.
+
 The operator submits a versioned mandate in Research. The FastAPI application owns validation and durable state. An application-lifetime coordinator advances ready actions via short callbacks and bounded reconciliation on startup and completion. It reuses current queues, stores, shared Runtime, catalogue locks and report readers. No second job runner, results database or waiting browser. In-flight provider I/O must have a timeout and release database locks. No analysis worker blocks waiting for a child on its own executor.
 
 ```text

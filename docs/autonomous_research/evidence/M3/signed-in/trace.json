@@ -1,0 +1,115 @@
+[
+  {
+    "id": "00b227e244024144b513a917c5196adc",
+    "adapter": "codex",
+    "at_close": "running",
+    "engine": "1d6d0deb07bc7a4300ca583ddcfd443539e60dbb9fe47cd1e361b7472ac532ba",
+    "checks": {
+      "report.json": "561fb587fc9d4d964d9d8b6922cc409af36f0ba819142c72ba4c4a570ad0b063",
+      "analysis.zip": "477d9c44b90347ac8731489ac76ffafe16c50f0f4c0fd06bac8ae7da50e91a60"
+    },
+    "usage": {
+      "verified": 2,
+      "uncertain": 0,
+      "released": 0,
+      "overrun_seconds": 0,
+      "released_slots": 1,
+      "external_usd": "0.00",
+      "verified_worker_write_bytes": 99104,
+      "verified_cpu_seconds": 0.109375,
+      "retained_trial_bytes": 82017,
+      "uncertain_usd": "0.00",
+      "calls": 1,
+      "codex_turns_requested": 1,
+      "codex_turns_unknown": 0
+    },
+    "funnel": {
+      "defer": 1,
+      "duplicate": 0,
+      "execute": 1,
+      "investigate": 0,
+      "proposed": 2,
+      "reuse": 0
+    },
+    "replay": {
+      "decisions": [
+        {
+          "attempt": 1,
+          "replayed": true,
+          "outcome": "accepted",
+          "decision": {
+            "trigger": "inside_range",
+            "latest": "09:15",
+            "horizon": "5",
+            "mechanism": "trapped_buyers",
+            "version": "opening-rival-v1",
+            "scope": "6ca5f7de15dd486c8d44c6849642e55c",
+            "revision": 1,
+            "role": "development",
+            "claims": []
+          }
+        }
+      ],
+      "provider_calls": 0,
+      "external_usd": "0.00"
+    }
+  },
+  {
+    "id": "1dd5eaeb45634801931c6ce35d4582fe",
+    "adapter": "codex",
+    "at_close": "running",
+    "engine": "1d6d0deb07bc7a4300ca583ddcfd443539e60dbb9fe47cd1e361b7472ac532ba",
+    "checks": {
+      "report.json": "1b59fc88a03ef3399ca504dcc506f99091267fe0a780f1f7477e80a1dbef4ac6",
+      "analysis.zip": "c684bbe961b77053870e4385b9f299df40c861780909ba43726a03d3a0ed9ca1"
+    },
+    "usage": {
+      "verified": 0,
+      "uncertain": 0,
+      "released": 2,
+      "overrun_seconds": 0,
+      "released_slots": 1,
+      "external_usd": "0.00",
+      "verified_worker_write_bytes": 0,
+      "verified_cpu_seconds": 0,
+      "retained_trial_bytes": 0,
+      "uncertain_usd": "0.00",
+      "calls": 1,
+      "codex_turns_requested": 1,
+      "codex_turns_unknown": 0
+    },
+    "funnel": {
+      "defer": 0,
+      "duplicate": 0,
+      "execute": 0,
+      "investigate": 1,
+      "proposed": 2,
+      "reuse": 1
+    },
+    "replay": {
+      "decisions": [
+        {
+          "attempt": 1,
+          "replayed": true,
+          "outcome": "accepted",
+          "decision": {
+            "trigger": "below_vwap",
+            "latest": "09:15",
+            "horizon": "5",
+            "mechanism": "trapped_buyers",
+            "version": "opening-rival-v1",
+            "scope": "9209b6c831ed4a3b8e39853bc21b987f",
+            "revision": 1,
+            "role": "development",
+            "claims": [
+              "D1",
+              "D2"
+            ]
+          }
+        }
+      ],
+      "provider_calls": 0,
+      "external_usd": "0.00"
+    }
+  }
+]

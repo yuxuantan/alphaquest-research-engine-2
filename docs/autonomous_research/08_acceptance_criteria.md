@@ -1,8 +1,10 @@
 # 08 · Acceptance criteria and verification
 
-**Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). AT05 and simulated AT06 passed for the [offline M2 demonstration](evidence/M2/README.md). The [signed-in Codex comparison](evidence/M2.1/signed-in/README.md) passed under D15. Later criteria are proposed. See [progress](10_progress.md) and [evidence](evidence/README.md). M0 uses its own document review.
+**Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). AT05 and simulated AT06 passed for the [offline M2 demonstration](evidence/M2/README.md). The [signed-in Codex comparison](evidence/M2.1/signed-in/README.md) passed under D15. See [progress](10_progress.md) and [evidence](evidence/README.md). M0 uses its own document review.
 
 ## Test protocol
+
+**M3 update, 27 December 2026.** [AT07 passed](evidence/M3/README.md) for the local opening-range pilot under D16. AT08 onward remain proposed.
 
 Use an isolated temporary data root, ordinary dataset import, actual normal portal actions and existing report/download readers. Independent fixture arithmetic belongs in tests. Clearly label synthetic data in demonstrations. Use temporary servers and shut them down. Never use live accounts, launch production desktop windows or send private market data to test failures. Tests must observe actual artifacts, tool requests and persisted transitions. A screenshot or count alone cannot establish correctness.
 

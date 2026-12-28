@@ -1,5 +1,7 @@
 # M3 · Sourced hypotheses and research memory
 
+**Verified 27 December 2026 under D16 for local synthetic discovery.** [AT07 results, downloads and reproduction](../evidence/M3/README.md). External discovery is disabled. Both signed-in requests have been used. M4 awaits approval.
+
 **G2, G3, G6 · R05, R08, R11 · AT07.** Requires verified M2. Add persistent discovery to the existing Research journey. No arbitrary internet access or numerical inference from a paper alone.
 
 | Task | Depends on | Required work | Done when |

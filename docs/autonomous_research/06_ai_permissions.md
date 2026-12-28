@@ -12,6 +12,8 @@ Each turn requires affirmative ordinary usage permission and valid usage windows
 
 ## Authority
 
+**M3 pilot under D16.** The [rival proposal](../../alphaquest/discovery_planner.py) has a distinct transfer grant. In addition to a fresh scope, version, role and revision it sends the approved VWAP condition, directional note categories, prior comparable short rules, applicable development claim IDs, net USD, counts and quota. No reference text, name, path, raw bars, arbitrary history or URL is sent. Only the typed trigger, latest close, horizon, mechanism and matching claim references return. The server checks the development projection again immediately before the turn. The two demonstration requests are exhausted. [Evidence and field examples](evidence/M3/README.md). External discovery stays disabled.
+
 The proposed model adapter takes a sanitized document and returns a typed proposal. The server alone resolves references and decides whether to act. Use least privilege at the application and operating-system boundaries. Treat prompts, generated text, external literature, data labels and imported reports as untrusted content.
 
 | Action | Agent | Enforcement |

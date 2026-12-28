@@ -1,0 +1,93 @@
+{
+  "model": "gpt-6.3-astra",
+  "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+  "developerInstructions": "Propose one testable competing explanation for the supplied synthetic long continuation. Design a short reversal on a later completed close after an upside opening-range break. Choose the trigger, latest Chicago close, holding minutes (horizon) and mechanism. Prefer an untried combination. No assertion of profitability. Copy version, scope, revision and role exactly. Set claims to the ordered list of all fact claim IDs, including adverse observations, or [] if empty. Only the JSON proposal is allowed.",
+  "input": [
+    {
+      "type": "text",
+      "text": "{\"anchor\":\"VWAP touch and close above\",\"facts\":[{\"claim\":\"D1\",\"net_usd\":\"-13.00\",\"trades\":1},{\"claim\":\"D2\",\"net_usd\":\"-13.00\",\"trades\":1}],\"investigated\":[],\"references\":[\"contradicts_continuation\",\"supports_continuation\"],\"remaining\":1,\"revision\":1,\"role\":\"development\",\"scope\":\"9209b6c831ed4a3b8e39853bc21b987f\",\"version\":\"opening-rival-v1\"}"
+    }
+  ],
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "trigger": {
+        "enum": [
+          "inside_range",
+          "below_vwap"
+        ],
+        "title": "Trigger",
+        "type": "string"
+      },
+      "latest": {
+        "enum": [
+          "09:10",
+          "09:15",
+          "09:20"
+        ],
+        "title": "Latest",
+        "type": "string"
+      },
+      "horizon": {
+        "enum": [
+          "3",
+          "5",
+          "10"
+        ],
+        "title": "Horizon",
+        "type": "string"
+      },
+      "mechanism": {
+        "enum": [
+          "trapped_buyers",
+          "liquidity_reversion"
+        ],
+        "title": "Mechanism",
+        "type": "string"
+      },
+      "version": {
+        "title": "Version",
+        "type": "string",
+        "enum": [
+          "opening-rival-v1"
+        ]
+      },
+      "scope": {
+        "title": "Scope",
+        "type": "string"
+      },
+      "revision": {
+        "title": "Revision",
+        "type": "integer"
+      },
+      "role": {
+        "title": "Role",
+        "type": "string",
+        "enum": [
+          "development"
+        ]
+      },
+      "claims": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Claims",
+        "type": "array"
+      }
+    },
+    "required": [
+      "trigger",
+      "latest",
+      "horizon",
+      "mechanism",
+      "version",
+      "scope",
+      "revision",
+      "role",
+      "claims"
+    ],
+    "title": "Proposal",
+    "type": "object"
+  },
+  "effort": "low"
+}

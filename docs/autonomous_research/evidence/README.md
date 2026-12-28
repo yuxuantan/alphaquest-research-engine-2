@@ -6,7 +6,8 @@
 | M1 | [Browser demonstration and downloads](M1/README.md) · [Capacity](M1/capacity.md) | Verified within the synthetic pilot |
 | M2 | [Offline demonstration, simulations and downloads](M2/README.md) · [Contract](M2/contract.md) | Offline verified. AAR-M2-006 completed in M2.1. |
 | M2.1 | [Signed-in Codex results](M2.1/signed-in/README.md) · [Setup and simulations](M2.1/README.md) | Two-request comparison verified under D15. |
-| M3–M8 | No implementation demonstrations | Pending approval and work |
+| M3 | [Two sessions, signed-in and scripted](M3/README.md) · [Protected-copy audit](M3/audit.json) | AT07 verified under D16 for synthetic local discovery. |
+| M4–M8 | No implementation demonstrations | Pending approval and work |
 
 ## Template for future evidence
 
