@@ -1,5 +1,7 @@
 # 05 · Research methodology
 
+**M4 pilot, 28 December 2026.** [Paired event protocol](milestones/M4_plan.md) and [observations](evidence/M4/README.md) implement a separate exploratory screen on pinned synthetic development inputs. The original closed-trade hypothesis still requires execution evidence. The four-block synthetic routing settings have no real-data calibration.
+
 ## Evidence firewall
 
 At preview, identify development, validation, reserved final and prospective observations by instrument, source lineage, sessions and timestamps, including auxiliary series, warm-up, event labels and benchmark exposures. Do not assume a universal split ratio. Validate enough observations for each declared measurement. An overlapping or ambiguous window cannot support a freshness claim.

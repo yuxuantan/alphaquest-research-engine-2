@@ -1,5 +1,7 @@
 # M4 · Preliminary empirical research
 
+**Verified 28 December 2026 under D17 for the offline synthetic MNQ pilot.** [Approved design](M4_plan.md) · [AT08–09 results, downloads and reproduction](../evidence/M4/README.md). Unapproved sources and tick-dependent work remain unsupported. M5 requires explicit approval.
+
 **G2, G3, G6 · R06, R08, R11 · AT08–09.** Requires M3 local discovery. Deliver an inexpensive development-only test of a market behavior. An event study cannot supply native backtest, fill or prop evidence.
 
 | Task | Depends on | Required work | Done when |

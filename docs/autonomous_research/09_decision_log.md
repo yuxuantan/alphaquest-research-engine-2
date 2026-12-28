@@ -68,3 +68,5 @@ The operator requested the [M4 audit and implementation proposal](milestones/M4_
 ## 28 December 2026 · D17 · M4 implementation and demonstration
 
 The operator approved the [M4 plan at 22c20c7](milestones/M4_plan.md) for AAR-M4-001–005 and AT08–09. Use isolated public synthetic MNQ minute fixtures, both M3 reversal designs, the long control, paired development studies and the synthetic routing policy. Zero signed-in requests, no paid API, external discovery, private data, scheduling, trading or M5 work. Preserve earlier evidence and stop at M4 for review.
+
+**D17 settlement, 28 December 2026.** [Offline evidence](evidence/M4/README.md) records 11 measured studies and one verified reuse. No new signed-in request or outbound field grant. The original M3 records retain their original verdicts. The synthetic policy carries no authority for real markets. Hold at M4.

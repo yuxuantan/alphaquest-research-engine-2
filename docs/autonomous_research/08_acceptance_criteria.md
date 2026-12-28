@@ -4,7 +4,9 @@
 
 ## Test protocol
 
-**M3 update, 27 December 2026.** [AT07 passed](evidence/M3/README.md) for the local opening-range pilot under D16. AT08 onward remain proposed.
+**M3 update, 27 December 2026.** [AT07 passed](evidence/M3/README.md) for the local opening-range pilot under D16.
+
+**M4 update, 28 December 2026.** [AT08–09 passed](evidence/M4/README.md) under D17 on pinned synthetic inputs. AT10 onward remain proposed.
 
 Use an isolated temporary data root, ordinary dataset import, actual normal portal actions and existing report/download readers. Independent fixture arithmetic belongs in tests. Clearly label synthetic data in demonstrations. Use temporary servers and shut them down. Never use live accounts, launch production desktop windows or send private market data to test failures. Tests must observe actual artifacts, tool requests and persisted transitions. A screenshot or count alone cannot establish correctness.
 

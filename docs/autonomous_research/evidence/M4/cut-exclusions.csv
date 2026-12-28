@@ -1,0 +1,7 @@
+day,reason,event,horizon,leg
+2026-04-09,beyond_window,E2,10,candidate
+2026-04-08,beyond_window,E2,10,control
+2026-04-13,beyond_window,E3,5,candidate
+2026-04-10,beyond_window,E3,5,control
+2026-04-13,beyond_window,E3,10,candidate
+2026-04-10,beyond_window,E3,10,control

@@ -1,0 +1,9 @@
+day,reason,at,overlap_minutes
+2026-01-06,later_trigger,09:09,"3,5,10"
+2026-01-06,later_trigger,09:10,"3,5,10"
+2026-01-06,later_trigger,09:11,"5,10"
+2026-01-06,later_trigger,09:12,"5,10"
+2026-01-06,later_trigger,09:13,10
+2026-01-06,later_trigger,09:14,10
+2026-01-06,later_trigger,09:15,10
+2026-01-06,no_matched_control,09:08,

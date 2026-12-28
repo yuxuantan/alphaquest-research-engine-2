@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 28 December 2026 · M4 in progress under D17**
+**0.1 · 28 December 2026 · M4 verified under D17**
 
-Review the [M3 demonstration](evidence/M3/README.md) and [approved M4 plan](milestones/M4_plan.md). D16's requests were used. D17 is offline only.
+Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milestones/M4_plan.md). No signed-in requests remain, external discovery is disabled and M5 awaits explicit operator approval.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -11,7 +11,7 @@ Review the [M3 demonstration](evidence/M3/README.md) and [approved M4 plan](mile
 | M2 | Verified | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 completed under D15. |
 | M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
-| M4 | In progress | [D17 plan](milestones/M4_plan.md) · AT08–09 pending |
+| M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
 | M5 | Not started | M4, AT10–11 |
 | M6 | Not started | M5, AT12–14 |
 | M7 | Not started | M6, AT15–16 |
@@ -45,3 +45,5 @@ Review the [M3 demonstration](evidence/M3/README.md) and [approved M4 plan](mile
 * 28 December 2026 · 0.1 · AAR-M4-001–005 planned against `1cb9119`. [M4 review](milestones/M4_plan.md) records the code audit, 77 matching checksum entries, 23 intact archives, six offline report replays and independent AT08 expectations. The Codex reversal remains unmeasured. No new provider requests, implementation, AT08–09 runtime verification or M5 work. Next item is operator review, then record actual authority before AAR-M4-001.
 
 * 28 December 2026 · D17 · Begin AAR-M4-001 against 22c20c7. Use the audited M3 overlay identity and the independent expectations in the approved plan. Hold at M4.
+
+* 28 December 2026 · D17 · AAR-M4-001–005 verified for the offline pilot. 287341f records authority, 91ab703 fixes the source and protocol, 1cd6ce7 separates events from labels, 8d3f6c9 measures the paired effect, 3bc62dc binds the worker and publication, 5663bf0 adds Research controls and b9f71c6 links revisions. [AT08–09](evidence/M4/README.md) includes 12 launches, controls, checksummed evidence and recovery limits. The reconstructed M3 short had one event and no control. Inconclusive. Next item is operator review before any M5 work.
