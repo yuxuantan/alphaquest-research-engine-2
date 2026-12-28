@@ -156,7 +156,10 @@ class Sessions:
                                actor='local_operator', action='grid',
                                dataset_name=dataset['name'], created_at_utc=started.isoformat(),
                                cutoff_utc=cutoff.isoformat(), deadline_utc=end.isoformat(), dispatches={})
-                if 'recipe' in preview:
+                if 'validation' in preview:
+                    session.update(action='validation',job_id=None)
+                    reservation(db,sid,'validation',total,128)
+                elif 'recipe' in preview:
                     session.update(action='recipe',job_id=None)
                     reservation(db,sid,'recipe',total,1)
                 elif 'study' in preview:
@@ -175,7 +178,10 @@ class Sessions:
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
                            (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
                 save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
-                if 'recipe' in session:
+                if 'validation' in session:
+                    save(db,session,'procedure_frozen',procedure=session['procedure_sha256'],
+                         experiment=session['experiment_sha256'])
+                elif 'recipe' in session:
                     for proposal in session['recipe']['proposals']:
                         save(db,session,'recipe_proposal',proposal=proposal)
                 elif 'study' in session:
@@ -255,7 +261,7 @@ class Sessions:
                 return session
             if revision is not None and session['revision'] != revision:
                 raise ResearchConflict('Session changed. Refresh before stopping.')
-            if 'study' in session:
+            if 'study' in session or 'validation' in session:
                 return self.studies.stop(self,session,reason)
             if session.get('step')=='planning':
                 session.update(status='draining',stop_reason=reason,stop_requested_at_utc=now().isoformat())
@@ -295,7 +301,7 @@ class Sessions:
             return True
 
     def execute(self, sid, generation):
-        if 'study' in self.get(sid):
+        if self.get(sid).get('action') in ('validation','event_study','recipe'):
             return self.studies.run(self,sid,generation)
         try:
             if self.get(sid).get('step') == 'planning':
@@ -343,7 +349,7 @@ class Sessions:
     def settle(self, sid, error=None):
         with self.lock:
             session = self.get(sid)
-            if 'study' in session:
+            if 'study' in session or 'validation' in session:
                 return self.studies.finish(self,session,error)
             if session['status'] not in ACTIVE or session['owner'] != self.owner:
                 return session
@@ -424,7 +430,7 @@ class Sessions:
                 (json_extract(payload,'$.checks') IS NULL AND json_extract(payload,'$.report_error') IS NULL)""").fetchall()
         for raw, in pending:
             session = json.loads(raw)
-            if 'study' in session:
+            if 'study' in session or 'validation' in session:
                 self.studies.recover(self,session)
                 continue
             sid = session['id']

@@ -8,7 +8,7 @@ import multiprocessing
 import time
 
 from . import event_evidence as evidence
-from . import recipe_plan, recipe_report
+from . import recipe_plan, recipe_report, validation_plan, validation_run
 from .event_detection import selected
 from .event_measurement import measure
 from .event_plan import Study, validate, scope
@@ -27,14 +27,19 @@ def initialize(limit, stop):
     _stop = stop
 
 
-def compute(study, bars, engine, cutoff):
+def check_worker(engine, cutoff):
     def check():
         if _stop.is_set() or datetime.now(timezone.utc).isoformat()>=cutoff:
             raise InterruptedError('Closed study admission.')
-    started = time.process_time()
     check()
     if engine_identity()!=engine:
         raise ResearchConflict('Worker identity changed.')
+    return check
+
+
+def compute(study, bars, engine, cutoff):
+    started = time.process_time()
+    check = check_worker(engine,cutoff)
     if 'definition' in study:
         result = recipe_report.compute(study,bars,check)
     else:
@@ -58,7 +63,7 @@ def publish(owner, session):
     with owner.runs.connect() as db:
         db.execute('UPDATE research_sessions SET status=?,payload=? WHERE id=?',
                    (session['status'],json.dumps(session),sid))
-        if session.get('checks') and session['status']=='complete' and 'recipe' not in session:
+        if session.get('checks') and session['status']=='complete' and session['action']=='event_study':
             db.execute('INSERT INTO event_studies VALUES (?,?,?,?,?,?)',
                        (sid,session['study']['role'],session['study']['source'],session['experiment_sha256'],
                         (session['parent'] or {}).get('revision'),session['checks']['report.json']))
@@ -84,6 +89,10 @@ def finish(owner, session, error=None, checkpoint=None, cpu=0):
     if stopped:
         usage['drain_seconds']=(finished-datetime.fromisoformat(session['stop_requested_at_utc'])).total_seconds()
     reason = 'verified_reuse' if session['reuse'] else 'complete'
+    if 'validation' in session:
+        dispatched=sum(session['dispatches'].values())
+        usage.update(verified=dispatched if verified else 0, uncertain=0 if verified else dispatched,
+                     released=session['budget']['executions']-dispatched)
     if 'recipe' in session:
         usage.update(released=session['budget']['executions']-int(consumed),
                      proposals=session['recipe']['proposal_count'])
@@ -109,7 +118,9 @@ def stop(owner, session, reason):
 
 
 def recheck(owner,session):
-    if 'recipe' in session:
+    if 'validation' in session:
+        result = validation_plan.validate(owner.state,validation_plan.Validation(**session['mandate']))
+    elif 'recipe' in session:
         result = recipe_plan.validate(owner.state,recipe_plan.Recipe(**session['mandate']))
     else:
         result = validate(owner.state,Study(**session['mandate']))
@@ -143,39 +154,46 @@ def run(owner, sid, generation):
                 with owner.runs.connect() as db:
                     save(db,session,'checking_study')
             preview, dataset, _, _ = recheck(owner,session)
-            bars = selected(owner.state,preview) if work else None
+            evaluating='validation' in session
+            bars = selected(owner.state,preview) if work and not evaluating else None
             with owner.lock:
                 if owner.fenced(sid):
                     return finish(owner,owner.get(sid))
                 if owner.closing:
                     return finish(owner,session,'shutdown')
-                scope(owner.state,dataset)
+                if not evaluating:
+                    scope(owner.state,dataset)
                 if not work:
                     return finish(owner,session)
-                action = 'recipe' if 'recipe' in session else 'study'
-                session['dispatches'][action]=session['experiment_sha256']
-                with owner.runs.connect() as db:
-                    save(db,session,action+'_dispatched',selected_bars=sum(map(len,bars.values())))
+                if not evaluating:
+                    action = 'recipe' if 'recipe' in session else 'study'
+                    session['dispatches'][action]=session['experiment_sha256']
+                    with owner.runs.connect() as db:
+                        save(db,session,action+'_dispatched',selected_bars=sum(map(len,bars.values())))
             spawn = multiprocessing.get_context('spawn')
             marker = spawn.Event()
             with ProcessPoolExecutor(max_workers=1,mp_context=spawn,initializer=initialize,
                     initargs=(session['budget']['worker_memory_bytes'],marker)) as worker:
-                # Source-wide identities stay with the owner. Pass only the development protocol.
-                spec = {k:v for k,v in session['study'].items() if k not in ('source','calendar')}
-                spec['schedule'] = [{k:v for k,v in s.items() if k!='sha256'} for s in spec['schedule']]
-                if 'recipe' in session:
-                    spec = dict(definition=session['recipe']['definition'],costs=spec['costs'],
-                                initial_capital=session['recipe']['initial_capital'],
-                                days=[s['day'] for s in spec['schedule']],count=session['plan']['is_bars'])
-                future = worker.submit(compute,spec,bars,session['engine'],session['cutoff_utc'])
-                while not future.done():
-                    if owner.fenced(sid) or owner.closing:
-                        marker.set()
-                    try:
-                        future.result(timeout=.05)
-                    except TimeoutError:
-                        continue
-                checkpoint,cpu = future.result()
+                def wait(future):
+                    while not future.done():
+                        if owner.fenced(sid) or owner.closing:
+                            marker.set()
+                        try:
+                            future.result(timeout=.05)
+                        except TimeoutError:
+                            continue
+                    return future.result()
+                if evaluating:
+                    checkpoint,cpu=validation_run.run(owner,session,worker,wait)
+                else:
+                    # Source-wide identities stay with the owner.
+                    spec = {k:v for k,v in session['study'].items() if k not in ('source','calendar')}
+                    spec['schedule'] = [{k:v for k,v in s.items() if k!='sha256'} for s in spec['schedule']]
+                    if 'recipe' in session:
+                        spec = dict(definition=session['recipe']['definition'],costs=spec['costs'],
+                                    initial_capital=session['recipe']['initial_capital'],
+                                    days=[s['day'] for s in spec['schedule']],count=session['plan']['is_bars'])
+                    checkpoint,cpu = wait(worker.submit(compute,spec,bars,session['engine'],session['cutoff_utc']))
         # Reverify the current binding before accepting any measurement.
         recheck(owner,session)
         with owner.lock:

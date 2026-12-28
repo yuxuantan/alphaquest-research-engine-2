@@ -12,6 +12,8 @@ from .research import ResearchConflict
 from . import recipe_report
 
 VERSION = 'event-study-evidence-v1'
+EVALUATION = 'fixed-validation-evidence-v1'
+TABLES = dict(executions=['fold','role','configuration'],outcomes=['fold','status'])
 COLUMNS = dict(events=['event','day','horizon'], matches=['event','day','at'],
                exclusions=['day','reason'], sessions=['day','role','block'])
 
@@ -49,8 +51,10 @@ def write_report(owner, session, checkpoint):
     sid = session['id']
     summary = checkpoint.get('summary')
     report = dict(version=VERSION, session=session, ledger=owner.events(sid), summary=summary,
-                  local_projection=projection(summary,session['study']) if summary and 'recipe' not in session else None,
+                  local_projection=projection(summary,session['study']) if summary and 'recipe' not in session and 'validation' not in session else None,
                   conclusion='Synthetic development only. Reference moves do not establish fills, trading edge or qualification.')
+    if 'validation' in session:
+        report.update(version=EVALUATION,conclusion=session['validation']['scope'])
     if 'recipe' in session:
         report.update(version=recipe_report.VERSION,
                       conclusion='Exploratory synthetic native replay only. No campaign, sizing or parity approval.')
@@ -64,7 +68,8 @@ def write_report(owner, session, checkpoint):
         if 'recipe' in session:
             recipe_report.stage(stage,checkpoint,session)
         for name, rows in checkpoint.get('tables',{}).items():
-            columns = COLUMNS[name]+sorted({k for r in rows for k in r}-set(COLUMNS[name]))
+            first = (TABLES if 'validation' in session else COLUMNS)[name]
+            columns = first+sorted({k for r in rows for k in r}-set(first))
             with (stage/(name+'.csv')).open('w',newline='',encoding='utf-8') as target:
                 writer = csv.DictWriter(target, fieldnames=columns)
                 writer.writeheader()
@@ -81,11 +86,12 @@ def write_report(owner, session, checkpoint):
 
 
 def verify_files(path,report):
+    columns = TABLES if report['version']==EVALUATION else COLUMNS
     with ZipFile(path/'analysis.zip') as archive:
         if sorted(archive.namelist()) != sorted(['report.json',*report['files']]):
             raise ResearchConflict('Study archive membership changed.')
         for name in archive.namelist():
-            if name!='report.json' and name not in (recipe_report.FILES if 'recipe' in report['session'] else {k+'.csv' for k in COLUMNS}):
+            if name!='report.json' and name not in (recipe_report.FILES if 'recipe' in report['session'] else {k+'.csv' for k in columns}):
                 raise ResearchConflict('Unknown study artifact.')
             content = (path/name).read_bytes()
             if archive.read(name)!=content or (name!='report.json' and
@@ -99,7 +105,7 @@ def read(owner,session):
         if not session.get('checks') or sealed_checks(path)!=session['checks']:
             raise ResearchConflict('Missing or changed study seal.')
         report = json.loads((path/'report.json').read_bytes())
-        expected = recipe_report.VERSION if 'recipe' in session else VERSION
+        expected = EVALUATION if 'validation' in session else recipe_report.VERSION if 'recipe' in session else VERSION
         if (report['version']!=expected or report['ledger']!=owner.events(session['id'])
                 or report['session']!={k:v for k,v in session.items() if k!='checks'}):
             raise ResearchConflict('Study differs from its catalogue.')

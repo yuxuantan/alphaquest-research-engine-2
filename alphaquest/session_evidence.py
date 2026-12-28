@@ -128,7 +128,7 @@ def publish(root, session, rows, events):
 
 
 def read(owner, session):
-    if 'study' in session:
+    if 'study' in session or 'validation' in session:
         from .event_evidence import read as read_study
         return read_study(owner,session)
     path = owner.root / session['id']

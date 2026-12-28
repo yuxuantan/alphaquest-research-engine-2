@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from . import session_evidence as evidence
 from .research import ResearchConflict
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
-from . import discovery_sources, discovery_planner, event_plan, event_evidence, recipe_plan
+from . import discovery_sources, discovery_planner, event_plan, event_evidence, recipe_plan, validation_plan
 from .planner_provider import discovery_grant
 from .planner_contract import replay
 from .planner_codex import grant as codex_grant
@@ -36,6 +36,8 @@ def settings(request: Request):
     grant = codex_grant() if enabled else None
     rival_grant = discovery_grant() if grant else None
     return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
+                banks=[dict(id=d['id'],name=d['name']) for d in state.store.list()
+                       if validation_plan.eligible(d)] if enabled else [],
                 studies=[dict(id=d['id'],name=d['name'],bars=d['row_count'],dates=event_plan.dates(d))
                          for d in state.store.list() if event_plan.eligible(d)] if enabled else [],
                 discovery=dict(external=False, references=discovery_sources.library(),
@@ -47,7 +49,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]
@@ -73,7 +75,7 @@ def detail(request: Request, sid: UUID):
         item = checked(owner.get, sid.hex)
         job = owner.jobs.get(item['job_id'])
         completed = sum(len(child['dispatches']) for child in item.get('children',[]))
-        if 'recipe' in item:
+        if 'recipe' in item or 'validation' in item:
             completed = item.get('usage',{}).get('verified',0)
         return dict(item, events=owner.events(sid.hex), completed_trials=completed+(job['completed_trials'] if job else 0))
 
@@ -110,13 +112,13 @@ def linked_studies(request: Request, sid: UUID):
 
 
 @router.get('/{sid}/downloads/{kind}')
-def download(request: Request, sid: UUID, kind: Literal['json','csv','zip','hypotheses','matches','exclusions','sessions','trace','trades','equity']):
+def download(request: Request, sid: UUID, kind: Literal['json','csv','zip','hypotheses','matches','exclusions','sessions','trace','trades','equity','outcomes','executions']):
     owner = request.app.state.sessions
     item = checked(owner.get, sid.hex)
     data = checked(evidence.read, owner, item)
     if kind == 'hypotheses' and 'discovery' not in item:
         raise HTTPException(404, 'No hypotheses export for this session.')
-    filename = {'json':'report.json','zip':'analysis.zip','csv':'trades.csv' if 'recipe' in item else 'events.csv' if 'study' in item else 'trials.csv'}.get(kind,kind+'.csv')
+    filename = {'json':'report.json','zip':'analysis.zip','csv':'outcomes.csv' if 'validation' in item else 'trades.csv' if 'recipe' in item else 'events.csv' if 'study' in item else 'trials.csv'}.get(kind,kind+'.csv')
     if filename.endswith('.csv') and filename not in data['files']:
         raise HTTPException(404,'No such evidence for this session.')
     content = (owner.root / sid.hex / filename).read_bytes()
