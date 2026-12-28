@@ -14,7 +14,7 @@ from . import session_evidence as evidence
 from . import discovery_memory
 from .optimization_cache import digest
 from .research import ResearchConflict, dates_for, metadata
-from .session_plan import Adaptive, Mandate, validate
+from .session_plan import Adaptive, restore, validate
 from .planner_provider import usd
 from .session_limits import check_space
 
@@ -291,7 +291,7 @@ class Sessions:
                             save(db, session, 'waiting_for_workers')
                     return
                 adaptive = 'children' in session
-                mandate = (Adaptive if adaptive else Mandate)(**session['mandate'])
+                mandate = restore(session)
                 preview, _, definition, config = validate(self.state, mandate)
                 job = self.jobs.get(session['job_id'])
                 if adaptive:

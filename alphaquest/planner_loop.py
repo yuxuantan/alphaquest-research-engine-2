@@ -9,7 +9,8 @@ from .optimization_cache import digest
 from .planner_contract import decide, envelope
 from .research import metadata
 from .research_sessions import now, reservation, save
-from .session_plan import Adaptive, preset, validate
+from .session_plan import preset, restore, validate
+from . import discovery_planner
 
 
 def initial(preview):
@@ -24,7 +25,7 @@ def issued(session):
 def create_grid(owner, db, session, decision, dataset, config):
     from .strategies.registry import get_strategy
     option = decision['option']
-    request = preset(Adaptive(**session['mandate']).grid,option)
+    request = preset(restore(session).grid,option)
     plan = dict(session['plan'],strategy_id=request.strategy_id)
     research = metadata(plan,session_id=session['id'],session_limits=session['budget'],
                         cutoff_utc=session['cutoff_utc'],option=option)
@@ -61,7 +62,8 @@ def request_outcome(session, result):
     decision = None
     outcome = result['outcome']
     if outcome == 'proposal':
-        decision,outcome = decide(call['context'],result.get('candidate'))
+        validator = discovery_planner.decide if 'discovery' in session else decide
+        decision,outcome = validator(call['context'],result.get('candidate'))
     cost = result['cost']
     provider.settle(session['wallet'],call['reserved_nusd'],cost)
     if session['planner_policy']['adapter']=='codex':
@@ -99,7 +101,8 @@ def plan(owner, sid, generation):
         if owner.fenced(sid):
             return
         policy = session['planner_policy']
-        mandate = Adaptive(**session['mandate'])
+        mandate = restore(session)
+        discovery = 'discovery' in session
         config = mandate.planner
         if issued(session) >= session['budget']['executions']:
             return end(owner,session,'menu_exhausted' if len(session['children'])==len(session['menu']) else 'execution_limit')
@@ -107,7 +110,7 @@ def plan(owner, sid, generation):
         if preview['preview_sha256']!=session['preview_sha256']:
             return end(owner,session,'stale_preview',failed=True)
         facts = evidence.all_claims(owner,session)
-        context = envelope(session,facts)
+        context = discovery_planner.envelope(session) if discovery else envelope(session,facts)
         grant = policy['grant']
         timeout = grant['timeout_seconds'] if grant else 0
         if owner.remaining(session) < timeout + 1:
@@ -162,15 +165,26 @@ def plan(owner, sid, generation):
                     save(db,session,'repair',reason=outcome)
                 return owner.enqueue(session)
             return end(owner,session,outcome,failed=True)
-        if decision['action']!='grid':
+        if not discovery and decision['action']!='grid':
             return end(owner,session,decision['action'])
         # Recheck source, approval, deadline, and evidence after the untrusted boundary.
         fresh,dataset,_,execution = validate(owner.state,mandate)
         if (fresh['preview_sha256']!=session['preview_sha256'] or evidence.all_claims(owner,session)!=facts
                 or owner.expired(session)):
             return end(owner,session,'stale_context',failed=True)
+        if discovery:
+            session['decisions'] = discovery_planner.rank(session, decision)
+            decision = dict(option=mandate.option)
         with owner.runs.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if discovery:
+                save(db, session, 'ranked', actions=[item['action'] for item in session['decisions']],
+                     proposal=call['decision_sha256'])
+                if not any(item['action']=='execute' for item in session['decisions']):
+                    session['planner_end'] = 'research_memory'
+                    save(db, session, 'planner_end', reason=session['planner_end'])
+                    db.commit()
+                    return owner.settle(sid)
             create_grid(owner,db,session,decision,dataset,execution)
             db.execute('UPDATE research_sessions SET job_id=? WHERE id=?',(session['job_id'],sid))
         owner.enqueue(session)

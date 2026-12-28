@@ -10,6 +10,7 @@ import threading
 import time
 
 from .planner_contract import Proposal, TEMPLATE
+from . import discovery_planner
 
 MODEL = 'gpt-6.3-astra'
 BASE = ('You are an isolated synthetic development research planner. Only return a JSON decision. '
@@ -47,12 +48,14 @@ def grant():
 
 def wire(context):
     """The exact request content, excluding transport IDs."""
-    schema = Proposal.model_json_schema()
+    discovery = context.get('version') == discovery_planner.VERSION
+    schema = (discovery_planner.Proposal if discovery else Proposal).model_json_schema()
     # Use singleton enums for providers supporting the strict structured-output subset.
     for field in schema['properties'].values():
         if 'const' in field:
             field['enum'] = [field.pop('const')]
-    return dict(model=MODEL, baseInstructions=BASE, developerInstructions=INSTRUCTIONS,
+    return dict(model=MODEL, baseInstructions=BASE,
+                developerInstructions=discovery_planner.TEMPLATE if discovery else INSTRUCTIONS,
                 input=[dict(type='text', text=json.dumps(context,sort_keys=True,separators=(',',':')))],
                 outputSchema=schema, effort='low')
 

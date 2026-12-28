@@ -2,14 +2,21 @@
 from decimal import Decimal
 import json
 
-from . import planner_codex
+from . import planner_codex, discovery_planner
 from .optimization_cache import digest
 from .planner_contract import Proposal, Scripted, TEMPLATE
 
 
-def policy(config):
+def discovery_grant():
+    grant = planner_codex.grant()
+    if grant:
+        return dict(grant, transfer='synthetic-rival-v1', max_calls=1,
+                    contract=digest(planner_codex.wire(dict(version=discovery_planner.VERSION))))
+
+
+def policy(config, *, discovery=False):
     online = config.adapter == 'codex'
-    grant = planner_codex.grant() if online else None
+    grant = (discovery_grant() if discovery else planner_codex.grant()) if online else None
     if online and (not grant or config.approval != digest(grant) or config.max_calls > grant['max_calls']):
         raise ValueError('Review the configured Codex CLI and confirm a fresh preview.')
     if not online and (config.adapter != 'scripted' or config.approval is not None):
@@ -23,13 +30,20 @@ def policy(config):
         result.update(capability='codex-isolated-v1', protocol_sha256=digest(planner_codex.wire({})))
     else:
         result.update(max_input_tokens=16384, max_output_tokens=768)
+    if discovery:
+        result.update(template_sha256=digest(discovery_planner.TEMPLATE),
+                      schema_sha256=digest(discovery_planner.Proposal.model_json_schema()),
+                      protocol_sha256=grant['contract'] if grant else None,
+                      model=result['model'] if online else 'scripted-rival-v1')
     return result
 
 
 def exchange(context, config, pinned, seconds, cancelled=lambda:False):
+    discovery = context.get('version') == discovery_planner.VERSION
     if config.adapter == 'scripted':
-        return dict(outcome='proposal',candidate=Scripted().propose(context),cost=0)
-    if policy(config) != pinned:
+        proposal = discovery_planner.scripted(context) if discovery else Scripted().propose(context)
+        return dict(outcome='proposal',candidate=proposal,cost=0)
+    if policy(config, discovery=discovery) != pinned:
         return dict(outcome='approval_changed',cost=0)
     return planner_codex.exchange(context,seconds,cancelled)
 

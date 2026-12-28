@@ -15,6 +15,9 @@ from .research import ResearchConflict
 from .research_access import source_identity
 from .session_limits import capacity
 from .strategies.registry import get_strategy
+from . import discovery_memory, discovery_thesis
+from .discovery_sources import Approval
+from .planner_contract import VWAP
 
 FIXTURES = {
     'b8094911f76252e4914c93aad7b573a55af544729022f709cc95f01dc26fd07e': 180,
@@ -40,10 +43,23 @@ class Adaptive(Mandate):
     planner: Planner
 
 
+class Discovery(Adaptive):
+    version: Literal['discovery-is-v1']
+    option: Literal['V1','V2']
+    references: list[Approval] = Field(min_length=1, max_length=3)
+    alternatives: list[discovery_thesis.Reversal] = Field(default_factory=list, max_length=2)
+    external: Literal[False] = False
+
+
+def restore(session):
+    model = Discovery if 'discovery' in session else Adaptive if 'children' in session else Mandate
+    return model(**session['mandate'])
+
+
 class Start(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
-    mandate: Mandate | Adaptive
+    mandate: Mandate | Adaptive | Discovery
     preview_sha256: StrictStr = Field(pattern='^[a-f0-9]{64}$')
     confirmed_executions: StrictInt
 
@@ -53,8 +69,9 @@ class Revision(BaseModel):
     revision: StrictInt
 
 
-def eligible(data):
-    return (data and data.get('sha256') in FIXTURES and data['row_count'] == FIXTURES[data['sha256']]
+def eligible(data, *, discovery=False):
+    fixtures = {discovery_thesis.FIXTURE:300} if discovery else FIXTURES
+    return (data and data.get('sha256') in fixtures and data['row_count'] == fixtures[data['sha256']]
             and data['name'].upper().startswith('SYNTHETIC') and data['symbol'] == 'MNQ'
             and data['source_timezone'] == 'America/Chicago' and supported_bar_columns(data['columns'])
             and data['instrument_settings'] == dict(tick_size='0.25', point_value='2'))
@@ -82,6 +99,7 @@ def preset(request, option):
 def validate(state, mandate):
     request = mandate.grid
     adaptive = isinstance(mandate, Adaptive)
+    discovery = isinstance(mandate, Discovery)
     menu = {}
     if adaptive:
         config = mandate.planner
@@ -89,14 +107,19 @@ def validate(state, mandate):
             raise ValueError('The planner accepts only approved menu choices.')
         if len(set(config.strategies)) != len(config.strategies) or mandate.executions not in (2,4,6):
             raise ValueError('Select distinct strategies and a cap of 2, 4 or 6 trials.')
-        planner_policy = policy(config)
+        if discovery and (config.strategies != [VWAP] or config.max_calls != 1 or config.repairs
+                          or mandate.executions != 2 or request.workers != 1):
+            raise ValueError('Discovery uses one VWAP grid, one worker and one proposal without repairs.')
+        planner_policy = policy(config, discovery=discovery) if discovery else policy(config)
         menu = {k:label for k,(strategy,label) in PRESETS.items() if strategy in config.strategies}
+        if discovery:
+            menu = {mandate.option:menu[mandate.option]}
     if ((not adaptive and request.strategy_id != STRATEGY) or request.automatic_prop or request.prepare_data or request.reuse_results
             or request.sample_split.mode != 'dates' or request.from_date is not None or request.to_date is not None
             or request.market_benchmark.contracts != 1):
         raise ValueError('Use a fixed green-bar grid with explicit dates, no preparation, reuse or prop.')
     dataset = state.store.get(request.dataset_id)
-    if not eligible(dataset):
+    if not eligible(dataset, discovery=discovery):
         raise ValueError('Import a reviewed SYNTHETIC MNQ minute fixture with the original instrument settings.')
     settings = request.execution_settings
     if (settings.tick_size is not None or settings.point_value is not None or settings.slippage_ticks > 10
@@ -143,5 +166,7 @@ def validate(state, mandate):
             raise ValueError('Allow more than one Codex timeout before the report reserve.')
         preview.update(menu=menu, planner_policy=planner_policy, axes={k:v['axes'] for k,v in choices.items()},
                        experiment_sha256=digest(dict(identity, strategy=choices, axes=None, planner=planner_policy)))
+    if discovery:
+        preview['discovery'] = discovery_memory.preview(state, mandate, dataset, identity)
     preview['preview_sha256'] = digest(preview)
     return preview, dataset, definition, config

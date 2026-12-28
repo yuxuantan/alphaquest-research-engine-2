@@ -8,7 +8,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import session_evidence as evidence
 from .research import ResearchConflict
-from .session_plan import Adaptive, Mandate, Revision, Start, eligible, validate
+from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
+from . import discovery_sources, discovery_planner
+from .planner_provider import discovery_grant
 from .planner_contract import replay
 from .planner_codex import grant as codex_grant
 from .optimization_cache import digest
@@ -32,13 +34,18 @@ def settings(request: Request):
     state = request.app.state
     enabled = state.sessions.enabled
     grant = codex_grant() if enabled else None
+    rival_grant = discovery_grant() if grant else None
     return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
+                discovery=dict(external=False, references=discovery_sources.library(),
+                    approval=digest(rival_grant) if rival_grant else None,
+                    datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
+                              for d in state.store.list() if eligible(d, discovery=True)] if enabled else []),
                 datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
                 for d in state.store.list() if eligible(d)] if enabled else [])
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive):
+def preview(request: Request, body: Mandate | Adaptive | Discovery):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]
@@ -83,7 +90,7 @@ def recheck(request: Request, sid: UUID):
     data = report(request, sid)
     if 'exchanges' not in data['session']:
         raise HTTPException(409, 'This session has no planner decisions.')
-    return checked(replay, data)
+    return checked(discovery_planner.replay if 'discovery' in data['session'] else replay, data)
 
 
 @router.get('/{sid}/downloads/{kind}')
