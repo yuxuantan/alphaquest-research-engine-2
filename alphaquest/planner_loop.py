@@ -64,6 +64,8 @@ def request_outcome(session, result):
         decision,outcome = decide(call['context'],result.get('candidate'))
     cost = result['cost']
     provider.settle(session['wallet'],call['reserved_nusd'],cost)
+    if session['planner_policy']['adapter']=='codex':
+        call['turn_requested'] = result.get('turn_requested')
     call.update(outcome=outcome,proposal=decision,decision_sha256=digest(decision),cost_nusd=cost,
                 tokens=result.get('tokens'),retry_after=result.get('retry_after'))
     session['exchanges'].append(call)
@@ -116,36 +118,38 @@ def plan(owner, sid, generation):
             return end(owner,session,str(exc))
         with owner.runs.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            if grant:
-                # One shared throttle across runs and restarts on this pilot root.
-                row = db.execute('SELECT until_utc FROM planner_throttle WHERE adapter=?',('openai',)).fetchone()
-                if row and row[0] > now().isoformat():
-                    owner.delays[sid] = row[0]
-                    return
-                until = now()+timedelta(seconds=grant['min_interval_seconds'])
-                db.execute('INSERT OR REPLACE INTO planner_throttle VALUES (?,?)',('openai',until.isoformat()))
+            session.pop('quota_pause',None)
             pending = dict(attempt=session['wallet']['calls'],context=context,context_sha256=digest(context),
-                           request_sha256=digest(provider.wire(context) if grant else context),
+                           request_sha256=provider.request_hash(context,policy),
                            reserved_nusd=policy['reserve_nusd'],requested_at_utc=now().isoformat())
             session.update(status='running',pending=pending)
             save(db,session,'proposal_reserved',attempt=pending['attempt'],wallet=session['wallet'])
     # No session or catalogue lock across the connector boundary.
     try:
-        result = provider.exchange(deepcopy(context),config,deepcopy(policy),timeout)
+        def cancelled():
+            return owner.closing or owner.expired(session) or bool(owner.get(sid).get('stop_reason'))
+        result = provider.exchange(deepcopy(context),config,deepcopy(policy),timeout,cancelled)
     except Exception:
         result = dict(outcome='connector_unavailable',cost=None if grant else 0)
     with owner.lock:
         session = owner.get(sid)
         if session['generation']!=generation or session.get('pending')!=pending:
             return
+        if (config.adapter=='codex' and result.get('deferred') and result.get('turn_requested') is False
+                and not session.get('stop_reason') and not owner.expired(session)):
+            # No prompt sent. Return the proposal slot and retain the entire verified prefix.
+            session.pop('pending')
+            session['wallet']['calls'] -= 1
+            until = (now()+timedelta(seconds=60)).isoformat()
+            session.update(status='queued',quota_pause=dict(reason=result['outcome'],retry_at_utc=until))
+            with owner.runs.connect() as db:
+                save(db,session,'quota_pause',**session['quota_pause'])
+            owner.delays[sid] = until
+            return
         call = request_outcome(session,result)
         outcome,decision = call['outcome'],call['proposal']
         with owner.runs.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            if outcome=='rate_limited':
-                delay = max(call['retry_after'] or 60, grant['min_interval_seconds'])
-                until = now()+timedelta(seconds=min(delay,86400))
-                db.execute('INSERT OR REPLACE INTO planner_throttle VALUES (?,?)',('openai',until.isoformat()))
             save(db,session,'proposal_checked',outcome=outcome,attempt=call['attempt'],wallet=session['wallet'])
         if session.get('stop_reason') or owner.expired(session) or owner.closing:
             return end(owner,session,session.get('stop_reason') or 'cutoff',failed=True)

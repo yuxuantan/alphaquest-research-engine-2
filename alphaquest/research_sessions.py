@@ -175,6 +175,9 @@ class Sessions:
                 deadline = min(deadline,until)
                 self.deadlines.pop(key)
         self.deadlines[session['job_id'] or sid] = (sid,deadline)
+        if session.get('quota_pause') and session['quota_pause']['retry_at_utc'] > now().isoformat():
+            self.delays[sid] = session['quota_pause']['retry_at_utc']
+            return
         try:
             self.jobs.executor.submit(self.execute, session['id'], session['generation'])
         except RuntimeError as error:
@@ -362,6 +365,10 @@ class Sessions:
                 account = session['wallet']
                 usage.update(external_usd=usd(account['spent']), uncertain_usd=usd(account['uncertain']),
                              calls=account['calls'])
+                if session['planner_policy']['adapter']=='codex':
+                    usage['codex_turns_requested'] = sum(x.get('turn_requested') is True for x in session['exchanges'])
+                    usage['codex_turns_unknown'] = sum(x.get('turn_requested') is None or
+                        (x['turn_requested'] and x['tokens'] is None) for x in session['exchanges'])
             session.update(status=status, reason=reason, finished_at_utc=finished.isoformat(), usage=usage)
             with self.runs.connect() as db:
                 save(db, session, 'settled', usage=usage, reason=reason)

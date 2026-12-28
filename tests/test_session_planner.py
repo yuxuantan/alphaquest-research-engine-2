@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from alphaquest import planner_provider as provider
+from alphaquest import planner_codex, planner_provider as provider
 from alphaquest.planner_contract import GREEN, VWAP, Scripted, decide
 from session_fixtures import wait_for
 from test_research_sessions import API, mandate, portal, prepare, start
@@ -82,7 +82,7 @@ def test_injected_action_no_child(portal,monkeypatch):
     plan['purpose']=secret
     sent=[]
     def malicious(self,context):
-        sent.append(provider.wire(context))
+        sent.append(planner_codex.wire(context))
         return dict(action='shell',cmd=secret,secret='SENSITIVE',verdict='PASS')
     monkeypatch.setattr(Scripted,'propose',malicious)
     path,s,report=run(client,plan)
@@ -114,7 +114,8 @@ def test_repair_and_duplicate(portal,monkeypatch):
 
 def test_unauthorized_provider(portal,monkeypatch):
     client,dataset=portal
-    monkeypatch.delenv('ALPHAQUEST_PLANNER_APPROVAL',raising=False)
+    monkeypatch.delenv('ALPHAQUEST_CODEX_CLI',raising=False)
+    assert client.post(API+'/preview',json=adaptive(dataset,adapter='codex')).status_code==422
     assert client.post(API+'/preview',json=adaptive(dataset,adapter='openai')).status_code==422
     assert client.post(API+'/preview',json=adaptive(dataset,endpoint='malicious')).status_code==422
     assert client.post(API+'/preview',json=adaptive(dataset,strategies=['noise'])).status_code==422
@@ -145,62 +146,11 @@ def test_cost_and_unknown_charge():
     retain('simulated-budget.json',json.dumps(cases,indent=2).encode())
 
 
-def test_response_filter():
-    response = dict(status='completed',model=provider.MODEL,usage=dict(input_tokens=100,
-        input_tokens_details=dict(cached_tokens=10),output_tokens=10),output=[dict(type='reasoning',secret='NO'),
-        dict(type='message',content=[dict(type='output_text',text='{}')])])
-    result = provider.parse_response(response)
-    assert result['cost']==90*750+10*75+10*4500 and 'NO' not in json.dumps(result)
-    for update,expected in [(dict(status='incomplete'),'truncated'),(dict(model='other'),'wrong_model'),
-                            (dict(usage=None),'unknown_charge'),(dict(output=[dict(type='message',
-                               content=[dict(type='refusal')])]),'refused')]:
-        assert provider.parse_response(dict(response,**update))['outcome']==expected
-
-
-def simulated_grant(monkeypatch):
-    grant=provider.Approval(version='operator-openai-v1',revision=1,endpoint=provider.ENDPOINT,
-        snapshot=provider.MODEL,transfer=provider.FIELDS,synthetic_rights='approved',
-        retention='provider-terms-reviewed-store-false-local-sealed-history',credential='dedicated-connector-file',
-        price='standard-0.75-0.075-4.50-per-million',max_call_nusd=provider.MAXIMUM,
-        session_nusd=100_000_000,min_interval_seconds=1,timeout_seconds=2,max_calls=3)
-    monkeypatch.setattr(provider,'approved',lambda:grant)
-    return provider.digest(grant.model_dump())
-
-
-@pytest.mark.parametrize('failure',['timeout','rate_limited','wrong_model','refused','truncated','unknown_charge'])
-def test_simulated_failures(portal,monkeypatch,failure):
-    import subprocess
-    from types import SimpleNamespace
-    client,dataset=portal
-    approval=simulated_grant(monkeypatch)
-    calls=[]
-    def simulated(*args,**kwargs):
-        calls.append(json.loads(kwargs['input']))
-        assert kwargs['timeout']==2
-        if failure=='timeout':
-            raise subprocess.TimeoutExpired('redacted',2)
-        response=dict(model=provider.MODEL,status='completed',
-            usage=dict(input_tokens=10,output_tokens=5),output=[dict(type='message',
-                content=[dict(type='refusal',text='private refusal')])])
-        if failure=='rate_limited':
-            response=dict(status='rate_limited',retry_after=60)
-        if failure=='wrong_model':
-            response['model']='new'
-        if failure=='truncated':
-            response['status']='incomplete'
-        if failure=='unknown_charge':
-            response.pop('usage')
-        return SimpleNamespace(stdout=json.dumps(response).encode())
-    monkeypatch.setattr(subprocess,'run',simulated)
-    path,s,report=run(client,adaptive(dataset,adapter='openai',approval=approval))
-    assert len(calls)==1 and calls[0]['store'] is False
-    assert s['reason']==failure and not report['trials'] and 'private refusal' not in json.dumps(report)
-    if failure in ('refused','truncated'):
-        assert s['wallet']['spent']==30000 and not s['wallet']['uncertain']
-    else:
-        assert s['wallet']['uncertain']==provider.MAXIMUM and s['wallet']['reserved']==0
-    if failure in ('timeout','refused'):
-        retain('simulated-'+failure+'.zip', client.get(path+'/downloads/zip').content)
+def simulated_grant(monkeypatch, tmp_path):
+    path = tmp_path/'codex.exe'
+    path.write_bytes(b'fixture-only')
+    monkeypatch.setenv('ALPHAQUEST_CODEX_CLI',str(path))
+    return provider.digest(planner_codex.grant())
 
 
 def test_stop_during_response(portal,monkeypatch):
@@ -315,7 +265,7 @@ def test_planner_restart(tmp_path,monkeypatch,boundary):
                 reached.set()
                 raise Crash()
             monkeypatch.setattr(provider,'exchange',interrupt)
-            plan=adaptive(dataset,adapter='openai',approval=simulated_grant(monkeypatch))
+            plan=adaptive(dataset,adapter='codex',approval=simulated_grant(monkeypatch,tmp_path))
         body=prepare(client,plan)
         s=start(client,body)
         path=API+'/'+s['id']
@@ -333,7 +283,7 @@ def test_planner_restart(tmp_path,monkeypatch,boundary):
                 assert client.get('/api/optimizations').json()['total']==2
             else:
                 assert restored['reason']=='interrupted_call' and restored['wallet']['calls']==1
-                assert restored['wallet']['uncertain']==provider.MAXIMUM and restored['wallet']['reserved']==0
+                assert restored['usage']['codex_turns_unknown']==1 and restored['wallet']['reserved']==0
                 assert client.get('/api/optimizations').json()['total']==0
 
 
@@ -346,35 +296,12 @@ def test_second_grid_tampering_prevents_replay(portal):
     assert client.get(path+'/report').status_code==409
     assert client.get(path+'/downloads/zip').status_code==409
 
-def test_provider_boundary_successful_repair_no_network(portal,monkeypatch):
-    """Exercise the actual adapter with a stubbed subprocess and a priced repair."""
-    from types import SimpleNamespace
-    from time import monotonic
-    client,dataset=portal
-    approval=simulated_grant(monkeypatch)
-    timestamps=[]
-    def simulated(*args,**kwargs):
-        timestamps.append(monotonic())
-        wire=json.loads(kwargs['input'])
-        assert wire['model']==provider.MODEL and wire['store'] is False
-        assert wire['text']['format']['strict'] is True and 'tools' not in wire
-        context=json.loads(wire['input'])
-        answer=Scripted().propose(context)
-        if len(timestamps)==1:
-            answer['claims']=['invented']
-        else:
-            assert context['correction']=='invalid_claims'
-            answer.update(action='finish',reason='stop',option='none')
-        data=dict(model=provider.MODEL,status='completed',usage=dict(input_tokens=100,output_tokens=10),
-                  output=[dict(type='reasoning',content='NEVER RETAIN'),
-                          dict(type='message',content=[dict(type='output_text',text=json.dumps(answer))])])
-        return SimpleNamespace(stdout=json.dumps(data).encode())
-    monkeypatch.setattr(provider.subprocess,'run',simulated)
-    path,s,report=run(client,adaptive(dataset,adapter='openai',approval=approval))
-    assert len(timestamps)==2 and timestamps[1]-timestamps[0]>=.95
-    assert s['reason']=='finish' and s['wallet']['spent']==240000
-    assert s['wallet']['reserved']==s['wallet']['uncertain']==0
-    assert 'NEVER RETAIN' not in json.dumps(report)
-    assert client.post(path+'/replay').json()['decisions'][1]['replayed']
-    assert len(timestamps)==2
-    retain('simulated-repair.zip',client.get(path+'/downloads/zip').content)
+def test_historical_paid_adapter_replay_only():
+    from zipfile import ZipFile
+    from alphaquest.planner_contract import replay
+    evidence = Path(__file__).resolve().parents[1]/'docs/autonomous_research/evidence/M2'
+    with ZipFile(evidence/'simulated-repair.zip') as archive:
+        report = json.loads(archive.read('report.json'))
+    assert report['session']['planner_policy']['adapter']=='openai'
+    result = replay(report)
+    assert result['provider_calls']==0 and any(d['replayed'] for d in result['decisions'])

@@ -29,7 +29,7 @@ class Closed(BaseModel):
 
 
 class Planner(Closed):
-    adapter: Literal['scripted', 'openai']
+    adapter: Literal['scripted', 'codex']
     strategies: list[Literal['consecutive_green_hold', 'vwap_pullback_adx']] = Field(min_length=1, max_length=2)
     max_calls: StrictInt = Field(ge=1, le=4)
     repairs: StrictInt = Field(ge=0, le=1)
@@ -139,8 +139,8 @@ def replay(report):
         if expected != context or digest(context) != exchange['context_sha256']:
             raise ValueError('Cannot reproduce recorded development evidence.')
         if session['planner_policy']['grant']:
-            from .planner_provider import wire
-            if digest(wire(context)) != exchange['request_sha256']:
+            from .planner_provider import request_hash
+            if request_hash(context, session['planner_policy']) != exchange['request_sha256']:
                 raise ValueError('Recorded provider request has changed.')
         if exchange['proposal'] is None:
             results.append(dict(attempt=exchange['attempt'], outcome=exchange['outcome'], replayed=False))

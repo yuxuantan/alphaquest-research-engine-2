@@ -138,6 +138,9 @@ def validate(state, mandate):
                    budget=budget, mandate=mandate.model_dump(mode='json'))
     if adaptive:
         budget['external_usd'] = usd(planner_policy['cap_nusd'])
+        grant = planner_policy['grant']
+        if grant and mandate.duration_seconds - mandate.reserve_seconds <= grant['timeout_seconds']:
+            raise ValueError('Allow more than one Codex timeout before the report reserve.')
         preview.update(menu=menu, planner_policy=planner_policy, axes={k:v['axes'] for k,v in choices.items()},
                        experiment_sha256=digest(dict(identity, strategy=choices, axes=None, planner=planner_policy)))
     preview['preview_sha256'] = digest(preview)

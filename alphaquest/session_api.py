@@ -10,7 +10,7 @@ from . import session_evidence as evidence
 from .research import ResearchConflict
 from .session_plan import Adaptive, Mandate, Revision, Start, eligible, validate
 from .planner_contract import replay
-from .planner_provider import approved
+from .planner_codex import grant as codex_grant
 from .optimization_cache import digest
 
 router = APIRouter(prefix='/api/research-sessions')
@@ -31,8 +31,8 @@ def checked(call, *args):
 def settings(request: Request):
     state = request.app.state
     enabled = state.sessions.enabled
-    grant = approved() if enabled else None
-    return dict(enabled=enabled, approval=digest(grant.model_dump()) if grant else None,
+    grant = codex_grant() if enabled else None
+    return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
                 datasets=[dict(id=d['id'], name=d['name'], bars=d['row_count'])
                 for d in state.store.list() if eligible(d)] if enabled else [])
 
