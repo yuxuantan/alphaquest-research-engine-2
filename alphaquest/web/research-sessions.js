@@ -213,9 +213,9 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
+      element("strong",s.validation ? "Statistical validation · "+s.status : s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
         "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
-      element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} development bars`),
+      element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} ${s.validation?"synthetic bank":"development"} bars`),
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
     if (s.children) {
       panel.append(element("h3",s.planner_policy.model+" · decision trace"));
@@ -238,12 +238,13 @@
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active work" : s.waiting_for_workers ? "Waiting for shared workers" :
+        s.validation ? (s.dispatches.outer ? "Replaying frozen choices" : "Checking training windows") :
         s.recipe ? "Checking generated strategy" :
         s.study ? (s.status==="queued" ? "Queued study" : "Measuring development events") :
         s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
       const stage = s.quota_pause && !s.stop_reason ? `Paused · ${s.quota_pause.reason.replaceAll("_"," ")} · checking again at ${stamp(s.quota_pause.retry_at_utc)}` :
         s.step==="planning" && !s.stop_reason ? "Checking the next decision" : state;
-      const dispatched = (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
+      const dispatched = s.validation ? Object.values(s.dispatches).reduce((a,b)=>a+b,0) : (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       const stop = element("button",s.stop_reason ? "Stopping…" : "Stop session");
       stop.className = "button secondary";
@@ -262,6 +263,7 @@
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
+    if (s.validation) return window.researchValidation.report(panel,report,base+path);
     if (s.recipe) return window.researchRecipes.report(panel,report,base+path);
     if (s.study) return events.report(panel,report,base+path,api);
     if (s.discovery) {
@@ -331,7 +333,10 @@
       if (version !== current) return;
       host.hidden = !settings.enabled && !history.total;
       host.nextElementSibling.hidden = !host.hidden;
-      if (settings.enabled) form(settings);
+      if (settings.enabled) {
+        form(settings);
+        window.researchValidation.controls(host,settings.banks,api);
+      }
       else host.append(element("p","Research sessions are disabled. Saved sessions remain readable."));
       if (!history.total) return;
       const list = document.createElement("section");

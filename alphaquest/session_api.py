@@ -18,6 +18,13 @@ from .optimization_cache import digest
 router = APIRouter(prefix='/api/research-sessions')
 
 
+@router.get('/campaign-review/{wid}/{kind}')
+def campaign_review(request: Request,wid: UUID,kind: Literal['development','assessment']):
+    from . import validation_campaign
+    reader = validation_campaign.development if kind=='development' else validation_campaign.assessment
+    return checked(reader,request,wid.hex)
+
+
 def checked(call, *args):
     try:
         return call(*args)

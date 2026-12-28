@@ -69,3 +69,15 @@ def test_bank(portal):
     assert c.post(API+'/'+report['session']['id']+'/replay').status_code==409
     assert c.get(API+'/'+report['session']['id']+'/studies').status_code==404
     assert c.post(API+'/preview',json=dict(m,version='recipe-is-v1')).status_code==422
+
+
+def test_new_reservation_blocks_bank(portal):
+    from test_research_access import reservation_request
+    c,_=portal
+    m=mandate(upload(c))
+    body=prepare(c,m)
+    reservation=dict(reservation_request(),first_session='2026-07-02',last_session='2026-07-02')
+    saved=c.post('/api/datasets/'+m['dataset_id']+'/research-reservations',json=reservation)
+    assert saved.status_code==201,saved.text
+    assert c.post(API+'/preview',json=m).status_code==409
+    assert c.post(API,json=body).status_code==409

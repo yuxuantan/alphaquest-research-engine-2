@@ -45,3 +45,7 @@
 #recipe-controls > summary { color:var(--accent); font-weight:600; }
 #recipe-preview:not(:empty) { margin:16px 0; padding:16px; background:var(--accent-soft); }
 #recipe-preview h3 { margin-top:0; }
+#fixed-validation label { max-width:540px; margin:16px 0; }
+#fixed-validation button { margin:0 10px 8px 0; }
+#fixed-validation details { margin-bottom:14px; }
+#fixed-validation .validation-preview:not(:empty) { padding:14px; background:var(--accent-soft); }
