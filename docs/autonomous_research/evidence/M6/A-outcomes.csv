@@ -1,0 +1,9 @@
+fold,status,difference,net,reference,reference_stress,selected,stress,trades
+1,abstain,0.00,0,0.00,-4.00,,0,0
+2,abstain,-2.00,0,2.00,-2.00,,0,0
+3,selected,0.00,12.00,12.00,8.00,2,8.00,4
+4,abstain,0.00,0,0.00,-4.00,,0,0
+5,inconclusive,-3.00,0,3.00,2.00,,0,0
+6,abstain,12.00,0,-12.00,-16.00,,0,0
+7,abstain,6.00,0,-6.00,-10.00,,0,0
+8,abstain,-6.00,0,6.00,2.00,,0,0

@@ -1,5 +1,11 @@
 # 04 · Proposed architecture and contracts
 
+## Implemented M6 boundary
+
+[Validation preview](../../alphaquest/validation_plan.py) binds the reviewed recipe family, observed dates, calendar, fold settings, policy snapshots, engine, source and work ceiling. The procedure hash excludes source prices. The experiment hash binds them. The [runner](../../alphaquest/validation_run.py) uses guarded window reads, native execution and separate fit and evaluation submissions through the session worker. It reads back all decisions from the committed ledger before requesting outer windows. Each selection hash binds the procedure, training executions and decisions. A separate assessment hash adds the experiment. Reports use existing session storage and Job history.
+
+[Campaign review](../../alphaquest/validation_campaign.py) reconstructs IS checks on reviewed synthetic campaigns. A separate operator request checks the existing OOS family and compatible Monte Carlo report. The existing procedure service owns any final reservation. These three examples share no promotion or selection channel. The [demonstration](evidence/M6/README.md) describes their different populations.
+
 ## Implemented M2.1 boundary
 
 The Research pilot has two choices. Scripted is the offline control. Codex is the only generative adapter. The installed [Codex app server](https://developers.openai.com/codex/app-server/) runs as a temporary child over standard input and output. AlphaQuest owns its lifetime. There is no additional listener, scheduler or catalogue.

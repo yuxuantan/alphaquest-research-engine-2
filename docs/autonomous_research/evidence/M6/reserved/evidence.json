@@ -1,0 +1,158 @@
+{
+  "campaign_id": "8c4b25fe21b44522a95fc879c54a4d3f",
+  "procedure_sha256": "89d37f1ec049f7d471744b06925835bef8f535cf834544691aae13a7c7230e55",
+  "dataset_id": "acb6d91c37e945daa64a2a00640cf94e",
+  "dataset_sha256": "47bfeaf8e6465fd14975a9d02e7f750f3995ed029cb68810d85db49158e26b37",
+  "reservation": {
+    "access_at_reservation": {
+      "checked_through_sequence": 0,
+      "conflicts": [],
+      "cross_timezone_overlap_policy": "Two civil-date padding for differing captured source timezones; conservative information overlap, not exact market equivalence.",
+      "external_access": "declared_not_inspected",
+      "external_declaration_verified": false,
+      "local_access_clear": true,
+      "scope": {
+        "complete_from_creation": true,
+        "created_at_utc": "2026-12-28T13:47:30.138836+00:00",
+        "legacy_unknown_through_session": "2026-12-28",
+        "version": "local-application-access-v1"
+      },
+      "status": "ELIGIBLE_UNDER_DECLARED_LOCAL_SCOPE",
+      "unknowns": [],
+      "untouched_certificate": false
+    },
+    "application_id": null,
+    "declaration": {
+      "dataset_id": "acb6d91c37e945daa64a2a00640cf94e",
+      "external_access": "declared_not_inspected",
+      "first_session": "2026-01-23",
+      "last_session": "2026-01-26",
+      "market_domain": "CME:NASDAQ100",
+      "request_id": "7d366ae4e2a64ecc95d45a47274ef75a"
+    },
+    "id": "7d366ae4e2a64ecc95d45a47274ef75a",
+    "procedure_sha256": null,
+    "sessions": [
+      "2026-01-23",
+      "2026-01-26"
+    ],
+    "source": {
+      "convention": "cme_chicago_1700_v1",
+      "dataset_id": "acb6d91c37e945daa64a2a00640cf94e",
+      "market_domain": "CME:NASDAQ100",
+      "preview_witnesses": [
+        "099d621acfb5923dce2d7cb3a42bce5ae935de8880f7fe8e04a08973df574247",
+        "24c281fd80d0f10c778c9d4803e22cc514a301f108e07f7100cf655ac6ef168f",
+        "398369b73cbf84e7db8d720578c315b6beedf1434fd34f31d6865326999bdb09",
+        "7cc7897c084d19a69ac9727f84e8e9535a9c7afa3a06b35f3efbe47b8b942d07",
+        "7d4e326244094c5ebefff094402336cdda1c8d2e04a5a29b37589fb4cf63401e",
+        "9fb28fc18b3031279717e5f22e279f4f6a98ab151681802ce40ce19bc18b5d87",
+        "be25a3c76eb1ef66aea0c5d86fb6ac9039189b21b4effd44685c2896bb83eb33",
+        "f12f9823929e36621c209cbb1820b9774956c80ed11907d8e2f6a43bb37b3c1d"
+      ],
+      "raw_sha256": "47bfeaf8e6465fd14975a9d02e7f750f3995ed029cb68810d85db49158e26b37",
+      "session_content_sha256": {
+        "2026-01-05": "e26ad0a4aca53306beb686f04396603d2f5371f5e7d65235be1c5e4db72456b3",
+        "2026-01-06": "e61c9a417382e3336169a4fbd84382519386b8ac8b0a4613d15567715f18e843",
+        "2026-01-07": "776f014be11072b7ae341b77c45a58fe3acb6c00e8f7052b7bb5afaf9da359ef",
+        "2026-01-08": "dfd287fd7b8fb370083c1b165d03aa78fad91d8fedcf31735ed214e3b85a95f6",
+        "2026-01-09": "26974deb7f6dd6a8aacc37f259b9b63f5ef8c48be27602d9cd75d24a74930aa7",
+        "2026-01-12": "437fda641f814ea862ccf27e9ca5488cece2a3b9ea6872983ae50c92850530f1",
+        "2026-01-13": "b5658a62b25dfa0063dee60461aca719eb09312a32404e5da8b3887476b5e4d5",
+        "2026-01-14": "a00d17ac7c2b1519fe892ea288cca8f7ebaa8c9f62aa4abebbe19768a626a998",
+        "2026-01-15": "eef7c128f0ebf507c3ca90b782c5c13240b376e06dd6efbb2736479a18cf5274",
+        "2026-01-16": "40c48b8be7cec83f9e29b7d5d6f2bfce003c587d6e7eb3c65c31601536428bce",
+        "2026-01-19": "d69d0e958686ae18f514c117240706bf4cdb8756087a35094d48f8b1ad75f440",
+        "2026-01-20": "b17175389377152314456c0ca8926d21ee97bdf67dab59ca930a34cee55de7e6",
+        "2026-01-21": "cdb80bd57fdfea0b2225ff1863c31de1b9675530c507bf68c707c72d80cf4276",
+        "2026-01-22": "81bd3091f38440505a33028aaa933372a103c59419d736ed6989dbb5d0e4f00a",
+        "2026-01-23": "3e82e8b6fcdaa014e2e9308e234764922def19416a236898180165e29007b3df",
+        "2026-01-26": "abd415ea3a1d00607e0af1ff30582f094e0a38cb80d5567c5355492dc74bd4dd",
+        "2026-01-27": "f6e4c96bce428fe5621a2b9b5efc3525ca2c31e1f216a0328e544778ab31ff93",
+        "2026-01-28": "6d6b28c2d60c3c7dae1a140d4c8c05e680a9968fa7c6d612e9f9ddec58f0a377",
+        "2026-01-29": "d0d75861d73cbdccc9c2c64f91ff2774356318b4d3397acf3c6fb1409330a0b1",
+        "2026-01-30": "3e7883e534cb58bfeda7bf3878bbc8725524e5c7827b1ef2abb6bfe9649ea874"
+      },
+      "sessions": [
+        "2026-01-05",
+        "2026-01-06",
+        "2026-01-07",
+        "2026-01-08",
+        "2026-01-09",
+        "2026-01-12",
+        "2026-01-13",
+        "2026-01-14",
+        "2026-01-15",
+        "2026-01-16",
+        "2026-01-19",
+        "2026-01-20",
+        "2026-01-21",
+        "2026-01-22",
+        "2026-01-23",
+        "2026-01-26",
+        "2026-01-27",
+        "2026-01-28",
+        "2026-01-29",
+        "2026-01-30"
+      ],
+      "source_timezone": "UTC",
+      "symbol": "MNQ",
+      "version": "market-observation-identity-v1"
+    },
+    "status": "RESERVED",
+    "token_id": null
+  },
+  "source_ids": [
+    "3f9e7e6e3fb54266b0eb6a267b3132c0",
+    "2e3400f79caf4cd982155033b161b530"
+  ],
+  "source_research": {
+    "phase": "is",
+    "plan": {
+      "strategy_id": "consecutive_green_hold",
+      "source_sha256": "47bfeaf8e6465fd14975a9d02e7f750f3995ed029cb68810d85db49158e26b37",
+      "source_timezone": "UTC",
+      "is_start": "2026-01-05",
+      "is_end": "2026-01-22",
+      "oos_start": "2026-01-23",
+      "oos_end": "2026-01-30",
+      "is_bars": 56,
+      "oos_bars": 24,
+      "percentage_basis": "chronological whole trading dates; floor(IS% \u00d7 date count)",
+      "version": 1
+    }
+  },
+  "applications": {
+    "final": {
+      "application_id": "76152bd2025a4a06b2eeb64599799fc3",
+      "analysis_id": "0e4313ec073c4a6b80ad892c1a3ca34e"
+    },
+    "current": {
+      "application_id": "f747cdf6c0bb47b9a870c475406728b5",
+      "analysis_id": "52aa30dd5cf4491681e08a17283d3fd4"
+    }
+  },
+  "expected": {
+    "terminal_configuration_means": [
+      100,
+      300
+    ],
+    "complete_funded_policy_family": 4,
+    "received_cash_per_final_policy": 0,
+    "predeclared_required_receipts": 1,
+    "recommendation": "NO_QUALIFIED_DEPLOYMENT_CANDIDATE",
+    "outer_report_unchanged": true
+  },
+  "downloads": {
+    "final-report.json": "476c2a26dd17e65da32e6fa452354441d5aa2e79320a38232b6aac3fad4ef74f",
+    "final-analysis.zip": "1a5c7015038b2358a6f6684475c7a62ee21bc29810839d5b11496839cc1bb4ba",
+    "current-report.json": "f3155946b5be9252c5ed869c25e280c3e7a85ac6f8dd0d3cb2fdf7013baefece",
+    "current-analysis.zip": "00ec889cf427868b51c55e058eab3a5ff77ed629f6bf557b185977f9d48a28ea"
+  },
+  "report_reopen_posts": {
+    "final": [],
+    "current": []
+  },
+  "synthetic": true,
+  "server": "Owned temporary server stops in fixture teardown."
+}

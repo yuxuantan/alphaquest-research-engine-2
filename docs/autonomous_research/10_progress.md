@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 28 December 2026 · M5 verified under D18**
+**0.1 · 28 December 2026 · M6 fixed-family pilot verified under D19**
 
-Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](milestones/M5_strategy_generation.md). No signed-in requests remain, external discovery is disabled and M6 awaits operator approval.
+Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](milestones/M6_statistical_validation.md). No signed-in requests remain, external discovery is disabled and M7 awaits operator approval.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -13,7 +13,7 @@ Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](mile
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
 | M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
-| M6 | In progress | D19, AT12–14 |
+| M6 | Verified | [AT12–14](evidence/M6/README.md) · Offline fixed-family procedure and separate synthetic assessment checks |
 | M7 | Not started | M6, AT15–16 |
 | M8 | Not started | M7, AT17–18 |
 
@@ -53,3 +53,5 @@ Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](mile
 * 28 December 2026 · D18 · AAR-M5-001–006 verified within the offline pilot. 696cdfb records authority, be7ec7e compiles the data grammar, c68abc2 adds scoped proposals, worker and sealed reports, e75f16d delivers Research and Job history, 17d6b89 checks capacity and rollback, and 27bebfc makes sizing choices legible. [AT10–11](evidence/M5/README.md) covers five portal launches, two native backtests, one unsupported size refusal, explicit repair and verified reuse. The original Codex reversal remains on hold. No real-market validation. Next item is operator review before AAR-M6-001.
 
 * 28 December 2026 · D19 · Start AAR-M6-001 at 404729b. Fixed candidates only. Predeclare the bank and compare later-price variants. Independent synthetic final verification remains with its existing owner. Hold at M6.
+
+* 28 December 2026 · D19 · AAR-M6-001–006 verified within the synthetic pilot. 4c3129a and 64e7b6c record protocol and calendar amendment. 68b5a36 implements fixed validation, 99c5e2f checks token scope and verified restoration, 82a8025 exposes the two reviews and portal workflow, 1cd42ee tests ordering and rollback. [AT12–14](evidence/M6/README.md) includes paired cash outcomes, a corrected hand estimate, separate four-member OOS and reserved checks, and 33 hashed files. All 133 earlier checksum entries and 45 total archives passed integrity checks. Six procedure API cases and the reserved Chrome journey passed. The focused 92-case run had one Windows publication denial on the bound restart case. All eight restart cases passed on the 18-case follow-up including the price-read guard and offline planner simulations. No measured edge, real-data authority or generative validation. Next item is operator review before [M7](milestones/M7_economic_qualification.md).

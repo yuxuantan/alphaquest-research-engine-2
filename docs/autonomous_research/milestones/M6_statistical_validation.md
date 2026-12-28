@@ -1,5 +1,7 @@
 # M6 · Autonomous statistical validation
 
+**28 December 2026 · D19 · Verified for the fixed synthetic pilot.** [Preregistered protocol and calendar amendment](M6_protocol.md) · [Results, cost arithmetic correction, downloads and reproduction](../evidence/M6/README.md). Campaign review and reserved verification used separate compatible synthetic histories. No end-to-end AI discovery, economic qualification or real-market validation claim.
+
 **G2, G3, G6 · R08, R11 · AT12–14.** Requires M5. Test selection under a bounded procedure and preserve the independence of later market observations. No autonomous operator sign-off, threshold changes or OOS-guided search.
 
 | Task | Depends on | Required work | Done when |

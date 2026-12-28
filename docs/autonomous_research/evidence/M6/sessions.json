@@ -1,0 +1,300 @@
+{
+  "sessions": {
+    "A": {
+      "id": "815a6601a1d944fbad598dda7fea77f0",
+      "at_close": "running",
+      "engine": "2d3f5db7f914352687717497e9ba85e17c8ba41beff270f57de5c71667061d8b",
+      "procedure": "bdd2fca99c99f270b7660981aed989a9b2c2d9b5511246ddf408377fa5c3754d",
+      "checks": {
+        "report.json": "30200e4ba01510569892897afd49423bcf298712cd6b92438dfeb7be0b2019a8",
+        "analysis.zip": "34d6e3da9959ad8923720a9d21c0188136414f10606891146191cd5b6f425403"
+      },
+      "usage": {
+        "verified": 114,
+        "uncertain": 0,
+        "released": 14,
+        "reused": 0,
+        "verified_cpu_seconds": 0.671875,
+        "external_usd": "0.00",
+        "calls": 0,
+        "overrun_seconds": 0
+      },
+      "summary": {
+        "counts": {
+          "distinct": 3,
+          "native": 114
+        },
+        "difference": "7.00",
+        "folds": 8,
+        "net": "12.00",
+        "outcomes": [
+          {
+            "difference": "0.00",
+            "fold": 1,
+            "net": "0",
+            "reference": "0.00",
+            "reference_stress": "-4.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "-2.00",
+            "fold": 2,
+            "net": "0",
+            "reference": "2.00",
+            "reference_stress": "-2.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "0.00",
+            "fold": 3,
+            "net": "12.00",
+            "reference": "12.00",
+            "reference_stress": "8.00",
+            "selected": "2",
+            "status": "selected",
+            "stress": "8.00",
+            "trades": 4
+          },
+          {
+            "difference": "0.00",
+            "fold": 4,
+            "net": "0",
+            "reference": "0.00",
+            "reference_stress": "-4.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "-3.00",
+            "fold": 5,
+            "net": "0",
+            "reference": "3.00",
+            "reference_stress": "2.00",
+            "selected": "",
+            "status": "inconclusive",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "12.00",
+            "fold": 6,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "6.00",
+            "fold": 7,
+            "net": "0",
+            "reference": "-6.00",
+            "reference_stress": "-10.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "-6.00",
+            "fold": 8,
+            "net": "0",
+            "reference": "6.00",
+            "reference_stress": "2.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          }
+        ],
+        "reference": "5.00",
+        "reference_stress": "-24.00",
+        "selected": 1,
+        "selection_frequency": {
+          "1": 0,
+          "2": 1,
+          "3": 0
+        },
+        "selection_sha256": "ea45c812112384439d0029292cd048e4c300ea438a661bc9bb51452caf272ae3",
+        "stress": "8.00",
+        "uncertainty": "Eight designed blocks. Different control laws. Totals are arithmetic checks only.",
+        "worst": "0",
+        "worst_active": "12.00"
+      },
+      "start": "2026-12-28T13:45:06.270579+00:00",
+      "end": "2026-12-28T13:45:11.839799+00:00"
+    },
+    "B": {
+      "id": "fffdcdb803e5431b83b75049b8296599",
+      "at_close": "running",
+      "engine": "2d3f5db7f914352687717497e9ba85e17c8ba41beff270f57de5c71667061d8b",
+      "procedure": "bdd2fca99c99f270b7660981aed989a9b2c2d9b5511246ddf408377fa5c3754d",
+      "checks": {
+        "report.json": "2a6e3e324581b07ddaaa30b0268c2626066c5a7ecb2be800eea5324f71d009f9",
+        "analysis.zip": "500ae182a4a75ed2e558fb8ceb19da624da96a0da74195d9f48a734a45777a94"
+      },
+      "usage": {
+        "verified": 114,
+        "uncertain": 0,
+        "released": 14,
+        "reused": 0,
+        "verified_cpu_seconds": 0.578125,
+        "external_usd": "0.00",
+        "calls": 0,
+        "overrun_seconds": 0
+      },
+      "summary": {
+        "counts": {
+          "distinct": 3,
+          "native": 114
+        },
+        "difference": "73.00",
+        "folds": 8,
+        "net": "-14.00",
+        "outcomes": [
+          {
+            "difference": "12.00",
+            "fold": 1,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "12.00",
+            "fold": 2,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "-2.00",
+            "fold": 3,
+            "net": "-14.00",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "2",
+            "status": "selected",
+            "stress": "-18.00",
+            "trades": 4
+          },
+          {
+            "difference": "12.00",
+            "fold": 4,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "3.00",
+            "fold": 5,
+            "net": "0",
+            "reference": "-3.00",
+            "reference_stress": "-4.00",
+            "selected": "",
+            "status": "inconclusive",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "12.00",
+            "fold": 6,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "12.00",
+            "fold": 7,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          },
+          {
+            "difference": "12.00",
+            "fold": 8,
+            "net": "0",
+            "reference": "-12.00",
+            "reference_stress": "-16.00",
+            "selected": "",
+            "status": "abstain",
+            "stress": "0",
+            "trades": 0
+          }
+        ],
+        "reference": "-87.00",
+        "reference_stress": "-116.00",
+        "selected": 1,
+        "selection_frequency": {
+          "1": 0,
+          "2": 1,
+          "3": 0
+        },
+        "selection_sha256": "ea45c812112384439d0029292cd048e4c300ea438a661bc9bb51452caf272ae3",
+        "stress": "-18.00",
+        "uncertainty": "Eight designed blocks. Different control laws. Totals are arithmetic checks only.",
+        "worst": "-14.00",
+        "worst_active": "-14.00"
+      },
+      "start": "2026-12-28T13:45:13.823480+00:00",
+      "end": "2026-12-28T13:45:19.055834+00:00"
+    }
+  },
+  "unblinded": {
+    "null-a": false,
+    "cost": false,
+    "positive": true,
+    "null-b": false,
+    "small": false,
+    "peak": false,
+    "null-c": false,
+    "null-d": false
+  },
+  "rates": {
+    "false_alerts": {
+      "events": 0,
+      "denominator": 4,
+      "wilson95": [
+        0,
+        0.48989083645458353
+      ]
+    },
+    "missed_positives": {
+      "events": 0,
+      "denominator": 1,
+      "wilson95": [
+        0,
+        0.7934506856227534
+      ]
+    }
+  }
+}

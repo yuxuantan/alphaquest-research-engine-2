@@ -8,7 +8,9 @@
 
 **M4 update, 28 December 2026.** [AT08–09 passed](evidence/M4/README.md) under D17 on pinned synthetic inputs.
 
-**M5 update, 28 December 2026.** [AT10–11 passed](evidence/M5/README.md) under D18 for bounded offline proposals and synthetic native replay. AT12 onward remain proposed.
+**M5 update, 28 December 2026.** [AT10–11 passed](evidence/M5/README.md) under D18 for bounded offline proposals and synthetic native replay.
+
+**M6 update, 28 December 2026.** [AT12–14 verified](evidence/M6/README.md) under D19 for the offline fixed-family pilot, read-only campaign review and separate synthetic final exercise. The protocol cost example had a one-dollar arithmetic discrepancy. Independent trade sums and the saved ledger agree on rejection. Statistical calibration and generative discovery validation remain open. AT15 onward remain proposed.
 
 Use an isolated temporary data root, ordinary dataset import, actual normal portal actions and existing report/download readers. Independent fixture arithmetic belongs in tests. Clearly label synthetic data in demonstrations. Use temporary servers and shut them down. Never use live accounts, launch production desktop windows or send private market data to test failures. Tests must observe actual artifacts, tool requests and persisted transitions. A screenshot or count alone cannot establish correctness.
 

@@ -9,7 +9,8 @@
 | M3 | [Two sessions, signed-in and scripted](M3/README.md) · [Protected-copy audit](M3/audit.json) | AT07 verified under D16 for synthetic local discovery. |
 | M4 | [Offline event studies](M4/README.md) · [Downloads and checksums](M4/SHA256SUMS.txt) | AT08–09 verified under D17 for the synthetic pilot. |
 | M5 | [Generated strategies and native replay](M5/README.md) · [Downloads and checksums](M5/SHA256SUMS.txt) | AT10–11 verified under D18 for the offline synthetic pilot. |
-| M6–M8 | No implementation demonstrations | Pending approval and work |
+| M6 | [Frozen choices, paired banks and separate operator assessments](M6/README.md) · [Checksums](M6/SHA256SUMS.txt) | AT12–14 verified under D19 for fixed synthetic families. |
+| M7–M8 | No implementation demonstrations | Pending approval and work |
 
 ## Template for future evidence
 

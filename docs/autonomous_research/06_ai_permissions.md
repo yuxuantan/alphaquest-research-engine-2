@@ -1,5 +1,7 @@
 # 06 · AI permissions and information handling
 
+**M6 · D19.** The fixed validation pilot runs offline. No planner receives its reports, trial outcomes, review flags, errors or reservation results. Only the operator reviews separate local assessments. There is no model turn, automatic promotion or release of a protected period. The authority covers disposable synthetic tests only. See [AT12–14](evidence/M6/README.md).
+
 **M5 · D18.** The offline strategy planner translates a checked study and bounded choices into reviewed data fields. It has no model connection, generated source code, arbitrary expressions, import paths or private tick access. The server chooses the data role, resolves the original study, validates the recipe and enforces the budget. A new signed-in demonstration requires separate approval. No outbound field grant or external discovery was added.
 
 **M2.1 implementation · 27 December 2026.** [D14](09_decision_log.md) selects Codex through existing ChatGPT sign-in for generative research. Keep future AI features behind this boundary. Scripted control and offline replay remain available. [M2's API grant](evidence/M2/contract.md) and dollar simulations are historical. No key, endpoint or paid fallback can be supplied for a new session. The broader authority below remains proposed.
