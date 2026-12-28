@@ -76,3 +76,7 @@ The operator approved the [M4 plan at 22c20c7](milestones/M4_plan.md) for AAR-M4
 The operator approved proceeding to [M5](milestones/M5_strategy_generation.md) after 5fa2dc6. Implement AAR-M5-001–006 and AT10–11 locally. Keep the isolated synthetic development scope, including an independent synthetic AT10 control. Use a deterministic offline planner and only the reviewed data grammar. Require an advancing sealed M4 study for a native run. No signed-in demonstration, external discovery, paid API, private data, new campaign authority, scheduling, trading or M6.
 
 **D18 settlement, 28 December 2026.** [AT10–11](evidence/M5/README.md) verified two protected native replays, a sizing refusal, explicit revision and reuse. The pilot uses a Research-only StrategyDefinition and the ordinary execution and reporting owners. The M3 reversal remains inconclusive. Zero new signed-in requests, zero remaining. Hold at M5.
+
+## 28 December 2026 · D19 · M6 statistical validation
+
+The operator authorized continuing with [M6](milestones/M6_statistical_validation.md) after 404729b. AAR-M6-001–006 and AT12–14 cover offline fixed-family validation, selection and assessor isolation on isolated synthetic sources, including the synthetic reservation exercise via the existing procedure owner. Keep earlier operator approvals and thresholds intact. No new model requests, paid API, external discovery, production data, release of existing reserves, trading, recurring automation or M7.

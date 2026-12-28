@@ -13,7 +13,7 @@ Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](mile
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
 | M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
-| M6 | Not started | M5, AT12–14 |
+| M6 | In progress | D19, AT12–14 |
 | M7 | Not started | M6, AT15–16 |
 | M8 | Not started | M7, AT17–18 |
 
@@ -51,3 +51,5 @@ Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](mile
 * 28 December 2026 · D18 · Begin AAR-M5-001. Baseline 5fa2dc6, overlay engine 1ab424fbe2349f6fcdf8605a3a493a4743a81501c47ce6bc18ffc6de9756ff4e. Check native next-open protection on a new pinned synthetic source. Stop at M5.
 
 * 28 December 2026 · D18 · AAR-M5-001–006 verified within the offline pilot. 696cdfb records authority, be7ec7e compiles the data grammar, c68abc2 adds scoped proposals, worker and sealed reports, e75f16d delivers Research and Job history, 17d6b89 checks capacity and rollback, and 27bebfc makes sizing choices legible. [AT10–11](evidence/M5/README.md) covers five portal launches, two native backtests, one unsupported size refusal, explicit repair and verified reuse. The original Codex reversal remains on hold. No real-market validation. Next item is operator review before AAR-M6-001.
+
+* 28 December 2026 · D19 · Start AAR-M6-001 at 404729b. Fixed candidates only. Predeclare the bank and compare later-price variants. Independent synthetic final verification remains with its existing owner. Hold at M6.
