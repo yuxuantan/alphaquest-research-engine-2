@@ -1,0 +1,228 @@
+[
+  {
+    "session": "6d4b7d0c68c0491eb7eba5554ee6243b",
+    "adapter": "scripted",
+    "verification": "simulated",
+    "usage": {
+      "verified": 4,
+      "uncertain": 0,
+      "released": 0,
+      "overrun_seconds": 0,
+      "released_slots": 1,
+      "external_usd": "0.00",
+      "verified_worker_write_bytes": 226834,
+      "verified_cpu_seconds": 0.15625,
+      "retained_trial_bytes": 205670,
+      "uncertain_usd": "0.00",
+      "calls": 2
+    },
+    "reported_tokens": [
+      null,
+      null
+    ],
+    "status_at_close": "running",
+    "outcome": "complete",
+    "reason": "execution_limit",
+    "cost_per_side": "0.50",
+    "choices": [
+      "G2",
+      "V1"
+    ],
+    "checks": {
+      "report.json": "1a9d2110d66bc43fecaeebe9b6c3c1e28358cca97b98442ee06af9c419d201db",
+      "analysis.zip": "d9e28498402530b79cf50638cdde180809f483a9c31a22e2435d4805f0eb4faa"
+    },
+    "claims": [
+      {
+        "claim": "D1",
+        "option": "G2",
+        "trades": 30,
+        "net_usd": "-30.00",
+        "run_id": "85c7500410534a878a36e5cda12e8123"
+      },
+      {
+        "claim": "D2",
+        "option": "G2",
+        "trades": 24,
+        "net_usd": "120.00",
+        "run_id": "4bf628e9220d4ab5a060d9f3a4648f72"
+      },
+      {
+        "claim": "D3",
+        "option": "V1",
+        "trades": 0,
+        "net_usd": "0",
+        "run_id": "ac71e46795bd494eafbb596b87ebca0a"
+      },
+      {
+        "claim": "D4",
+        "option": "V1",
+        "trades": 0,
+        "net_usd": "0",
+        "run_id": "5f0255eddc864ad2a4e7a13c837c2f4b"
+      }
+    ],
+    "replay": {
+      "decisions": [
+        {
+          "attempt": 1,
+          "outcome": "accepted",
+          "replayed": true,
+          "decision": {
+            "version": "proposal-v1",
+            "revision": 1,
+            "scope": "3df3236051ab4b08b2a8750c24415381",
+            "source": "sample",
+            "role": "development",
+            "hypothesis": "net_after_costs",
+            "action": "grid",
+            "option": "G2",
+            "reason": "baseline",
+            "claims": []
+          }
+        },
+        {
+          "attempt": 2,
+          "outcome": "accepted",
+          "replayed": true,
+          "decision": {
+            "version": "proposal-v1",
+            "revision": 8,
+            "scope": "3df3236051ab4b08b2a8750c24415381",
+            "source": "sample",
+            "role": "development",
+            "hypothesis": "net_after_costs",
+            "action": "grid",
+            "option": "V1",
+            "reason": "contrast",
+            "claims": [
+              "D1",
+              "D2"
+            ]
+          }
+        }
+      ],
+      "provider_calls": 0,
+      "external_usd": "0.00"
+    }
+  },
+  {
+    "session": "d25bdfd3f24541a395c9f38465704aa9",
+    "adapter": "codex",
+    "verification": "simulated",
+    "usage": {
+      "verified": 4,
+      "uncertain": 0,
+      "released": 0,
+      "overrun_seconds": 0,
+      "released_slots": 1,
+      "external_usd": "0.00",
+      "verified_worker_write_bytes": 226834,
+      "verified_cpu_seconds": 0.140625,
+      "retained_trial_bytes": 205675,
+      "uncertain_usd": "0.00",
+      "calls": 2,
+      "codex_turns_requested": 2,
+      "codex_turns_unknown": 0
+    },
+    "reported_tokens": [
+      {
+        "inputTokens": 20,
+        "cachedInputTokens": 5,
+        "outputTokens": 10,
+        "totalTokens": 30
+      },
+      {
+        "inputTokens": 20,
+        "cachedInputTokens": 5,
+        "outputTokens": 10,
+        "totalTokens": 30
+      }
+    ],
+    "status_at_close": "running",
+    "outcome": "complete",
+    "reason": "execution_limit",
+    "cost_per_side": "0.50",
+    "choices": [
+      "G2",
+      "V1"
+    ],
+    "checks": {
+      "report.json": "316bc94473c3c46f70c24d5470291eb1d48afc0fca341fa2c7fd741a76a31074",
+      "analysis.zip": "b2cd939fea8f38ca5a45ba4ee2a565632468fad55890573db88b0e279c57c5db"
+    },
+    "claims": [
+      {
+        "claim": "D1",
+        "option": "G2",
+        "trades": 30,
+        "net_usd": "-30.00",
+        "run_id": "506287f09e8b4b64bc1843ea30d23d8a"
+      },
+      {
+        "claim": "D2",
+        "option": "G2",
+        "trades": 24,
+        "net_usd": "120.00",
+        "run_id": "35d05ee8adca4329a9ac086b4f3bdb6b"
+      },
+      {
+        "claim": "D3",
+        "option": "V1",
+        "trades": 0,
+        "net_usd": "0",
+        "run_id": "0faf8a87d6034527a1580d1cee955ed2"
+      },
+      {
+        "claim": "D4",
+        "option": "V1",
+        "trades": 0,
+        "net_usd": "0",
+        "run_id": "26f1759bb7a14792bac114ea853f6c9b"
+      }
+    ],
+    "replay": {
+      "decisions": [
+        {
+          "attempt": 1,
+          "outcome": "accepted",
+          "replayed": true,
+          "decision": {
+            "version": "proposal-v1",
+            "revision": 1,
+            "scope": "4cdb08a948d44ac49616b31e356ce345",
+            "source": "sample",
+            "role": "development",
+            "hypothesis": "net_after_costs",
+            "action": "grid",
+            "option": "G2",
+            "reason": "baseline",
+            "claims": []
+          }
+        },
+        {
+          "attempt": 2,
+          "outcome": "accepted",
+          "replayed": true,
+          "decision": {
+            "version": "proposal-v1",
+            "revision": 8,
+            "scope": "4cdb08a948d44ac49616b31e356ce345",
+            "source": "sample",
+            "role": "development",
+            "hypothesis": "net_after_costs",
+            "action": "grid",
+            "option": "V1",
+            "reason": "contrast",
+            "claims": [
+              "D1",
+              "D2"
+            ]
+          }
+        }
+      ],
+      "provider_calls": 0,
+      "external_usd": "0.00"
+    }
+  }
+]

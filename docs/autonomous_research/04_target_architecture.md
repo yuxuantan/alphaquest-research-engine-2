@@ -1,5 +1,16 @@
 # 04 · Proposed architecture and contracts
 
+## Implemented M2.1 boundary
+
+The Research pilot has two choices. Scripted is the offline control. Codex is the only generative adapter. The installed [Codex app server](https://developers.openai.com/codex/app-server/) runs as a temporary child over standard input and output. AlphaQuest owns its lifetime. There is no additional listener, scheduler or catalogue.
+
+1. Preview pins the CLI binary digest, model, prompt and schema, approved fields, call count, timeout and usage threshold. The launch and each planner step revalidate that preview. The authority comes from the host setting and the local operator's selected plan. The digest is public and provides change detection only.
+2. The existing session worker persists a pending attempt before calling the connector outside the catalogue lock. After ChatGPT authentication it opens an isolated ephemeral thread, checks the effective permissions and verifies ordinary usage. No shell, environment, inherited instructions, built-in tools or dynamic tools are granted to the model.
+3. A preflight quota deferral refunds the unused slot and records the next check in the session. The existing deadline timer restores it after restart. A crash with an unresolved attempt closes the session conservatively. AlphaQuest never resends an ambiguous request.
+4. Only the validated proposal can request an existing grid. Persist context, request digest, accepted fields, failure codes and reported token totals. Recheck the source, previous claims, approval and deadline before creating a child. Sealed reports replay without a CLI, including the historical M2 request format.
+
+See [operating instructions and limits](evidence/M2.1/README.md). The general architecture below includes future capabilities.
+
 ## One portal, bounded operations
 
 The operator submits a versioned mandate in Research. The FastAPI application owns validation and durable state. An application-lifetime coordinator advances ready actions via short callbacks and bounded reconciliation on startup and completion. It reuses current queues, stores, shared Runtime, catalogue locks and report readers. No second job runner, results database or waiting browser. In-flight provider I/O must have a timeout and release database locks. No analysis worker blocks waiting for a child on its own executor.

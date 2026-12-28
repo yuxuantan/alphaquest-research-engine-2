@@ -1,6 +1,14 @@
 # 06 · AI permissions and information handling
 
-**M2 implementation note · 27 December 2026.** [D13](09_decision_log.md) keeps verification offline. The [implemented proposal boundary](evidence/M2/contract.md) and [simulated failures](evidence/M2/README.md) document the tested subset. The broader authority below remains proposed for later milestones.
+**M2.1 implementation · 27 December 2026.** [D14](09_decision_log.md) selects Codex through existing ChatGPT sign-in for generative research. Keep future AI features behind this boundary. Scripted control and offline replay remain available. [M2's API grant](evidence/M2/contract.md) and dollar simulations are historical. No key, endpoint or paid fallback can be supplied for a new session. The broader authority below remains proposed.
+
+### Current synthetic pilot
+
+The trusted host selects an absolute CLI executable through `ALPHAQUEST_CODEX_CLI`. The operator reviews the preview and starts the bounded mandate. Keep this pilot on a trusted single-user machine bound to loopback. The server uses the host's signed-in account. Anyone with portal access could use its allowance. Do not expose it over a shared network.
+
+The permitted context contains fixed public option descriptions, version, revision, random scope, source and role aliases, hypothesis code, development bar count, remaining executions, correction code and trial facts with claim IDs, grid, ordinal, net USD and trade count. The question, raw data, paths, source identifiers, reports and future observations stay local. The CLI handles account traffic. Ephemeral mode makes no claim about remote retention. AlphaQuest discards raw messages, private reasoning and diagnostic output.
+
+Each turn requires affirmative ordinary usage permission and valid usage windows below 90%. This margin is an AlphaQuest choice. No automatic credit purchases or reset redemption. The service can change availability between check and dispatch. The operator controls account billing and concurrent use. See [Codex authentication](https://developers.openai.com/codex/auth/) and [usage and credits](https://help.openai.com/en/articles/12642688-chatgpt-rate-card-for-plus-pro-and-business). The session limits count attempts, with no assertion about the price of a ChatGPT turn. [Review and reproduction](evidence/M2.1/README.md).
 
 ## Authority
 

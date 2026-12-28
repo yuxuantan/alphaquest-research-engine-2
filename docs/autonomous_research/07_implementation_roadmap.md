@@ -21,6 +21,8 @@ First useful AI research with existing strategies is M1â€“M2, approximately 18â€
 
 ## Capacity and operating cost
 
+**M2.1 update.** The [Codex extension](milestones/M2.1_codex.md) is part of M2. New sessions can use existing ChatGPT sign-in with a hard cap of four proposal attempts and an included-usage check. Earlier API pricing examples below are historical planning assumptions. The pilot offers no separately billed API. Do not use API dollar estimates to infer available ChatGPT allowance.
+
 [Audit observations](03_current_system_audit.md#operational-findings-that-affect-the-design) suggest starting calibration with one CPU worker and then two on a separate test root. Leave headroom for other Windows activity. Do not assume four usable workers or a fixed number of nightly backtests. A 20,000-trial example would need multiple grids even before stress replays.
 
 **M1 sizing protocol.** For a small and a representative workload record engine hash, source role, dates, bars, controls, cold and warm elapsed seconds, per-trial CPU, peak process-tree memory, written and retained bytes, available disk, queue delay and stop latency. Repeat each three times at one and two workers under permitted load. Use conservative observed maxima plus a declared margin, never a mean alone. Project admitted work as the minimum of operator limits, floor of available worker-seconds divided by conservative seconds per execution, and floor of available storage divided by conservative bytes per execution. Include retries, stress, warm-up, contention and finalization. Estimates do not enforce hard quotas. Use the measured host controls in AT02. Publish measurements before scaling.

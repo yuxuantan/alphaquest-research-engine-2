@@ -29,6 +29,8 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 
 ## Focused regression map
 
+**AT06 extension for M2.1.** Reject API-key auth, mismatched model or provider, changed binaries, unsafe permissions and tool requests before accepting a proposal. Check absent, exhausted and near-limit allowance without sending a prompt. Restart during a pause, then restore capacity, stop or expire the same session. Require one copy of each completed grid, unchanged deadline and no charge against the proposal count for a deferred check. Exercise blocked standard output, cancellation, interrupted delivery, bounded repair, offline replay and an archived M2 report. Verify permission disclosure and download in Chrome. Track actual model verification separately in the [M2.1 evidence](evidence/M2.1/README.md).
+
 Paths below are under [tests](../../tests/). Choose only affected cases, and explicitly select the relevant browser journey. Add missing session-specific coverage with the implementation. Follow [AGENTS.md](../../AGENTS.md) for additional owner-specific checks.
 
 | Scope | Existing starting points |
