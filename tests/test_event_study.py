@@ -86,3 +86,44 @@ def test_short_later_close_and_overlaps(portal):
     for key in ('09:03','09:04'):
         del data[events[0]['control']['day']][key]
     assert match(spec,data,lambda:None)[0]==events
+
+
+def test_at08_and_at09(portal):
+    from decimal import Decimal as D
+    from alphaquest.event_measurement import measure
+    s, data = sample(portal)
+    summary, files = measure(s,data)
+    primary = summary['primary']
+    assert [D(r['net']) for r in files['events'] if r['horizon']==5]==[D('2.5'),D('-2.5'),D('.5')]
+    assert D(primary['net_usd']['total'])==1 and primary['net']['positive']==2
+    assert D(primary['net']['mean'])==D(1)/6
+    assert D(primary['control_net']['mean'])==D('.5')
+    assert D(primary['difference']['mean'])==-D(1)/3
+    assert D(primary['difference_usd']['total'])==-2
+    assert D(primary['stressed']['mean'])==-D(1)/3
+    assert summary['result']=='inconclusive'
+    for day in s['schedule']:
+        day['end']='09:16'
+    cut,files = measure(s,data)
+    assert cut['primary']['pairs']==2 and D(cut['primary']['net']['total'])==0
+    assert D(cut['primary']['difference']['mean'])==D('-.5')
+    assert cut['primary']['event_exclusions']=={'beyond_window':1}
+    assert cut['horizons']['3']['all_events']['pairs']==3
+    assert all(h['common_pairs']['pairs']==1 for h in cut['horizons'].values())
+    assert summary['groups']['regime']['wide']['pairs']==0
+
+
+@pytest.mark.parametrize('case,result,reason', [
+    ('equal','rejected','no_matched_advantage'),
+    ('positive','advance','exploratory_review_only'),
+    ('fragile','inconclusive','cost_sensitive'),
+    ('concentrated','inconclusive','block_sensitive'),
+    ('gap','inconclusive','insufficient_complete_pairs'),
+    ('empty','inconclusive','no_eligible_event')])
+def test_routing(portal,case,result,reason):
+    from alphaquest.event_measurement import measure
+    summary,files = measure(*sample(portal,case))
+    assert (summary['result'],summary['reason'])==(result,reason)
+    assert summary['primary']['pairs']=={'empty':0,'gap':11}.get(case,12)
+    if case=='gap':
+        assert summary['primary']['event_exclusions']=={'missing_next_open':1}

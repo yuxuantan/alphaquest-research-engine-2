@@ -20,7 +20,7 @@ def source(case):
         candidate = i % 2
         pair = i // 2
         signal = (2, 7, 12, 15)[pair % 4]
-        entry, change = 105, 1
+        entry, change = 105, 0 if case == 'fragile' else 1
         if case == 'short':
             change = -2 if candidate else -1
         elif case == 'three' and candidate:
