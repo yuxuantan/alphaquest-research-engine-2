@@ -18,7 +18,7 @@
     return data;
   }
 
-  function form({datasets,approval}) {
+  function form({datasets,codex_approval}) {
     const field = (label, name, value, type="number") =>
       `<label>${label}<input required type="${type}" name="${name}" value="${value}"></label>`;
     const group = (name, content) => `<fieldset><legend>${name}</legend>${content}</fieldset>`;
@@ -65,11 +65,14 @@
     const fields = panel.elements;
     const fixed = fields.gMin.closest("fieldset");
     const planner = $("#planner-controls");
-    if (approval) fields.adapter.add(new Option("OpenAI · approved transfer","openai"));
+    const codex = new Option("Codex · ChatGPT","codex");
+    codex.disabled = !codex_approval;
+    fields.adapter.add(codex);
     function explain() {
       $("#planner-explanation").textContent = fields.adapter.value === "scripted"
-        ? "Offline policy, no model calls. Test two configurations at a time. Compare strategies after a positive result, otherwise check another setting. The research question is a local label."
-        : "Online mode sends approved synthetic summaries to the pinned provider. Review the transfer details and maximum cost below.";
+        ? "Offline policy, no model calls. Compare strategies after a positive result, otherwise check another setting. The research question is a local label." +
+          (codex_approval ? "" : " To enable Codex, configure ALPHAQUEST_CODEX_CLI on the pilot server.")
+        : "Uses the server’s ChatGPT sign-in. Each proposal uses Codex allowance. AlphaQuest pauses if included usage is unavailable or low. No API key fallback. Check account-level credits and billing settings before starting.";
     }
     fields.adapter.onchange = explain;
     fields.mode.onchange = () => {
@@ -109,22 +112,24 @@
         mandate.grid.parameter_ranges = {};
         mandate.planner = {adapter:values.adapter, strategies:new FormData(panel).getAll("strategies"),
           max_calls:+values.calls, repairs:+values.repairs};
-        if (values.adapter === "openai") mandate.planner.approval = approval;
+        if (values.adapter === "codex") mandate.planner.approval = codex_approval;
       }
       try {
         const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy} = await api("/preview",mandate);
         if (current !== generation) return;
         preview.textContent = `${b.executions} runs · ${plan.is_bars} development bars · ${b.workers} ${b.workers === 1 ? "worker" : "workers"} · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external spend. No stress, OOS or prop runs.`;
         if (menu) {
-          preview.textContent = `Up to ${b.executions} runs in ${b.executions/2} grids · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external cap`;
+          preview.textContent = `Up to ${b.executions} runs in ${b.executions/2} grids · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · ${policy.grant ? "ChatGPT allowance" : "offline"}`;
           preview.append(element("p",`${policy.model} · at most ${policy.max_calls} proposals including repairs. No OOS, prop or stress runs.`));
           for (const [code,label] of Object.entries(menu)) preview.append(element("div",code+" · "+label));
           const options = document.createElement("details");
           options.append(element("summary","Inspect all approved parameters"),element("pre",JSON.stringify(axes,null,2)));
           preview.append(options);
           if (policy.grant) {
-            preview.append(element("p","Outbound fields include option descriptions, random scope, revision, development bar count, net USD, trade counts, claim references, remaining trials and correction codes. No raw prices or operator text."));
-            preview.append(element("pre",JSON.stringify(policy.grant,null,2)));
+            preview.append(element("p","Codex receives option descriptions, random scope, revision, development bar count, net USD, trade counts, claims, remaining trials and correction codes. Raw prices and operator text stay local."));
+            const policyView = element("details","");
+            policyView.append(element("summary","Codex permissions and limits"),element("pre",JSON.stringify(policy.grant,null,2)));
+            preview.append(policyView);
           }
         }
         const body = {mandate, preview_sha256, request_id:crypto.randomUUID(), confirmed_executions:b.executions};
@@ -161,14 +166,20 @@
         panel.append(element("p",`${x.attempt}. ${message}`));
       }
       for (const c of s.children) panel.append(link("Open "+c.option+" grid","#backtests/batches/"+c.job_id));
-      panel.append(element("p",`${s.wallet.calls} proposals · $${s.wallet.spent/1e9} spent · $${s.wallet.reserved/1e9} reserved · $${s.wallet.uncertain/1e9} uncertain`));
+      if (s.planner_policy.adapter === "codex") {
+        const turns = s.exchanges.filter(x=>x.turn_requested);
+        const tokens = turns.map(x=>x.tokens?.totalTokens);
+        panel.append(element("p",`ChatGPT sign-in · ${turns.length} Codex turns requested · ${tokens.length && tokens.every(Number.isInteger) ? tokens.reduce((n,v)=>n+v,0)+" reported tokens" : "usage unavailable"} · no API fallback`));
+        if (s.usage?.codex_turns_unknown) panel.append(element("p","Usage is unknown for one or more turns. Interrupted turns are never retried automatically."));
+      } else panel.append(element("p",`${s.wallet.calls} proposals · $${s.wallet.spent/1e9} spent · $${s.wallet.reserved/1e9} reserved · $${s.wallet.uncertain/1e9} uncertain`));
     }
     if (s.job_id) panel.append(link("Open backtest batch","#backtests/batches/"+s.job_id));
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active trials" : s.waiting_for_workers ? "Waiting for shared workers" :
         s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
-      const stage = s.step==="planning" && !s.stop_reason ? "Checking the next decision" : state;
+      const stage = s.quota_pause && !s.stop_reason ? `Paused · ${s.quota_pause.reason.replaceAll("_"," ")} · checking again at ${stamp(s.quota_pause.retry_at_utc)}` :
+        s.step==="planning" && !s.stop_reason ? "Checking the next decision" : state;
       const dispatched = (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       const stop = element("button",s.stop_reason ? "Stopping…" : "Stop session");
@@ -184,7 +195,8 @@
       return;
     }
     if (s.reason !== "complete") panel.append(element("p","Session ended · "+s.reason.replaceAll("_"," ")));
-    panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · $${s.usage.external_usd} external spend`));
+    const expense = s.planner_policy?.adapter === "codex" ? "ChatGPT usage applies" : `$${s.usage.external_usd} external spend`;
+    panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
     panel.append(element("p",report.conclusion));
