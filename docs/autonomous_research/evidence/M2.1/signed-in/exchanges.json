@@ -1,0 +1,257 @@
+[
+  {
+    "attempt": 1,
+    "request": {
+      "model": "gpt-6.3-astra",
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Choose one permitted action to compare exploratory development results after costs. Each grid has two trials. Select only an available option. For a grid cite every claim from the latest grid, including contrary results. For the first action cite none and use baseline. For follow-ups use contrast for a different strategy or sensitivity for the same strategy. To stop, use finish or reject with option none, reason stop and the same citation rule. Copy the revision, scope, role, hypothesis and source exactly. No other output. Start with G2 if available. After each observed grid, choose a useful untried comparison or sensitivity test based on all latest claims. Zero trades provide no performance evidence. Stop when no informative option remains.",
+      "input": [
+        {
+          "type": "text",
+          "text": "{\"correction\":\"none\",\"development_bars\":120,\"facts\":[],\"hypothesis\":\"net_after_costs\",\"latest\":[],\"options\":{\"G2\":\"Two consecutive green bars, hold 2 or 3 minutes\",\"G3\":\"Three consecutive green bars, hold 2 or 3 minutes\",\"V1\":\"VWAP pullback, retest mode 1, target swing length 4 or 5\",\"V2\":\"VWAP pullback, retest mode 2, target swing length 4 or 5\"},\"remaining\":4,\"revision\":1,\"role\":\"development\",\"scope\":\"93a80e8c7f3b489cbb6e8452653af092\",\"source\":\"sample\",\"version\":\"proposal-v1\"}"
+        }
+      ],
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string",
+            "enum": [
+              "proposal-v1"
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string",
+            "enum": [
+              "sample"
+            ]
+          },
+          "role": {
+            "title": "Role",
+            "type": "string",
+            "enum": [
+              "development"
+            ]
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string",
+            "enum": [
+              "net_after_costs"
+            ]
+          },
+          "action": {
+            "enum": [
+              "grid",
+              "finish",
+              "reject"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "option": {
+            "enum": [
+              "G2",
+              "G3",
+              "V1",
+              "V2",
+              "none"
+            ],
+            "title": "Option",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "baseline",
+              "contrast",
+              "sensitivity",
+              "stop"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "revision",
+          "scope",
+          "source",
+          "role",
+          "hypothesis",
+          "action",
+          "option",
+          "reason",
+          "claims"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "effort": "low"
+    },
+    "request_sha256": "96a50fd0dae344d3c3740383b1ee77e562a7570d180ab9c886122c1e8463b6fc",
+    "accepted_proposal": {
+      "action": "grid",
+      "claims": [],
+      "hypothesis": "net_after_costs",
+      "option": "G2",
+      "reason": "baseline",
+      "revision": 1,
+      "role": "development",
+      "scope": "93a80e8c7f3b489cbb6e8452653af092",
+      "source": "sample",
+      "version": "proposal-v1"
+    },
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 568,
+      "outputTokens": 76,
+      "totalTokens": 644
+    }
+  },
+  {
+    "attempt": 2,
+    "request": {
+      "model": "gpt-6.3-astra",
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Choose one permitted action to compare exploratory development results after costs. Each grid has two trials. Select only an available option. For a grid cite every claim from the latest grid, including contrary results. For the first action cite none and use baseline. For follow-ups use contrast for a different strategy or sensitivity for the same strategy. To stop, use finish or reject with option none, reason stop and the same citation rule. Copy the revision, scope, role, hypothesis and source exactly. No other output. Start with G2 if available. After each observed grid, choose a useful untried comparison or sensitivity test based on all latest claims. Zero trades provide no performance evidence. Stop when no informative option remains.",
+      "input": [
+        {
+          "type": "text",
+          "text": "{\"correction\":\"none\",\"development_bars\":120,\"facts\":[{\"claim\":\"D1\",\"net_usd\":\"-30.00\",\"option\":\"G2\",\"trades\":30,\"trial\":1},{\"claim\":\"D2\",\"net_usd\":\"120.00\",\"option\":\"G2\",\"trades\":24,\"trial\":2}],\"hypothesis\":\"net_after_costs\",\"latest\":[\"D1\",\"D2\"],\"options\":{\"G3\":\"Three consecutive green bars, hold 2 or 3 minutes\",\"V1\":\"VWAP pullback, retest mode 1, target swing length 4 or 5\",\"V2\":\"VWAP pullback, retest mode 2, target swing length 4 or 5\"},\"remaining\":2,\"revision\":8,\"role\":\"development\",\"scope\":\"93a80e8c7f3b489cbb6e8452653af092\",\"source\":\"sample\",\"version\":\"proposal-v1\"}"
+        }
+      ],
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string",
+            "enum": [
+              "proposal-v1"
+            ]
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string",
+            "enum": [
+              "sample"
+            ]
+          },
+          "role": {
+            "title": "Role",
+            "type": "string",
+            "enum": [
+              "development"
+            ]
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string",
+            "enum": [
+              "net_after_costs"
+            ]
+          },
+          "action": {
+            "enum": [
+              "grid",
+              "finish",
+              "reject"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "option": {
+            "enum": [
+              "G2",
+              "G3",
+              "V1",
+              "V2",
+              "none"
+            ],
+            "title": "Option",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "baseline",
+              "contrast",
+              "sensitivity",
+              "stop"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "revision",
+          "scope",
+          "source",
+          "role",
+          "hypothesis",
+          "action",
+          "option",
+          "reason",
+          "claims"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "effort": "low"
+    },
+    "request_sha256": "15696ea67f4d9ae30fb7de1717df44c0cfd04f2c031a79bbc806722123c00cd3",
+    "accepted_proposal": {
+      "action": "grid",
+      "claims": [
+        "D1",
+        "D2"
+      ],
+      "hypothesis": "net_after_costs",
+      "option": "G3",
+      "reason": "sensitivity",
+      "revision": 8,
+      "role": "development",
+      "scope": "93a80e8c7f3b489cbb6e8452653af092",
+      "source": "sample",
+      "version": "proposal-v1"
+    },
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 614,
+      "outputTokens": 83,
+      "totalTokens": 697
+    }
+  }
+]

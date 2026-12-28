@@ -1,15 +1,15 @@
 # 10 · Program progress
 
-**0.1 · 27 December 2026 · M2.1 review under D12–D14**
+**0.1 · 27 December 2026 · M2.1 review under D12–D15**
 
-Review the [Codex setup, demonstration and limits](evidence/M2.1/README.md). The original [M2 results](evidence/M2/README.md) remain available. The operator explicitly deferred live verification under [D13](09_decision_log.md).
+Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Codex setup and limits](evidence/M2.1/README.md). The original [M2 results](evidence/M2/README.md) remain available. [D15](09_decision_log.md) authorized one comparison. Both requests have been used.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
-| M2 | Ready for review | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 live comparison pending. |
-| M2.1 | Ready for review | [D14 implementation](evidence/M2.1/README.md) · 001–004 offline checks passed. 005 signed-in comparison pending. |
+| M2 | Verified | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 completed under D15. |
+| M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. Awaiting operator review. |
 | M3 | Not started | M2, AT07 |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |
@@ -33,3 +33,5 @@ Review the [Codex setup, demonstration and limits](evidence/M2.1/README.md). The
 * 27 December 2026 · M2 · D12 and D13. AAR-M2-001–005 implemented, AT05 and simulated AT06 passed. 9a24048 records authority, cf97b79 implements bounded planning, 995617d adds the portal and browser journey, and e59e317 checks interruption, charges and cancellation. [AAR-M2-006 offline evidence](evidence/M2/README.md) is ready for review. The live half remains pending by operator choice. No provider or M3 work is scheduled.
 
 * 27 December 2026 · M2.1 · D14. 81495a5 defines scope, f69647f implements the isolated ChatGPT connector, removes direct API access and preserves the offline instruction, and 6da3f6b adds Research controls and browser checks. The [review](evidence/M2.1/README.md) records the installed CLI preflight, 78 focused passes, simulated downloads and rollback. Next item M2.1-005 covers the authorized online half of AAR-M2-006. M3 remains outside scope.
+
+* 27 December 2026 · D15 · AAR-M2-006 and M2.1-005 verified on 775a4f4. [The two-turn session](evidence/M2.1/signed-in/README.md) chose G3 after G2 while the script chose V1. Both completed their four trials and replayed offline. All four Codex trade files matched the M1 reference. Two requests used, zero remaining. Operator review is next. No M3 authorization.

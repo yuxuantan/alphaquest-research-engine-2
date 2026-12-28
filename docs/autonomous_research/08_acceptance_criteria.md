@@ -1,6 +1,6 @@
 # 08 · Acceptance criteria and verification
 
-**Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). AT05 and simulated AT06 passed for the [offline M2 demonstration](evidence/M2/README.md). The live comparison remains pending. Later criteria are proposed. See [progress](10_progress.md) and [evidence](evidence/README.md). M0 uses its own document review.
+**Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). AT05 and simulated AT06 passed for the [offline M2 demonstration](evidence/M2/README.md). The [signed-in Codex comparison](evidence/M2.1/signed-in/README.md) passed under D15. Later criteria are proposed. See [progress](10_progress.md) and [evidence](evidence/README.md). M0 uses its own document review.
 
 ## Test protocol
 

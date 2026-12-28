@@ -1,6 +1,6 @@
 # AlphaQuest Autonomous Research
 
-**0.1 · 27 December 2026 · M2.1 implemented and demonstrated with simulated responses. Signed-in model comparison pending.** [Codex setup and results](evidence/M2.1/README.md) · [M2 adaptive results](evidence/M2/README.md) · [M1 fixed sessions](evidence/M1/README.md) · [Progress](10_progress.md)
+**0.1 · 27 December 2026 · M2.1 signed-in comparison passed.** [Real Codex results](evidence/M2.1/signed-in/README.md) · [Setup and simulations](evidence/M2.1/README.md) · [M2 adaptive results](evidence/M2/README.md) · [M1 fixed sessions](evidence/M1/README.md) · [Progress](10_progress.md)
 
 Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
 
@@ -19,7 +19,7 @@ The first useful release runs fixed plans offline. AI-directed searches of exist
 1. Read the [charter](01_project_charter.md) and [product walkthrough](02_product_requirements.md). Check the outcomes, limits and distinction between exploration and qualification.
 2. Review the [decisions for approval](09_decision_log.md). The main choices concern data access, AI permissions, generated strategies and how far a session can advance without a person.
 3. Inspect the [roadmap and cost estimates](07_implementation_roadmap.md), [M1 backlog](milestones/M1_research_sessions.md) and [acceptance tests](08_acceptance_criteria.md). M1 proves unattended execution without buying model access.
-4. Record approval or revisions against a named draft. [Progress](10_progress.md) records what is authorized. D12–D14 cover M2 and the [Codex extension](milestones/M2.1_codex.md). M3 has not started.
+4. Record approval or revisions against a named draft. [Progress](10_progress.md) records what is authorized. D12–D15 cover M2 and the [Codex extension](milestones/M2.1_codex.md). M3 has not started.
 
 ## Technical review
 

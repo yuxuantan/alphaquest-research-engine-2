@@ -1,8 +1,8 @@
 # M2 · Bounded AI planning for registered strategies
 
-**27 December 2026 · Ready for offline review.** [Scripted demonstration and AT05–06 results](../evidence/M2/README.md) · [Implementation and limits](../evidence/M2/contract.md). AAR-M2-006 live comparison is pending under [D13](../09_decision_log.md).
+**27 December 2026 · Verified for synthetic development.** [Scripted demonstration and AT05–06 results](../evidence/M2/README.md) · [Implementation and limits](../evidence/M2/contract.md). AAR-M2-006 passed the [signed-in comparison](../evidence/M2.1/signed-in/README.md) under [D15](../09_decision_log.md).
 
-[M2.1](M2.1_codex.md) replaces the direct API path for new sessions. The signed-in comparison now targets the installed Codex CLI using ChatGPT. The original dollar simulations below remain historical controls.
+[M2.1](M2.1_codex.md) replaces the direct API path for new sessions. The signed-in comparison used the installed Codex CLI through ChatGPT. The original dollar simulations below remain historical controls.
 
 **G1, G3, G5 · R03–04, R11 · AT05–06.** Requires verified M1. Deliver a planner that responds to observed development evidence. No new strategies, external literature, production access, human confirmations or validation feedback.
 

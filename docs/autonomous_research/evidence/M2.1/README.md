@@ -10,7 +10,7 @@ The existing Research screen now supports Codex through the host's ChatGPT sign-
 
 An installed CLI preflight with `codex-cli 0.180.0-alpha.5.1` confirmed ChatGPT authentication, an affirmative included-usage response and a fresh isolated, ephemeral, read-only thread with model `gpt-6.3-astra` and approvals disabled. It sent no research prompt. The account status can change. AlphaQuest uses experimental protocol fields and pins the CLI binary at preview. Other versions require verification.
 
-**The browser comparison below used simulated Codex responses.** The earlier offline decision remains in force for sending prompts. The signed-in comparison is pending. There were no model turns, API charges or purchases from the review. No evidence here establishes model performance, strategy viability or overnight readiness.
+**[The signed-in Codex comparison passed under D15](signed-in/README.md).** That separate run used both authorized requests. It selected G3 for the follow-up. The earlier browser comparison below used simulated responses and made no model requests. The original evidence remains unchanged. Neither run establishes strategy viability or overnight readiness.
 
 ## Inspect the product evidence
 
