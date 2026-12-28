@@ -12,7 +12,7 @@ Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milesto
 | M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
-| M5 | Not started | M4, AT10–11 |
+| M5 | In progress | D18, AT10–11 |
 | M6 | Not started | M5, AT12–14 |
 | M7 | Not started | M6, AT15–16 |
 | M8 | Not started | M7, AT17–18 |
@@ -47,3 +47,5 @@ Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milesto
 * 28 December 2026 · D17 · Begin AAR-M4-001 against 22c20c7. Use the audited M3 overlay identity and the independent expectations in the approved plan. Hold at M4.
 
 * 28 December 2026 · D17 · AAR-M4-001–005 verified for the offline pilot. 287341f records authority, 91ab703 fixes the source and protocol, 1cd6ce7 separates events from labels, 8d3f6c9 measures the paired effect, 3bc62dc binds the worker and publication, 5663bf0 adds Research controls and b9f71c6 links revisions. [AT08–09](evidence/M4/README.md) includes 12 launches, controls, checksummed evidence and recovery limits. The reconstructed M3 short had one event and no control. Inconclusive. Next item is operator review before any M5 work.
+
+* 28 December 2026 · D18 · Begin AAR-M5-001. Baseline 5fa2dc6, overlay engine 1ab424fbe2349f6fcdf8605a3a493a4743a81501c47ce6bc18ffc6de9756ff4e. Check native next-open protection on a new pinned synthetic source. Stop at M5.
