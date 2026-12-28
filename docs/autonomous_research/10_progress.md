@@ -1,6 +1,6 @@
 # 10 · Program progress
 
-**0.1 · 27 December 2026 · M2.1 review under D12–D15**
+**0.1 · 27 December 2026 · M3 planning review, implementation pending approval**
 
 Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Codex setup and limits](evidence/M2.1/README.md). The original [M2 results](evidence/M2/README.md) remain available. [D15](09_decision_log.md) authorized one comparison. Both requests have been used.
 
@@ -9,8 +9,8 @@ Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Cod
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
 | M2 | Verified | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 completed under D15. |
-| M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. Awaiting operator review. |
-| M3 | Not started | M2, AT07 |
+| M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
+| M3 | Planned | [Audit and proposed implementation](milestones/M3_plan.md) ready for review. AAR-M3-001–006 and AT07 await approval. |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |
 | M6 | Not started | M5, AT12–14 |
@@ -35,3 +35,5 @@ Review the [signed-in demonstration](evidence/M2.1/signed-in/README.md) and [Cod
 * 27 December 2026 · M2.1 · D14. 81495a5 defines scope, f69647f implements the isolated ChatGPT connector, removes direct API access and preserves the offline instruction, and 6da3f6b adds Research controls and browser checks. The [review](evidence/M2.1/README.md) records the installed CLI preflight, 78 focused passes, simulated downloads and rollback. Next item M2.1-005 covers the authorized online half of AAR-M2-006. M3 remains outside scope.
 
 * 27 December 2026 · D15 · AAR-M2-006 and M2.1-005 verified on 775a4f4. [The two-turn session](evidence/M2.1/signed-in/README.md) chose G3 after G2 while the script chose V1. Both completed their four trials and replayed offline. All four Codex trade files matched the M1 reference. Two requests used, zero remaining. Operator review is next. No M3 authorization.
+
+* 27 December 2026 · 0.1 · AAR-M3-001–006 planned against `fee7f1c`. The operator requested an audit and plan before application changes. [M3 review](milestones/M3_plan.md) records the implementation gaps, 49 matching evidence checksums, offline replay, proposed synthetic fixture and AT07 expectations. Documentation only. No new provider request, application changes or M3 verification. Next item is operator approval, then record scope before AAR-M3-001. M4 requires separate explicit approval.

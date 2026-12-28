@@ -50,3 +50,7 @@ The operator requested M2.1 following the proposal to use existing ChatGPT-authe
 ## 27 December 2026 · D15 · Signed-in M2.1 demonstration
 
 The operator authorized one real Codex demonstration through existing ChatGPT sign-in with a two-request limit, using the proposed synthetic settings and no M3 work. This superseded D13 only for that comparison. [M2.1-005 and AAR-M2-006 evidence](evidence/M2.1/signed-in/README.md) records two accepted proposals, four verified trials, the offline control, replay and downloads. Both requests were used. No subsequent model run, recurring schedule, production access, trading or M3 work is authorized by this decision.
+
+## 27 December 2026 · M3 planning request following D15
+
+The operator requested the [M3 audit and plan](milestones/M3_plan.md) for approval before application code. Existing ChatGPT-authenticated Codex remains the only generative path. The proposed local reference scope, additional synthetic fixture and optional bounded Codex comparison are pending decisions. No new requests, external retrieval or implementation authorized here. Record actual approval separately. M4 requires explicit operator approval.
