@@ -18,6 +18,14 @@
 #fixed-sessions summary { cursor: pointer; }
 #session-preview:not(:empty) { padding: 16px; margin: 16px 0; background: var(--accent-soft); }
 #fixed-sessions fieldset[hidden] { display: none; }
+#fixed-sessions label[hidden] { display: none; }
+#study-design p { grid-column: 1 / -1; }
+#fixed-sessions #study-design { grid-template-columns: minmax(290px,2fr) repeat(3,minmax(130px,1fr)); }
+#fixed-sessions .study-result { padding:16px; border-left:3px solid var(--accent); background:var(--accent-soft); margin:14px 0; }
+#fixed-sessions .study-result p:last-child { margin-bottom:0; }
+@media (max-width: 920px) {
+  #fixed-sessions #study-design { grid-template-columns: minmax(0,1fr); }
+}
 #fixed-sessions .planner-strategies, #planner-explanation { grid-column: 1 / -1; }
 #fixed-sessions .planner-strategies { display: flex; gap: 20px; flex-wrap: wrap; }
 #fixed-sessions .planner-strategies label { display: flex; align-items: center; }

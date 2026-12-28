@@ -6,7 +6,8 @@
   const element = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
   const link = (name, href) => Object.assign(element("a", name), {href});
   const stamp = utc => new Date(utc).toLocaleString(undefined, {timeZoneName: "short"});
-  let version = 0, timer;
+  let version = 0, timer, pendingStudy;
+  const events = window.researchEvents;
 
   async function api(path, body) {
     const response = await fetch(base + path, body ? {
@@ -18,7 +19,7 @@
     return data;
   }
 
-  function form({datasets,codex_approval,discovery}) {
+  function form({datasets,codex_approval,discovery,studies}) {
     const field = (label, name, value, type="number") =>
       `<label>${label}<input required type="${type}" name="${name}" value="${value}"></label>`;
     const group = (name, content) => `<fieldset><legend>${name}</legend>${content}</fieldset>`;
@@ -29,6 +30,7 @@
       <label>Session type<select name="mode">
         <option value="fixed">Fixed grid</option><option value="adaptive">Adaptive planner</option>
         <option value="discovery">Sourced hypotheses</option>
+        <option value="study">Event study</option>
       </select></label>
       ${group("Mandate", field("Research question","purpose","Check the six green-bar configurations","text")+
         '<label>Source<select name="dataset" required></select></label>')}
@@ -60,13 +62,14 @@
     const note = element("p","");
     panel.append(note);
     const discoveryBox = window.researchDiscovery.controls(panel,discovery);
+    const study = events.controls(panel,studies);
     function sources(list) {
       select.replaceChildren();
       list.forEach(d => select.add(new Option(d.name+" · "+d.bars+" bars", d.id)));
       note.textContent = "";
       if (!list.length) {
         select.add(new Option("Import a synthetic fixture first", ""));
-        note.textContent = "Import the reviewed "+(discoveryBox.hidden ? "SYNTHETIC MNQ CSV" : "SYNTHETIC-OPEN.csv")+" in Datasets, then return here.";
+        note.textContent = "Import the reviewed "+(!study.box.hidden ? "synthetic event fixture" : discoveryBox.hidden ? "SYNTHETIC MNQ CSV" : "SYNTHETIC-OPEN.csv")+" in Datasets, then return here.";
       }
     }
     sources(datasets);
@@ -90,25 +93,37 @@
     fields.adapter.onchange = explain;
     fields.mode.onchange = () => {
       const discover = fields.mode.value === "discovery";
+      const measuring = fields.mode.value === "study";
+      const studyChanged = study.box.hidden === measuring;
+      if (!measuring) {
+        for (const key of ["trigger","latest","primary"]) fields[key].disabled=false;
+      }
+      study.box.disabled = study.box.hidden = !measuring;
+      for (const key of ["capital","executions"]) fields[key].closest("label").hidden=measuring;
+      if (!measuring) {
+        select.disabled=false;
+        pendingStudy=null;
+      }
       const adaptive = fields.mode.value !== "fixed";
       fixed.disabled = fixed.hidden = adaptive;
-      planner.disabled = planner.hidden = !adaptive;
+      planner.disabled = planner.hidden = !adaptive || measuring;
       const changed = discoveryBox.hidden === discover;
       discoveryBox.disabled = discoveryBox.hidden = !discover;
-      if (changed) sources(discover ? discovery.datasets : datasets);
+      if (changed || studyChanged) sources(measuring ? studies : discover ? discovery.datasets : datasets);
       $(".planner-strategies").hidden=discover;
       fields.executions.value = discover ? 2 : adaptive ? 4 : 6;
-      if (changed) {
+      if (changed || studyChanged) {
         fields.calls.value = discover ? 1 : 3;
         fields.repairs.value = discover ? 0 : 1;
         fields.workers.value = 1;
       }
       for(const key of ["calls","repairs","workers","executions","is_start","is_end","oos_start","oos_end"]) {
-        fields[key].readOnly=discover;
-        if (discover && fields[key].type==="date") fields[key].value=fields[key].defaultValue;
+        fields[key].readOnly=discover || measuring;
+        if ((discover || studyChanged) && fields[key].type==="date") fields[key].value=fields[key].defaultValue;
       }
+      study.sync();
       const titles = {fixed:"Check the six green-bar configurations",adaptive:"Compare development results after costs",
-        discovery:"Opening-range continuation after a VWAP pullback"};
+        discovery:"Opening-range continuation after a VWAP pullback",study:"Does the opening signal improve on matched opportunities?"};
       if (Object.values(titles).includes(fields.purpose.value)) {
         fields.purpose.value = titles[fields.mode.value];
       }
@@ -116,6 +131,12 @@
     };
     let generation = 0;
     panel.oninput = () => {generation++; start.hidden = true; preview.replaceChildren();};
+    if (pendingStudy) {
+      fields.mode.value="study";
+      fields.mode.onchange();
+      events.configure(fields,pendingStudy);
+      note.textContent="Linked to "+pendingStudy.item.revision+" · change session type to detach.";
+    }
     panel.onsubmit = async event => {
       event.preventDefault();
       panel.oninput();
@@ -123,7 +144,7 @@
       const values = Object.fromEntries(new FormData(panel));
       const axis = (start, end) => ({start:+start, end:+end, step:+start === +end ? 0 : 1});
       const {is_start,is_end,oos_start,oos_end} = values;
-      const mandate = {version:"fixed-is-v1", purpose: values.purpose, grid: {
+      let mandate = {version:"fixed-is-v1", purpose: values.purpose, grid: {
         dataset_id:values.dataset, strategy_id:"consecutive_green_hold", method:"exhaustive", workers:+values.workers,
         automatic_prop:false, prepare_data:false, reuse_results:false,
         sample_split:{mode:"dates", is_start,is_end,oos_start,oos_end},
@@ -135,7 +156,9 @@
       for (const key of ["executions","duration_seconds","reserve_seconds","worker_memory_mib","storage_mib"]) {
         mandate[key] = Number(values[key]);
       }
-      if (values.mode !== "fixed") {
+      if (values.mode==="study") {
+        mandate=events.mandate(fields,pendingStudy);
+      } else if (values.mode !== "fixed") {
         mandate.version = "adaptive-is-v1";
         mandate.grid.strategy_id = "planner";
         mandate.grid.parameter_ranges = {};
@@ -145,7 +168,8 @@
         if (values.mode==="discovery") window.researchDiscovery.configure(panel,discovery,mandate);
       }
       try {
-        const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy, discovery:d} = await api("/preview",mandate);
+        const response=await api("/preview",mandate);
+        const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy, discovery:d} = response;
         if (current !== generation) return;
         preview.textContent = `${b.executions} runs · ${plan.is_bars} development bars · ${b.workers} ${b.workers === 1 ? "worker" : "workers"} · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external spend. No stress, OOS or prop runs.`;
         if (menu) {
@@ -167,11 +191,12 @@
             preview.append(policyView);
           }
         }
+        if (response.study) events.preview(preview,response);
         const body = {mandate, preview_sha256, request_id:crypto.randomUUID(), confirmed_executions:b.executions};
         start.hidden = false;
         start.onclick = async () => {
           start.disabled = true;
-          try { const item = await api("",body); location.hash = "#research/"+item.id; }
+          try { const item = await api("",body); pendingStudy=null; location.hash = "#research/"+item.id; }
           catch (error) { preview.textContent = error.message; }
           finally { start.disabled = false; }
         };
@@ -188,7 +213,7 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",s.discovery && s.status==="complete" && s.discovery.match ?
+      element("strong",s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
         "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} development bars`),
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
@@ -212,7 +237,8 @@
     if (s.job_id) panel.append(link("Open backtest batch","#backtests/batches/"+s.job_id));
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
-      const state = s.stop_reason ? "Draining active trials" : s.waiting_for_workers ? "Waiting for shared workers" :
+      const state = s.stop_reason ? "Draining active work" : s.waiting_for_workers ? "Waiting for shared workers" :
+        s.study ? (s.status==="queued" ? "Queued study" : "Measuring development events") :
         s.status === "queued" ? "Waiting for the backtest queue" : "Running the development grid";
       const stage = s.quota_pause && !s.stop_reason ? `Paused · ${s.quota_pause.reason.replaceAll("_"," ")} · checking again at ${stamp(s.quota_pause.retry_at_utc)}` :
         s.step==="planning" && !s.stop_reason ? "Checking the next decision" : state;
@@ -235,7 +261,18 @@
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
-    if (s.discovery) window.researchDiscovery.report(panel,report,base+path);
+    if (s.study) return events.report(panel,report,base+path);
+    if (s.discovery) {
+      let links = {};
+      if ((s.decisions || []).some(d=>d.action==="investigate")) {
+        try { links=await api(path+"/studies"); }
+        catch { panel.append(element("p","Related studies unavailable.")); }
+      }
+      window.researchDiscovery.report(panel,report,base+path,links,item=>{
+        pendingStudy={item,session:s};
+        location.hash="#research";
+      });
+    }
     panel.append(element("p",report.conclusion));
     const table = document.createElement("table");
     table.innerHTML = "<thead><tr><th>Trial</th><th>Green bars</th><th>Hold (min)</th><th>Trades</th><th>Net USD</th></tr></thead>";

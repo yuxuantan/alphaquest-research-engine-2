@@ -82,7 +82,7 @@ window.researchDiscovery = (() => {
     panel.append(node("summary","Search prior investigations with the same development inputs"),search,results);
     host.append(panel);
   }
-  function report(host, data, path) {
+  function report(host, data, path, links, study) {
     const s = data.session, d = s.discovery, funnel = data.funnel;
     const title = node("h3","Opening range · revision "+d.family_revision);
     host.append(title,node("strong",funnel.proposed+" hypotheses · "+funnel.reuse+" reused · "+
@@ -95,6 +95,15 @@ window.researchDiscovery = (() => {
         node("h4",item.question), node("p",item.mechanism+" "+item.counterargument),
         node("p",[item.rule.horizon,words(item.coverage),words(item.quality),item.cost].join(" · ")));
       if (item.retirement) card.append(node("p",item.retirement));
+      if (item.action==="investigate" && links[item.revision]) {
+        const open=node("button","Preview event study");
+        open.className="button secondary";
+        open.onclick=()=>study(item);
+        card.append(open);
+        for (const prior of links[item.revision]) {
+          card.append(Object.assign(node("a","Measured later · "+words(prior.projection.result)),{href:"#research/"+prior.id}));
+        }
+      }
       if (item.evidence_session) {
         card.append(Object.assign(node("a","Open original evidence"),{href:"#research/"+item.evidence_session}));
       }
