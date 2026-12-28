@@ -21,7 +21,7 @@ from test_event_study import mandate
 from test_research_sessions import API, prepare, start
 
 
-def observe(c, m, mode):
+def observe(c, m, mode, *, expected_runs=1):
     owner = c.app.state.sessions
     root = owner.root.parent
     body = prepare(c,m)
@@ -50,7 +50,7 @@ def observe(c, m, mode):
         meter.join()
     after = sum(p.stat().st_size for p in root.rglob('*') if p.is_file())
     queue = datetime.fromisoformat(s['started_at_utc'])-datetime.fromisoformat(s['created_at_utc'])
-    assert s['usage']['verified']==(0 if mode=='stop' else 2 if mode=='grid' else 1)
+    assert s['usage']['verified']==(0 if mode=='stop' else 2 if mode=='grid' else expected_runs)
     return dict(mode=mode, seconds=round(elapsed,4),queue_seconds=queue.total_seconds(),
                 engine=s['engine'],session=sid,root_growth=after-before,
                 report_bytes=sum(p.stat().st_size for p in (owner.root/sid).iterdir()),

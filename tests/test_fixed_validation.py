@@ -47,8 +47,18 @@ def test_exact_boundaries():
     assert not passes('70','0')
 
 
-def test_bank(portal):
+def test_bank(portal,monkeypatch):
+    from alphaquest import validation_run
     c,_=portal
+    reads=[]
+    original=validation_run.read_window
+    def checked(owner,session,window):
+        outer=any(f['test']==window for f in session['validation']['folds'])
+        sealed=any(e['event']=='selection_sealed' for e in owner.events(session['id']))
+        assert outer==sealed
+        reads.append(outer)
+        return original(owner,session,window)
+    monkeypatch.setattr(validation_run,'read_window',checked)
     m=mandate(upload(c))
     for invalid in [dict(lookup='future'),dict(test='outer'),dict(lead=1),dict(embargo=0)]:
         assert c.post(API+'/preview',json=dict(m,**invalid)).status_code==422
@@ -56,6 +66,7 @@ def test_bank(portal):
     assert body['confirmed_executions']==128
     assert c.post(API,json=dict(body,confirmed_executions=127)).status_code==409
     report=run(c,m)
+    assert reads==[False]*16+[True]*8
     assert report['local_projection'] is None
     assert report['session']['usage']['verified']+report['session']['usage']['released']==128
     r=report['summary']['outcomes']
@@ -81,3 +92,6 @@ def test_new_reservation_blocks_bank(portal):
     assert saved.status_code==201,saved.text
     assert c.post(API+'/preview',json=m).status_code==409
     assert c.post(API,json=body).status_code==409
+    from test_research_access import upload as unrelated
+    independent=unrelated(c,'UTC')
+    assert c.get('/api/datasets/'+independent['id']+'/csv').status_code==200
