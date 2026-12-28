@@ -9,6 +9,7 @@ from zipfile import ZipFile, BadZipFile
 from .optimization_cache import digest
 from .prop.store import seal_report, sealed_checks
 from .research import ResearchConflict
+from . import recipe_report
 
 VERSION = 'event-study-evidence-v1'
 COLUMNS = dict(events=['event','day','horizon'], matches=['event','day','at'],
@@ -48,8 +49,11 @@ def write_report(owner, session, checkpoint):
     sid = session['id']
     summary = checkpoint.get('summary')
     report = dict(version=VERSION, session=session, ledger=owner.events(sid), summary=summary,
-                  local_projection=projection(summary,session['study']) if summary else None,
+                  local_projection=projection(summary,session['study']) if summary and 'recipe' not in session else None,
                   conclusion='Synthetic development only. Reference moves do not establish fills, trading edge or qualification.')
+    if 'recipe' in session:
+        report.update(version=recipe_report.VERSION,
+                      conclusion='Exploratory synthetic native replay only. No campaign, sizing or parity approval.')
     if session.get('reuse'):
         report['original'] = session['reuse']
     owner.root.mkdir(exist_ok=True)
@@ -57,6 +61,8 @@ def write_report(owner, session, checkpoint):
     with TemporaryDirectory(dir=owner.root) as temp:
         stage = Path(temp)/'export'
         stage.mkdir()
+        if 'recipe' in session:
+            recipe_report.stage(stage,checkpoint,session)
         for name, rows in checkpoint.get('tables',{}).items():
             columns = COLUMNS[name]+sorted({k for r in rows for k in r}-set(COLUMNS[name]))
             with (stage/(name+'.csv')).open('w',newline='',encoding='utf-8') as target:
@@ -79,7 +85,7 @@ def verify_files(path,report):
         if sorted(archive.namelist()) != sorted(['report.json',*report['files']]):
             raise ResearchConflict('Study archive membership changed.')
         for name in archive.namelist():
-            if name!='report.json' and name not in {k+'.csv' for k in COLUMNS}:
+            if name!='report.json' and name not in (recipe_report.FILES if 'recipe' in report['session'] else {k+'.csv' for k in COLUMNS}):
                 raise ResearchConflict('Unknown study artifact.')
             content = (path/name).read_bytes()
             if archive.read(name)!=content or (name!='report.json' and
@@ -93,7 +99,8 @@ def read(owner,session):
         if not session.get('checks') or sealed_checks(path)!=session['checks']:
             raise ResearchConflict('Missing or changed study seal.')
         report = json.loads((path/'report.json').read_bytes())
-        if (report['version']!=VERSION or report['ledger']!=owner.events(session['id'])
+        expected = recipe_report.VERSION if 'recipe' in session else VERSION
+        if (report['version']!=expected or report['ledger']!=owner.events(session['id'])
                 or report['session']!={k:v for k,v in session.items() if k!='checks'}):
             raise ResearchConflict('Study differs from its catalogue.')
         verify_files(path, report)

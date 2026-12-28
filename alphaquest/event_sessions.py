@@ -8,6 +8,7 @@ import multiprocessing
 import time
 
 from . import event_evidence as evidence
+from . import recipe_plan, recipe_report
 from .event_detection import selected
 from .event_measurement import measure
 from .event_plan import Study, validate, scope
@@ -34,8 +35,11 @@ def compute(study, bars, engine, cutoff):
     check()
     if engine_identity()!=engine:
         raise ResearchConflict('Worker identity changed.')
-    summary, tables = measure(study,bars,check)
-    result = dict(summary=summary,tables=tables)
+    if 'definition' in study:
+        result = recipe_report.compute(study,bars,check)
+    else:
+        summary, tables = measure(study,bars,check)
+        result = dict(summary=summary,tables=tables)
     if len(json.dumps(result).encode())>MIB:
         raise ValueError('Study checkpoint exceeds its reservation.')
     check()
@@ -54,7 +58,7 @@ def publish(owner, session):
     with owner.runs.connect() as db:
         db.execute('UPDATE research_sessions SET status=?,payload=? WHERE id=?',
                    (session['status'],json.dumps(session),sid))
-        if session.get('checks') and session['status']=='complete':
+        if session.get('checks') and session['status']=='complete' and 'recipe' not in session:
             db.execute('INSERT INTO event_studies VALUES (?,?,?,?,?,?)',
                        (sid,session['study']['role'],session['study']['source'],session['experiment_sha256'],
                         (session['parent'] or {}).get('revision'),session['checks']['report.json']))
@@ -79,8 +83,14 @@ def finish(owner, session, error=None, checkpoint=None, cpu=0):
                  overrun_seconds=max(0,(finished-datetime.fromisoformat(session['deadline_utc'])).total_seconds()))
     if stopped:
         usage['drain_seconds']=(finished-datetime.fromisoformat(session['stop_requested_at_utc'])).total_seconds()
+    reason = 'verified_reuse' if session['reuse'] else 'complete'
+    if 'recipe' in session:
+        usage.update(released=session['budget']['executions']-int(consumed),
+                     proposals=session['recipe']['proposal_count'])
+        if not session['recipe']['definition']:
+            reason = session['recipe']['proposals'][-1]['outcome']
     session.update(status='cancelled' if stopped else 'failed' if error else 'complete',
-                   reason=stopped or error or ('verified_reuse' if session['reuse'] else 'complete'),
+                   reason=stopped or error or reason,
                    finished_at_utc=finished.isoformat(),usage=usage,checkpoint_sha256=digest(checkpoint))
     with owner.runs.connect() as db:
         db.execute('INSERT INTO event_publication VALUES (?,?)',(sid,json.dumps(checkpoint)))
@@ -98,6 +108,17 @@ def stop(owner, session, reason):
     return finish(owner,session) if pending else session
 
 
+def recheck(owner,session):
+    if 'recipe' in session:
+        result = recipe_plan.validate(owner.state,recipe_plan.Recipe(**session['mandate']))
+    else:
+        result = validate(owner.state,Study(**session['mandate']))
+    preview = result[0]
+    if any(session.get(k)!=v for k,v in preview.items()):
+        raise ResearchConflict('Study binding changed.')
+    return result
+
+
 def run(owner, sid, generation):
     try:
         with ExitStack() as stack:
@@ -106,7 +127,8 @@ def run(owner, sid, generation):
                 if (session['status']!='queued' or session['generation']!=generation
                         or session['owner']!=owner.owner or owner.closing or owner.fenced(sid)):
                     return
-                if not session['reuse']:
+                work = not session['reuse'] and ('recipe' not in session or session['budget']['executions'])
+                if work:
                     runtime = owner.jobs.prop_analyses.runtime
                     with runtime.condition:
                         if not owner.slots_available(session):
@@ -120,21 +142,20 @@ def run(owner, sid, generation):
                 session.update(status='running',started_at_utc=now().isoformat(),waiting_for_workers=False)
                 with owner.runs.connect() as db:
                     save(db,session,'checking_study')
-            preview, dataset, _, _ = validate(owner.state,Study(**session['mandate']))
-            if preview['preview_sha256']!=session['preview_sha256']:
-                raise ResearchConflict('Study preview changed.')
-            bars = None if session['reuse'] else selected(owner.state,preview)
+            preview, dataset, _, _ = recheck(owner,session)
+            bars = selected(owner.state,preview) if work else None
             with owner.lock:
                 if owner.fenced(sid):
                     return finish(owner,owner.get(sid))
                 if owner.closing:
                     return finish(owner,session,'shutdown')
                 scope(owner.state,dataset)
-                if session['reuse']:
+                if not work:
                     return finish(owner,session)
-                session['dispatches']['study']=session['experiment_sha256']
+                action = 'recipe' if 'recipe' in session else 'study'
+                session['dispatches'][action]=session['experiment_sha256']
                 with owner.runs.connect() as db:
-                    save(db,session,'study_dispatched',selected_bars=sum(map(len,bars.values())))
+                    save(db,session,action+'_dispatched',selected_bars=sum(map(len,bars.values())))
             spawn = multiprocessing.get_context('spawn')
             marker = spawn.Event()
             with ProcessPoolExecutor(max_workers=1,mp_context=spawn,initializer=initialize,
@@ -142,6 +163,10 @@ def run(owner, sid, generation):
                 # Source-wide identities stay with the owner. Pass only the development protocol.
                 spec = {k:v for k,v in session['study'].items() if k not in ('source','calendar')}
                 spec['schedule'] = [{k:v for k,v in s.items() if k!='sha256'} for s in spec['schedule']]
+                if 'recipe' in session:
+                    spec = dict(definition=session['recipe']['definition'],costs=spec['costs'],
+                                initial_capital=session['recipe']['initial_capital'],
+                                days=[s['day'] for s in spec['schedule']],count=session['plan']['is_bars'])
                 future = worker.submit(compute,spec,bars,session['engine'],session['cutoff_utc'])
                 while not future.done():
                     if owner.fenced(sid) or owner.closing:
@@ -152,8 +177,7 @@ def run(owner, sid, generation):
                         continue
                 checkpoint,cpu = future.result()
         # Reverify the current binding before accepting any measurement.
-        if validate(owner.state,Study(**session['mandate']))[0]['preview_sha256']!=session['preview_sha256']:
-            raise ResearchConflict('Study binding changed.')
+        recheck(owner,session)
         with owner.lock:
             owner.fenced(sid)
             return finish(owner,owner.get(sid),checkpoint=checkpoint,cpu=cpu)

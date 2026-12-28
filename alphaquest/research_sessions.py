@@ -156,7 +156,10 @@ class Sessions:
                                actor='local_operator', action='grid',
                                dataset_name=dataset['name'], created_at_utc=started.isoformat(),
                                cutoff_utc=cutoff.isoformat(), deadline_utc=end.isoformat(), dispatches={})
-                if 'study' in preview:
+                if 'recipe' in preview:
+                    session.update(action='recipe',job_id=None)
+                    reservation(db,sid,'recipe',total,1)
+                elif 'study' in preview:
                     session.update(action='event_study',job_id=None)
                     reservation(db,sid,'study',0,0)
                 elif isinstance(body.mandate,Adaptive):
@@ -172,7 +175,10 @@ class Sessions:
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
                            (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
                 save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
-                if 'study' in session:
+                if 'recipe' in session:
+                    for proposal in session['recipe']['proposals']:
+                        save(db,session,'recipe_proposal',proposal=proposal)
+                elif 'study' in session:
                     spec = session['study']
                     for h in spec['horizons']:
                         save(db,session,'horizon_declared',minutes=h,primary=h==spec['primary'])
