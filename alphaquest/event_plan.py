@@ -21,6 +21,7 @@ from .session_limits import MIB, check_space
 SMALL = ('2026-04-06', 6, 385)
 LARGE = ('2026-02-23', 24, 1375)
 SOURCES = {
+    '9e3ea21c39d4c32ccfa91e8c843fbc7c2a1c22edfcf6a1bc6eccb689b3a72bd7': LARGE,  # AT10
     FIXTURE: ('2026-01-05', 2, 300),
     '946e6373142c157e12d9feaa8f11bc234347d81a74f264a13b41152a9adfef45': SMALL,
     '965c7e5606a4e3fac17b4122ffe160657822dab4026c0120acb7e658928b8011': SMALL,
