@@ -1,6 +1,7 @@
 # M2.1 · Codex planner review
 
-**27 December 2026, Chicago · Synthetic development pilot · Code f69647f and 6da3f6b**  
+**27 December 2026, Chicago · Synthetic development pilot · Code f69647f and 6da3f6b**
+
 [Decision](../../09_decision_log.md) · [Milestone](../../milestones/M2.1_codex.md) · [Permissions](../../06_ai_permissions.md) · [Checksums](SHA256SUMS.txt)
 
 ## What was verified
