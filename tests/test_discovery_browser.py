@@ -135,6 +135,15 @@ def review(browser, root, out, adapter):
                 playwright.expect(panel).to_contain_text('Unverified')
                 playwright.expect(panel).to_contain_text('awaiting event study')
             panel.screenshot(path=out/f'report-{n}.png')
+            if n==2:
+                panel.locator('summary',has_text='Search prior investigations').click()
+                query=panel.get_by_role('searchbox',name='Filter prior investigations')
+                query.fill('unseen')
+                playwright.expect(panel).to_contain_text('No matching development investigations')
+                query.fill('opening vwap_pullback_adx touch rejected')
+                match=panel.get_by_role('link',name='mnq-opening-range-v1',exact=False)
+                assert match.get_attribute('href')=='#research/'+trace[0]['id']
+                panel.screenshot(path=out/'search.png')
             for label, filename in [('Download ZIP',arc.name), ('Download hypotheses CSV',f'hypotheses-{n}.csv')]:
                 with page.expect_download() as download:
                     panel.get_by_role('link',name=label,exact=True).click()

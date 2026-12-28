@@ -57,6 +57,31 @@ window.researchDiscovery = (() => {
         " · One new investigation allowed · Four candidates maximum"),
       detail("Thesis, sources and eligible prior evidence",d));
   }
+  function priorWork(host, records) {
+    if (!records.length) return;
+    const panel = document.createElement("details");
+    const search = Object.assign(document.createElement("input"), {
+      type:"search", placeholder:"Family, strategy, condition or result"
+    });
+    search.setAttribute("aria-label","Filter prior investigations");
+    const results = document.createElement("div");
+    const refresh = () => {
+      const terms = search.value.toLowerCase().trim().split(/\s+/);
+      results.replaceChildren();
+      for (const item of records) {
+        const rule = item.rule;
+        const text = [rule.family,rule.strategy,rule.condition,rule.direction,rule.latest,
+          rule.horizon,item.result].map(words).join(" · ");
+        if (!terms.every(term => text.toLowerCase().includes(words(term)))) continue;
+        results.append(Object.assign(node("a",text),{href:"#research/"+item.session}));
+      }
+      if (!results.childElementCount) results.append(node("p","No matching development investigations."));
+    };
+    search.oninput=refresh;
+    refresh();
+    panel.append(node("summary","Search prior investigations with the same development inputs"),search,results);
+    host.append(panel);
+  }
   function report(host, data, path) {
     const s = data.session, d = s.discovery, funnel = data.funnel;
     const title = node("h3","Opening range · revision "+d.family_revision);
@@ -76,7 +101,8 @@ window.researchDiscovery = (() => {
       card.append(detail("Rule, parent and decision",item));
       list.append(card);
     }
-    host.append(list,node("p","Priority reflects feasibility, coverage, effort and source quality. No market inference."));
+    host.append(list,node("p","Priority reflects feasibility, coverage, effort and source quality. A direct note describes the direction only. Specific rules are hypotheses."));
+    priorWork(host,d.history.prior);
     const refs=new Map([...d.history.sources,...d.sources].map(ref=>[ref.locator,ref]));
     for (const ref of refs.values()) {
       const text=ref.original ? words(ref.original.position)+" · "+ref.original.claim :
