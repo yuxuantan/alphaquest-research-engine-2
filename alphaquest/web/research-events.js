@@ -64,6 +64,7 @@ window.researchEvents = (() => {
       node("p","Exploratory review requires four blocks, at least three complete pairs each, full pairing and stable positive net, advantage and stressed net."),
       expand("Frozen design, source sessions and limits",{parent:p.parent,study:s,budget:b}));
     if (reuse) host.append(link("Open original study","#research/"+reuse.id));
+    else if (p.previous_design) host.append(link("Changed inputs · compare prior study","#research/"+p.previous_design.id));
   }
   function table(host, title, rows) {
     const wrap=document.createElement("div");
@@ -83,6 +84,7 @@ window.researchEvents = (() => {
   function report(host, data, path) {
     const s=data.session, design=s.study, summary=data.summary;
     if (s.parent) host.append(link("Open parent hypothesis","#research/"+s.parent.revision.split("/")[0]));
+    if (s.previous_design && !s.reuse) host.append(link("Open previous design","#research/"+s.previous_design.id));
     host.append(node("h3",design.rule.condition+" by "+design.rule.latest+" Chicago"),
       node("p",design.primary+" min primary · "+design.rule.direction+" · "+number(design.costs.points)+" points round trip · ends by "+design.endpoint));
     if (data.original && s.status==="complete") {

@@ -1,12 +1,12 @@
 """Closed synthetic event studies. Only the server chooses roles and research policy."""
 from datetime import date, timedelta
 from decimal import Decimal
-from hashlib import sha256
 from typing import Literal
 
 from pydantic import Field
 
 from . import discovery_memory, session_evidence
+from .backtest_requests import ExecutionSettings
 from .datasets import COLUMNS
 from .discovery_thesis import FAMILY, FIXTURE, Reversal, comparison
 from .optimization_cache import digest, engine_identity
@@ -42,6 +42,11 @@ POLICY = dict(version='opening-paired-v1', blocks=4, minimum_pairs_per_block=3,
               range='All 30 closes 08:31 through 09:00 Chicago. Freeze high and low.',
               vwap='Cumulative positive volume times typical price from 08:31 through signal / total volume',
               outcome='Next consecutive open to horizon close. Missing minutes exclude. No shortened horizons.',
+              exclusions=['missing feature or volume','later trigger','no earlier match',
+                          'beyond window','missing next open','incomplete path'],
+              search='One rule, one cutoff, three horizons, one stress. Time and width groups are diagnostic only.',
+              overlap='First trigger only, even when its label fails. Never replace a missing control.',
+              distribution='Linear quantiles of sorted values at (count minus one) times probability.',
               uncertainty='Leave one chronological block out. Dependent horizons. No confidence claim.',
               reject='Adequate and net or paired mean nonpositive throughout block omissions and overall.',
               advance='Adequate and all net, paired and stressed net means strictly positive throughout.',
@@ -124,10 +129,8 @@ def validate(state, m):
     if m.duration_seconds - m.reserve_seconds < 10 or m.storage_mib < 12:
         raise ValueError('Reserve 10 worker seconds plus publication time and at least 12 MiB.')
     check_space(state.runs.root, 12*MIB)
-    raw = sha256()
-    for chunk in state.store.iter_csv(m.dataset_id):
-        raw.update(chunk)
-    if raw.hexdigest() != dataset['sha256']:
+    # Inventory rehashes the source even on a cache hit. No alternate CSV digest for bars.
+    if dataset.get('csv_sha256',dataset['sha256'])!=dataset['sha256']:
         raise ResearchConflict('Study source changed.')
     inventory = inventory_sessions(state.store, m.dataset_id)
     if inventory['sessions'] != dates(dataset):
@@ -143,14 +146,18 @@ def validate(state, m):
                              sha256=inventory['session_content_sha256'][day]))
     bars = sum(inventory['counts'][d] for d in days)
     commission = format(Decimal(m.commission).normalize(), 'f')
-    costs = dict(commission=commission, slippage_ticks=m.slippage_ticks, tick='0.25', point_value='2',
-                 points=str(Decimal(commission) + Decimal('0.5')*m.slippage_ticks))
+    config = ExecutionSettings(initial_capital='50000',slippage_ticks=m.slippage_ticks,
+                               commission_per_contract_per_side=commission).execution_config(dataset)
+    round_trip = 2*(config.commission_per_contract_per_side/config.point_value +
+                    config.tick_size*config.slippage_ticks)
+    costs = dict(commission=commission, slippage_ticks=config.slippage_ticks, tick=str(config.tick_size),
+                 point_value=str(config.point_value), points=format(round_trip.normalize(),'f'))
     engine = engine_identity()
     study = dict(role=ROLE, source=dataset['sha256'], schedule=schedule, calendar=calendar.metadata(),
                  trigger=m.trigger, rule=rule, rule_id=digest(rule), primary=m.primary, horizons=HORIZONS,
                  endpoint=m.endpoint, policy=POLICY, costs=costs)
     key = digest(dict(protocol=m.version, study=study, engine=engine))
-    from .event_evidence import lookup
+    from .event_evidence import lookup, predecessor
     prior = lookup(state.sessions, dataset, experiment=key)
     budget = dict(executions=0, prop_executions=0, external_usd='0.00', workers=1, studies=1,
                   reserved_bytes=12*MIB, report_bytes=8*MIB, worker_memory_bytes=m.worker_memory_mib*MIB,
@@ -158,6 +165,7 @@ def validate(state, m):
                   max_matches=len(days)//2*3, max_label_rows=len(days)*len(HORIZONS))
     preview = dict(mandate=m.model_dump(), engine=engine, experiment_sha256=key,
                    study=study, parent=parent, budget=budget, reuse=prior[0] if prior else None,
+                   previous_design=predecessor(state.sessions,dataset,m.trigger),
                    plan=dict(is_start=days[0], is_end=days[-1], is_bars=bars, strategy_id='event_study'))
     preview['preview_sha256'] = digest(preview)
     return preview, dataset, None, None

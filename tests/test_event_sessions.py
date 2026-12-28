@@ -1,7 +1,6 @@
 """Normal Research workflow, publication, recovery, permissions and measured memory."""
 from decimal import Decimal
 import json
-from pathlib import Path
 from threading import Event
 
 from fastapi.testclient import TestClient
@@ -47,7 +46,8 @@ def test_study(portal):
     assert copy['original']['id']==s['id']
     assert not copy['session']['dispatches'] and not copy['session']['usage']['verified']
     assert copy['original']['projection']['action']=='hold'
-    assert not c.post(API+'/preview',json=dict(plan,commission='1')).json()['reuse']
+    changed=c.post(API+'/preview',json=dict(plan,commission='1')).json()
+    assert not changed['reuse'] and changed['previous_design']['id']==s['id']
     assert c.get('/api/optimizations').json()['total']==0
     (c.app.state.sessions.root/s['id']/'events.csv').write_text('corrupt')
     assert c.get(path+'/report').status_code==409
@@ -175,3 +175,41 @@ def test_m3_link_and_exact_reconstruction(portal):
     assert direct['summary']['primary']['pairs']==0
     assert direct['summary']['result']=='inconclusive'
     assert direct['session']['usage']['calls']==0
+
+
+def test_reservation_after_preview_and_corrupt_snapshot(portal,monkeypatch):
+    from test_research_access import reservation_request
+    c,_=portal
+    data=upload(c,'three')
+    body=prepare(c,mandate(data))
+    guard=c.app.state.research_access
+    path='/api/datasets/'+data['id']+'/research-reservations'
+    r=c.post(path,json=dict(reservation_request(),first_session='2026-04-06',last_session='2026-04-06'))
+    assert r.status_code==201
+    assert c.post(API,json=body).status_code==409
+    with guard.analyses.connect() as db:
+        payload=r.json()
+        payload['status']='CONSUMED'
+        db.execute("UPDATE research_holdout_reservations SET status='CONSUMED',payload=? WHERE id=?",
+                   (json.dumps(payload),payload['id']))
+    assert c.post(API+'/preview',json=mandate(data)).status_code==409
+    other=upload(c,'positive')
+    original=prepare(c,mandate(other))
+    monkeypatch.setattr(c.app.state.store,'iter_csv',lambda dataset_id:iter([b'tamper']))
+    assert c.post(API,json=original).status_code in (409,422)
+
+
+def test_reused_standalone_link(portal):
+    from discovery_fixture import upload as opening
+    from test_discovery_sessions import plan,run as discover
+    c,_=portal
+    data=opening(c)
+    m=mandate(data,trigger='inside_range',latest='09:10')
+    first=run(c,m)
+    discover(c,plan(c,data))
+    parent=discover(c,plan(c,data,second=True))
+    revision=parent['decisions'][0]['revision']
+    reused=run(c,dict(m,parent=revision))
+    assert reused['original']['id']==first['session']['id']
+    links=c.get(API+'/'+parent['id']+'/studies').json()
+    assert links[revision]==[reused['original']]

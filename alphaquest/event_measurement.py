@@ -86,7 +86,8 @@ def measure(spec, data, check=lambda:None):
                     excluded.append(dict(day=observation['day'], event=event['id'], horizon=h, leg=leg,
                                          reason=observation['reason']))
             if 'reason' in row or 'reason' in other:
-                row['pair_reason'] = row.get('reason') or 'control_'+other['reason']
+                row['pair_reason'] = row.get('reason') or (
+                    'control_'+other['reason'] if control else 'no_matched_control')
             else:
                 row.update(difference=str(D(row['net'])-D(other['net'])),
                            difference_usd=str(D(row['net_usd'])-D(other['net_usd'])))

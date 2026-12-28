@@ -54,7 +54,7 @@ def publish(owner, session):
     with owner.runs.connect() as db:
         db.execute('UPDATE research_sessions SET status=?,payload=? WHERE id=?',
                    (session['status'],json.dumps(session),sid))
-        if session.get('checks') and session['status']=='complete' and not session['reuse']:
+        if session.get('checks') and session['status']=='complete':
             db.execute('INSERT INTO event_studies VALUES (?,?,?,?,?,?)',
                        (sid,session['study']['role'],session['study']['source'],session['experiment_sha256'],
                         (session['parent'] or {}).get('revision'),session['checks']['report.json']))
@@ -139,7 +139,10 @@ def run(owner, sid, generation):
             marker = spawn.Event()
             with ProcessPoolExecutor(max_workers=1,mp_context=spawn,initializer=initialize,
                     initargs=(session['budget']['worker_memory_bytes'],marker)) as worker:
-                future = worker.submit(compute,session['study'],bars,session['engine'],session['cutoff_utc'])
+                # Source-wide identities stay with the owner. Pass only the development protocol.
+                spec = {k:v for k,v in session['study'].items() if k not in ('source','calendar')}
+                spec['schedule'] = [{k:v for k,v in s.items() if k!='sha256'} for s in spec['schedule']]
+                future = worker.submit(compute,spec,bars,session['engine'],session['cutoff_utc'])
                 while not future.done():
                     if owner.fenced(sid) or owner.closing:
                         marker.set()
@@ -155,10 +158,12 @@ def run(owner, sid, generation):
             owner.fenced(sid)
             return finish(owner,owner.get(sid),checkpoint=checkpoint,cpu=cpu)
     except Exception:
-        log.exception('Study execution closed')
         with owner.lock:
             owner.fenced(sid)
-            return finish(owner,owner.get(sid),'study_interrupted' if owner.closing else 'study_verification_failed')
+            current = owner.get(sid)
+            if not current.get('stop_reason'):
+                log.exception('Study execution closed')
+            return finish(owner,current,'study_interrupted' if owner.closing else 'study_verification_failed')
 
 
 def recover(owner, session):

@@ -127,3 +127,34 @@ def test_routing(portal,case,result,reason):
     assert summary['primary']['pairs']=={'empty':0,'gap':11}.get(case,12)
     if case=='gap':
         assert summary['primary']['event_exclusions']=={'missing_next_open':1}
+
+
+def test_missing_control_never_rematched_and_zero_net_rejects(portal):
+    from decimal import Decimal as D
+    from alphaquest.event_measurement import measure
+    s,data=sample(portal,'positive',commission='1',slippage_ticks=2)
+    baseline,tables=measure(s,data)
+    assert baseline['reason']=='nonpositive_after_costs'
+    assert D(baseline['primary']['net']['mean'])==0
+    control=tables['matches'][-1]['control_day']
+    del data[control]['09:20']
+    after,changed=measure(s,data)
+    assert after['primary']['pairs']==11 and after['primary']['labels']==12
+    assert after['primary']['pair_exclusions']=={'control_missing_path_minute':1}
+    assert changed['matches']==tables['matches']
+    assert after['result']=='inconclusive'
+
+
+def test_short_clock_and_cutoff_boundaries(portal):
+    from dataclasses import replace
+    from alphaquest.event_detection import detect,label
+    s,data=sample(portal,'short',trigger='below_vwap')
+    session=s['schedule'][1]
+    bars=data[session['day']]
+    first=detect(s,session,bars)[0][0]
+    assert detect(dict(s,rule=dict(s['rule'],latest='09:02')),session,bars)[0][0]==first
+    assert not detect(dict(s,rule=dict(s['rule'],latest='09:01')),session,bars)[0]
+    bars['09:07']=data[s['schedule'][2]['day']]['09:07']
+    assert label(first,bars,'09:25',5,-1)['reason']=='clock_mismatch'
+    bars['09:01']=replace(bars['09:01'],close=101)
+    assert not detect(dict(s,rule=dict(s['rule'],latest='09:02')),session,bars)[0]

@@ -1,5 +1,6 @@
 """Session-local, prefix-only opening events and earlier, unused risk-set matches."""
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 from .backtest_data import read_selected_bars
 from .event_plan import scope
@@ -73,7 +74,7 @@ def detect(spec, session, bars):
             break
         fired = {'continuation': b.close > high, 'inside_range': low < b.close < high,
                  'below_vwap': b.close*3*volume < pv}[trigger]
-        width = (high-low)*4
+        width = (high-low)/Decimal(spec['costs']['tick'])
         snapshot = dict(day=day, block=session['block'], kind=session['kind'], at=at,
                         signal_utc=stamp(day,minute), range_known_utc=stamp(day,0),
                         break_utc=stamp(day,broken), minutes_since_break=minute-broken,

@@ -102,13 +102,32 @@ def read(owner,session):
         raise ResearchConflict('Study evidence unavailable or damaged.') from error
 
 
+def predecessor(owner,dataset,trigger):
+    """A change in horizon, timing or costs is linked, even across builds. No old verdict."""
+    from .event_plan import ROLE, scope
+    scope(owner.state,dataset)
+    with owner.runs.connect() as db:
+        prior = db.execute("""SELECT e.session_id,e.seal FROM event_studies e
+            JOIN research_sessions s ON s.id=e.session_id WHERE e.role=? AND e.source=?
+            AND json_extract(s.payload,'$.study.trigger')=?
+            AND json_extract(s.payload,'$.reuse') IS NULL ORDER BY e.rowid DESC LIMIT 1""",
+            (ROLE,dataset['sha256'],trigger)).fetchone()
+    if prior:
+        sid,seal = prior
+        saved = owner.get(sid)
+        if (saved['study']['source']!=dataset['sha256'] or saved['study']['role']!=ROLE or
+                saved['checks']['report.json']!=seal):
+            raise ResearchConflict('Prior study identity changed.')
+        return dict(id=sid,seal=seal,rule_id=saved['study']['rule_id'])
+
+
 def lookup(owner, dataset, experiment=None, parent=None):
     from .event_plan import ROLE, scope
     scope(owner.state,dataset)
     where, value = ('experiment',experiment) if experiment else ('parent',parent)
     with owner.runs.connect() as db:
         rows = db.execute(f'''SELECT session_id,seal FROM event_studies
-            WHERE role=? AND source=? AND {where}=? ORDER BY rowid DESC LIMIT 20''',
+            WHERE role=? AND source=? AND {where}=? ORDER BY rowid LIMIT 20''',
             (ROLE,dataset['sha256'],value)).fetchall()
     items = []
     for sid, seal in rows:
@@ -119,7 +138,13 @@ def lookup(owner, dataset, experiment=None, parent=None):
                 or (parent and (saved['parent'] or {}).get('revision')!=parent)):
             raise ResearchConflict('Development evidence binding changed.')
         report = read(owner,saved)
-        if saved['status']=='complete' and not saved.get('reuse'):
+        if saved['status']=='complete':
+            if saved.get('reuse'):
+                if parent:
+                    original = lookup(owner,dataset,experiment=saved['experiment_sha256'])
+                    if original and original[0]==saved['reuse'] and original[0] not in items:
+                        items.append(original[0])
+                continue
             items.append(dict(id=sid,seal=seal,projection=report['local_projection']))
             if experiment:
                 break
