@@ -54,3 +54,7 @@ The operator authorized one real Codex demonstration through existing ChatGPT si
 ## 27 December 2026 · M3 planning request following D15
 
 The operator requested the [M3 audit and plan](milestones/M3_plan.md) for approval before application code. Existing ChatGPT-authenticated Codex remains the only generative path. The proposed local reference scope, additional synthetic fixture and optional bounded Codex comparison are pending decisions. No new requests, external retrieval or implementation authorized here. Record actual approval separately. M4 requires explicit operator approval.
+
+## 27 December 2026 · D16 · M3 implementation and demonstration
+
+The operator approved the [M3 plan at bc79c2e](milestones/M3_plan.md), AAR-M3-001–006 and AT07, including one additional pinned public synthetic MNQ fixture, local notes, four candidate proposals and one new investigation per family per session. Keep external discovery disabled. Up to two signed-in Codex requests **total** for the synthetic demonstration with zero repairs, under D14's ChatGPT-only controls and the plan's public field limits. No API, production data, scheduling, trading or M4 authority. Stop after demonstration and review.

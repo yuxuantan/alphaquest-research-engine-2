@@ -19,7 +19,7 @@ The first useful release runs fixed plans offline. AI-directed searches of exist
 1. Read the [charter](01_project_charter.md) and [product walkthrough](02_product_requirements.md). Check the outcomes, limits and distinction between exploration and qualification.
 2. Review the [decisions for approval](09_decision_log.md). The main choices concern data access, AI permissions, generated strategies and how far a session can advance without a person.
 3. Inspect the [roadmap and cost estimates](07_implementation_roadmap.md), [M1 backlog](milestones/M1_research_sessions.md) and [acceptance tests](08_acceptance_criteria.md). M1 proves unattended execution without buying model access.
-4. Record approval or revisions against a named draft. [Progress](10_progress.md) records what is authorized. D12–D15 cover M2 and the [Codex extension](milestones/M2.1_codex.md). The [M3 audit and plan](milestones/M3_plan.md) await operator approval before implementation.
+4. [Progress](10_progress.md) records what is authorized. D12–D15 cover M2 and the [Codex extension](milestones/M2.1_codex.md). D16 approves the [M3 plan](milestones/M3_plan.md) with external discovery disabled.
 
 ## Technical review
 
