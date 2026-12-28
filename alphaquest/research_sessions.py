@@ -11,6 +11,7 @@ import time
 from uuid import uuid4
 
 from . import session_evidence as evidence
+from . import discovery_memory
 from .optimization_cache import digest
 from .research import ResearchConflict, dates_for, metadata
 from .session_plan import Adaptive, Mandate, validate
@@ -99,6 +100,7 @@ class Sessions:
                 CREATE TABLE IF NOT EXISTS planner_throttle(adapter TEXT PRIMARY KEY, until_utc TEXT);
                 INSERT OR IGNORE INTO session_schema VALUES (2);
             """)
+            discovery_memory.migrate(db)
 
     def get(self, sid):
         with self.runs.connect() as db:
@@ -370,6 +372,7 @@ class Sessions:
                     usage['codex_turns_unknown'] = sum(x.get('turn_requested') is None or
                         (x['turn_requested'] and x['tokens'] is None) for x in session['exchanges'])
             session.update(status=status, reason=reason, finished_at_utc=finished.isoformat(), usage=usage)
+            discovery_memory.finalize(session, rows)
             with self.runs.connect() as db:
                 save(db, session, 'settled', usage=usage, reason=reason)
             self.deadlines.pop(session['job_id'] or sid, None)
@@ -386,6 +389,7 @@ class Sessions:
         with self.runs.connect() as db:
             db.execute('UPDATE research_sessions SET status=?,payload=? WHERE id=?',
                        (session['status'], json.dumps(session), session['id']))
+            discovery_memory.index(db, session)
         return session
 
     def recover(self):

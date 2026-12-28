@@ -5,7 +5,7 @@ from hashlib import sha256
 import pytest
 
 from alphaquest.discovery_sources import Approval, library, resolve, ORIGINALS
-from alphaquest.optimization_cache import digest
+from alphaquest.discovery_memory import FAMILY, LINEAGE, history
 
 from alphaquest.discovery_thesis import FIXTURE, Reversal, comparison, thesis, verdict
 from alphaquest.session_plan import preset
@@ -62,3 +62,17 @@ def test_only_approved_local_originals(monkeypatch):
     assert resolve(choices)[1]['reason'] == 'original_changed'
     monkeypatch.setitem(ORIGINALS['participation'], 'rights', '')
     assert resolve(approvals())[1]['reason'] == 'rights_missing'
+
+
+def test_exclude_before_loading_or_counting(portal):
+    client, _ = portal
+    dataset = upload(client)
+    owner = client.app.state.sessions
+    before = history(owner, dataset, {})
+    with owner.runs.connect() as db:
+        for role in ['validation', 'final', 'oos', 'prospective', 'mixed', 'unknown']:
+            db.execute('INSERT INTO research_sessions VALUES (?,?,NULL,?,?,?)',
+                       (role, role, '0', 'complete', '{}'))
+            db.execute('INSERT INTO discovery_revisions VALUES (?,?,?,?,?)',
+                       (role, role, LINEAGE, FAMILY, 'secret'))
+    assert history(owner, dataset, {}) == before
