@@ -64,3 +64,7 @@ The operator approved the [M3 plan at bc79c2e](milestones/M3_plan.md), AAR-M3-00
 ## 28 December 2026 · M4 planning request following D16
 
 The operator requested the [M4 audit and implementation proposal](milestones/M4_plan.md) only. The synthetic source extension, study action, benchmark, diagnostic horizons and exploratory routing policy await approval. No application implementation, signed-in demonstration request, external discovery, private data access or M5 work is authorized. Record the operator's actual decision separately before AAR-M4-001.
+
+## 28 December 2026 · D17 · M4 implementation and demonstration
+
+The operator approved the [M4 plan at 22c20c7](milestones/M4_plan.md) for AAR-M4-001–005 and AT08–09. Use isolated public synthetic MNQ minute fixtures, both M3 reversal designs, the long control, paired development studies and the synthetic routing policy. Zero signed-in requests, no paid API, external discovery, private data, scheduling, trading or M5 work. Preserve earlier evidence and stop at M4 for review.

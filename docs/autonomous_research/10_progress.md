@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 28 December 2026 · M3 verified under D16, M4 proposal ready for review**
+**0.1 · 28 December 2026 · M4 in progress under D17**
 
-Review the [M3 demonstration](evidence/M3/README.md) and [M4 audit and plan](milestones/M4_plan.md). D16's two signed-in requests were used. External discovery stays disabled. Await explicit operator approval before M4 implementation.
+Review the [M3 demonstration](evidence/M3/README.md) and [approved M4 plan](milestones/M4_plan.md). D16's requests were used. D17 is offline only.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -11,7 +11,7 @@ Review the [M3 demonstration](evidence/M3/README.md) and [M4 audit and plan](mil
 | M2 | Verified | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 completed under D15. |
 | M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
-| M4 | Plan ready for review, implementation not started | [Proposal](milestones/M4_plan.md) · AT08–09 pending |
+| M4 | In progress | [D17 plan](milestones/M4_plan.md) · AT08–09 pending |
 | M5 | Not started | M4, AT10–11 |
 | M6 | Not started | M5, AT12–14 |
 | M7 | Not started | M6, AT15–16 |
@@ -43,3 +43,5 @@ Review the [M3 demonstration](evidence/M3/README.md) and [M4 audit and plan](mil
 * 27 December 2026 · D16 · AAR-M3-001–006 verified within the local pilot. f5294e7 defines the thesis and fixture, 2fb6d96 verifies references, 2771e46 indexes scoped revisions, 7c71bfb adds proposal and reuse decisions, c306197 checks permission at transfer, f59ed6c delivers Research, Job history and downloads, and 89af9b6 adds filtering and the protected-copy audit. [AT07](evidence/M3/README.md) recorded two signed-in requests, one reuse and zero duplicate executions. No external discovery or reversal measurement. Next decision is M4 authorization before AAR-M4-001.
 
 * 28 December 2026 · 0.1 · AAR-M4-001–005 planned against `1cb9119`. [M4 review](milestones/M4_plan.md) records the code audit, 77 matching checksum entries, 23 intact archives, six offline report replays and independent AT08 expectations. The Codex reversal remains unmeasured. No new provider requests, implementation, AT08–09 runtime verification or M5 work. Next item is operator review, then record actual authority before AAR-M4-001.
+
+* 28 December 2026 · D17 · Begin AAR-M4-001 against 22c20c7. Use the audited M3 overlay identity and the independent expectations in the approved plan. Hold at M4.
