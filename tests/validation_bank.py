@@ -15,7 +15,7 @@ def source(changed=False):
     for label in LABELS:
         rng = Random(SEEDS[ord(label[-1])-97]) if label.startswith('null') else None
         for i in range(DAYS):
-            while day.weekday()>=5:
+            while day.weekday()>=5 or day==date(2026,4,3):
                 day += timedelta(days=1)
             move = Decimal(rng.choice([-2,2]) if rng else '0.75' if label=='cost' else '2')
             if changed and i>=12:

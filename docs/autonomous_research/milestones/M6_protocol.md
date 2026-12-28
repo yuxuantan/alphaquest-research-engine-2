@@ -1,5 +1,7 @@
 # M6 fixed-family verification protocol · 28 December 2026
 
+**Calendar amendment before completed evaluation.** The original bank at 4c3129a included 3 April, when the local exchange calendar closes at 08:15. Native replay rejected the invalid opening. Skip that date in both files and move subsequent rows to the following observed weekdays. Revised hashes are A `b21f1acd52dded0a9252447d8ae8df2fd78bb10e60826b957cd6000eb25b2a59` and B `38c605fefaafb2bad03a5ecacc6fa61afd20543887990217e0290ebaf292fc31`. The price sequence, group order, seeds, expectations and gates are unchanged. Also verify all locked recipe fields before passing only the numeric coordinate to the existing plateau owner.
+
 D19 covers an offline synthetic mechanical exercise. Freeze before running the bank. This can check a fixed selection procedure. It cannot independently validate a generative search, estimate market profitability or change the campaign gates.
 
 * Pin the [generator](../../../tests/validation_bank.py) and two LF minute sources A `bcec903cc4308adf42ce5f7433b2fa300a1ff826247547033bbae17b2a895c05` and B `3d38cb01e44ee8f9ce8921ac16b6fb6efd936fdca950a6d60a6adf9e0836bd10`. Only outer prices change. No label, dataset name, source-wide identifier, test value or assessment status enters selection. Blind the selection function, then score synthetic control labels separately. The developer knows the generator.
