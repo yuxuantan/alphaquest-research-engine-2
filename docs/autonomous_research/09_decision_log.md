@@ -60,3 +60,7 @@ The operator requested the [M3 audit and plan](milestones/M3_plan.md) for approv
 The operator approved the [M3 plan at bc79c2e](milestones/M3_plan.md), AAR-M3-001–006 and AT07, including one additional pinned public synthetic MNQ fixture, local notes, four candidate proposals and one new investigation per family per session. Keep external discovery disabled. Up to two signed-in Codex requests **total** for the synthetic demonstration with zero repairs, under D14's ChatGPT-only controls and the plan's public field limits. No API, production data, scheduling, trading or M4 authority. Stop after demonstration and review.
 
 **D16 settlement, 27 December 2026.** [AT07 evidence](evidence/M3/README.md) records one accepted request in each of two sessions. Both used, zero remaining. External discovery stays disabled. M4 has no authorization.
+
+## 28 December 2026 · M4 planning request following D16
+
+The operator requested the [M4 audit and implementation proposal](milestones/M4_plan.md) only. The synthetic source extension, study action, benchmark, diagnostic horizons and exploratory routing policy await approval. No application implementation, signed-in demonstration request, external discovery, private data access or M5 work is authorized. Record the operator's actual decision separately before AAR-M4-001.
