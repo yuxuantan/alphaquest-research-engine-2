@@ -1,8 +1,14 @@
 # M5 · Generated strategies through reviewed rules
 
+**Verified 28 December 2026 under D18.** [AT10–11 evidence, downloads and reproduction](../evidence/M5/README.md). The implementation uses a local deterministic planner, synthetic development data and an operator-confirmed preview. No new model transfer or M6 authority.
+
 **G2, G3, G5 · R07–08, R11 · AT10–11.** Requires M4. Deliver the first research strategy absent from the hand-written strategy list. No executable text, dynamic module installation, C# deployment or fabricated parity.
 
-## Proposed initial grammar
+## Implemented opening grammar
+
+The [M5 demonstration](../evidence/M5/README.md) covers a deterministic translation of a sealed synthetic study. A long requires the immediately following close to remain above the range. Shorts use a later close inside the range or below cumulative typical-price VWAP. The active submission deadline comes from the study or is tightened to 09:10. The first signal consumes the opportunity even if the next open invalidates it. The strategy skips a long open at or below the stop or a short open at or above it. Use a one to four tick stop buffer and either no target or 4, 8 or 12 ticks from the fill. Protection activates on fill through native OHLC execution. The time exit is the earlier of the signal plus 3, 5 or 10 minutes inherited from the study, 09:25 and the calendar cutoff. Require consecutive positive-volume Chicago minutes from 08:31. Fixed size is one MNQ. No account sizing, discretionary extension or overnight carry.
+
+## Original design
 
 One instrument, one-minute completed bars, session-flat, one position and at most one accepted entry per reset day. Allow a bounded opening range, directional close crossing, optional completed-bar filter, next-open market entry, causal stop fixed from a known level, optional target and time exit. Require explicit timezone, reset, warm-up, last submission, flatten, early close and missing-observation policies. Start with whole fixed contracts. Reject any unimplemented branch. Extend by reviewed version only.
 

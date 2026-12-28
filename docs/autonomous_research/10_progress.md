@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 28 December 2026 · M4 verified under D17**
+**0.1 · 28 December 2026 · M5 verified under D18**
 
-Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milestones/M4_plan.md). No signed-in requests remain, external discovery is disabled and M5 awaits explicit operator approval.
+Review the [M5 demonstration](evidence/M5/README.md) and [strategy grammar](milestones/M5_strategy_generation.md). No signed-in requests remain, external discovery is disabled and M6 awaits operator approval.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -12,7 +12,7 @@ Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milesto
 | M2.1 | Verified | [001–004 offline checks](evidence/M2.1/README.md) and [005 signed-in comparison](evidence/M2.1/signed-in/README.md) passed for the synthetic pilot. |
 | M3 | Verified | [AT07 two-session discovery](evidence/M3/README.md) passed for the approved local synthetic pilot. |
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
-| M5 | In progress | D18, AT10–11 |
+| M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
 | M6 | Not started | M5, AT12–14 |
 | M7 | Not started | M6, AT15–16 |
 | M8 | Not started | M7, AT17–18 |
@@ -49,3 +49,5 @@ Review the [M4 demonstration](evidence/M4/README.md) and [approved plan](milesto
 * 28 December 2026 · D17 · AAR-M4-001–005 verified for the offline pilot. 287341f records authority, 91ab703 fixes the source and protocol, 1cd6ce7 separates events from labels, 8d3f6c9 measures the paired effect, 3bc62dc binds the worker and publication, 5663bf0 adds Research controls and b9f71c6 links revisions. [AT08–09](evidence/M4/README.md) includes 12 launches, controls, checksummed evidence and recovery limits. The reconstructed M3 short had one event and no control. Inconclusive. Next item is operator review before any M5 work.
 
 * 28 December 2026 · D18 · Begin AAR-M5-001. Baseline 5fa2dc6, overlay engine 1ab424fbe2349f6fcdf8605a3a493a4743a81501c47ce6bc18ffc6de9756ff4e. Check native next-open protection on a new pinned synthetic source. Stop at M5.
+
+* 28 December 2026 · D18 · AAR-M5-001–006 verified within the offline pilot. 696cdfb records authority, be7ec7e compiles the data grammar, c68abc2 adds scoped proposals, worker and sealed reports, e75f16d delivers Research and Job history, 17d6b89 checks capacity and rollback, and 27bebfc makes sizing choices legible. [AT10–11](evidence/M5/README.md) covers five portal launches, two native backtests, one unsupported size refusal, explicit repair and verified reuse. The original Codex reversal remains on hold. No real-market validation. Next item is operator review before AAR-M6-001.

@@ -1,5 +1,7 @@
 # 05 · Research methodology
 
+**M5 pilot, 28 December 2026.** [Protected native replay](evidence/M5/README.md) tests how an advancing reference move changes under actual strategy rules. Apply the recipe to every eligible development day, including former matched controls. A control label cannot disable a strategy entry. Keep the proposed and effective submission cutoff, stop buffer, target, costs, adverse gaps, time exits and rejected proposals visible. A saved signal and a matched return are dependent evidence when their histories overlap. A new rule derived from that history cannot claim fresh validation. The demonstration checks numerical mechanics only.
+
 **M4 pilot, 28 December 2026.** [Paired event protocol](milestones/M4_plan.md) and [observations](evidence/M4/README.md) implement a separate exploratory screen on pinned synthetic development inputs. The original closed-trade hypothesis still requires execution evidence. The four-block synthetic routing settings have no real-data calibration.
 
 ## Evidence firewall

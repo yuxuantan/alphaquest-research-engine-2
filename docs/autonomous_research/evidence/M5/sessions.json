@@ -1,0 +1,111 @@
+{
+  "study": {
+    "id": "4744856563704a18aec7398c9831abc2",
+    "engine": "24862eaea8d20eb6229b6d87f53c1d404f3eaa49e3f47ab25010a2f8d9c8eb74",
+    "at_close": "running",
+    "usage": {
+      "verified": 1,
+      "uncertain": 0,
+      "released": 0,
+      "reused": 0,
+      "verified_cpu_seconds": 0.046875,
+      "external_usd": "0.00",
+      "calls": 0,
+      "overrun_seconds": 0
+    },
+    "checks": {
+      "report.json": "d4b524f3bd9512b22c906bd49a6c8e8724dad925a36c16cf3e331f1f9cfdc9a7",
+      "analysis.zip": "2fec5789f95070af6cc5ca9e0b383a34057151e290eb63367513603d67221e2b"
+    },
+    "start": "2026-12-28T13:19:26.725143+00:00",
+    "end": "2026-12-28T13:19:28.105892+00:00"
+  },
+  "native": {
+    "id": "1f268efeb23543278ebad3f8330acee0",
+    "engine": "24862eaea8d20eb6229b6d87f53c1d404f3eaa49e3f47ab25010a2f8d9c8eb74",
+    "at_close": "running",
+    "usage": {
+      "verified": 1,
+      "uncertain": 0,
+      "released": 0,
+      "reused": 0,
+      "verified_cpu_seconds": 0.109375,
+      "external_usd": "0.00",
+      "calls": 0,
+      "overrun_seconds": 0,
+      "proposals": 1
+    },
+    "checks": {
+      "report.json": "2776602b2dae64b26f5d74ed6940c0b8a7e6a3e3eeb816005597be53ccd25769",
+      "analysis.zip": "fa3f41fc132a8616e5f7deb846377e6fa326a5a7f75d4b58416a44ce4fdea07b"
+    },
+    "start": "2026-12-28T13:19:29.419792+00:00",
+    "end": "2026-12-28T13:19:30.773683+00:00"
+  },
+  "refused": {
+    "id": "b2e6bdae0e9f4ab99d7f329a7f3409bc",
+    "engine": "24862eaea8d20eb6229b6d87f53c1d404f3eaa49e3f47ab25010a2f8d9c8eb74",
+    "at_close": "running",
+    "usage": {
+      "verified": 0,
+      "uncertain": 0,
+      "released": 0,
+      "reused": 0,
+      "verified_cpu_seconds": 0,
+      "external_usd": "0.00",
+      "calls": 0,
+      "overrun_seconds": 0,
+      "proposals": 1
+    },
+    "checks": {
+      "report.json": "3bb388acb346a46d86ff0f9e1229df40d3648781839aacf338948c7b5f280195",
+      "analysis.zip": "3eb5cdb6508136cd8d5537a5d51b94a7080d1562770a7c7af17e2e14fe1b50e0"
+    },
+    "start": "2026-12-28T13:19:32.359270+00:00",
+    "end": "2026-12-28T13:19:32.441945+00:00"
+  },
+  "late": {
+    "id": "fbf3d6e35a0f469eb8f82539363ff1d0",
+    "engine": "24862eaea8d20eb6229b6d87f53c1d404f3eaa49e3f47ab25010a2f8d9c8eb74",
+    "at_close": "running",
+    "usage": {
+      "verified": 1,
+      "uncertain": 0,
+      "released": 0,
+      "reused": 0,
+      "verified_cpu_seconds": 0.09375,
+      "external_usd": "0.00",
+      "calls": 0,
+      "overrun_seconds": 0,
+      "proposals": 2
+    },
+    "checks": {
+      "report.json": "04e4d48475c79618df80863b745d48ac8a8aa3a37f3307c660340382648a0daf",
+      "analysis.zip": "a0b151b458f4fbd65ee9d17ac8a2c93b5ebad12e5f28f61ce5dd2d102978c8f7"
+    },
+    "start": "2026-12-28T13:19:33.920445+00:00",
+    "end": "2026-12-28T13:19:35.308146+00:00"
+  },
+  "reuse": {
+    "id": "b2c7162ac19e4d4c93939117f6661f1c",
+    "engine": "24862eaea8d20eb6229b6d87f53c1d404f3eaa49e3f47ab25010a2f8d9c8eb74",
+    "at_close": "running",
+    "usage": {
+      "verified": 0,
+      "uncertain": 0,
+      "released": 0,
+      "reused": 1,
+      "verified_cpu_seconds": 0,
+      "external_usd": "0.00",
+      "calls": 0,
+      "overrun_seconds": 0,
+      "proposals": 1
+    },
+    "checks": {
+      "report.json": "465cadb6d4ec8b9dd4852a724fc88a00a47ce49f9994c6a06347359e9875b5bb",
+      "analysis.zip": "5edc1fed5abe396e97707ca8b2b4cfe1e5e5ec026ab1158b53bf1be5a83c096f"
+    },
+    "start": "2026-12-28T13:19:36.822662+00:00",
+    "end": "2026-12-28T13:19:36.909373+00:00"
+  }
+}
