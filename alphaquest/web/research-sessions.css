@@ -41,3 +41,7 @@
 #fixed-sessions .thesis-list article { padding:16px; border-left:3px solid var(--accent); background:var(--accent-soft); min-width:0; }
 #fixed-sessions .thesis-list h4 { margin:12px 0; }
 #fixed-sessions .planner-strategies[hidden] { display:none; }
+#fixed-sessions #recipe-controls fieldset { grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); }
+#recipe-controls > summary { color:var(--accent); font-weight:600; }
+#recipe-preview:not(:empty) { margin:16px 0; padding:16px; background:var(--accent-soft); }
+#recipe-preview h3 { margin-top:0; }
