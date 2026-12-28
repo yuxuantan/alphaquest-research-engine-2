@@ -38,14 +38,16 @@ def policy(config, *, discovery=False):
     return result
 
 
-def exchange(context, config, pinned, seconds, cancelled=lambda:False):
+def exchange(context, config, pinned, seconds, cancelled=lambda:False, *, before_turn=None):
     discovery = context.get('version') == discovery_planner.VERSION
     if config.adapter == 'scripted':
         proposal = discovery_planner.scripted(context) if discovery else Scripted().propose(context)
         return dict(outcome='proposal',candidate=proposal,cost=0)
     if policy(config, discovery=discovery) != pinned:
         return dict(outcome='approval_changed',cost=0)
-    return planner_codex.exchange(context,seconds,cancelled)
+    if discovery and before_turn is None:
+        return dict(outcome='missing_preflight',cost=0,turn_requested=False)
+    return planner_codex.exchange(context,seconds,cancelled,before_turn=before_turn)
 
 
 def request_hash(context, policy):

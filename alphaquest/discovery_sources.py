@@ -45,6 +45,8 @@ def resolve(approvals, *, as_of=None):
     sources = []
     for item in sorted(approvals, key=lambda a: a.locator):
         note = originals.get(item.locator)
+        if not note and (item.locator != 'local/unavailable/1' or item.sha256 != '0'*64):
+            raise ValueError('Only registered synthetic references are available. External discovery is disabled.')
         reason = None
         if not note:
             reason = 'original_unavailable'

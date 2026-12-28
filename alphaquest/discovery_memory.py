@@ -57,7 +57,9 @@ def history(owner, dataset, scope):
         report = session_evidence.read(owner, session)
         previous = sid
         for item in d['sources']:
-            citations[item['sha256']] = item
+            # Unverified leads never supersede a previously checked original.
+            key = (item['locator'],item['status'])
+            citations[key] = item
         if session['status'] != 'complete':
             continue
         for item in session['decisions']:
@@ -91,7 +93,8 @@ def preview(state, mandate, dataset, identity):
                  phase='is', seed=None, costs=costs, engine=identity['engine'], policy=POLICY,
                  benchmark=identity['benchmark'], instrument=identity['instrument'], baseline=BASELINE)
     prior = history(state.sessions, dataset, scope)
-    anchor = thesis(comparison(mandate.option), scope)
+    rule = dict(comparison(mandate.option), parameters_sha256=digest(identity['axes']))
+    anchor = thesis(rule, scope)
     match = next((x for x in prior['prior'] if x['assessment_id']==anchor['assessment_id']), None)
     return dict(scope=scope, role=ROLE, lineage=LINEAGE, family=FAMILY,
                 family_revision=prior['revisions']+1, anchor=anchor, match=match,

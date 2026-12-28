@@ -204,7 +204,7 @@ def receive(rpc, thread_id, turn_id):
     return dict(outcome='proposal',candidate=candidate,tokens=tokens)
 
 
-def run(rpc, context, cancelled):
+def run(rpc, context, cancelled, *, before_turn=None):
     rpc.call(1,'initialize',dict(clientInfo=dict(name='alphaquest',version='2.1'),
                                 capabilities=dict(experimentalApi=True)))
     rpc.call(None,'initialized',{})
@@ -226,6 +226,13 @@ def run(rpc, context, cancelled):
     availability = rpc.call(4,'account/rateLimits/read',{})
     if reason := allowance(availability):
         return dict(outcome=reason,deferred=True)
+    if before_turn is not None:
+        try:
+            current = before_turn()
+        except Exception:
+            current = False
+        if not current:
+            raise Blocked('stale_context')
     if cancelled():
         raise Blocked('cancelled')
     thread_id = thread['thread']['id']
@@ -234,11 +241,11 @@ def run(rpc, context, cancelled):
     return receive(rpc,thread_id,response['turn']['id'])
 
 
-def exchange(context, seconds, cancelled):
+def exchange(context, seconds, cancelled, *, before_turn=None):
     rpc = None
     try:
         with connection(seconds,cancelled) as rpc:
-            result = run(rpc,context,cancelled)
+            result = run(rpc,context,cancelled,before_turn=before_turn)
     except Blocked as error:
         result = dict(outcome=str(error))
     except Exception:

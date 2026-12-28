@@ -1,5 +1,6 @@
 """Normal session API. AT07 across fresh application instances."""
 from copy import deepcopy
+from uuid import uuid4
 import json
 
 from fastapi.testclient import TestClient
@@ -129,3 +130,28 @@ def test_scoped_codex(portal, tmp_path, monkeypatch):
     call=session['exchanges'][0]
     assert discovery_planner.decide(call['context'],dict(call['proposal'],cmd='bad'))[1]=='invalid_schema'
     assert discovery_planner.decide(call['context'],dict(call['proposal'],claims=['D1']))[1]=='invalid_claims'
+
+
+def test_reservation_during_auth_blocks_transfer(portal, tmp_path, monkeypatch):
+    from test_codex_planner import FakeRPC, install, AVAILABLE
+    client, _ = portal
+    dataset = upload(client)
+
+    class Reserve(FakeRPC):
+        def call(self, seq, method, params):
+            if method=='account/rateLimits/read':
+                response = client.post('/api/datasets/'+dataset['id']+'/research-reservations',json=dict(
+                    request_id=uuid4().hex,first_session='2026-01-05',last_session='2026-01-05',
+                    market_domain='CME:NASDAQ100',external_access='declared_not_inspected'))
+                assert response.status_code==201
+                return AVAILABLE
+            return super().call(seq,method,params)
+
+    rpc = Reserve()
+    install(monkeypatch,tmp_path,rpc)
+    m = plan(client,dataset)
+    m['planner'].update(adapter='codex',approval=client.get(API+'/settings').json()['discovery']['approval'])
+    sid = start(client,prepare(client,m))['id']
+    session = wait_for(client,API+'/'+sid)
+    assert session['status']=='failed' and not rpc.prompts and not session['children']
+    assert client.post(API+'/preview',json=m).status_code==409

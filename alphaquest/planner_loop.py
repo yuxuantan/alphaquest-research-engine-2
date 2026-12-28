@@ -131,7 +131,14 @@ def plan(owner, sid, generation):
     try:
         def cancelled():
             return owner.closing or owner.expired(session) or bool(owner.get(sid).get('stop_reason'))
-        result = provider.exchange(deepcopy(context),config,deepcopy(policy),timeout,cancelled)
+
+        def preflight():
+            # Authentication may take time. Recheck the frozen projection at turn/start.
+            current = validate(owner.state, mandate)[0]
+            return current['preview_sha256'] == session['preview_sha256']
+
+        result = provider.exchange(deepcopy(context),config,deepcopy(policy),timeout,cancelled,
+                                   **({'before_turn':preflight} if discovery else {}))
     except Exception:
         result = dict(outcome='connector_unavailable',cost=None if grant else 0)
     with owner.lock:
