@@ -46,7 +46,8 @@ def thesis(rule, assessment, *, alternative=None):
     failure = 'Trapped buyers may sell when the break fails.'
     if reverse and alternative.mechanism == 'liquidity_reversion':
         failure = 'Temporary demand may dissipate as liquidity returns.'
-    question = (f"Does a {rule['direction']} after {rule['condition'].lower()} "
+    condition = rule['condition'].lower().replace('vwap','VWAP')
+    question = (f"Does going {rule['direction']} after a {condition} "
                 f"by {rule['latest']} Chicago beat flat cash after costs?")
     return dict(question=question, mechanism=failure if reverse else continuation,
                 counterargument=continuation if reverse else failure,

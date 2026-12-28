@@ -75,6 +75,11 @@ def public_job(row, tracker):
                       error=payload.get('report_error') or (payload.get('reason') if status != 'complete' else None))
         result['progress'] = dict(stage=status, completed=payload.get('usage', {}).get('verified'),
                                   total=payload['budget']['executions'], unit='trials')
+        if 'discovery' in payload and status=='complete':
+            reused = sum(r['action']=='reuse' for r in payload.get('decisions', []))
+            verified = payload['usage']['verified']
+            result['progress'].update(stage=f"Discovery · {verified} new trials · {reused} reused",
+                                      completed=len(payload.get('decisions', [])), total=0, unit='hypotheses')
         links.append(dict(label='Open research session', href=f'#research/{id}'))
     elif kind == 'mechanic_validation':
         result.update(workflow_id=payload['workflow_id'], review_status=payload['review_status'],

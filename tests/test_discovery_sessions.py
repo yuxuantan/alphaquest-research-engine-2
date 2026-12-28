@@ -109,6 +109,48 @@ def test_bounds_and_timing(portal):
     assert client.post(API+'/preview',json=m).status_code==422
 
 
+def test_no_observation_and_tampered_memory(portal):
+    client, _ = portal
+    m = plan(client,upload(client))
+    m['option']='V2'
+    first = run(client, m)
+    assert first['decisions'][0]['result']=='inconclusive'
+    root = client.app.state.sessions.root / first['id']
+    (root/'hypotheses.csv').write_bytes(b'changed')
+    assert client.get(API+'/'+first['id']+'/downloads/zip').status_code==409
+    assert client.post(API+'/preview',json=m).status_code==409
+
+
+def test_discovery_disabled_and_recovery(tmp_path,monkeypatch):
+    from threading import Event
+    monkeypatch.setenv('ALPHAQUEST_RESEARCH_SESSION_ROOT',str(tmp_path))
+    db=tmp_path/'datasets.sqlite3'
+    reached=Event()
+    with TestClient(create_app(db)) as client:
+        m=plan(client,upload(client))
+        owner=client.app.state.sessions
+        enqueue=owner.enqueue
+        def interrupt(session):
+            if session.get('children'):
+                reached.set()
+                return
+            enqueue(session)
+        monkeypatch.setattr(owner,'enqueue',interrupt)
+        sid=start(client,prepare(client,m))['id']
+        assert reached.wait(25)
+    with TestClient(create_app(db)) as client:
+        s=wait_for(client,API+'/'+sid)
+        assert s['status']=='complete' and len(s['exchanges'])==1
+        assert s['usage']['verified']==2
+        original=client.get(API+'/'+sid+'/downloads/zip').content
+        assert len(original)>100
+    monkeypatch.delenv('ALPHAQUEST_RESEARCH_SESSION_ROOT')
+    with TestClient(create_app(db)) as client:
+        assert client.post(API+'/preview',json=m).status_code==409
+        assert client.get(API+'/'+sid+'/downloads/zip').content==original
+        assert client.post(API+'/'+sid+'/replay').json()['provider_calls']==0
+
+
 def test_scoped_codex(portal, tmp_path, monkeypatch):
     from test_codex_planner import FakeRPC, install
     from alphaquest.planner_contract import Scripted

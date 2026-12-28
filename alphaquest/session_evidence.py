@@ -87,9 +87,24 @@ def publish(root, session, rows, events):
     if 'children' in session:
         extra = ['claim','option','job_id','strategy']
         report.update(version='planner-evidence-v1',review=review(rows))
+    if 'discovery' in session:
+        items = session.get('decisions', [])
+        report.update(version='discovery-evidence-v1', funnel=dict(proposed=len(items),
+            **{action:sum(item['action']==action for item in items)
+               for action in ('execute','reuse','investigate','duplicate','defer')}))
+        report['review']['next_step'] = ('Inspect the original development evidence and untested alternatives.'
+                                         if items else 'No investigation was admitted.')
     with TemporaryDirectory(dir=root) as temp:
         stage = Path(temp) / 'export'
         stage.mkdir()
+        if 'discovery' in session:
+            with (stage/'hypotheses.csv').open('w', newline='', encoding='utf-8') as stream:
+                writer = csv.DictWriter(stream, extrasaction='ignore', fieldnames=[
+                    'rank','revision','parent','rule_id','assessment_id','question','mechanism',
+                    'counterargument','coverage','feasibility','cost','quality','action','result',
+                    'evidence_session','retirement'])
+                writer.writeheader()
+                writer.writerows(items)
         with (stage/'trials.csv').open('w', newline='', encoding='utf-8') as stream:
             writer = csv.DictWriter(stream, fieldnames=extra+['trial', 'run_id', 'parameters', 'trades', 'net_usd',
                                                         'worker_written_bytes', 'cpu_seconds', 'evidence_sha256', 'trial_sha256'])
@@ -104,7 +119,7 @@ def publish(root, session, rows, events):
                     or (destination/'trials.csv').read_bytes() != (stage/'trials.csv').read_bytes()):
                 raise ResearchConflict('Existing export differs from the terminal snapshot.')
             with zipfile.ZipFile(destination/'analysis.zip') as archive:
-                if sorted(archive.namelist()) != ['report.json','trials.csv'] or any(
+                if sorted(archive.namelist()) != sorted(['report.json', *report['files']]) or any(
                         archive.read(name) != (stage/name).read_bytes() for name in archive.namelist()):
                     raise ResearchConflict('Archive differs from the terminal snapshot.')
             return sealed_checks(destination)
@@ -122,6 +137,10 @@ def read(owner, session):
         report = json.loads((path/'report.json').read_text(encoding='utf-8'))
         if sha256((path/'trials.csv').read_bytes()).hexdigest() != report['files']['trials.csv']['sha256']:
             raise ResearchConflict('Trial export differs from its seal.')
+        if 'discovery' in session:
+            expected = report['files']['hypotheses.csv']['sha256']
+            if sha256((path/'hypotheses.csv').read_bytes()).hexdigest() != expected:
+                raise ResearchConflict('Hypotheses export differs from its seal.')
         if owner.events(session['id']) != report['ledger']:
             raise ResearchConflict('Session ledger differs from its seal.')
         rows = [] if session['verification_error'] else all_claims(owner,session)

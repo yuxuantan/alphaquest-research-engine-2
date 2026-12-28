@@ -18,7 +18,7 @@
     return data;
   }
 
-  function form({datasets,codex_approval}) {
+  function form({datasets,codex_approval,discovery}) {
     const field = (label, name, value, type="number") =>
       `<label>${label}<input required type="${type}" name="${name}" value="${value}"></label>`;
     const group = (name, content) => `<fieldset><legend>${name}</legend>${content}</fieldset>`;
@@ -28,6 +28,7 @@
       <p>Synthetic MNQ · development only. The portal continues running after you close this tab.</p>
       <label>Session type<select name="mode">
         <option value="fixed">Fixed grid</option><option value="adaptive">Adaptive planner</option>
+        <option value="discovery">Sourced hypotheses</option>
       </select></label>
       ${group("Mandate", field("Research question","purpose","Check the six green-bar configurations","text")+
         '<label>Source<select name="dataset" required></select></label>')}
@@ -56,11 +57,19 @@
       <button type="button" class="button primary" hidden>Start session</button>`;
     host.append(panel);
     const select = panel.elements.dataset;
-    datasets.forEach(d => select.add(new Option(d.name+" · "+d.bars+" bars", d.id)));
-    if (!datasets.length) {
-      select.add(new Option("Import a synthetic fixture first", ""));
-      panel.append(element("p","Import the reviewed SYNTHETIC MNQ CSV in Datasets, then return here."));
+    const note = element("p","");
+    panel.append(note);
+    const discoveryBox = window.researchDiscovery.controls(panel,discovery);
+    function sources(list) {
+      select.replaceChildren();
+      list.forEach(d => select.add(new Option(d.name+" · "+d.bars+" bars", d.id)));
+      note.textContent = "";
+      if (!list.length) {
+        select.add(new Option("Import a synthetic fixture first", ""));
+        note.textContent = "Import the reviewed "+(discoveryBox.hidden ? "SYNTHETIC MNQ CSV" : "SYNTHETIC-OPEN.csv")+" in Datasets, then return here.";
+      }
     }
+    sources(datasets);
     const preview = $("#session-preview"), start = $("button.primary");
     const fields = panel.elements;
     const fixed = fields.gMin.closest("fieldset");
@@ -69,6 +78,10 @@
     codex.disabled = !codex_approval;
     fields.adapter.add(codex);
     function explain() {
+      if (!discoveryBox.hidden && fields.adapter.value==="scripted") {
+        $("#planner-explanation").textContent="Offline control · propose the first untried reversal. The question stays local.";
+        return;
+      }
       $("#planner-explanation").textContent = fields.adapter.value === "scripted"
         ? "Offline policy, no model calls. Compare strategies after a positive result, otherwise check another setting. The research question is a local label." +
           (codex_approval ? "" : " To enable Codex, configure ALPHAQUEST_CODEX_CLI on the pilot server.")
@@ -76,12 +89,28 @@
     }
     fields.adapter.onchange = explain;
     fields.mode.onchange = () => {
-      const adaptive = fields.mode.value === "adaptive";
+      const discover = fields.mode.value === "discovery";
+      const adaptive = fields.mode.value !== "fixed";
       fixed.disabled = fixed.hidden = adaptive;
       planner.disabled = planner.hidden = !adaptive;
-      fields.executions.value = adaptive ? 4 : 6;
-      if (["Check the six green-bar configurations","Compare development results after costs"].includes(fields.purpose.value)) {
-        fields.purpose.value = adaptive ? "Compare development results after costs" : "Check the six green-bar configurations";
+      const changed = discoveryBox.hidden === discover;
+      discoveryBox.disabled = discoveryBox.hidden = !discover;
+      if (changed) sources(discover ? discovery.datasets : datasets);
+      $(".planner-strategies").hidden=discover;
+      fields.executions.value = discover ? 2 : adaptive ? 4 : 6;
+      if (changed) {
+        fields.calls.value = discover ? 1 : 3;
+        fields.repairs.value = discover ? 0 : 1;
+        fields.workers.value = 1;
+      }
+      for(const key of ["calls","repairs","workers","executions","is_start","is_end","oos_start","oos_end"]) {
+        fields[key].readOnly=discover;
+        if (discover && fields[key].type==="date") fields[key].value=fields[key].defaultValue;
+      }
+      const titles = {fixed:"Check the six green-bar configurations",adaptive:"Compare development results after costs",
+        discovery:"Opening-range continuation after a VWAP pullback"};
+      if (Object.values(titles).includes(fields.purpose.value)) {
+        fields.purpose.value = titles[fields.mode.value];
       }
       explain();
     };
@@ -106,27 +135,33 @@
       for (const key of ["executions","duration_seconds","reserve_seconds","worker_memory_mib","storage_mib"]) {
         mandate[key] = Number(values[key]);
       }
-      if (values.mode === "adaptive") {
+      if (values.mode !== "fixed") {
         mandate.version = "adaptive-is-v1";
         mandate.grid.strategy_id = "planner";
         mandate.grid.parameter_ranges = {};
         mandate.planner = {adapter:values.adapter, strategies:new FormData(panel).getAll("strategies"),
           max_calls:+values.calls, repairs:+values.repairs};
         if (values.adapter === "codex") mandate.planner.approval = codex_approval;
+        if (values.mode==="discovery") window.researchDiscovery.configure(panel,discovery,mandate);
       }
       try {
-        const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy} = await api("/preview",mandate);
+        const {preview_sha256, budget:b, plan, menu, axes, planner_policy:policy, discovery:d} = await api("/preview",mandate);
         if (current !== generation) return;
         preview.textContent = `${b.executions} runs · ${plan.is_bars} development bars · ${b.workers} ${b.workers === 1 ? "worker" : "workers"} · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · $${b.external_usd} external spend. No stress, OOS or prop runs.`;
         if (menu) {
           preview.textContent = `Up to ${b.executions} runs in ${b.executions/2} grids · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · ${policy.grant ? "ChatGPT allowance" : "offline"}`;
-          preview.append(element("p",`${policy.model} · at most ${policy.max_calls} proposals including repairs. No OOS, prop or stress runs.`));
+          if (d) preview.textContent = `${d.match ? "No duplicate trials" : "One grid · 2 trials"} · ${plan.is_bars} development bars · ${(b.reserved_bytes/1048576).toFixed(2)} MiB reserved · ${policy.grant ? "ChatGPT allowance" : "offline"}`;
+          preview.append(element("p",d ? policy.model+" · one rival proposal, no repairs. No OOS, prop or stress runs." :
+            `${policy.model} · at most ${policy.max_calls} proposals including repairs. No OOS, prop or stress runs.`));
           for (const [code,label] of Object.entries(menu)) preview.append(element("div",code+" · "+label));
           const options = document.createElement("details");
           options.append(element("summary","Inspect all approved parameters"),element("pre",JSON.stringify(axes,null,2)));
           preview.append(options);
+          if (d) window.researchDiscovery.preview(preview,d);
           if (policy.grant) {
-            preview.append(element("p","Codex receives option descriptions, random scope, revision, development bar count, net USD, trade counts, claims, remaining trials and correction codes. Raw prices and operator text stay local."));
+            preview.append(element("p",d ?
+              "Codex receives the public rule, scoped aliases, revision, approved evidence categories, past reversal rules, net USD, trade counts, claim codes and remaining quota. Documents, names and raw prices stay local." :
+              "Codex receives option descriptions, random scope, revision, development bar count, net USD, trade counts, claims, remaining trials and correction codes. Raw prices and operator text stay local."));
             const policyView = element("details","");
             policyView.append(element("summary","Codex permissions and limits"),element("pre",JSON.stringify(policy.grant,null,2)));
             preview.append(policyView);
@@ -153,14 +188,15 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",`${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
+      element("strong",s.discovery && s.status==="complete" && s.discovery.match ?
+        "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} development bars`),
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
     if (s.children) {
       panel.append(element("h3",s.planner_policy.model+" · decision trace"));
       for (const x of s.exchanges) {
         const proposal = x.proposal;
-        const message = proposal
+        const message = proposal && s.discovery ? [proposal.trigger,proposal.latest,proposal.horizon+" min",proposal.mechanism].join(" · ").replaceAll("_"," ") : proposal
           ? [proposal.reason, s.menu[proposal.option] || proposal.action, proposal.claims.join(", ")].filter(Boolean).join(" · ")
           : x.outcome.replaceAll("_"," ");
         panel.append(element("p",`${x.attempt}. ${message}`));
@@ -169,9 +205,9 @@
       if (s.planner_policy.adapter === "codex") {
         const turns = s.exchanges.filter(x=>x.turn_requested);
         const tokens = turns.map(x=>x.tokens?.totalTokens);
-        panel.append(element("p",`ChatGPT sign-in · ${turns.length} Codex turns requested · ${tokens.length && tokens.every(Number.isInteger) ? tokens.reduce((n,v)=>n+v,0)+" reported tokens" : "usage unavailable"} · no API fallback`));
+        panel.append(element("p",`ChatGPT sign-in · ${turns.length} Codex turn${turns.length===1?"":"s"} requested · ${tokens.length && tokens.every(Number.isInteger) ? tokens.reduce((n,v)=>n+v,0)+" reported tokens" : "usage unavailable"} · no API fallback`));
         if (s.usage?.codex_turns_unknown) panel.append(element("p","Usage is unknown for one or more turns. Interrupted turns are never retried automatically."));
-      } else panel.append(element("p",`${s.wallet.calls} proposals · $${s.wallet.spent/1e9} spent · $${s.wallet.reserved/1e9} reserved · $${s.wallet.uncertain/1e9} uncertain`));
+      } else panel.append(element("p",`${s.wallet.calls} proposal${s.wallet.calls===1?"":"s"} · $${s.wallet.spent/1e9} spent · $${s.wallet.reserved/1e9} reserved · $${s.wallet.uncertain/1e9} uncertain`));
     }
     if (s.job_id) panel.append(link("Open backtest batch","#backtests/batches/"+s.job_id));
     if (["queued","running","draining"].includes(s.status)) {
@@ -199,13 +235,14 @@
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
+    if (s.discovery) window.researchDiscovery.report(panel,report,base+path);
     panel.append(element("p",report.conclusion));
     const table = document.createElement("table");
     table.innerHTML = "<thead><tr><th>Trial</th><th>Green bars</th><th>Hold (min)</th><th>Trades</th><th>Net USD</th></tr></thead>";
     if (report.review) {
       table.innerHTML = "<thead><tr><th>Claim</th><th>Grid</th><th>Configuration</th><th>Trades</th><th>Net USD</th></tr></thead>";
       const contrary = report.review.contrary.join(", ") || "none";
-      panel.append(element("p","No trades or nonpositive net USD · "+contrary+". "+report.review.next_step));
+      if (report.trials.length || !s.discovery) panel.append(element("p","No trades or nonpositive net USD · "+contrary+". "+report.review.next_step));
     }
     const body = table.createTBody();
     for (const t of report.trials) {
@@ -222,7 +259,7 @@
     const scroll = document.createElement("div");
     scroll.style.overflowX = "auto";
     scroll.append(table);
-    panel.append(scroll);
+    if (report.trials.length || !s.discovery) panel.append(scroll);
     for (const kind of ["csv","json","zip"]) panel.append(link("Download "+kind.toUpperCase(),base+path+"/downloads/"+kind));
     if (s.children) {
       const replay = element("button","Replay decisions offline");
@@ -232,7 +269,8 @@
       replay.onclick = async () => {
         try {
           const result = await api(path+"/replay",{});
-          output.textContent = `${result.decisions.filter(d=>d.replayed).length} decisions reproduced · 0 provider calls · $0.00`;
+          const count = result.decisions.filter(d=>d.replayed).length;
+          output.textContent = `${count} decision${count===1?"":"s"} reproduced · 0 provider calls · $0.00`;
         } catch (error) { output.textContent = error.message; }
       };
       panel.append(replay,output);

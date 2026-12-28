@@ -94,14 +94,17 @@ def recheck(request: Request, sid: UUID):
 
 
 @router.get('/{sid}/downloads/{kind}')
-def download(request: Request, sid: UUID, kind: Literal['json', 'csv', 'zip']):
+def download(request: Request, sid: UUID, kind: Literal['json', 'csv', 'zip', 'hypotheses']):
     owner = request.app.state.sessions
     item = checked(owner.get, sid.hex)
     data = checked(evidence.read, owner, item)
-    filename = dict(json='report.json', csv='trials.csv', zip='analysis.zip')[kind]
+    if kind == 'hypotheses' and 'discovery' not in item:
+        raise HTTPException(404, 'No hypotheses export for this session.')
+    filename = dict(json='report.json', csv='trials.csv', zip='analysis.zip', hypotheses='hypotheses.csv')[kind]
     content = (owner.root / sid.hex / filename).read_bytes()
-    expected = data['files'][filename]['sha256'] if kind == 'csv' else item['checks'][filename]
+    expected = data['files'][filename]['sha256'] if filename.endswith('.csv') else item['checks'][filename]
     if sha256(content).hexdigest() != expected:
         raise HTTPException(409, 'Export checksum changed.')
-    return Response(content, media_type=dict(json='application/json', csv='text/csv', zip='application/zip')[kind],
-                    headers={'Content-Disposition': f'attachment; filename="research-{sid.hex}.{kind}"'})
+    suffix = 'hypotheses.csv' if kind == 'hypotheses' else kind
+    return Response(content, media_type=dict(json='application/json', csv='text/csv', zip='application/zip', hypotheses='text/csv')[kind],
+                    headers={'Content-Disposition': f'attachment; filename="research-{sid.hex}.{suffix}"'})

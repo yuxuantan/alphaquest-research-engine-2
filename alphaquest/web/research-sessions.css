@@ -24,3 +24,12 @@
 #fixed-sessions .planner-strategies input { width: auto; accent-color: var(--accent); }
 #fixed-sessions h3 { color: var(--accent); margin: 18px 0 8px; }
 #fixed-sessions #planner-explanation { margin: 0; line-height: 1.5; }
+#fixed-sessions #discovery { grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); }
+#discovery .notes, #discovery .comparisons { grid-column: 1 / -1; }
+#discovery .notes label, #discovery .comparisons label { display:flex; align-items:baseline; margin-top:14px; color:inherit; }
+#fixed-sessions #discovery input { width:auto; accent-color:var(--accent); }
+#discovery .notes details { margin:3px 0 0 22px; font-size:.9rem; }
+#fixed-sessions .thesis-list { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); margin:16px 0; }
+#fixed-sessions .thesis-list article { padding:16px; border-left:3px solid var(--accent); background:var(--accent-soft); min-width:0; }
+#fixed-sessions .thesis-list h4 { margin:12px 0; }
+#fixed-sessions .planner-strategies[hidden] { display:none; }
