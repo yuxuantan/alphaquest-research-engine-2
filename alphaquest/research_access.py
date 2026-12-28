@@ -450,6 +450,19 @@ class ResearchAccess:
         token=_authorization.get()
         with self.analyses.lock,self.analyses.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if token is not None:
+                # Explicit application reads cannot fall through to manual access after consumption.
+                row=db.execute("""SELECT payload FROM research_holdout_reservations
+                    WHERE status='CONSUMED' AND json_extract(payload,'$.token_id')=?""",(token,)).fetchone()
+                if not row:
+                    raise ResearchConflict('Unknown final authorization.')
+                binding=json.loads(row[0])['authorization_binding']
+                if any(source[k]!=binding['source'][k] for k in ('dataset_id','raw_sha256','source_timezone')):
+                    raise ResearchConflict('Final token cannot authorize another source snapshot.')
+                days=binding['window']['sessions']
+                if ('sessions' in window and not set(window['sessions']).issubset(days) or
+                        'sessions' not in window and not days[0]<=window['first_session']<=window['last_session']<=days[-1]):
+                    raise ResearchConflict('Final token cannot extend its frozen window.')
             for raw, in db.execute("SELECT payload FROM research_holdout_reservations WHERE status IN ('RESERVED','BOUND','CONSUMED')"):
                 reservation=json.loads(raw);common=self._interpreted_intersection(window,reservation['sessions'],source,reservation['source'])
                 if not common or self._relation(db,source,reservation['source'],common)=='different':continue

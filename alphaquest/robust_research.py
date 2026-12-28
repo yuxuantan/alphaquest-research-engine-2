@@ -727,6 +727,16 @@ class RobustResearchStore(ProcedureStore):
                     or saved.get('reference_seal_sha256')!=reference_seal):
                 raise ResearchConflict('Chronological checkpoint differs from its frozen selected/reference choice.')
             return saved['result']
+        # The frozen phase verifier consumes physical files. Rehydrate only missing
+        # detail bytes from the checked training ZIP before any evaluation read.
+        training_id=package['training_analysis_id']
+        directory=self.analyses.root/training_id
+        if not (directory/'calculations.json').is_file():
+            from .prop_report_storage import restore
+            checked=self.analyses.fingerprint(training_id)
+            if not checked or checked['files']['report.json']!=package['training_report_sha256']:
+                raise ResearchConflict('Frozen training evidence unavailable.')
+            restore(directory,checked['files'])
         config=package['configuration'];strategy=package['strategy']
         candidate=dict(id=package['candidate_id'],strategy_id=strategy['id'],parameters=strategy['parameters'])
         research=dict(phase='outer',role=role,frozen_package_sha256=package['package_sha256'],
