@@ -42,3 +42,7 @@ The operator requested M2 following the M1 demonstration. This authorizes AAR-M2
 ## 27 December 2026 · D13 · Offline comparison only
 
 The operator explicitly chose “Keep it offline and mark live verification pending” for M2. Use public synthetic fixtures, the scripted planner, recorded proposal replay and simulated provider responses only. AAR-M2-006 remains pending for the online half. No live comparison, key access, real spend, provider readiness, recurrence or M3 authorization follows from offline tests. The [M2 review](evidence/M2/README.md) records the implementation choices and scope.
+
+## 27 December 2026 · D14 · M2.1 Codex integration
+
+The operator requested M2.1 following the proposal to use existing ChatGPT-authenticated Codex for AI features. This authorizes the bounded synthetic comparison through Codex, superseding D13 for that comparison only. No separately billed API, key fallback, credit purchase, billing changes, production data, scheduling, trading or M3 work. Preserve offline scripted controls and historical evidence. Stop or defer when included usage cannot be established. A CLI connection uses the account's Codex allowance. Account billing settings remain under the operator's control.

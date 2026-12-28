@@ -9,6 +9,7 @@ M2 implemented and demonstrated offline. Review the [results](evidence/M2/README
 | M0 | Approved for M1 | [Review record](evidence/M0_review.md) and D11 |
 | M1 | Verified | [AT01–04 and pilot limits](evidence/M1/README.md) · offline fixed sessions |
 | M2 | Ready for review | [AT05 and simulated AT06](evidence/M2/README.md#acceptance-record) passed. AAR-M2-006 live comparison pending. |
+| M2.1 | In progress | D14 · Codex-only model access, included usage check, pause and recovery, synthetic comparison |
 | M3 | Not started | M2, AT07 |
 | M4 | Not started | M3, AT08–09 |
 | M5 | Not started | M4, AT10–11 |
