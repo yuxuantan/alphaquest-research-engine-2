@@ -1,5 +1,7 @@
 # 10 · Program progress
 
+**D25 · 29 December 2026** · [Mac qualification](evidence/D25/README.md) follows the earlier observation deferral. AAR-M8-004–006 and AAR-M15-001 remain in progress. No release.
+
 **0.1 · 29 December 2026 · [M11–M15 autonomous program](evidence/M11-M15/README.md) under D24**
 
 Review the [program evidence and reproduction guide](evidence/M11-M15/README.md) and [M8 observation requirements](evidence/M8/README.md). Both M12 signed-in requests are spent. External discovery stays disabled. The operator deferred elapsed-time verification. No persistent recurrence or release is authorized.
@@ -78,3 +80,5 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 * 29 December 2026 · D24 · AAR-M11-001 through AAR-M14-001 ready for review. AAR-M15-001 in progress. 9c8b0d2 records the [protocol](milestones/M11_M15_research_program.md), 66af72b implements the coordinator, analysis and readiness checks, and d6dcbdb adds portal controls and export readers. [Findings and verification](evidence/M11-M15/README.md) · [42 synthetic artifacts](evidence/M11-M15/SHA256SUMS.txt). Twenty-one focused checks and three distinct Chrome cases passed. Both model requests were used on the synthetic control. The private development review held cash twice and found no qualifying candidate. A $1,415 synthetic drawdown separated the two allocation controls. No new history, OOS, external search, persistent server, recurrence or release. Next item AAR-M8-004 remains deferred pending separate authorization for three elapsed eight-hour observation windows. Complete next-night and human review before closing AAR-M15-001.
 
 * 29 December 2026 · D25 · AAR-M8-004–006 and AAR-M15-001 in progress. [Prospective protocol](milestones/D25_endurance.md) follows the audit of 51eb803. AT17, next-night AT18 and operational AT29 await actual observations. Next qualify the local Mac worker limits and durable heartbeat.
+
+* 29 December 2026 · D25 at 7a037bc · [Mac preflight and inspection](evidence/D25/README.md). The local one-shot job local.alphaquest.d25mac1 started with isolated roots under build/d25mac1. Window 1 closed Chrome at 2026-12-29T14:15:31.850373Z. Keep this checkout and the dependency path stable through all windows. Next inspect the two turns, actual elapsed observations, follow-up disabled readback and reconciliation. No release.

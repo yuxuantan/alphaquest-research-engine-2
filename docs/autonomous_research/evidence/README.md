@@ -15,6 +15,7 @@
 | M9 | [Market results and reproduction](M9/README.md) · [Checksums](M9/SHA256SUMS.txt) | D22 local history and a synthetic flat control. Both shortlists were empty. |
 | M10 | [Discovery and prior evidence](M10/README.md) · [Checksums](M10/SHA256SUMS.txt) | D23 local and synthetic development. Four-round exhaustion verified. |
 | M11–M15 | [Program, model transfers, monthly decisions and readiness](M11-M15/README.md) · [Checksums](M11-M15/SHA256SUMS.txt) | D24 local history and synthetic controls. Short observation only. AT17 remains open. |
+| D25 | [Local Mac endurance](D25/README.md) | AT17, next-night AT18 and operational AT29 in progress |
 
 ## Template for future evidence
 

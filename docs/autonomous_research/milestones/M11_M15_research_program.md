@@ -1,5 +1,7 @@
 # M11–M15 · Autonomous research program
 
+**D25 · 29 December 2026** · [Mac qualification](../evidence/D25/README.md) follows the earlier observation deferral. AAR-M8-004–006 and AAR-M15-001 remain in progress. No release.
+
 D24 · 29 December 2026 · proposed checks before execution · baseline 3ceb368
 
 **Status after execution.** [AT25–29 evidence and limitations](../evidence/M11-M15/README.md) record the results against the original plan below. Both signed requests were used. Short observations passed. The operator deferred AT17 and release remains blocked.

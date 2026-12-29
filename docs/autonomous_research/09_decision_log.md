@@ -120,3 +120,5 @@ The operator authorized up to two additional synthetic signed-in requests specif
 ## 29 December 2026 · D25 · Endurance qualification after D24
 
 The operator authorized [three temporary synthetic observations](milestones/D25_endurance.md), local implementation, focused tests, failure injection in owned processes, evidence and local commits. The operator specified the local Mac and left Windows unused. Separately approved at most two new included-usage gpt-6.3-astra requests for window 1 M8 design and critique only, fixed synthetic prompts, schemas and aggregate claims. No repairs, paid fallback, private data, external discovery, new protected history, permanent schedule, trading or release. D21 and D24 grants remain spent. Roll back by stopping the temporary processes and keeping the isolated reports readable with launches disabled.
+
+**D25 request settlement.** Both newly approved signed-in requests were used by session 941d9f4edc9c40bd86467bc27618c5ae. The accepted design and critique reported 358 and 333 tokens. No requests remain. Only offline or explicitly simulated work remains authorized.
