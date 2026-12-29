@@ -62,6 +62,8 @@ def selected(request,run_id):
     if external(record):
         raise HTTPException(409,'Imported research declarations do not authorize native OOS replay. Supply a separately identified external OOS export.')
     research=record['run_metadata'].get('research')
+    if research and research.get('exploratory_only'):
+        raise HTTPException(409,'Exploratory IS evidence cannot authorize OOS.')
     if not research or research['phase']!='is':
         raise HTTPException(409,'Select a declared IS backtest or an individual IS optimisation trial. Legacy and OOS reports cannot launch OOS tests.')
     if record['run_metadata'].get('execution_scenario') is not None:
@@ -78,6 +80,8 @@ def selected_status(run_id:UUID,request:Request):
         raise HTTPException(409,'Imported research declarations have no native OOS plan. The saved exporter declaration remains available in the source report.')
     research=record['run_metadata'].get('research')
     if not research:raise HTTPException(409,'This legacy report has no IS/OOS declaration.')
+    if research.get('exploratory_only'):
+        raise HTTPException(409,'Exploratory IS evidence has no OOS plan.')
     plan=research['plan']
     return dict(request.app.state.research.status(dict(sha256=plan['source_sha256']),plan['strategy_id']),
                 plan=plan,selected_run_id=record['id'],parameters=record['run_metadata']['strategy']['parameters'])

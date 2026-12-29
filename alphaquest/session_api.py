@@ -7,7 +7,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import session_evidence as evidence
-from .research import ResearchConflict
+from .session_errors import checked
+from . import economic_api
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
 from . import discovery_sources, discovery_planner, event_plan, event_evidence, recipe_plan, validation_plan
 from .planner_provider import discovery_grant
@@ -25,15 +26,7 @@ def campaign_review(request: Request,wid: UUID,kind: Literal['development','asse
     return checked(reader,request,wid.hex)
 
 
-def checked(call, *args):
-    try:
-        return call(*args)
-    except ResearchConflict as error:
-        raise HTTPException(409, str(error)) from None
-    except (ValueError, TypeError) as error:
-        raise HTTPException(422, str(error)) from None
-    except KeyError as error:
-        raise HTTPException(404, str(error)) from None
+router.include_router(economic_api.router)
 
 
 @router.get('/settings')

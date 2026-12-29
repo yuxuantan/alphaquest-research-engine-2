@@ -36,6 +36,8 @@ def test_admission(portal):
     assert item==generated(state,sid,publish=True)
     rid=item['source_backtest_id']
     assert c.get('/api/backtests/'+rid).status_code==200
+    assert c.get('/api/backtests/'+rid+'/oos').status_code==409
+    assert c.post('/api/backtests/'+rid+'/oos',json=dict(request_id=str(uuid4()))).status_code==409
     record=state.runs.get(rid)
     assert record['run_metadata']['research']['phase']=='is'
     assert state.runs.root.joinpath(rid,'trades.csv').read_bytes()==state.sessions.root.joinpath(sid,'trades.csv').read_bytes()
@@ -51,3 +53,57 @@ def test_admission(portal):
     (state.runs.root/rid/'trades.csv').write_bytes(b'changed')
     with pytest.raises(ResearchConflict):
         generated(state,sid,publish=True)
+
+
+def config(**changes):
+    return {**dict(request_id=uuid4().hex,workers=1,simulations=16,seed=42,start_date='2026-01-05',
+        block_weekdays=5,funded_horizon_calendar_days=30,commission_per_mnq_side='0.50',
+        evaluation_minimum_micros=3,evaluation_maximum_micros=4,funded_minimum_micros=3,funded_maximum_micros=4,
+        evaluation_trade_handling=dict(account_limit_action='skip'),funded_trade_handling=dict(account_limit_action='skip')),
+        **changes}
+
+
+def post(c,url,body):
+    r=c.post(url,json=body)
+    assert r.is_success,r.text[:1000]
+    return r.json()
+
+
+def authorize(c,url,proposal):
+    preview=post(c,url+'/preview',proposal)
+    return preview,dict(proposal=proposal,preview_sha256=preview['preview_sha256'],confirmed_work=preview['maximum_work'])
+
+
+def test_independent(portal):
+    import time
+    from alphaquest.research_campaigns import FreezeRequest
+    c,_=portal
+    _,sid=development(c)
+    url=API+'/'+sid+'/economics'
+    source=post(c,url+'/source',{})
+    proposal=dict(route='generated',configuration=config())
+    preview,approval=authorize(c,url,proposal)
+    assert preview['jobs']==2 and all(v['maximum_frozen']==0 for v in preview['phases'].values())
+    assert c.post(url,json=dict(approval,confirmed_work=1)).status_code==409
+    assert c.post(url+'/preview',json=dict(proposal,configuration=config(automatic=True))).status_code==422
+    assert c.post(url+'/preview',json=dict(proposal,configuration=config(commission_per_mnq_side='1'))).status_code==422
+    saved=post(c,url,approval)
+    assert post(c,url,approval)==saved
+    campaigns=c.app.state.campaigns
+    for phase,cid in preview['campaign_ids'].items():
+        end=time.monotonic()+90
+        while (row:=campaigns.get(cid))['status'] in ('queued','running'):
+            assert time.monotonic()<end
+            time.sleep(.1)
+        assert row['status']=='complete',row['analysis']
+        result=campaigns.report(cid)['calculations']
+        assert len(result['candidates'])==2
+        with pytest.raises(ResearchConflict,match='Exploratory'):
+            campaigns.freeze(cid,FreezeRequest(candidate_ids=[result['candidates'][0]['candidate_id']],rationale='blocked'))
+        assert not campaigns.assessments(cid)
+    assert c.get(url).json()==[preview]
+    review=c.get(url+'/'+saved['id'])
+    assert review.status_code==200,review.text[:800]
+    assert review.json()['execution']['status']=='incomparable'
+    assert review.json()['status']=='complete'
+    assert all('oos' not in row for row in review.json()['phases'].values())

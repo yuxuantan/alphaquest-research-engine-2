@@ -216,12 +216,13 @@ def _qualified_verified(request,selection):
         frozen_identity=identity,qualification='mechanics, IS Broad, IS Narrow, OOS and Monte Carlo passed')
 
 
-def candidates(request):
+def candidates(request, *, allowed_workflows=None):
     runs=request.app.state.runs;analyses=request.app.state.prop_analyses
     with runs.connect() as db:
         workflows=[r[0] for r in db.execute('SELECT workflow_id FROM campaign_oos_state')]
     items=[];unavailable=[]
     for workflow in workflows:
+        if allowed_workflows is not None and workflow not in allowed_workflows:continue
         with runs.connect() as db:job=db.execute('SELECT job_id FROM campaign_oos_state WHERE workflow_id=?',(workflow,)).fetchone()[0]
         with analyses.connect() as db:
             latest=db.execute('SELECT a.id,a.status FROM analyses a JOIN campaign_sanity_jobs c ON c.analysis_id=a.id WHERE c.workflow_id=? AND c.oos_job_id=? ORDER BY a.created DESC LIMIT 1',(workflow,job)).fetchone()

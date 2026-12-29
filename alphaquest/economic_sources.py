@@ -45,13 +45,16 @@ def generated(state, sid, *, publish=False):
             or metadata['research']['days'] != days or manifest['reconciliation']['observed_bar_count'] != session['plan']['is_bars']
             or not manifest['execution_decisions'] or not manifest['intratrade_risk']):
         raise ResearchConflict('Incomplete native evidence or mismatched development dates.')
-    plan = dict(is_start=days[0], is_end=days[-1], oos_start=None, oos_end=None)
+    plan = dict(is_start=days[0], is_end=days[-1], oos_start=None, oos_end=None,
+                strategy_id=saved_opening.STRATEGY_ID,source_sha256=dataset['sha256'])
     proof = dict(session_id=sid, report_sha256=session['checks']['report.json'], engine=session['engine'],
                  original_strategy=metadata['strategy'], study=session['recipe']['parent'], sizing=support)
     metadata.update(strategy=saved_opening.DEFINITION.provenance(parameters), generated=proof,
-                    selection=dict(from_date=days[0],to_date=days[-1]),
-                    dataset={k:dataset[k] for k in ('id','sha256','symbol','name','source_timezone','instrument_settings')})
+                    selection=dict(from_date=days[0],to_date=days[-1],row_count=session['plan']['is_bars'],
+                                   first_source_bar_number=1,last_source_bar_number=session['plan']['is_bars']),
+                    dataset={k:dataset[k] for k in ('id','sha256','symbol','name','source_timezone','instrument_settings','row_count')})
     metadata['research'].update(phase='is', plan=plan, prior_oos_attempts=0)
+    manifest['capabilities']=dict(native_replay=False,controlled_oos=False)
     manifest['artifacts']['report'] = 'report.json'
     rid = uuid5(UUID(sid),digest(manifest)).hex
     files = {name:original(name) for name in manifest['artifacts'].values() if name != 'report.json'}

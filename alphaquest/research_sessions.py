@@ -92,6 +92,8 @@ class Sessions:
                   created TEXT, status TEXT, payload TEXT);
                 CREATE TABLE IF NOT EXISTS session_actions(
                   session_id TEXT, action TEXT, executions INTEGER, PRIMARY KEY(session_id,action));
+                CREATE TABLE IF NOT EXISTS session_economic_links(
+                  id TEXT PRIMARY KEY, session_id TEXT, created TEXT, declaration TEXT, preview_sha256 TEXT);
                 CREATE TABLE IF NOT EXISTS session_events(
                   session_id TEXT, sequence INTEGER, payload TEXT, PRIMARY KEY(session_id,sequence));
                 CREATE TABLE IF NOT EXISTS session_schema(version INTEGER PRIMARY KEY);
