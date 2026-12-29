@@ -1,0 +1,102 @@
+[
+  {
+    "accepted": {
+      "claims": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ],
+      "rationale": "test_sensitivity",
+      "stop_ticks": 2
+    },
+    "context": {
+      "facts": [
+        {
+          "claim": "E1",
+          "count": 12,
+          "mean_points": "149.5",
+          "metric": "net"
+        },
+        {
+          "claim": "E2",
+          "count": 12,
+          "mean_points": "0.5",
+          "metric": "control_net"
+        },
+        {
+          "claim": "E3",
+          "count": 12,
+          "mean_points": "149.0",
+          "metric": "difference"
+        },
+        {
+          "claim": "E4",
+          "count": 12,
+          "mean_points": "149.00",
+          "metric": "stressed"
+        }
+      ],
+      "role": "synthetic_development",
+      "task": "design",
+      "version": "opening-development-v1"
+    },
+    "outcome": "proposal",
+    "request": "5552d2d61c2982225c72670fe431099bde20b0eb93c45b9d6b2c8e03a7e57d6a",
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 320,
+      "outputTokens": 51,
+      "totalTokens": 371
+    },
+    "turn_requested": true
+  },
+  {
+    "accepted": {
+      "claims": [
+        "D1",
+        "D2",
+        "D3",
+        "D4"
+      ],
+      "concern": "small_sample",
+      "decision": "estimate"
+    },
+    "context": {
+      "facts": [
+        {
+          "claim": "D1",
+          "metric": "trades",
+          "value": 12
+        },
+        {
+          "claim": "D2",
+          "metric": "net_usd",
+          "value": "3588.00"
+        },
+        {
+          "claim": "D3",
+          "metric": "losses",
+          "value": 0
+        },
+        {
+          "claim": "D4",
+          "metric": "drawdown",
+          "value": "0"
+        }
+      ],
+      "role": "synthetic_development",
+      "task": "review",
+      "version": "opening-development-v1"
+    },
+    "outcome": "proposal",
+    "request": "c39ad81aee1ed6b1e2f6f8b3c75e9fd8119b91665684d9cd7d4bcb8e3452e316",
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 297,
+      "outputTokens": 36,
+      "totalTokens": 333
+    },
+    "turn_requested": true
+  }
+]

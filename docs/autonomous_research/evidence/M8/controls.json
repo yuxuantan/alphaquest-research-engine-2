@@ -1,0 +1,18 @@
+{
+  "negative": {
+    "seconds": 6.39,
+    "peak_tree_rss_bytes": 785289216,
+    "observed_cpu_seconds": 4.19,
+    "retained_delta_bytes": 261495,
+    "root_bytes": 1187191,
+    "free_bytes": 158166810624
+  },
+  "stopped": {
+    "seconds": 1.438,
+    "peak_tree_rss_bytes": 799617024,
+    "observed_cpu_seconds": 1.3,
+    "retained_delta_bytes": 20357,
+    "root_bytes": 1207548,
+    "free_bytes": 158162812928
+  }
+}

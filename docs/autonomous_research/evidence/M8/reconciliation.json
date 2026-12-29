@@ -1,0 +1,347 @@
+{
+  "signed": {
+    "id": "f53a9b2ce9aa4735ab0391f225099011",
+    "engine": "32acefac7c1eb2c7ad6afe170c0f90a4ad66a13664440667d827da7198facd41",
+    "usage": {
+      "calls": 2,
+      "cpu_seconds_children": 0.265625,
+      "economic_units_reserved": 148,
+      "elapsed_seconds": 20.196897,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 1,
+      "reported_tokens": 704,
+      "reused": 0,
+      "studies_run": 2,
+      "turns_requested": 2,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 1
+    },
+    "generated": {
+      "evaluation_is": [
+        {
+          "mnq": 3,
+          "passed": 16,
+          "total_days": 174,
+          "cost": 178.0,
+          "mean_days": 10.875
+        }
+      ],
+      "funded_is": [
+        {
+          "mnq": 3,
+          "paid": 16,
+          "received": 34500.0,
+          "mean": 2156.25,
+          "pending": 9000.0
+        }
+      ]
+    },
+    "profit": "3588.00"
+  },
+  "integrated": {
+    "id": "a60f1ae1b2a44a23a420603de1f4f65e",
+    "engine": "32acefac7c1eb2c7ad6afe170c0f90a4ad66a13664440667d827da7198facd41",
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 0.875,
+      "economic_units_reserved": 50515,
+      "elapsed_seconds": 87.636289,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 15,
+      "reported_tokens": 0,
+      "reused": 0,
+      "studies_run": 2,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 115
+    },
+    "contribution": {
+      "is": {
+        "addition": {
+          "net": "2900.00",
+          "fees": "100.00",
+          "received": "3000.00",
+          "pending": 0,
+          "august_net": 0
+        },
+        "baseline": {
+          "net": "4900.00",
+          "fees": "100.00",
+          "received": "5000.00",
+          "pending": 0,
+          "august_net": 0
+        },
+        "zero": {
+          "net": "0.00",
+          "fees": "0.00",
+          "received": "0.00",
+          "pending": 0,
+          "august_net": 0
+        }
+      },
+      "oos": {
+        "addition": {
+          "net": "2900.00",
+          "fees": "100.00",
+          "received": "3000.00",
+          "pending": 0,
+          "august_net": "2900.00"
+        },
+        "baseline": {
+          "net": "4900.00",
+          "fees": "100.00",
+          "received": "5000.00",
+          "pending": 0,
+          "august_net": "4900.00"
+        },
+        "zero": {
+          "net": "0.00",
+          "fees": "0.00",
+          "received": "0.00",
+          "pending": 0,
+          "august_net": "0.00"
+        }
+      },
+      "combined": {
+        "addition": {
+          "net": "12820.00",
+          "fees": "180.00",
+          "received": "13000.00",
+          "pending": 0,
+          "august_net": "9920.00"
+        },
+        "baseline": {
+          "net": "12800.00",
+          "fees": "200.00",
+          "received": "13000.00",
+          "pending": "1500.00",
+          "august_net": "7900.00"
+        },
+        "zero": {
+          "net": "0.00",
+          "fees": "0.00",
+          "received": "0.00",
+          "pending": 0,
+          "august_net": "0.00"
+        }
+      }
+    },
+    "generated": {
+      "evaluation_is": [
+        {
+          "mnq": 3,
+          "passed": 16,
+          "total_days": 237,
+          "cost": 178.0,
+          "mean_days": 14.8125
+        }
+      ],
+      "funded_is": [
+        {
+          "mnq": 3,
+          "paid": 16,
+          "received": 28500.0,
+          "mean": 1781.25,
+          "pending": 6000.0
+        }
+      ]
+    },
+    "qualified": {
+      "evaluation_is": [
+        {
+          "mnq": 3,
+          "passed": 15,
+          "total_days": 117,
+          "cost": 181.26666666666665,
+          "mean_days": 7.3125
+        }
+      ],
+      "evaluation_oos": [
+        {
+          "mnq": 3,
+          "passed": 16,
+          "total_days": 210,
+          "cost": 178.0,
+          "mean_days": 13.125
+        }
+      ],
+      "evaluation_checks": {
+        "is-90": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.7244,
+          "capped_wait": 14.0182
+        },
+        "is-180": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.7244,
+          "capped_wait": 14.0182
+        },
+        "is-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.7244,
+          "capped_wait": 14.0182
+        },
+        "oos-90": {
+          "funded_probability": 0.9998,
+          "fees_spent": 180.0224,
+          "capped_wait": 13.7196
+        },
+        "oos-180": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.0482,
+          "capped_wait": 13.7204
+        },
+        "oos-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.0482,
+          "capped_wait": 13.7204
+        },
+        "stress-0-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 178.0,
+          "capped_wait": 11.615
+        },
+        "stress-1-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 181.234,
+          "capped_wait": 14.406
+        },
+        "stress-2-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 179.911,
+          "capped_wait": 13.65
+        },
+        "stress-3-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 181.038,
+          "capped_wait": 14.849
+        },
+        "stress-4-365": {
+          "funded_probability": 1.0,
+          "fees_spent": 180.058,
+          "capped_wait": 13.609
+        }
+      },
+      "funded_is": [
+        {
+          "mnq": 3,
+          "paid": 15,
+          "received": 34000.0,
+          "mean": 2125.0,
+          "pending": 8500.0
+        }
+      ],
+      "funded_oos": [
+        {
+          "mnq": 3,
+          "paid": 14,
+          "received": 53000.0,
+          "mean": 3312.5,
+          "pending": 3500.0
+        }
+      ],
+      "funded_checks": {
+        "is-30": {
+          "received_cash": 2457.9,
+          "pending_cash": 303.0,
+          "zero_receipts": 0.1004
+        },
+        "oos-30": {
+          "received_cash": 2544.0,
+          "pending_cash": 317.3,
+          "zero_receipts": 0.093
+        },
+        "stress-0-30": {
+          "received_cash": 2447.5,
+          "pending_cash": 314.0,
+          "zero_receipts": 0.01
+        },
+        "stress-1-30": {
+          "received_cash": 2522.5,
+          "pending_cash": 331.0,
+          "zero_receipts": 0.115
+        },
+        "stress-2-30": {
+          "received_cash": 2559.0,
+          "pending_cash": 311.5,
+          "zero_receipts": 0.09
+        },
+        "stress-3-30": {
+          "received_cash": 2319.5,
+          "pending_cash": 292.0,
+          "zero_receipts": 0.114
+        },
+        "stress-4-30": {
+          "received_cash": 2640.0,
+          "pending_cash": 333.0,
+          "zero_receipts": 0.07
+        }
+      }
+    },
+    "profit": "2976.00"
+  },
+  "negative": {
+    "id": "bbdc110ec33f49069f7ede0381ed98a5",
+    "engine": "32acefac7c1eb2c7ad6afe170c0f90a4ad66a13664440667d827da7198facd41",
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 0.09375,
+      "economic_units_reserved": 0,
+      "elapsed_seconds": 5.25708,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 2,
+      "reported_tokens": 0,
+      "reused": 0,
+      "studies_run": 2,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 0
+    }
+  },
+  "stopped": {
+    "id": "6669523e97744543b24bdee45e3e26a0",
+    "engine": "32acefac7c1eb2c7ad6afe170c0f90a4ad66a13664440667d827da7198facd41",
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 0,
+      "economic_units_reserved": 0,
+      "elapsed_seconds": 0.138342,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 2,
+      "reported_tokens": 0,
+      "reused": 0,
+      "studies_run": 0,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 0
+    }
+  },
+  "repeat": {
+    "id": "71fa0ba9e5f74aaab8a4740b8f7b509f",
+    "engine": "32acefac7c1eb2c7ad6afe170c0f90a4ad66a13664440667d827da7198facd41",
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 0,
+      "economic_units_reserved": 0,
+      "elapsed_seconds": 2.79191,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 2,
+      "reported_tokens": 0,
+      "reused": 3,
+      "studies_run": 0,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 0
+    }
+  }
+}

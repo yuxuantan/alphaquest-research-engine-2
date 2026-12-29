@@ -1,0 +1,26 @@
+{
+  "preparation": {
+    "seconds": 41.031,
+    "peak_tree_rss_bytes": 822747136,
+    "observed_cpu_seconds": 54.22,
+    "retained_delta_bytes": 34313339,
+    "root_bytes": 35169403,
+    "free_bytes": 157962674176
+  },
+  "integrated": {
+    "seconds": 92.39,
+    "peak_tree_rss_bytes": 890531840,
+    "observed_cpu_seconds": 79.23,
+    "retained_delta_bytes": 90333000,
+    "root_bytes": 125518787,
+    "free_bytes": 157648244736
+  },
+  "repeat": {
+    "seconds": 6.031,
+    "peak_tree_rss_bytes": 904376320,
+    "observed_cpu_seconds": 3.34,
+    "retained_delta_bytes": 135269,
+    "root_bytes": 125654056,
+    "free_bytes": 157644247040
+  }
+}

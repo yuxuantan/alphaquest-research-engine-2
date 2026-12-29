@@ -1,0 +1,10 @@
+{
+  "signed": {
+    "seconds": 24.14,
+    "peak_tree_rss_bytes": 796139520,
+    "observed_cpu_seconds": 11.75,
+    "retained_delta_bytes": 1575228,
+    "root_bytes": 2484540,
+    "free_bytes": 158265954304
+  }
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "revision": "a8d9ac4f2a594b7a8aaa4c7f40c725b9",
+    "enabled": false,
+    "calendar": {
+      "mandate": {
+        "version": "overnight-v1",
+        "purpose": "Compare synthetic opening controls",
+        "dataset_id": "812c04eca6584acda54d0718b750a30e",
+        "rival": "inside_range",
+        "planner": "offline",
+        "approval": null,
+        "validation_id": null,
+        "candidate": null,
+        "baseline": null,
+        "minimum_receipts_usd": 2000,
+        "duration_seconds": 600,
+        "reserve_seconds": 15,
+        "worker_memory_mib": 1024,
+        "storage_mib": 512
+      },
+      "zone": "America/Chicago",
+      "local_time": "22:15",
+      "first_date": "2026-12-31",
+      "expires": "2026-12-31",
+      "starts": 1,
+      "weekly_executions": 2,
+      "weekly_work": 148,
+      "weekly_mib": 96
+    },
+    "occurrences": []
+  }
+]
