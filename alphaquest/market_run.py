@@ -1,6 +1,8 @@
 """Market-specific stages on the existing overnight coordinator and stores."""
 from uuid import UUID, uuid5
 
+from pydantic import ValidationError
+
 from . import economic_api, market_metrics as metrics, market_plan as plan, night_run, session_evidence
 from .night_plan import request_for
 from .optimization_cache import digest, engine_identity
@@ -87,6 +89,18 @@ def economic_source(state,child,proof,trial):
                 qualification='Exploratory IS only',evidence_sha256=row['evidence_sha256'])
 
 
+def cross_session_refusal(error):
+    from .prop.sizing import instant, session
+    if error.title!='DecisionRisk' or error.error_count()!=1:
+        return False
+    issue=error.errors()[0]
+    reason='Cross-session sizing decisions are not supported by this session-state projection.'
+    if issue['loc'] or issue['type']!='value_error' or str(issue.get('ctx',{}).get('error'))!=reason:
+        return False
+    facts=issue['input']
+    return session(instant(facts['sizing_decision_time_utc']))!=session(instant(facts['entry_time_utc']))
+
+
 def estimate(owner,s,m,stage,key):
     family,n=stage.split('_')
     trial=int(n)
@@ -97,7 +111,18 @@ def estimate(owner,s,m,stage,key):
     proposal=economic_api.Proposal(route='generated',configuration=dict(s['night']['terms'],request_id=key),
         minimum_receipts_usd=m.minimum_receipts_usd)
     request=request_for(owner.state)
-    preview=economic_api.plan(request,sid,proposal,market_trial=trial)[0]
+    try:
+        preview=economic_api.plan(request,sid,proposal,market_trial=trial)[0]
+    except ValidationError as error:
+        # A known limitation of the saved account projection is local to one
+        # member. Never turn an unknown fault or a reserved job into a skip.
+        if not isinstance(m,plan.Round) or s.get('pending') or not cross_session_refusal(error):
+            raise
+        facts=error.errors()[0]['input']
+        return night_run.record(owner,s,stage,dict(
+            result='unsupported cross-session sizing', source=sid, trial=trial,
+            decision_utc=facts['sizing_decision_time_utc'], entry_utc=facts['entry_time_utc'],
+            reason='Sizing decision and entry belong to different sessions. No account estimate.'))
     if (preview['maximum_work']!=s['budget']['work'][stage] or owner.expired(s) or owner.closing):
         raise ResearchConflict('Account work exceeds approval.')
     s['pending']=dict(type='economic',stage=stage,key=key,source=sid,units=preview['maximum_work'])

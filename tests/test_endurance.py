@@ -90,3 +90,32 @@ def test_isolated_process_faults(tmp_path,monkeypatch):
         blob=portal.client.get(API+'/'+sid+'/downloads/zip').content
         assert sha256(blob).hexdigest()==original['archive']
     assert not errors
+
+
+def test_projection_refusal(monkeypatch):
+    from alphaquest.prop.sizing import DecisionRisk
+    from alphaquest import market_run as run
+    from pydantic import ValidationError
+    from types import SimpleNamespace
+    decision='2023-01-16T18:00:00Z'
+    entry='2023-01-17T05:01:00Z'
+    args=dict(sizing_decision_time_utc=decision,initial_stop_known_at_utc=decision,entry_time_utc=entry,
+              execution_timing='next_open',side='short',decision_reference_price='99',initial_stop_price='102')
+    def preflight(*a,**kw):
+        DecisionRisk(**args)
+        pytest.fail('Expected a real validation error')
+    owner=SimpleNamespace(state=None)
+    m=run.plan.Round.model_construct(minimum_receipts_usd=2000)
+    s=dict(records={'pivot':dict(child='grid')},night=dict(terms={}),pending=None)
+    monkeypatch.setattr(run,'evidence',lambda *a:{1:dict(trades=1)})
+    monkeypatch.setattr(run.economic_api,'plan',preflight)
+    monkeypatch.setattr(run.night_run,'record',lambda o,s,k,x:x)
+    monkeypatch.setattr(run.economic_api,'launch',lambda *a,**kw:pytest.fail('Unexpected charge'))
+    record=run.estimate(owner,s,m,'pivot_1','test')
+    assert record['result']=='unsupported cross-session sizing' and record['entry_utc']==entry
+    assert 'units' not in record and 'phases' not in record
+    with pytest.raises(ValidationError):
+        run.estimate(owner,s,SimpleNamespace(minimum_receipts_usd=2000),'pivot_1','test')
+    args['initial_stop_known_at_utc']='2023-01-17T05:00:00Z'
+    with pytest.raises(ValidationError):
+        run.estimate(owner,s,m,'pivot_1','test')

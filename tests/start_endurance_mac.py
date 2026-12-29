@@ -22,6 +22,10 @@ if __name__=='__main__':
             PYTHONPATH=os.pathsep.join([str(repo),str(build/'aar-deps')]),
             ALPHAQUEST_TEST_BROWSER_CHANNEL='chrome',ALPHAQUEST_PROP_WORKERS='1'),
         StandardOutPath=str(build/(name+'.log')),StandardErrorPath=str(build/(name+'.err')))
+    if len(sys.argv)>2:
+        assert sys.argv[2:] in (['--repeat-program'],['--remaining'])
+        job['ProgramArguments'][4:]=['tests/resume_endurance.py',sys.argv[2]]
+        del job['EnvironmentVariables']['D25_CLI']
     with (build/(name+'.plist')).open('xb') as f:
         plistlib.dump(job,f)
     print(label)

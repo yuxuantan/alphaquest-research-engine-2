@@ -66,7 +66,20 @@ def check(root):
                     rank,=[x for x in saved['ranking']['order'] if x['member']==key]
                     assert sum(cash[d] for d in early)==D(rank['early'][role]['net'])
                     if not suffix and dates:
-                        result.update(accounts(root,saved[key]))
+                        source=saved[key]
+                        if source.get('result')=='unsupported cross-session sizing':
+                            assert not any(k in source for k in ('units','proofs','economic_id','phases'))
+                            assert source['source']==grid['child'] and source['trial']==t['trial']
+                            def session(utc):
+                                stamp=datetime.fromisoformat(utc.replace('Z','+00:00'))
+                                return (stamp.astimezone(ZoneInfo('America/Chicago'))+timedelta(hours=7)).date()
+                            assert session(source['decision_utc'])<session(source['entry_utc'])
+                            with (root/'backtest_runs'/t['run_id']/'trades.csv').open(encoding='utf-8-sig') as f:
+                                assert datetime.fromisoformat(source['entry_utc']) in {datetime.fromisoformat(tr['entry_time_utc']) for tr in csv.DictReader(f)}
+                            assert ident not in rows['assessment']['shortlist']
+                            result.update(unsupported=source['result'])
+                        else:
+                            result.update(accounts(root,source))
                     if suffix:
                         positive=0
                         for m in months[:4]:
