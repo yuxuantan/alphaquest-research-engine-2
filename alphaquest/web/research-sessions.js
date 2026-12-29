@@ -330,7 +330,8 @@
       const p = t.parameters;
       const config = t.strategy === "vwap_pullback_adx" ? `Retest ${p.retest_mode}, target swing ${p.target_swing_len}`
         : `${p.green_bar_count} green bars, hold ${p.hold_minutes} min`;
-      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),p.mo_trigger===undefined ?
+      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),p.take_profit_rr!==undefined ?
+        "Target "+p.take_profit_rr+"R" : p.mo_trigger===undefined ?
         "Target swing "+p.target_swing_len : "Trigger "+p.mo_trigger] : t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];
       for (const value of [...values,t.trades,t.net_usd]) {
         row.insertCell().textContent = value;

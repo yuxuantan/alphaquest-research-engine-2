@@ -9,12 +9,51 @@
     return box;
   }
 
+  function discovery(n,status) {
+    const memory=n.memory;
+    const heading=status==="complete"?"Tested hypotheses":status?"Approved hypotheses":"Proposed hypotheses";
+    const section=el("section");
+    section.className="market-discovery";
+    section.append(el("h3",memory.exhausted?"No untried pair remains":heading));
+    const pair=el("div");
+    pair.className="market-pair";
+    for (const decision of memory.decisions) {
+      const rule=n.families[decision.family];
+      if (!rule) continue;
+      const card=el("article");
+      const axis=decision.family==="vwap"?"Target swing · ":"Target in units of risk · ";
+      card.append(el("strong",rule.label),el("p",rule.thesis),el("p",rule.contrary),
+        el("b",axis+rule.values.join(" / ")),el("p",decision.reason));
+      pair.append(card);
+    }
+    section.append(pair);
+    if (memory.exhausted) section.append(el("p","No work will be scheduled. Review the earlier results below."));
+    const count=memory.decisions.flatMap(d=>d.candidates).filter(c=>c.disposition==="attempted").length;
+    const total=memory.decisions.reduce((sum,d)=>sum+d.candidates.length,0);
+    section.append(el("h4","Research memory · "+count+" of "+total+" designs "+(status?"attempted before this run":"already attempted")),el("p",memory.evidence));
+    const prior=el("details");
+    prior.append(el("summary","Designs and prior evidence ("+memory.prior.length+" prior grids)"));
+    for (const row of memory.prior) {
+      const line=el("p"),e=row.early;
+      line.append(link(row.label,"#research/"+row.session),
+        (row.same_engine?"":"Earlier engine · ")+(e.trades==null?"Incomplete evidence":
+          e.trades+" early trades at minimum · "+money(e.stressed_net)+" stressed · "+(e.reasons.join(", ")||"passed early checks")));
+      prior.append(line);
+    }
+    const list=el("ul");
+    for (const d of memory.decisions) for (const rule of d.candidates)
+      list.append(el("li",rule.label+" · "+(status && rule.disposition==="proposed"?"selected for this run":rule.disposition)));
+    prior.append(list);
+    section.append(prior);
+    return section;
+  }
+
   function controls(host,settings,api) {
     const box=el("details");
     box.className="panel";
     box.id="market-search";
     box.append(el("summary","Market research · NQ and MNQ"),
-      el("p","Compare VWAP reclaim with Twin momentum. Import only six consecutive Chicago session months of development bars, up to 300,000 rows. Keep evaluation and protected periods out of the file."));
+      el("p","Import only six consecutive Chicago session months of one-minute development bars, up to 300,000 rows. Keep evaluation and protected periods out of the file."));
     host.prepend(box);
     if (!settings.market.length) {
       box.append(link("Import a development extract","#datasets"));
@@ -22,6 +61,11 @@
     }
     const form=el("form");
     form.innerHTML=`
+      <label>Search<select name="mode">
+        <option value="market-development-v1">Fixed comparison · VWAP reclaim and Twin momentum</option>
+        <option value="market-discovery-v1">Discover new hypotheses · VWAP touch and opening breakout</option>
+      </select></label>
+      <p class="market-description"></p>
       <label>Objective<input name="purpose" required maxlength="240" value="Compare reclaim and momentum under higher costs"></label>
       <fieldset><legend>Local development · no model requests</legend>
         <label>History<select name="source" required></select></label>
@@ -32,6 +76,14 @@
       <label class="ack"><input type="checkbox" name="development" required> I authorize the entire file for local development and confirm it excludes protected or withheld dates.</label>
       <button class="button secondary" type="submit">Preview market search</button>`;
     const f=form.elements;
+    const purposes=["Compare reclaim and momentum under higher costs","Explore untried VWAP touches and opening breakouts"];
+    f.mode.onchange=()=>{
+      if (purposes.includes(f.purpose.value)) f.purpose.value=purposes[f.mode.selectedIndex];
+      form.querySelector(".market-description").textContent=f.mode.selectedIndex ?
+        "Generate two designs using the saved history in this library. Each launch needs a new preview." :
+        "Repeat the original fixed comparison. This mode can rerun previously tested grids.";
+    };
+    f.mode.onchange();
     for (const d of settings.market) f.source.add(new Option(d.symbol+" · "+d.name+" · "+d.bars+" bars",d.id));
     const dates=()=>{ f.first.value=settings.market[f.source.selectedIndex].first; };
     f.source.onchange=dates;
@@ -44,7 +96,7 @@
     form.onsubmit=async event=>{
       event.preventDefault();
       const current=++revision;
-      const mandate={version:"market-development-v1",dataset_id:f.source.value,first_month:f.first.value,
+      const mandate={version:f.mode.value,dataset_id:f.source.value,first_month:f.first.value,
         purpose:f.purpose.value,development_only:f.development.checked,minimum_receipts_usd:+f.minimum.value,
         duration_seconds:+f.seconds.value};
       output.replaceChildren(el("p","Checking source bytes, access and session coverage…"));
@@ -52,6 +104,10 @@
         const preview=await api("/preview",mandate);
         if (current!==revision) return;
         const {night:n,budget:b}=preview;
+        if (n.memory?.exhausted) {
+          output.replaceChildren(discovery(n));
+          return;
+        }
         const costs=n.branches[0].costs;
         const start=el("button","Authorize 12 executions and start");
         start.className="button primary";
@@ -62,6 +118,10 @@
           el("p","One "+n.scope.symbol+" · "+money(costs.commission_per_contract_per_side)+" per side · one tick per fill, two under stress. Apex 50K EOD estimates use 3 MNQ at $0.50 per side and 16 paths per phase. Minimum mean receipts "+money(mandate.minimum_receipts_usd)+"."),
           el("p",b.workers+" workers · "+Math.ceil(b.reserved_bytes/1048576)+" MiB reserved · 30 seconds for publication. Keep the portal service running."),
           details("Inspect every parameter, assumption and limit",preview),start);
+        if (n.memory) {
+          output.prepend(discovery(n));
+          start.before(el("p",n.policy.admission));
+        }
         start.onclick=async()=>{
           if (current!==revision) return;
           start.disabled=true;
@@ -81,27 +141,29 @@
     panel.append(view);
     const name=k=>{
       const [family,i]=k.split("_");
-      return (family==="vwap"?"VWAP swing ":"Momentum ")+n.families[family].values[i-1];
+      const value=n.families[family].values[i-1];
+      return family==="orb"?"Breakout "+value+"R":(family==="vwap"?"VWAP swing ":"Momentum ")+value;
     };
     view.append(el("h2",r.review.headline),
       el("strong",r.review.shortlist.length ? r.review.shortlist.map(name).join(" · ") :
         n.scope.symbol+" · "+n.scope.sessions.length+" observed sessions · "+s.usage.verified+" verified executions"),
       el("p",r.conclusion),link("Download morning ZIP",base+"/downloads/zip"),
       link("Decision CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"));
+    if (n.memory) view.append(discovery(n,s.status));
     if (order.length) {
       view.append(el("h3","Frozen development order"),
         el("p","Early window "+n.scope.months[0]+" to "+n.scope.months[3]+" · late review "+n.scope.months[4]+" to "+n.scope.months[5]+". Stress doubles slippage to two ticks per fill. Open a configuration to inspect the base backtest."));
       const scroll=el("div"),table=el("table");
       scroll.append(table);
       const header=table.createTHead().insertRow();
-      for (const h of ["Rank","Configuration","Early trades","Early net","Early stress","Holm p","Late stress","Acquisition","Mean receipts"]) header.append(el("th",h));
+      for (const h of ["Rank","Configuration","Early trades","Early net","Early stress",n.memory?"Adjusted p":"Holm p","Late stress","Acquisition","Mean receipts"]) header.append(el("th",h));
       const body=table.createTBody();
       const blockers=el("ul");
       for (const x of order) {
         const k=x.member,phases=rows[k]?.phases,late=rows.stability?.late?.[k];
         const tr=body.insertRow();
         for (const v of [x.rank,link(name(k),"#backtests/report/"+x.early.base.run_id),x.early.base.trades,
-          money(x.early.base.net),money(x.early.stress.net),x.holm.toFixed(3),money(late?.stress.net),
+          money(x.early.base.net),money(x.early.stress.net),(x.adjusted??x.holm).toFixed(3),money(late?.stress.net),
           money(phases?.evaluation_is?.cost_per_funded),money(phases?.funded_is?.expected_funded_cash_payouts_within_horizon)]) tr.insertCell().append(v);
         const why=[...r.review.decisions.find(d=>d.member===k).blockers];
         if (phases?.evaluation_is?.reason==="zero_observed_passes") why.push("no Evaluation passes observed");
@@ -109,7 +171,8 @@
         li.append(el("b",name(k)+" · "),why.join(", ")||"Exploratory review only");
         blockers.append(li);
       }
-      view.append(scroll,el("p","Holm adjusts six early block sign tests. Dependence limits interpretation. Account estimates use the whole development file and fixed 3 MNQ. Minimum receipts "+money(s.mandate.minimum_receipts_usd)+". A dash means no resolved estimate."),
+      const adjustment=n.memory?.adjustment||"Holm adjusts six early block sign tests. Dependence limits interpretation.";
+      view.append(scroll,el("p",adjustment+" Account estimates use the whole development file and fixed 3 MNQ. Minimum receipts "+money(s.mandate.minimum_receipts_usd)+". A dash means no resolved estimate."),
         el("h3","Selection review"),blockers);
     }
     const p=rows.stability?.portfolio;

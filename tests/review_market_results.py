@@ -1,4 +1,4 @@
-"""Reconcile a local completed D22 session from its exports without application imports."""
+"""Reconcile a local D22 or D23 session from its exports without application imports."""
 import csv
 from datetime import datetime, timedelta
 from decimal import Decimal as D
@@ -76,14 +76,36 @@ def verify_synthetic(root):
     for line in (root/'SHA256SUMS.txt').read_text().splitlines():
         checksum,name=line.split(maxsplit=1)
         assert sha256((root/name).read_bytes()).hexdigest()==checksum
-    report=read(root/'morning.zip')
+    if (root/'morning-1.zip').exists():
+        first=verify_flat(root,'-1')
+        second=verify_flat(root,'-2')
+        assert not first['night']['memory']['prior']
+        prior=second['night']['memory']['prior']
+        assert len(prior)==2 and all(x['session']==first['id'] for x in prior)
+        for family in ('vwap','orb'):
+            previous=first['night']['families'][family]
+            following=second['night']['families'][family]
+            assert previous['rule']!=following['rule']
+            assert not previous['contrast'] and following['contrast']
+            assert not previous['selective'] and not following['selective']
+            ref,=[p for p in prior if p['family']==family]
+            assert ref['rule']==previous['rule'] and ref['early']['outcome']=='sparse'
+            read(root/'morning-1.zip',ref['seal'])
+        return dict(synthetic=True,verified=24,distinct_designs=4,shortlist=[])
+    verify_flat(root,'')
+    return dict(synthetic=True,verified=12,shortlist=[])
+
+
+def verify_flat(root,suffix):
+    report=read(root/('morning'+suffix+'.zip'))
     s=report['session']
     assert s['night']['scope']['label']=='synthetic' and not report['review']['shortlist']
     assert s['usage']['verified']==12 and s['usage']['economic_units_reserved']==0
     rows=s['records']
     ids=set()
-    for name in ('vwap','momentum','vwap_stress','momentum_stress'):
-        child=read(root/(name+'.zip'),rows[name]['seal'])
+    other='orb' if suffix else 'momentum'
+    for name in ('vwap',other,'vwap_stress',other+'_stress'):
+        child=read(root/(name+suffix+'.zip'),rows[name]['seal'])
         assert child['session']['id']==rows[name]['child']
         assert len(child['trials'])==3
         for t in child['trials']:
@@ -92,7 +114,7 @@ def verify_synthetic(root):
     assert len(ids)==12 and len(rows['ranking']['order'])==6
     for x in rows['ranking']['order']:
         assert x['holm']==1 and not x['selected'] and rows[x['member']]['reason']=='No trades.'
-    return dict(synthetic=True,verified=len(ids),shortlist=[])
+    return s
 
 
 def verify(root):
@@ -166,8 +188,12 @@ def verify(root):
     for n,x in enumerate(sorted(order,key=lambda item:item['p'])):
         adjusted=min(1,max(adjusted,(6-n)*x['p']))
         assert x['holm']==adjusted
+        if 'memory' in s['night']:
+            assert x['adjusted']==min(1,4*adjusted)
     p=rows['stability']['portfolio']
-    x,y=dict(centers)['vwap'],dict(centers)['momentum']
+    other='orb' if 'memory' in s['night'] else 'momentum'
+    x,y=dict(centers)['vwap'],dict(centers)[other]
+    assert [(D(d['vwap']),D(d[other])) for d in p['daily']]==list(zip(x,y))
     overlap=sum(max(0,(min(b,d)-max(a,c)).total_seconds()) for a,b in times[0] for c,d in times[1])
     assert overlap==p['overlap_seconds']
     if len(set(x))>1 and len(set(y))>1:

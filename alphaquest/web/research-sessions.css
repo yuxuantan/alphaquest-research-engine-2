@@ -17,7 +17,14 @@
 #fixed-sessions details { margin-top: 12px; }
 #fixed-sessions summary { cursor: pointer; }
 #overnight > summary, #market-search > summary { color: var(--accent); font-size: 1.1rem; font-weight: 600; }
-#market-search form > label:first-child { max-width: 620px; }
+#market-search form > label { max-width: 620px; }
+.market-discovery .market-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; }
+.market-discovery article { padding:16px; border:1px solid var(--border); border-radius:8px; }
+.market-discovery h4 { margin:18px 0 0; }
+#fixed-sessions .market-discovery details p a { margin:0 10px 0 0; }
+#fixed-sessions .market-discovery details { margin-bottom:16px; }
+#market-search .market-discovery h3 { margin-top:0; }
+#market-search details + p { margin-bottom:16px; }
 #market-search .ack { display: flex; align-items: center; margin-bottom: 16px; }
 #market-search .ack input { flex: 0 0 18px; width: 18px; }
 #market-search > div:not(:empty) { background: var(--accent-soft); padding: 18px; margin-top: 16px; }
