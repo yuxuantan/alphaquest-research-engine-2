@@ -18,6 +18,11 @@ Estimates are planning ranges in engineering person-days including focused tests
 | **M1–M8** | | **Core program** | **90–172** | All applicable gates |
 | [M9 · Local market development](milestones/M9_market_research.md) | D22 and M8 coordinator | Compare two registered families on a declared extract and check account receipts and diversification | Separate extension | [AT19–21](evidence/M9/README.md) |
 | [M10 · Market discovery](milestones/M10_market_discovery.md) | D23 and M9 comparison | Generate untried contrasts, explain decisions and stop at exhaustion | Separate extension | [AT22–24](evidence/M10/README.md) |
+| [M11 · Multi-round research](milestones/M11_M15_research_program.md) | D24 and M10 | One bounded program with sequential comparisons | Extension | [AT25](evidence/M11-M15/README.md) |
+| M12 · Codex composition | M11 | Choose registered components on pinned synthetic history | Extension | [AT26](evidence/M11-M15/README.md) |
+| M13 · Walk-forward assessment | M11 | Count prior work and freeze expanding monthly decisions | Extension | [AT27](evidence/M11-M15/README.md) |
+| M14 · Allocation | M13 | Compare cash, singles and different-family pairs under a training drawdown cap | Extension | [AT28](evidence/M11-M15/README.md) |
+| M15 · Overnight readiness | M11–14 and M8 | Reconcile evidence and observe the portal | Release pending | [AT29](evidence/M11-M15/README.md) and open AT17 |
 
 First useful AI research with existing strategies is M1–M2, approximately 18–33 person-days. The highest uncertainties are enforceable worker quotas, historical compatibility, as-of data separation, generated rule identity and support for nested research. Excludes procurement, new market feeds, collecting prospective observations, platform porting, large statistical calibration studies and a new portfolio Monte Carlo engine. Add elapsed time for overnight tests and operator review. Do not schedule subsequent milestones on the strength of a demo alone.
 

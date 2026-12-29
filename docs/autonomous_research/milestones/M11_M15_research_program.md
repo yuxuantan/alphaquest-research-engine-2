@@ -2,6 +2,8 @@
 
 D24 · 29 December 2026 · proposed checks before execution · baseline 3ceb368
 
+**Status after execution.** [AT25–29 evidence and limitations](../evidence/M11-M15/README.md) record the results against the original plan below. Both signed requests were used. Short observations passed. The operator deferred AT17 and release remains blocked.
+
 The operator requested all five follow-on milestones. Retain the D21 observation hold, private local evidence and separate authority for signed-in requests. Use only the M10 synthetic fixture and an isolated cold copy of the same previously accessed January–June 2023 development library. No new history, independent OOS, external discovery, API billing, permanent schedule, production actions or release.
 
 | Task | Implementation choice | Acceptance |

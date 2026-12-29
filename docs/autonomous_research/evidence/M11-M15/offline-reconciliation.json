@@ -1,0 +1,57 @@
+{
+  "members": {
+    "R1-momentum_1": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R1-momentum_2": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R1-momentum_3": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R1-reclaim_1": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R1-reclaim_2": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R1-reclaim_3": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-pivot_1": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-pivot_2": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-pivot_3": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-vwap_1": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-vwap_2": {
+      "base": "0",
+      "stress": "0"
+    },
+    "R2-vwap_3": {
+      "base": "0",
+      "stress": "0"
+    }
+  },
+  "allocation_net": {
+    "base": "0",
+    "stress": "0"
+  },
+  "shortlist": []
+}

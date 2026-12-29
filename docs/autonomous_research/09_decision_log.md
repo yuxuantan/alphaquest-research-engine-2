@@ -114,3 +114,5 @@ The operator requested M10 after the recommendation to expand local generation a
 ## 29 December 2026 · D24 · M11 through M15
 
 The operator requested the full proposed sequence. [Prospective protocol](milestones/M11_M15_research_program.md) covers multi-round discovery, optional closed Codex proposals, historical walk-forward checks, portfolio allocation and overnight readiness. The earlier three elapsed windows remain deferred. No release or standing schedule.
+
+The operator authorized up to two additional synthetic signed-in requests specifically for M12. Both were used in one isolated session. No further requests are authorized. [D24 findings](evidence/M11-M15/README.md) preserve the empty historical shortlist and both cash decisions at the original $15,000 limit. The synthetic exercise separately varied the drawdown limit to verify both outcomes. These design choices and limits apply only to development research.

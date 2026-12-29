@@ -4,6 +4,12 @@
 
 Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
 
+## Autonomous program
+
+Open **Research → Market research → Autonomous program** in an isolated portal. Preview up to four rounds on the same six months of development history. Set the drawdown cap, review the total work and authorize once. Return through Job history for the frozen monthly allocations, individual findings and evidence checks. [M11–M15 guide and downloads](evidence/M11-M15/README.md) · [D24 protocol](milestones/M11_M15_research_program.md).
+
+The local historical comparison held cash in both months. The signed-in demonstration used both authorized requests on a synthetic file. Three elapsed overnight windows remain deferred. Release stays blocked.
+
 ## Discover new hypotheses
 
 Open **Research → Market research → Discover new hypotheses** in an isolated portal. Each preview explains two untried strategies and links to relevant prior attempts. The [M10 walkthrough](evidence/M10/README.md) covers the eight generated designs, what changed after the first run and why no candidate advanced. The [D23 protocol](milestones/M10_market_discovery.md) limits discovery to local development data.

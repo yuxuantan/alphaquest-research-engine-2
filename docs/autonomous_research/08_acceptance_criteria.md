@@ -42,6 +42,11 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT22 | Compile all D23 rule combinations and compare base and stress parameters. | Eight designs, 24 distinct vectors. Only approved inputs. Adjust the six sign tests across four planned comparisons. |
 | AT23 | Change the objective and receipt limit, stop after one grid, restart, submit stale approval and alter a saved child export. | Dispatched rules stay excluded. Preserve undispatched work. Skip unrelated roles. Reject stale approval and damaged evidence. No execution after exhaustion. |
 | AT24 | Start two synthetic searches in Chrome and one local historical search with M9 evidence present. | [D23 evidence](evidence/M10/README.md) links the previous session, explains the next proposals, retains the empty shortlist and verifies trading and phase exports. |
+| AT25 | Approve once, close Chrome, reopen the completed program and resume after a round boundary. | Preserve round seals and total budgets. Reject stale grants and exhausted choices. Respect stop and deadline. |
+| AT26 | Check a signed synthetic composition, closed transfer and interrupted delivery. | At most two authorized requests. Reject private sources, invalid proposals and repeated designs. Never retry unknown delivery. |
+| AT27 | Change later cash and independently recompute the adjusted early scores and expanding decisions. | The first freeze stays fixed. The next month may use the earlier month. Exclude the first test session. |
+| AT28 | Compare every feasible allocation with cash and single controls. | Verify individual commissions, daily cash, drawdowns, selected weights and later outcomes. Include a rejection and a mixed selection. |
+| AT29 | Check observation, restart, corruption, disabled readback and resource reconciliation. | [D24 results](evidence/M11-M15/README.md) distinguish short observation from elapsed nights. No release until separate AT17 and operational review. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 

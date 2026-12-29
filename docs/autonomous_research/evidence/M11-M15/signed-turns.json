@@ -1,0 +1,299 @@
+[
+  {
+    "accepted": {
+      "choices": {
+        "momentum": 0,
+        "reclaim": 2
+      },
+      "reasons": [
+        "diversity"
+      ]
+    },
+    "context": {
+      "available": [
+        {
+          "contrast": false,
+          "description": "Momentum \u00b7 long \u00b7 early",
+          "family": "momentum",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "Momentum \u00b7 long \u00b7 late",
+          "family": "momentum",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Momentum \u00b7 short \u00b7 early",
+          "family": "momentum",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Momentum \u00b7 short \u00b7 late",
+          "family": "momentum",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "VWAP reclaim \u00b7 long \u00b7 unfiltered",
+          "family": "reclaim",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "VWAP reclaim \u00b7 long \u00b7 ADX",
+          "family": "reclaim",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "VWAP reclaim \u00b7 short \u00b7 unfiltered",
+          "family": "reclaim",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "VWAP reclaim \u00b7 short \u00b7 ADX",
+          "family": "reclaim",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "Pivot breakout \u00b7 180 min \u00b7 uncapped",
+          "family": "pivot",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "Pivot breakout \u00b7 180 min \u00b7 capped",
+          "family": "pivot",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Pivot breakout \u00b7 360 min \u00b7 uncapped",
+          "family": "pivot",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Pivot breakout \u00b7 360 min \u00b7 capped",
+          "family": "pivot",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "VWAP touch \u00b7 long \u00b7 no ADX filter",
+          "family": "vwap",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "VWAP touch \u00b7 long \u00b7 ADX \u2265 20",
+          "family": "vwap",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "VWAP touch \u00b7 short \u00b7 no ADX filter",
+          "family": "vwap",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "VWAP touch \u00b7 short \u00b7 ADX \u2265 20",
+          "family": "vwap",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "Opening breakout \u00b7 15 min \u00b7 67/33",
+          "family": "orb",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "Opening breakout \u00b7 15 min \u00b7 80/20",
+          "family": "orb",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Opening breakout \u00b7 30 min \u00b7 67/33",
+          "family": "orb",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Opening breakout \u00b7 30 min \u00b7 80/20",
+          "family": "orb",
+          "selective": true
+        }
+      ],
+      "prior": [],
+      "role": "synthetic_development",
+      "version": "program-synthetic-v1"
+    },
+    "outcome": "proposal",
+    "request": "e9be54d16e8dfd6f6a87b122db8e1e3265bb2cc04486a9f890aedff83b342fca",
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 987,
+      "outputTokens": 52,
+      "totalTokens": 1039
+    },
+    "turn_requested": true
+  },
+  {
+    "accepted": {
+      "choices": {
+        "orb": 0,
+        "pivot": 0
+      },
+      "reasons": [
+        "diversity"
+      ]
+    },
+    "context": {
+      "available": [
+        {
+          "contrast": false,
+          "description": "Momentum \u00b7 long \u00b7 late",
+          "family": "momentum",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Momentum \u00b7 short \u00b7 early",
+          "family": "momentum",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Momentum \u00b7 short \u00b7 late",
+          "family": "momentum",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "VWAP reclaim \u00b7 long \u00b7 unfiltered",
+          "family": "reclaim",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "VWAP reclaim \u00b7 long \u00b7 ADX",
+          "family": "reclaim",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "VWAP reclaim \u00b7 short \u00b7 ADX",
+          "family": "reclaim",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "Pivot breakout \u00b7 180 min \u00b7 uncapped",
+          "family": "pivot",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "Pivot breakout \u00b7 180 min \u00b7 capped",
+          "family": "pivot",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Pivot breakout \u00b7 360 min \u00b7 uncapped",
+          "family": "pivot",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Pivot breakout \u00b7 360 min \u00b7 capped",
+          "family": "pivot",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "VWAP touch \u00b7 long \u00b7 no ADX filter",
+          "family": "vwap",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "VWAP touch \u00b7 long \u00b7 ADX \u2265 20",
+          "family": "vwap",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "VWAP touch \u00b7 short \u00b7 no ADX filter",
+          "family": "vwap",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "VWAP touch \u00b7 short \u00b7 ADX \u2265 20",
+          "family": "vwap",
+          "selective": true
+        },
+        {
+          "contrast": false,
+          "description": "Opening breakout \u00b7 15 min \u00b7 67/33",
+          "family": "orb",
+          "selective": false
+        },
+        {
+          "contrast": false,
+          "description": "Opening breakout \u00b7 15 min \u00b7 80/20",
+          "family": "orb",
+          "selective": true
+        },
+        {
+          "contrast": true,
+          "description": "Opening breakout \u00b7 30 min \u00b7 67/33",
+          "family": "orb",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "Opening breakout \u00b7 30 min \u00b7 80/20",
+          "family": "orb",
+          "selective": true
+        }
+      ],
+      "prior": [
+        {
+          "contrast": false,
+          "description": "Momentum \u00b7 long \u00b7 early",
+          "family": "momentum",
+          "outcome": "sparse",
+          "selective": false
+        },
+        {
+          "contrast": true,
+          "description": "VWAP reclaim \u00b7 short \u00b7 unfiltered",
+          "family": "reclaim",
+          "outcome": "sparse",
+          "selective": false
+        }
+      ],
+      "role": "synthetic_development",
+      "version": "program-synthetic-v1"
+    },
+    "outcome": "proposal",
+    "request": "44e9840ae61b6584dc7687f23de72815b8988655776d9b3f6d7999b39a46b471",
+    "tokens": {
+      "cachedInputTokens": 0,
+      "inputTokens": 1000,
+      "outputTokens": 50,
+      "totalTokens": 1050
+    },
+    "turn_requested": true
+  }
+]

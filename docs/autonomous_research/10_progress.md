@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 29 December 2026 · [M10 market discovery](evidence/M10/README.md) under D23**
+**0.1 · 29 December 2026 · [M11–M15 autonomous program](evidence/M11-M15/README.md) under D24**
 
-Review [the morning evidence and reproduction guide](evidence/M8/README.md). The two approved signed-in requests are spent. External discovery stays disabled. The operator deferred elapsed-time verification. No persistent recurrence or release is authorized.
+Review the [program evidence and reproduction guide](evidence/M11-M15/README.md) and [M8 observation requirements](evidence/M8/README.md). Both M12 signed-in requests are spent. External discovery stays disabled. The operator deferred elapsed-time verification. No persistent recurrence or release is authorized.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -18,6 +18,11 @@ Review [the morning evidence and reproduction guide](evidence/M8/README.md). The
 | M8 | In progress | [Short rehearsals](evidence/M8/README.md) · AT17 requires three real eight-hour windows. AT18 uses controlled dates and cold reopen. |
 | M9 | Ready for review | [AT19–21](evidence/M9/README.md) · Local development only. Neither family qualified. |
 | M10 | Ready for review | [AT22–24](evidence/M10/README.md) · Eight designs, four-round synthetic exhaustion and one private historical comparison. |
+| M11 | Ready for review | [AT25](evidence/M11-M15/README.md) · Two completed rounds, 24 verified executions, recovery and exhaustion controls. |
+| M12 | Ready for review | [AT26](evidence/M11-M15/README.md) · Two approved signed-in compositions on pinned synthetic MNQ. |
+| M13 | Ready for review | [AT27](evidence/M11-M15/README.md) · Cumulative adjustment, two expanding windows and a changed-future control. |
+| M14 | Ready for review | [AT28](evidence/M11-M15/README.md) · Historical cash decisions and synthetic allocation checks. |
+| M15 | In progress | [AT29](evidence/M11-M15/README.md) · Verification and short observation implemented. AT17 and operational release remain open. |
 
 ## Continuity between work sessions
 
@@ -69,3 +74,5 @@ Review [the morning evidence and reproduction guide](evidence/M8/README.md). The
 * 29 December 2026 · D22 · AAR-M9-001–005 ready for review. 03b33a9 records the prospective protocol, ac2d742 implements both development families, ranking and independent cash checks, 61e1f2b adds the portal and export verification. [AT19–21](evidence/M9/README.md) includes a 129-session historical NQ comparison and [eight synthetic artifacts](evidence/M9/SHA256SUMS.txt). All 19 focused checks passed. Restart retained the first grid. Disabled reopen preserved the original ZIP. The historical run recorded zero cash across 96 Funded paths. Empty shortlist. No OOS, provider request, schedule or release. Next item is operator review of D22 before another hypothesis or history is authorized. AAR-M8-004 remains deferred.
 
 * 29 December 2026 · D23 · AAR-M10-001–004 ready for review. c367c12 records the prospective protocol, 37dd674 implements deterministic generation and durable exclusion, 0a5674c adds Research controls and export verification. [Results and reproduction](evidence/M10/README.md) · [14 synthetic artifacts](evidence/M10/SHA256SUMS.txt). Twenty-two distinct focused checks passed across the selected runs, including an M9 browser rerun after a Windows publication denial. The historical search returned no leads. Restart proposed a filter contrast and a longer opening range. Next item is operator review of that preview before any further historical launch. No new data, OOS access, model request, schedule or release. AAR-M8-004 remains deferred.
+
+* 29 December 2026 · D24 · AAR-M11-001 through AAR-M14-001 ready for review. AAR-M15-001 in progress. 9c8b0d2 records the [protocol](milestones/M11_M15_research_program.md), 66af72b implements the coordinator, analysis and readiness checks, and d6dcbdb adds portal controls and export readers. [Findings and verification](evidence/M11-M15/README.md) · [42 synthetic artifacts](evidence/M11-M15/SHA256SUMS.txt). Twenty-one focused checks and three distinct Chrome cases passed. Both model requests were used on the synthetic control. The private development review held cash twice and found no qualifying candidate. A $1,415 synthetic drawdown separated the two allocation controls. No new history, OOS, external search, persistent server, recurrence or release. Next item AAR-M8-004 remains deferred pending separate authorization for three elapsed eight-hour observation windows. Complete next-night and human review before closing AAR-M15-001.

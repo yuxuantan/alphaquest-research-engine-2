@@ -1,0 +1,27 @@
+{
+  "session": "eb8be0f53d0443379dca3bd7f16d191e",
+  "status": "complete",
+  "observation": {
+    "owner": "2a04484ddd5042d9a395251ecc5fa134",
+    "start": "2026-12-29T13:05:52.272777+00:00",
+    "last": "2026-12-29T13:06:26.398969+00:00",
+    "monotonic": 449200.765,
+    "duration": 30,
+    "samples": 8,
+    "elapsed": 34.125,
+    "max_gap": 5.39000000001397,
+    "status": "observed"
+  },
+  "release": false,
+  "blockers": [
+    "Requires separate operator release and review of three actual eight-hour cases, next-night operation and human timing."
+  ],
+  "integrity": "verified",
+  "operational": true,
+  "reconciled": true,
+  "seal": "727ec2d73fafa4453fa75d53c90f8d72c149b24816b2a75dabfd86cf7a954679",
+  "grids": 8,
+  "verified": 24,
+  "phases": 0,
+  "elapsed_window": false
+}

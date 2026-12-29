@@ -1,0 +1,17 @@
+{
+  "session": "149242b84a8342f38eec7178bc00fbeb",
+  "status": "complete",
+  "observation": null,
+  "release": false,
+  "blockers": [
+    "Requires separate operator release and review of three actual eight-hour cases, next-night operation and human timing."
+  ],
+  "integrity": "verified",
+  "operational": true,
+  "reconciled": true,
+  "seal": "7f39023754b8d0eac1e53199304edb999629598d98bc0756390fe1d35ac86da2",
+  "grids": 4,
+  "verified": 12,
+  "phases": 12,
+  "elapsed_window": false
+}

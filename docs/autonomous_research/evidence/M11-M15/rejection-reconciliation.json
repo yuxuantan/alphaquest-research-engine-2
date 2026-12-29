@@ -1,0 +1,57 @@
+{
+  "members": {
+    "R1-momentum_1": {
+      "base": "73295.00",
+      "passes": 16,
+      "paths": 16,
+      "receipts": "10500.0",
+      "pending": "3000.0",
+      "stress": "72025.00"
+    },
+    "R1-momentum_2": {
+      "base": "73295.00",
+      "passes": 16,
+      "paths": 16,
+      "receipts": "10500.0",
+      "pending": "3000.0",
+      "stress": "72025.00"
+    },
+    "R1-momentum_3": {
+      "base": "73295.00",
+      "passes": 16,
+      "paths": 16,
+      "receipts": "10500.0",
+      "pending": "3000.0",
+      "stress": "72025.00"
+    },
+    "R1-reclaim_1": {
+      "base": "36205.00",
+      "passes": 2,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "35350.00"
+    },
+    "R1-reclaim_2": {
+      "base": "36205.00",
+      "passes": 2,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "35350.00"
+    },
+    "R1-reclaim_3": {
+      "base": "36205.00",
+      "passes": 2,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "35350.00"
+    }
+  },
+  "allocation_net": {
+    "base": "0",
+    "stress": "0"
+  },
+  "shortlist": []
+}
