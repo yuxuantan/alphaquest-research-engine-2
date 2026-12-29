@@ -110,3 +110,7 @@ The operator asked to proceed with M9 after 1d222df. [Scope and prospective chec
 The operator requested M10 after the recommendation to expand local generation and remember prior experiments. [Implementation choices and checks](milestones/M10_market_discovery.md) reuse the existing development history. Preserve D21 and D22 limits. No model or external search authorization is implied.
 
 **D23 result.** The [local session](evidence/M10/README.md) retained two earlier M9 grids as historical context. The first new comparison rejected every candidate. A second preview proposed an ADX filter and a longer opening range based on early outcomes. No subsequent historical run was launched. The synthetic control exhausted both families. The generator is deterministic and uses registered execution rules. It cannot infer prior use outside the isolated library.
+
+## 29 December 2026 · D24 · M11 through M15
+
+The operator requested the full proposed sequence. [Prospective protocol](milestones/M11_M15_research_program.md) covers multi-round discovery, optional closed Codex proposals, historical walk-forward checks, portfolio allocation and overnight readiness. The earlier three elapsed windows remain deferred. No release or standing schedule.
