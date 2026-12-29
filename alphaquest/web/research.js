@@ -52,6 +52,11 @@
     const token=++reportVersion;selected=record;requestId=null;run.hidden=true;resultLink.hidden=true;message.textContent='';
     const research=record.run_metadata.research;
     get('#report-oos-budget').textContent='';get('#report-oos-budget').classList.remove('warning');get('#report-oos-parameters').textContent='';
+    if(research?.exploratory_only){
+      get('#report-research-title').textContent='Exploratory development only';
+      get('#report-research-period').textContent=research.plan.is_start+' to '+research.plan.is_end+' · No OOS, campaign or forward authorization.';
+      return;
+    }
     if(record.native_account_control||research?.phase==='native_phase_replay'){
       get('#report-research-title').textContent='Native account-state historical replay';
       get('#report-research-period').textContent=`Observed CME sessions ${research.period?.first_session||record.period_start_utc} → ${research.period?.last_session||record.period_end_utc}. Actual strategy execution with account-controlled quantities.`;

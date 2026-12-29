@@ -263,6 +263,8 @@
     panel.append(element("p",s.report_error || `${s.usage.verified} verified · ${s.usage.uncertain} uncertain · ${s.usage.released} unused · ${expense}`));
     if (!s.checks) return;
     const report = await api(path+"/report");
+    if (current !== version) return;
+    if (s.status === "complete") window.researchEconomics(panel,s,path,api);
     if (s.validation) return window.researchValidation.report(panel,report,base+path);
     if (s.recipe) return window.researchRecipes.report(panel,report,base+path);
     if (s.study) return events.report(panel,report,base+path,api);

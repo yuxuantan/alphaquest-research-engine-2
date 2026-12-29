@@ -49,3 +49,16 @@
 #fixed-validation button { margin:0 10px 8px 0; }
 #fixed-validation details { margin-bottom:14px; }
 #fixed-validation .validation-preview:not(:empty) { padding:14px; background:var(--accent-soft); }
+#economics { border-block:1px solid var(--border); padding:14px 0; margin:16px 0; }
+#economics > summary { font-weight:600; color:var(--accent); }
+#economics .economic-actions { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+#economics table { white-space:nowrap; }
+#economics th, #economics td { font-size:.88rem; padding:8px 12px; }
+#economics .scroll { overflow-x:auto; }
+#economics pre { max-height:320px; overflow:auto; }
+#economics .amounts { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+#economics .amounts div { padding:14px; background:var(--accent-soft); }
+#economics .amounts b { display:block; font-size:1.25rem; margin-top:6px; }
+#economics button { margin:4px 8px 4px 0; }
+#economics .report { margin:20px 0; }
+#economics .report h4 { margin:16px 0 4px; }

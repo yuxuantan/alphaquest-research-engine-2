@@ -529,7 +529,9 @@
       propSummary(record, controller);
       performance(record, controller);
       window.dispatchEvent(new CustomEvent("report-loaded", { detail: record }));
-      get("#report-prop-setup").href = record.run_metadata.research?.workflow_id
+      const generated = record.run_metadata.generated;
+      get("#report-prop-setup").textContent = generated ? "Review development economics" : "Configure prop analysis →";
+      get("#report-prop-setup").href = generated ? "#research/"+generated.session_id : record.run_metadata.research?.workflow_id
         ? `#prop-sim?source=${record.id}` : `#backtests/prop/new/${record.id}`;
       get("#report-run-id").textContent = `Run ${record.id} · ${stamp(record.created_at_utc)} UTC`;
       for (const kind of ["trades", "equity"]) get(`#report-${kind}-download`).href = `/api/backtests/${id}/exports/${kind}`;

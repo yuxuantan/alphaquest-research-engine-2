@@ -383,6 +383,10 @@
       if(analysisId){const analysis=document.createElement('a');analysis.href=`#backtests/prop/job/${analysisId}`;analysis.textContent='Open native account-state analysis';content.append(document.createElement('br'),analysis);}
     }
     const metadata = record.run_metadata;
+    if (metadata.generated) {
+      get("#report-generate-detail").hidden = true;
+      get("#report-storage-note").textContent = "Exploratory IS only · saved generated trades. Campaign, OOS and native account replay unavailable.";
+    }
     const defaults = metadata.dataset.instrument_settings;
     const overrides = metadata.instrument_overrides;
     const selection = metadata.selection;
