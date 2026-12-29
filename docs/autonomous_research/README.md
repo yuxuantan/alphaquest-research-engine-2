@@ -4,6 +4,12 @@
 
 Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
 
+## Market research
+
+[M9 results and instructions](evidence/M9/README.md) · [D22 protocol](milestones/M9_market_research.md)
+
+In an enabled isolated portal, open **Research → Market research** to compare VWAP reclaim and Twin momentum across six months of development history. Check all 12 backtests, the frozen ranking, account estimates and fixed pair in Job history. The January–June 2023 NQ review returned an empty shortlist. This offline workflow needs no model requests or calendar.
+
 ## What a night can deliver
 
 | Starting point | Proposed autonomous stopping point |

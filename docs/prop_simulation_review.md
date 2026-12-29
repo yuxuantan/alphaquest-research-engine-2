@@ -1,5 +1,9 @@
 # Prop simulation review and evidence
 
+## 29 December 2026 · M9 exploratory development
+
+[D22 portal steps, source constraints, expected arithmetic and saved reports](autonomous_research/evidence/M9/README.md) cover six NQ backtests and their higher-slippage reruns. The existing independent Evaluation and Funded workers assessed each original saved schedule at 3 MNQ. Two configurations had one Evaluation pass apiece. Four had no passes and unresolved acquisition estimates. All 96 Funded paths recorded zero payouts within 30 days. No shared-account search, new Prop Sim qualification, provider verification or OOS occurred. The two-center daily comparison measures independent trading exposures only.
+
 Current [acceptance record](robust_research_plan.md#final-acceptance-record) ·
 [Final acceptance repairs](#8-november-2026--final-acceptance-repairs-and-readable-sizing-explanations) ·
 [Complete product walkthrough](research_workflow.md#first-complete-campaign-a-practical-walkthrough) ·

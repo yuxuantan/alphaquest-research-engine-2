@@ -1,0 +1,10 @@
+{
+  "session": {
+    "seconds": 17.25,
+    "peak_tree_rss_bytes": 792817664,
+    "observed_cpu_seconds": 17.56,
+    "retained_delta_bytes": 1326944,
+    "root_bytes": 2559840,
+    "free_bytes": 157513424896
+  }
+}

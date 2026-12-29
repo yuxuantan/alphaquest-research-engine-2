@@ -2,6 +2,8 @@
 
 29 December 2026 · D22 · protocol before observing outcomes
 
+[Observed results and reproduction](../evidence/M9/README.md) are recorded separately from the original checks below.
+
 The operator proceeded with the proposed real-history milestone. M8 elapsed verification remains deferred. No provider requests, external discovery, schedule, broker, desktop action, OOS, capital decision or production writes. Preserve the existing isolated-root requirement. Keep private sources, trials and derived account reports local and out of Git.
 
 | Task | Planned deliverable | Acceptance |

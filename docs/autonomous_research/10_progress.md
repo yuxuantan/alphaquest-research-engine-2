@@ -1,6 +1,6 @@
 # 10 · Program progress
 
-**0.1 · 29 December 2026 · M8 short rehearsals under D21**
+**0.1 · 29 December 2026 · [M9 local market development](evidence/M9/README.md) under D22**
 
 Review [the morning evidence and reproduction guide](evidence/M8/README.md). The two approved signed-in requests are spent. External discovery stays disabled. The operator deferred elapsed-time verification. No persistent recurrence or release is authorized.
 
@@ -16,6 +16,7 @@ Review [the morning evidence and reproduction guide](evidence/M8/README.md). The
 | M6 | Verified | [AT12–14](evidence/M6/README.md) · Offline fixed-family procedure and separate synthetic assessment checks |
 | M7 | Verified | [AT15–16](evidence/M7/README.md) · Synthetic generated IS, independent qualified campaign and common-history portfolio |
 | M8 | In progress | [Short rehearsals](evidence/M8/README.md) · AT17 requires three real eight-hour windows. AT18 uses controlled dates and cold reopen. |
+| M9 | Ready for review | [AT19–21](evidence/M9/README.md) · Local development only. Neither family qualified. |
 
 ## Continuity between work sessions
 
@@ -63,3 +64,5 @@ Review [the morning evidence and reproduction guide](evidence/M8/README.md). The
 * 29 December 2026 · D20 · AAR-M7-001–007 verified in the isolated synthetic scope. df9ed10 records the plan. cc00b37 binds generated IS only, 8f305c6 adds paired native comparisons, 6f144a7 and 7fb0888 bind economic approvals and phase evidence, cf88e54 adds the operator workflow. 0bd54f3 and 5248f3d reconcile exports, separate comparison measurements and correct the default worker count. 4b8032f preserves rare-event precision and exercises current portal navigation. [Reports and instructions](evidence/M7/README.md) · [Independent sums](evidence/M7/reconciliation.json) · [Compatibility](evidence/M7/compatibility.json). The generated candidate missed the $2,000 minimum. The separate campaign needs paper review. Its addition lost $2,000 on a fresh OOS start. The matched comparison used sparse OHLC and a deliberately artificial payoff series. No conclusion about market edge, provider parity or overnight reliability. No assessment feedback is authorized. Next item is operator review of D20. Hold before M8.
 
 * 29 December 2026 · D21 · 525b023 records authority. 4dedb06 connects sessions, calendar and critique. 7de1044 exposes the portal workflow and rollback probe. f77f9a9 preserves [49 artifacts](evidence/M8/SHA256SUMS.txt) including 27 archives. AAR-M8-001–003 ready for review in the synthetic scope. AAR-M8-004 in progress with [short AT17 results](evidence/M8/README.md). AAR-M8-005 implemented with controlled AT18 clock and recovery checks. AAR-M8-006 in progress with [capacity](evidence/M8/capacity.json), [independent sums](evidence/M8/reconciliation.json) and [cold rollback](evidence/M8/compatibility.json). Seventeen focused and three Chrome cases passed. Both approved turns were used. No standing schedule or release. Next item AAR-M8-004 requires separate operator authorization for the three elapsed windows, followed by next-night review, human timing and release review.
+
+* 29 December 2026 · D22 · AAR-M9-001–005 ready for review. 03b33a9 records the prospective protocol, ac2d742 implements both development families, ranking and independent cash checks, 61e1f2b adds the portal and export verification. [AT19–21](evidence/M9/README.md) includes a 129-session historical NQ comparison and [eight synthetic artifacts](evidence/M9/SHA256SUMS.txt). All 19 focused checks passed. Restart retained the first grid. Disabled reopen preserved the original ZIP. The historical run recorded zero cash across 96 Funded paths. Empty shortlist. No OOS, provider request, schedule or release. Next item is operator review of D22 before another hypothesis or history is authorized. AAR-M8-004 remains deferred.

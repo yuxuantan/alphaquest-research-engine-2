@@ -12,6 +12,7 @@
 | M6 | [Frozen choices, paired banks and separate operator assessments](M6/README.md) · [Checksums](M6/SHA256SUMS.txt) | AT12–14 verified under D19 for fixed synthetic families. |
 | M7 | [Operator assessment, ledger and execution comparison](M7/README.md) · [Checksums](M7/SHA256SUMS.txt) | AT15–16 on offline synthetic controls under D20 |
 | M8 | [Morning reports and reproduction](M8/README.md) · [Checksums](M8/SHA256SUMS.txt) | Short D21 rehearsals only. Three eight-hour observations pending. |
+| M9 | [Market results and reproduction](M9/README.md) · [Checksums](M9/SHA256SUMS.txt) | D22 local history and a synthetic flat control. Both shortlists were empty. |
 
 ## Template for future evidence
 

@@ -102,3 +102,5 @@ Plan AAR-M8-001–006. Reuse the existing session catalogue, queue, timer, study
 ## 29 December 2026 · D22 · Market development research
 
 The operator asked to proceed with M9 after 1d222df. [Scope and prospective checks](milestones/M9_market_research.md). Local NQ/MNQ development only. Preserve M8's observation hold and exhausted provider authorization. Separate retrospective development comparisons from campaign qualification. Do not publish the private library or its reports.
+
+**D22 result.** [AT19–21](evidence/M9/README.md) retained all six configurations. No candidate met every condition. Fixed families, costs, neighbor retention, sign diagnostic, dates and account terms were implementation choices for this bounded comparison. No changes to screening, campaign qualification or provider rules. The next decision is whether to specify a new hypothesis and development period. Repeating the search on these same months would add prior use.
