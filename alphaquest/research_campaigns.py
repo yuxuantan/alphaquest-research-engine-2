@@ -532,6 +532,10 @@ class CampaignStore:
     def freeze(self, id, body):
         with self.analyses.lock:
             row = self.get(id)
+            for check in row['manifest']['source_checks']:
+                metadata = check['manifest']['source']['backtest']['run_metadata']
+                if (metadata.get('research') or {}).get('exploratory_only'):
+                    raise ResearchConflict('Exploratory development only. No freeze or OOS authorization.')
             selection = sorted(body.candidate_ids)
             if len(set(selection)) != len(selection):
                 raise ValueError('Duplicate selected candidates.')

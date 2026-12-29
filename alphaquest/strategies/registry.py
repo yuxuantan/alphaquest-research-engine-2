@@ -116,6 +116,10 @@ def get_strategy(strategy_id: str) -> StrategyDefinition:
     try:
         return STRATEGIES[canonical_strategy_id(strategy_id)]
     except KeyError:
+        # Read a saved evidence contract without registering a runnable strategy.
+        from . import saved_opening
+        if strategy_id == saved_opening.STRATEGY_ID:
+            return saved_opening.DEFINITION
         raise ValueError(f"Unknown strategy {strategy_id!r}. Available strategies: {', '.join(STRATEGIES)}.") from None
 
 
