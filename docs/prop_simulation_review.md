@@ -1,5 +1,9 @@
 # Prop simulation review and evidence
 
+## 29 December 2026 · M10 market discovery
+
+[AT24 review and reproduction](autonomous_research/evidence/M10/README.md) covers six new saved development schedules using the existing D22 fixed 3 MNQ assumptions. Only the two-risk-unit opening breakout recorded an Evaluation pass, one in 16. All 96 Funded paths paid zero. The next contrast used early development evidence only. Account estimates, late results and shared-account outcomes cannot steer it. No provider, sizing, campaign or OOS policy changed.
+
 ## 29 December 2026 · M9 exploratory development
 
 [D22 portal steps, source constraints, expected arithmetic and saved reports](autonomous_research/evidence/M9/README.md) cover six NQ backtests and their higher-slippage reruns. The existing independent Evaluation and Funded workers assessed each original saved schedule at 3 MNQ. Two configurations had one Evaluation pass apiece. Four had no passes and unresolved acquisition estimates. All 96 Funded paths recorded zero payouts within 30 days. No shared-account search, new Prop Sim qualification, provider verification or OOS occurred. The two-center daily comparison measures independent trading exposures only.

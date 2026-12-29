@@ -13,6 +13,7 @@
 | M7 | [Operator assessment, ledger and execution comparison](M7/README.md) · [Checksums](M7/SHA256SUMS.txt) | AT15–16 on offline synthetic controls under D20 |
 | M8 | [Morning reports and reproduction](M8/README.md) · [Checksums](M8/SHA256SUMS.txt) | Short D21 rehearsals only. Three eight-hour observations pending. |
 | M9 | [Market results and reproduction](M9/README.md) · [Checksums](M9/SHA256SUMS.txt) | D22 local history and a synthetic flat control. Both shortlists were empty. |
+| M10 | [Discovery and prior evidence](M10/README.md) · [Checksums](M10/SHA256SUMS.txt) | D23 local and synthetic development. Four-round exhaustion verified. |
 
 ## Template for future evidence
 

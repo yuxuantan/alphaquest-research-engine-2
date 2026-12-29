@@ -39,6 +39,9 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT19 | Declare an isolated development extract, preview both grids at both costs, change source bytes or reserve dates before launch. | Refuse stale or protected history, require explicit approval for 12 executions and preserve every trial. |
 | AT20 | Vary late trades, cross the neighbor boundary by a cent, verify the account paths and overlap of two fixed centers. | Rank only on early outcomes, correct six tests, retain failures and reconcile cash separately from trading net. |
 | AT21 | Close the browser, stop during a revision change, restart after the first grid and reopen finished reports with launches disabled. | One copy of each grid after recovery. Reconcile historical fills and phase reports locally. Publish only synthetic archives. |
+| AT22 | Compile all D23 rule combinations and compare base and stress parameters. | Eight designs, 24 distinct vectors. Only approved inputs. Adjust the six sign tests across four planned comparisons. |
+| AT23 | Change the objective and receipt limit, stop after one grid, restart, submit stale approval and alter a saved child export. | Dispatched rules stay excluded. Preserve undispatched work. Skip unrelated roles. Reject stale approval and damaged evidence. No execution after exhaustion. |
+| AT24 | Start two synthetic searches in Chrome and one local historical search with M9 evidence present. | [D23 evidence](evidence/M10/README.md) links the previous session, explains the next proposals, retains the empty shortlist and verifies trading and phase exports. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 

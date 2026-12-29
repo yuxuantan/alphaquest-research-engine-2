@@ -2,6 +2,8 @@
 
 29 December 2026 · D23 · protocol before execution
 
+[Observed results and operator instructions](../evidence/M10/README.md) are recorded separately.
+
 The operator asked for M10 after the M9 recommendation. Start at 0b057a8. Reuse the existing isolated portal, development access checks, strategy registry, workers, execution, phase owners and sealed reports. Use the already accessed January–June 2023 NQ extract in a private cold copy of the M9 library and a synthetic control. No new dates, external discovery, provider requests, scheduled runs, accounts, desktop or production actions. M8 elapsed verification stays deferred.
 
 | Task | Planned change | Acceptance |

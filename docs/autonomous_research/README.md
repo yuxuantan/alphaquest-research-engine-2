@@ -4,6 +4,10 @@
 
 Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
 
+## Discover new hypotheses
+
+Open **Research → Market research → Discover new hypotheses** in an isolated portal. Each preview explains two untried strategies and links to relevant prior attempts. The [M10 walkthrough](evidence/M10/README.md) covers the eight generated designs, what changed after the first run and why no candidate advanced. The [D23 protocol](milestones/M10_market_discovery.md) limits discovery to local development data.
+
 ## Market research
 
 [M9 results and instructions](evidence/M9/README.md) · [D22 protocol](milestones/M9_market_research.md)

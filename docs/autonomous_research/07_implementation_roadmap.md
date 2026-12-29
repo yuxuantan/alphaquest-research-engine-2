@@ -17,6 +17,7 @@ Estimates are planning ranges in engineering person-days including focused tests
 | [M8 · Overnight system](milestones/M8_overnight_research.md) | M7 | Integrated eight-hour sessions and repeatability | 10–20 | AT17–18 |
 | **M1–M8** | | **Core program** | **90–172** | All applicable gates |
 | [M9 · Local market development](milestones/M9_market_research.md) | D22 and M8 coordinator | Compare two registered families on a declared extract and check account receipts and diversification | Separate extension | [AT19–21](evidence/M9/README.md) |
+| [M10 · Market discovery](milestones/M10_market_discovery.md) | D23 and M9 comparison | Generate untried contrasts, explain decisions and stop at exhaustion | Separate extension | [AT22–24](evidence/M10/README.md) |
 
 First useful AI research with existing strategies is M1–M2, approximately 18–33 person-days. The highest uncertainties are enforceable worker quotas, historical compatibility, as-of data separation, generated rule identity and support for nested research. Excludes procurement, new market feeds, collecting prospective observations, platform porting, large statistical calibration studies and a new portfolio Monte Carlo engine. Add elapsed time for overnight tests and operator review. Do not schedule subsequent milestones on the strength of a demo alone.
 
