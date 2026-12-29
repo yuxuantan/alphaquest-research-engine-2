@@ -14,7 +14,7 @@ Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](mile
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
 | M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
 | M6 | Verified | [AT12–14](evidence/M6/README.md) · Offline fixed-family procedure and separate synthetic assessment checks |
-| M7 | Not started | M6, AT15–16 |
+| M7 | In progress | [D20 plan](milestones/M7_plan.md), AT15–16 |
 | M8 | Not started | M7, AT17–18 |
 
 ## Continuity between work sessions
@@ -55,3 +55,5 @@ Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](mile
 * 28 December 2026 · D19 · Start AAR-M6-001 at 404729b. Fixed candidates only. Predeclare the bank and compare later-price variants. Independent synthetic final verification remains with its existing owner. Hold at M6.
 
 * 28 December 2026 · D19 · AAR-M6-001–006 verified within the synthetic pilot. 4c3129a and 64e7b6c record protocol and calendar amendment. 68b5a36 implements fixed validation, 99c5e2f checks token scope and verified restoration, 82a8025 exposes the two reviews and portal workflow, 1cd42ee tests ordering and rollback. [AT12–14](evidence/M6/README.md) includes paired cash outcomes, a corrected hand estimate, separate four-member OOS and reserved checks, and 33 hashed files. All 133 earlier checksum entries and 45 total archives passed integrity checks. Six procedure API cases and the reserved Chrome journey passed. The focused 92-case run had one Windows publication denial on the bound restart case. All eight restart cases passed on the 18-case follow-up including the price-read guard and offline planner simulations. No measured edge, real-data authority or generative validation. Next item is operator review before [M7](milestones/M7_economic_qualification.md).
+
+* 29 December 2026 · D20 · Begin AAR-M7-001 at 8c6e8dc. Preserve subsequent audit changes and old evidence. Next verify separate generated and qualified source contracts under the [protocol](milestones/M7_plan.md).

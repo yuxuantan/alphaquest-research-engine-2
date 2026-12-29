@@ -1,0 +1,16 @@
+# M7 audit and protocol · 29 December 2026
+
+D20 follows 8c6e8dc, including the trade audit merge since 0a621b3. AAR-M7-001–007 and AT15–16 only. [Requirements](M7_economic_qualification.md) · [M6 evidence](../evidence/M6/README.md).
+
+M4's matched reference advantage survived its development stress. M5 lost $7 on the first protected fill despite a positive label. M6 fixed eight choices before opening their outer windows. Seven abstentions and one identical two-tick selection produced +$12 on A and −$14 on B, versus +$5 and −$87 for their references. These are retrospective synthetic controls. No calibrated error rates, edge, agent-generated generalization or permission to recycle outer outcomes follows. The campaign and final procedure demonstrations were separate exercises. Do not attach those results to a recipe.
+
+## Plan before implementation
+
+1. 001 and 007. M5 compact files live in session evidence. They have no public phase declaration and the original definition declines scaling. Require an advancing study, verified complete original, exact recipe and declared development dates. Bind a new fixed saved-path contract to a supported subset. Publish under RunStore with original prices, risk and costs. Reject unknown scaling. Keep the generated rule unreachable for campaign and forward use. Retain older declarations.
+2. 002. Compare independent CampaignStore expansion with authoritative Prop Sim qualification, including full source captures, prior access, policy and current Monte Carlo identity. Budget both IS grids, renewal, uncertainty work, ordinary OOS, at most three and two freezes, complementary comparisons (35,000 / 15,000 paths per member plus chronological starts), no historical refits. Use existing workers and immutable jobs. No Desk action authorized, since linked assessments would expand scope. No probability ranking as a cash objective.
+3. 003. Inspect sealed estimates, conditional uncertainty, exposure, skips and censoring. Reconcile requests and receipts against traces. A favorable trading P&L can fail to cross provider thresholds in time. Missing limits mean descriptive conclusions. Use explicit scenario terms for any economic rejection.
+4. 004. Match a fresh chronological account under the saved and native owners. Compare dates, costs, signals, quantities, exits and receipts. Unsupported strategies and mismatches remain incomparable. Use OHLC disclosures.
+5. 005. Opt in to named fixed allocations before assessment. Measure zero, baseline and addition under one calendar, budget and shared exposure rule using PortfolioCash and run_lineup. Separate fresh and stitched views. Keep provider-constrained outcomes distinct from AT16's synthetic ledger (300 − 80 − 20 = 200, less 170 = 30, pending 50 excluded). No portfolio probability.
+6. 006. Separate operator routes after session closure. Bind downstream references without modifying session seals or projecting into discovery. Export evidence, inspect Job history links, test tampering, restart, cancellation, independent arithmetic, resource costs, rollback and archive integrity.
+
+No new signed-in demonstration, external retrieval, non-synthetic source use, deployment or recurrence. M8 requires separate approval.
