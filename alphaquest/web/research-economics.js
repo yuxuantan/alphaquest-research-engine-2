@@ -4,7 +4,7 @@ window.researchEconomics = (host,session,path,api) => {
   const node=(tag,text="")=>Object.assign(document.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(node("a",label),{href});
   const usd=n=>n==null?"—":Number(n).toLocaleString("en-US",{style:"currency",currency:"USD"});
-  const pct=n=>n==null?"—":(100*n).toFixed(1)+"%";
+  const pct=n=>n==null?"—":n>0 && n<.0001?"<0.01%":n<1 && n>.9999?">99.99%":(100*n).toFixed(2)+"%";
   const area=node("details"), status=node("p"), form=node("form"), history=node("div"), review=node("section"), preview=node("div");
   area.id="economics"; review.className="report"; history.className="economic-actions";
   status.role="status";

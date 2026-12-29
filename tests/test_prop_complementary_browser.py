@@ -11,9 +11,25 @@ from test_backtests_browser import browser,page,playwright
 from test_prop_oos_qualification_browser import qualification_portal
 
 
+@pytest.fixture
+def protected_qualification_portal(request,tmp_path,monkeypatch):
+    # The historical daily fixture lacks saved v2 submission stops. Use the
+    # real campaign pipeline on a protected strategy for the current UI.
+    if not os.environ.get('ALPHAQUEST_QUALIFICATION_SEED_LIBRARY'):
+        from fastapi.testclient import TestClient
+        from alphaquest.app import create_app
+        from economic_campaign import qualified
+        seed=tmp_path/'protected'
+        seed.mkdir()
+        with TestClient(create_app(seed/'datasets.sqlite3')) as client:
+            qualified(client)
+        monkeypatch.setenv('ALPHAQUEST_QUALIFICATION_SEED_LIBRARY',str(seed))
+    return request.getfixturevalue('qualification_portal')
+
+
 @pytest.mark.parametrize('profile',['apex-50k-eod','lucidflex-50k'])
-def test_one_click_complementary_results_are_actionable_and_reopen(page,qualification_portal,tmp_path,profile):
-    portal=qualification_portal;base=portal['url'];source=portal['source']
+def test_one_click_complementary_results_are_actionable_and_reopen(page,protected_qualification_portal,tmp_path,profile):
+    portal=protected_qualification_portal;base=portal['url'];source=portal['source']
     page.goto(base+'/#backtests/report/'+source['source_backtest_id'])
     playwright.expect(page.locator('#report-prop-setup')).to_be_visible(timeout=30000)
     page.locator('#report-prop-setup').click()
@@ -34,16 +50,29 @@ def test_one_click_complementary_results_are_actionable_and_reopen(page,qualific
         deadline=time.monotonic()+240
         while True:
             saved=client.get('/api/prop-sim/'+saved['id']).json()
+            preparation=saved.get('preparation',{})
+            if preparation.get('status') in ('queued','running'):
+                assert time.monotonic()<deadline,preparation
+                time.sleep(.2)
+                continue
+            assert preparation.get('status','complete')=='complete',preparation
             states=saved['automation']['phases']
             if all(s['stage'] in ('complete','error','no_eligible_candidates') for s in states.values()):break
             assert time.monotonic()<deadline,saved
             time.sleep(.2)
         assert all(s['stage']=='complete' for s in states.values()),saved
     page.goto(base+'/#prop-sim?analysis='+saved['id']);outputs={}
+    def open_evidence(phase):
+        page.get_by_role('tab',name=phase.title()+' · Complete').click(timeout=60000)
+        scope=page.locator('#prop-sim-'+phase+'-results')
+        scope.get_by_role('button',name='Review evidence').click(timeout=60000)
+        return scope
     for phase in ('evaluation','funded'):
-        panel=page.locator('#prop-sim-'+phase+'-validation')
-        playwright.expect(panel.locator('.prop-evidence-findings')).to_be_visible(timeout=60000)
+        panel=open_evidence(phase)
+        playwright.expect(panel.locator('.prop-evidence-checklist')).to_be_visible(timeout=60000)
         playwright.expect(panel.locator('.prop-evidence-finding')).to_have_count(6)
+        choices=panel.get_by_label('Supporting evidence table')
+        choices.select_option(label='IS / OOS comparison')
         playwright.expect(panel).to_contain_text('IS / OOS account comparison')
         playwright.expect(panel).to_contain_text('5,000 paths per history and deadline')
         playwright.expect(panel).to_contain_text('not historical uncertainty or future-market confidence')
@@ -51,9 +80,10 @@ def test_one_click_complementary_results_are_actionable_and_reopen(page,qualific
         playwright.expect(conclusion).to_contain_text('paper execution review next')
         assert not panel.get_by_role('button',name='Freeze selected sizes',exact=True).is_visible()
         assert panel.get_by_role('button',name='Run OOS qualification',exact=True).count()==0
-        panel.get_by_text('Stress scenarios · 5 predefined checks',exact=True).click()
+        choices.select_option(label='Stress scenarios · 5 predefined checks')
         playwright.expect(panel).to_contain_text('OOS additional execution cost')
-        panel.get_by_text('Chronological account starts · 24 observed windows',exact=True).click()
+        starts=choices.locator('option',has_text='Chronological account starts · 24 observed windows')
+        choices.select_option(value=starts.get_attribute('value'))
         playwright.expect(panel).to_contain_text('Overlapping windows are dependent scenarios')
         panel.screenshot(path=str(tmp_path/(phase+'-evidence.png')))
         state=saved['automation']['phases'][phase]
@@ -65,14 +95,16 @@ def test_one_click_complementary_results_are_actionable_and_reopen(page,qualific
         assert len(report['calculations']['qualification_complementary'])==1
         assert len(page.request.get(base+url).json()['assessments'])==1
         (tmp_path/(phase+'-report.json')).write_text(json.dumps(report,indent=2))
+        panel.get_by_role('tab',name='Tools & downloads').click()
         current=panel.locator('.prop-sim-current-assessment')
         with page.expect_download() as download:current.get_by_role('link',name='Assessment evidence ZIP ↓',exact=True).click()
         download.value.save_as(tmp_path/(phase+'-evidence.zip'))
         outputs[phase]=dict(analysis_id=report['id'],status=q['status'],findings=q['findings'])
     page.reload()
-    playwright.expect(page.locator('#prop-sim-funded-validation .prop-evidence-findings')).to_be_visible(timeout=30000)
+    panel=open_evidence('funded')
+    playwright.expect(panel.locator('.prop-evidence-checklist')).to_be_visible(timeout=30000)
     page.set_viewport_size(dict(width=390,height=844))
-    page.locator('#prop-sim-funded-validation').screenshot(path=str(tmp_path/'mobile.png'))
+    panel.screenshot(path=str(tmp_path/'mobile.png'))
     assert page.locator('body').evaluate('(e)=>e.scrollWidth<=window.innerWidth+1')
     (tmp_path/'journey.json').write_text(json.dumps(dict(synthetic=True,profile=profile,source=source,simulation=saved['id'],
         outputs=outputs,required_followup_actions=0,navigated_away_during_work=True,server='Temporary server stopped by fixture teardown.',

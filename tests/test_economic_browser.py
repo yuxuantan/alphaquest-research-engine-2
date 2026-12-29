@@ -156,6 +156,9 @@ def test_operator(browser,tmp_path,monkeypatch):
             download.value.save_as(target)
             report=json.loads(target.read_bytes())
             assert report==original[kind] and report['status']=='complete'
+            if kind=='qualified':
+                # One of the 5,000 acquisitions remains unfunded at 90 days.
+                playwright.expect(panel.locator('.report')).to_contain_text('99.98%')
             panel.locator('.report').screenshot(path=out/(kind+'.png'))
             page.close()
             proofs={phase+'-'+role:value[role]['proof'] for phase,value in report['phases'].items()
