@@ -139,12 +139,14 @@ def plan(request, sid, proposal):
     return preview,body,definitions
 
 
-def launch(request,sid,approval):
+def launch(request,sid,approval,*,admitted=None):
     state=request.app.state
     with state.prop_analyses.lock:
         preview,body,definitions=plan(request,sid,approval.proposal)
         if approval.preview_sha256!=digest(preview) or approval.confirmed_work!=preview['maximum_work']:
             raise ResearchConflict('Terms, work or source changed. Review a fresh preview.')
+        if admitted is not None and not admitted():
+            raise ResearchConflict('Overnight window closed.')
         key=preview['id']
         with state.runs.connect() as db:
             row=db.execute('SELECT session_id,preview_sha256 FROM session_economic_links WHERE id=?',(key,)).fetchone()
@@ -208,6 +210,11 @@ def history(request:Request,sid:UUID):
 def options(request:Request,sid:UUID):
     state=request.app.state
     checked(closed,state,sid.hex)
+    return campaign_options(request)
+
+
+def campaign_options(request):
+    state=request.app.state
     with state.runs.connect() as db:
         workflows=[wid for wid, in db.execute('SELECT workflow_id FROM campaign_oos_state')]
     allowed=set()
@@ -246,8 +253,11 @@ async def stop(request:Request,sid:UUID,key:UUID):
     item=await run_in_threadpool(checked,link,request,sid.hex,key.hex)
     if item['route']!='generated':
         return await prop_sim.stop(key,request)
+    return await run_in_threadpool(checked,cancel_generated,request.app.state,item)
+
+
+def cancel_generated(state,item):
     def cancel():
-        state=request.app.state
         with state.prop_analyses.lock:
             active=[]
             with state.prop_analyses.connect() as db:
@@ -261,4 +271,4 @@ async def stop(request:Request,sid:UUID,key:UUID):
             for aid in active:
                 state.prop_analyses.cancel_phase(aid)
         return dict(status='stop requested')
-    return await run_in_threadpool(checked,cancel)
+    return cancel()

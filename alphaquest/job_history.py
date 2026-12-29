@@ -75,7 +75,10 @@ def public_job(row, tracker):
                       error=payload.get('report_error') or (payload.get('reason') if status != 'complete' else None))
         result['progress'] = dict(stage=status, completed=payload.get('usage', {}).get('verified'),
                                   total=payload['budget']['executions'], unit='trials')
-        if 'validation' in payload:
+        if 'night' in payload:
+            result['progress'].update(stage='Overnight research · '+status,unit='stages',
+                                      completed=len(payload['records']),total=len(payload['stages']))
+        elif 'validation' in payload:
             result['progress'].update(stage='Fixed validation - '+status,unit='backtests')
         elif 'recipe' in payload:
             result['progress'].update(stage='Generated strategy · '+status,unit='backtests')

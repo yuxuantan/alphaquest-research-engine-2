@@ -1,0 +1,102 @@
+"""Operator-only morning snapshot. No model text, current ranking or new calculations on read."""
+import csv
+from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, BadZipFile
+
+from .optimization_cache import digest
+from .prop.store import seal_report, sealed_checks
+from .research import ResearchConflict
+
+
+def describe(s):
+    rows=s['records']
+    result=rows.get('generated',{}).get('result')
+    concerns=[]
+    if s['status']!='complete':
+        concerns.append('Interrupted work is missing evidence. Inspect the ledger before another launch.')
+    if result=='economic rejection':
+        concerns.append('Mean Funded receipts missed the declared minimum.')
+    for name,r in rows.items():
+        if r.get('losses'):
+            concerns.append(f'{name} includes losing trades. Check modeled fills and adverse movement.')
+        if r['result'] in ('rejected','inconclusive','unavailable','interrupted'):
+            concerns.append(f"{name.replace('_',' ')} · {r['result']}")
+        if name=='qualified' and r.get('phases'):
+            concerns.append('Historical campaign only. Paper execution review is outstanding.')
+        if name=='contribution' and r.get('incremental_usd'):
+            concerns.append('Check fresh starts and unpaid obligations before interpreting combined cash.')
+    if rows.get('validation',{}).get('result')!='separate_assessment':
+        concerns.append('No separate fixed-family validation was requested or completed.')
+    if rows.get('qualified',{}).get('result')!='complete':
+        concerns.append('No independently qualified campaign assessed.')
+    if rows.get('control',{}).get('trades'):
+        concerns.append('Reversal account sizing lacks a declaration. No phase estimates for this control.')
+    return dict(headline=('Stopped by operator' if s['status']=='cancelled' else
+            'Incomplete research window' if s['status']!='complete' else
+            'Generated strategy rejected on receipts' if result=='economic rejection' else
+            'Exploratory lead for human review' if result=='positive modeled outcome' else
+            'No new economically supported lead'),
+        contrary=concerns,shortlist=['recipe'] if result=='positive modeled outcome' and s['status']=='complete' else [],
+        next_step=('Verify strategy mechanics, costs and paper execution independently. ' if 'trades' in rows.get('recipe',{})
+                   else 'Inspect the paired study and missing evidence before repeating. ')+
+                   'No generated rule has campaign or forward approval.',
+        isolation='Operator comparisons never enter the development decision. Missing work is not a trading loss.')
+
+
+def publish(root,s,events):
+    root.mkdir(exist_ok=True)
+    destination=root/s['id']
+    records=s['records']
+    report=dict(version='overnight-evidence-v1',session=s,ledger=events,review=describe(s),
+                funnel=dict(proposed=len(s['night']['branches']),studies=sum('projection' in x for x in records.values()),
+                    recipes=sum('trades' in x for x in records.values()),reused=s['usage']['reused'],
+                    rejected=sum(x['result'] in ('rejected','economic rejection') for x in records.values()),
+                    inconclusive=sum(x['result']=='inconclusive' for x in records.values())),
+                conclusion=s['night']['limitations'])
+    with TemporaryDirectory(dir=root) as temp:
+        stage=Path(temp)/'export'
+        stage.mkdir()
+        with (stage/'trials.csv').open('w',newline='',encoding='utf8') as stream:
+            fields=['stage','result','child','source','source_sha256','economic_id','executions','reuse',
+                    'net_usd','trades','units']
+            writer=csv.DictWriter(stream,fields,extrasaction='ignore')
+            writer.writeheader()
+            for key,r in records.items():
+                writer.writerow(dict(r,stage=key))
+        seal_report(stage,report,s['id'],s['finished_at_utc'],size_limit_bytes=s['budget']['report_bytes']//3)
+        if destination.exists():
+            for name in ('report.json','trials.csv'):
+                if (stage/name).read_bytes()!=(destination/name).read_bytes():
+                    raise ResearchConflict('Conflicting overnight publication.')
+            verify(destination,report)
+        else:
+            stage.rename(destination)
+        return sealed_checks(destination)
+
+
+def verify(path,report):
+    with ZipFile(path/'analysis.zip') as archive:
+        if sorted(archive.namelist())!=['report.json','trials.csv']:
+            raise ResearchConflict('Unexpected morning archive.')
+        for name in archive.namelist():
+            data=(path/name).read_bytes()
+            if data!=archive.read(name) or (name=='trials.csv' and
+                    sha256(data).hexdigest()!=report['files'][name]['sha256']):
+                raise ResearchConflict('Morning export changed.')
+
+
+def read(owner,s):
+    path=owner.root/s['id']
+    try:
+        if not s.get('checks') or sealed_checks(path)!=s['checks']:
+            raise ResearchConflict('Missing or changed morning seal.')
+        report=json.loads((path/'report.json').read_bytes())
+        if report['ledger']!=owner.events(s['id']) or report['session']!={k:v for k,v in s.items() if k!='checks'}:
+            raise ResearchConflict('Overnight ledger or catalogue changed.')
+        verify(path,report)
+        return report
+    except (OSError,KeyError,ValueError,BadZipFile) as exc:
+        raise ResearchConflict('Unreadable morning evidence.') from exc

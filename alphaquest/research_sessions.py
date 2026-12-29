@@ -82,6 +82,9 @@ class Sessions:
         self.lock = threading.RLock()
         self.owner = uuid4().hex
         self.deadlines = {}
+        self.nights = set()
+        self.night_assessments = {}
+        self.advancing = set()
         self.deferred = set()
         self.closing = False
         self.jobs.session_owner = self
@@ -105,6 +108,10 @@ class Sessions:
             """)
             discovery_memory.migrate(db)
             event_sessions.evidence.migrate(db)
+            from . import night_schedule
+            night_schedule.migrate(db)
+        self.schedule = night_schedule
+        self.schedule_check = 0
 
     def get(self, sid):
         with self.runs.connect() as db:
@@ -122,13 +129,14 @@ class Sessions:
         with self.lock, self.runs.connect() as db:
             link = db.execute("""SELECT id FROM research_sessions WHERE COALESCE(
                               json_extract(payload,'$.mandate.grid.dataset_id'),
-                              json_extract(payload,'$.mandate.dataset_id'))=?""",
-                              (dataset_id,)).fetchone()
+                              json_extract(payload,'$.mandate.dataset_id'))=?
+                              OR json_extract(payload,'$.mandate.validation_id')=?""",
+                              (dataset_id,dataset_id)).fetchone()
             if link:
                 raise ResearchConflict(f'Dataset retained by research session {link[0]}.')
             return self.state.store.delete(dataset_id)
 
-    def start(self, body):
+    def start(self, body, *, parent=None, occurrence=None):
         with self.lock:
             key = body.request_id.hex
             request_hash = digest(body.model_dump(mode='json'))
@@ -149,16 +157,31 @@ class Sessions:
             sid, started = uuid4().hex, now()
             end = started + timedelta(seconds=body.mandate.duration_seconds)
             cutoff = end - timedelta(seconds=body.mandate.reserve_seconds)
+            if parent:
+                if parent['pending']['key']!=key or parent.get('stop_reason') or self.expired(parent):
+                    raise ResearchConflict('Overnight admission closed.')
+                end=datetime.fromisoformat(parent['deadline_utc'])
+                cutoff=datetime.fromisoformat(parent['cutoff_utc'])
             with self.runs.connect() as db:
                 db.execute('BEGIN IMMEDIATE')
-                if db.execute("SELECT 1 FROM research_sessions WHERE status IN ('queued','running','draining')").fetchone():
+                if db.execute("SELECT 1 FROM research_sessions WHERE status IN ('queued','running','draining') AND id<>?",
+                              (parent['id'] if parent else '',)).fetchone():
                     raise ResearchConflict('One session is already active. Retry after settlement.')
                 session = dict(preview, id=sid, request_id=key, request_sha256=request_hash,
                                status='queued', revision=0, owner=self.owner, generation=1,
                                actor='local_operator', action='grid',
                                dataset_name=dataset['name'], created_at_utc=started.isoformat(),
                                cutoff_utc=cutoff.isoformat(), deadline_utc=end.isoformat(), dispatches={})
-                if 'validation' in preview:
+                if parent:
+                    session['parent_night']=parent['id']
+                if 'night' in preview:
+                    from .night_run import initial
+                    session.update(initial(preview))
+                    if occurrence:
+                        self.schedule.bind(db,occurrence,sid)
+                        session.update(actor='approved_recurrence',occurrence=occurrence)
+                    reservation(db,sid,'night',total,130)
+                elif 'validation' in preview:
                     session.update(action='validation',job_id=None)
                     reservation(db,sid,'validation',total,128)
                 elif 'recipe' in preview:
@@ -204,6 +227,9 @@ class Sessions:
                 deadline = min(deadline,until)
                 self.deadlines.pop(key)
         self.deadlines[session['job_id'] or sid] = (sid,deadline)
+        if 'night' in session:
+            self.nights.add(sid)
+            return
         if session.get('quota_pause') and session['quota_pause']['retry_at_utc'] > now().isoformat():
             self.delays[sid] = session['quota_pause']['retry_at_utc']
             return
@@ -234,6 +260,14 @@ class Sessions:
 
     def tick(self):
         with self.lock:
+            from . import night_run
+            if not self.closing:
+                for sid in self.nights-self.advancing:
+                    self.advancing.add(sid)
+                    self.jobs.executor.submit(night_run.advance,self,sid)
+                if self.enabled and time.monotonic()>=self.schedule_check:
+                    self.schedule_check=time.monotonic()+5
+                    self.schedule.tick(self,now())
             for job_id in list(self.deadlines):
                 try:
                     if self.fenced(job_id):
@@ -263,6 +297,9 @@ class Sessions:
                 return session
             if revision is not None and session['revision'] != revision:
                 raise ResearchConflict('Session changed. Refresh before stopping.')
+            if 'night' in session:
+                from .night_run import close
+                return close(self,session,reason)
             if 'study' in session or 'validation' in session:
                 return self.studies.stop(self,session,reason)
             if session.get('step')=='planning':
@@ -431,7 +468,14 @@ class Sessions:
                 WHERE status IN ('queued','running','draining') OR
                 (json_extract(payload,'$.checks') IS NULL AND json_extract(payload,'$.report_error') IS NULL)""").fetchall()
         for raw, in pending:
-            session = json.loads(raw)
+            # A recovering parent can already have settled a queued child.
+            session = self.get(json.loads(raw)['id'])
+            if session.get('checks'):
+                continue
+            if 'night' in session:
+                from . import night_run
+                night_run.recover(self,session)
+                continue
             if 'study' in session or 'validation' in session:
                 self.studies.recover(self,session)
                 continue

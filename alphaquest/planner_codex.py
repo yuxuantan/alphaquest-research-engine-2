@@ -50,12 +50,17 @@ def wire(context):
     """The exact request content, excluding transport IDs."""
     discovery = context.get('version') == discovery_planner.VERSION
     schema = (discovery_planner.Proposal if discovery else Proposal).model_json_schema()
+    instructions = discovery_planner.TEMPLATE if discovery else INSTRUCTIONS
+    if context.get('version') == 'opening-development-v1':
+        from .night_plan import Design, Review, PROMPTS
+        instructions = PROMPTS[context['task']]
+        schema = (Design if context['task']=='design' else Review).model_json_schema()
     # Use singleton enums for providers supporting the strict structured-output subset.
     for field in schema['properties'].values():
         if 'const' in field:
             field['enum'] = [field.pop('const')]
     return dict(model=MODEL, baseInstructions=BASE,
-                developerInstructions=discovery_planner.TEMPLATE if discovery else INSTRUCTIONS,
+                developerInstructions=instructions,
                 input=[dict(type='text', text=json.dumps(context,sort_keys=True,separators=(',',':')))],
                 outputSchema=schema, effort='low')
 

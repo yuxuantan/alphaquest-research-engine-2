@@ -77,6 +77,9 @@ def review(rows):
 
 
 def publish(root, session, rows, events):
+    if 'night' in session:
+        from .night_report import publish as morning
+        return morning(root,session,events)
     root.mkdir(exist_ok=True)
     destination = root / session['id']
     report = dict(version='session-evidence-v1', session=session, ledger=events, trials=rows,
@@ -128,6 +131,9 @@ def publish(root, session, rows, events):
 
 
 def read(owner, session):
+    if 'night' in session:
+        from .night_report import read as morning
+        return morning(owner,session)
     if 'study' in session or 'validation' in session:
         from .event_evidence import read as read_study
         return read_study(owner,session)

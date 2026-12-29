@@ -131,21 +131,23 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         from .prop_sim_automation import PropSimAutomation
         app.state.prop_sim_automation=PropSimAutomation(app)
         app.state.prop_analyses.phase_finished=app.state.prop_sim_automation.analysis_finished
+        from .research_sessions import Sessions
+        app.state.sessions = Sessions(app.state)
+        from .night_run import fence_interrupted_assessments
+        fence_interrupted_assessments(app.state.sessions)
         app.state.prop_sim_preparation.recover()
         app.state.prop_sim_automation.recover()
         from .prop_portfolio import recover as recover_portfolios
         recover_portfolios(app)
-        from .research_sessions import Sessions
-        app.state.sessions = Sessions(app.state)
         app.state.sessions.recover()
 
         async def session_deadlines():
             while True:
                 await asyncio.sleep(.25)
-                if app.state.sessions.deadlines:
+                if app.state.sessions.deadlines or time.monotonic()>=app.state.sessions.schedule_check:
                     await run_in_threadpool(app.state.sessions.tick)
 
-        timer = asyncio.create_task(session_deadlines()) if app.state.sessions.enabled else None
+        timer = asyncio.create_task(session_deadlines()) if app.state.sessions.enabled or app.state.sessions.nights else None
         try:
             yield
         finally:

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import session_evidence as evidence
 from .session_errors import checked
-from . import economic_api
+from . import economic_api, night_plan, night_schedule
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
 from . import discovery_sources, discovery_planner, event_plan, event_evidence, recipe_plan, validation_plan
 from .planner_provider import discovery_grant
@@ -27,6 +27,16 @@ def campaign_review(request: Request,wid: UUID,kind: Literal['development','asse
 
 
 router.include_router(economic_api.router)
+router.include_router(night_schedule.router)
+
+
+@router.get('/night-options')
+def night_options(request: Request):
+    if not request.app.state.sessions.enabled:
+        raise HTTPException(409,'Overnight research disabled.')
+    grant=night_plan.grant()
+    return dict(candidates=checked(economic_api.campaign_options,request),
+                grant=grant,approval=digest(grant) if grant else None)
 
 
 @router.get('/settings')
@@ -49,7 +59,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]

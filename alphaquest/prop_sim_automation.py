@@ -98,9 +98,20 @@ class PropSimAutomation:
         store=self.app.state.campaigns;cid=saved['campaign_ids'][phase]
         state=saved['automation']['phases'][phase]
         if state['stage'] in TERMINAL:return
+        sessions=getattr(self.app.state,'sessions',None)
+        sid=sessions.night_assessments.get(saved['id']) if sessions else None
+        def check_window():
+            if sid:
+                # The analysis lock is held. Read persisted intent without nesting
+                # the research lock, whose Stop path can acquire the analysis lock.
+                night=sessions.get(sid)
+                if (sessions.closing or not sessions.enabled or night.get('stop_reason')
+                        or (night.get('pending') or {}).get('key')!=saved['id'] or sessions.expired(night)):
+                    raise ValueError('Overnight assessment admission closed.')
         campaign=store.get(cid);job=campaign.get('analysis')
         if not job or self._interrupted(job) or state.get('explicit_retry') and job['status'] in ('error','cancelled'):
             qualified(self.request,Selection.model_validate(saved['configuration']['selections'][0]))
+            check_window()
             store.run(cid);state['stage']='is_running';self._write(saved);return
         if job['status'] in ('queued','running'):
             state['stage']='is_running';return
@@ -134,6 +145,7 @@ class PropSimAutomation:
             else:
                 state.update(stage='cancelled' if attempt['status']=='cancelled' else 'error',error=(attempt.get('analysis') or {}).get('error') or attempt.get('error'));self._write(saved);return
         if not attempt:
+            check_window()
             state.setdefault('oos_request_id',uuid4().hex);state['stage']='oos_running';self._write(saved)
             attempt=submit_assessment(self.request,saved['id'],phase,FrozenAssessment(request_id=state['oos_request_id'],kind='qualification'))
             state['oos_request_id']=attempt['request_id']
