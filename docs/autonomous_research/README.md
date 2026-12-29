@@ -1,6 +1,6 @@
 # AlphaQuest Autonomous Research
 
-**0.1 · 29 December 2026 · M7 offline economic pilot.** [M7 receipts and portfolio contribution](evidence/M7/README.md) · [M6 validation and contrary results](evidence/M6/README.md) · [M5 generated strategies](evidence/M5/README.md) · [M4 event studies](evidence/M4/README.md) · [M3 discovery](evidence/M3/README.md) · [M2.1 Codex results](evidence/M2.1/signed-in/README.md) · [M2 adaptive results](evidence/M2/README.md) · [M1 fixed sessions](evidence/M1/README.md) · [Progress](10_progress.md)
+**0.1 · 29 December 2026 · [M8 short overnight rehearsals](evidence/M8/README.md).** [M7 receipts and portfolio contribution](evidence/M7/README.md) · [M6 validation and contrary results](evidence/M6/README.md) · [M5 generated strategies](evidence/M5/README.md) · [M4 event studies](evidence/M4/README.md) · [M3 discovery](evidence/M3/README.md) · [M2.1 Codex results](evidence/M2.1/signed-in/README.md) · [M2 adaptive results](evidence/M2/README.md) · [M1 fixed sessions](evidence/M1/README.md) · [Progress](10_progress.md)
 
 Start a bounded research session, close the browser and return to a defensible shortlist of feasible strategies or a clear account of why none qualified. Every result must be reproducible from AlphaQuest evidence. Only the operator can authorize capital deployment.
 
@@ -12,14 +12,14 @@ Start a bounded research session, close the browser and return to a defensible s
 | Already verified configuration | Within the mandate, run eligible historical and economic assessments through their owners. Keep assessment outcomes isolated from future planning. |
 | Unavailable data, unsupported sizing or missing independent review | Explain the exact gap. Continue eligible branches. An empty qualified shortlist is acceptable. |
 
-The first useful release runs fixed plans offline. AI-directed searches of existing strategies arrive in M2, new strategy generation in M5 and overnight economic comparisons in M7–M8. The operator can approve one milestone at a time.
+In an enabled isolated root, **Research → Overnight research** supports one synthetic opening study and a rival. Preview a one-time launch or an explicitly capped offline calendar. The portal must remain running. Reopen the morning download in Job history. Release is pending three actual eight-hour observations.
 
 ## Review in this order
 
 1. Read the [charter](01_project_charter.md) and [product walkthrough](02_product_requirements.md). Check the outcomes, limits and distinction between exploration and qualification.
 2. Review the [decisions for approval](09_decision_log.md). The main choices concern data access, AI permissions, generated strategies and how far a session can advance without a person.
 3. Inspect the [roadmap and cost estimates](07_implementation_roadmap.md), [M1 backlog](milestones/M1_research_sessions.md) and [acceptance tests](08_acceptance_criteria.md). M1 proves unattended execution without buying model access.
-4. [Progress](10_progress.md) records what is authorized. D20 covers the [M7 pilot](milestones/M7_economic_qualification.md). External discovery stays disabled. No signed-in requests remain. M8 requires separate approval.
+4. [Progress](10_progress.md) records what is authorized. D21 covers [M8](milestones/M8_overnight_research.md) implementation and short rehearsals. External discovery stays disabled. Both signed-in demonstration requests have been used.
 
 ## Technical review
 

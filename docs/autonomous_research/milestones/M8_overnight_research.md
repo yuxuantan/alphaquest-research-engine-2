@@ -1,5 +1,7 @@
 # M8 · Complete overnight system
 
+**29 December 2026 · D21.** [Implementation, rehearsal results and reproduction](../evidence/M8/README.md). The operator approved short rehearsals only. Three real eight-hour windows remain outstanding. The acceptance requirements below still apply.
+
 **G1–G6 · R01–11 · AT17–18.** Requires M7 and all applicable earlier controls. Deliver the original operator experience within the authorized scope. If a live provider is unavailable, offline evidence remains useful but cannot close the milestone.
 
 | Task | Depends on | Required work | Done when |

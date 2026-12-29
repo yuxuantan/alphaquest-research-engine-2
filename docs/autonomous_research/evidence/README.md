@@ -11,7 +11,7 @@
 | M5 | [Generated strategies and native replay](M5/README.md) · [Downloads and checksums](M5/SHA256SUMS.txt) | AT10–11 verified under D18 for the offline synthetic pilot. |
 | M6 | [Frozen choices, paired banks and separate operator assessments](M6/README.md) · [Checksums](M6/SHA256SUMS.txt) | AT12–14 verified under D19 for fixed synthetic families. |
 | M7 | [Operator assessment, ledger and execution comparison](M7/README.md) · [Checksums](M7/SHA256SUMS.txt) | AT15–16 on offline synthetic controls under D20 |
-| M8 | No implementation demonstration | Pending approval and work |
+| M8 | [Morning reports and reproduction](M8/README.md) · [Checksums](M8/SHA256SUMS.txt) | Short D21 rehearsals only. Three eight-hour observations pending. |
 
 ## Template for future evidence
 

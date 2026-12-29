@@ -55,4 +55,6 @@ Paths below are under [tests](../../tests/). Choose only affected cases, and exp
 
 ## Exit rule for each milestone
 
+**D21 observation record.** [M8 evidence](evidence/M8/README.md) covers short portal runs, a real two-turn session, interrupted-provider simulation, calendar controls and cold rollback. The operator deferred long observation. AT17 remains open. AT18 used controlled calendar dates and separate service lifetimes. No release decision follows from the short runs.
+
 Verify all task outcomes in the actual workflow including a negative or boundary case. Link the saved evidence, independent expectations, selected checks and residual limitations. Reconcile resource totals, protect older evidence, document any change in compatibility and confirm rollback. A required test skipped for lack of data, provider access or host isolation remains blocked. Record status in [progress](10_progress.md). Approval of this document never counts as a runtime pass.
