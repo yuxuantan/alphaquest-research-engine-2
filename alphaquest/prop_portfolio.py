@@ -26,6 +26,7 @@ router=APIRouter(prefix='/api/prop-sim/portfolio',tags=['Prop Sim portfolio'])
 
 class PortfolioRequest(BaseModel):
     model_config=ConfigDict(extra='forbid')
+    contribution:StrictBool=False
     request_id:UUID
     selections:list[Selection]=Field(min_length=1,max_length=4)
     profile_id:str='lucidflex-50k'
@@ -66,6 +67,10 @@ class PortfolioRequest(BaseModel):
 
     @model_validator(mode='after')
     def valid(self):
+        if self.contribution and (len(self.selections)!=2 or self.maximum_accounts!=1 or self.placements!=['shared']
+                or any(p is None or p.kind!='fixed_contracts' or p.contracts<2 or p.contracts%2
+                       for p in (self.evaluation_policy,self.funded_policy))):
+            raise ValueError('Contribution needs a baseline then one addition, one shared account and even fixed quantities.')
         from .prop.cash_ledger import cash
         if self.profile_id not in PROFILES:raise ValueError('Unsupported prop account.')
         for key in ('evaluation_price','activation_fee','monthly_cap'):cash(getattr(self,key))
@@ -94,6 +99,7 @@ class PortfolioRequest(BaseModel):
 
     def saved_request(self):
         excluded={'evaluation_policy','funded_policy'} if self.evaluation_grid else {'evaluation_grid','funded_grid','replay_budget'}
+        if not self.contribution:excluded.add('contribution')
         return self.model_dump(mode='json',exclude=excluded)
 
 
@@ -124,6 +130,10 @@ def metadata(request,body):
         if date.fromisoformat(end)<date.fromisoformat(start):raise ValueError('Invalid portfolio dates.')
         bounds[role]=dict(start=start,end=end)
     if bounds['is']['end']>=bounds['oos']['start']:raise ValueError('IS must precede OOS.')
+    if body.contribution:
+        from datetime import timedelta
+        if date.fromisoformat(bounds['is']['end'])+timedelta(days=1)!=date.fromisoformat(bounds['oos']['start']):
+            raise ValueError('Contribution requires contiguous IS and OOS windows.')
     search=search_definition(body)
     allocations=[] if search else family(len(sources),body.maximum_accounts,body.placements)
     return dict(status='compatible',sources=sources,windows=bounds,allocation_count=search['replay_limit'] if search else len(allocations),
@@ -178,7 +188,7 @@ def implementation():
     import os
     root=Path(__file__).parent
     result={name:sha256((root/name).read_bytes()).hexdigest() for name in (
-        'prop_portfolio.py','prop/portfolio_sources.py','prop/portfolio_search.py','prop/portfolio_lifecycle.py','prop/portfolio_cash.py',
+        'prop_portfolio.py','economic_portfolio.py','prop/portfolio_sources.py','prop/portfolio_search.py','prop/portfolio_lifecycle.py','prop/portfolio_cash.py',
         'execution.py','prop/native_control.py','prop/evaluation_profiles.py','prop/funded_profiles.py','prop/sizing.py',
         'prop/native_engine.py','prop/lucid_engine.py','prop/native_money.py','prop/cash_ledger.py','strategy.py',
         'strategy_sizing.py','strategies/vwap_features.py','strategies/registry.py',
@@ -239,6 +249,7 @@ def run(app,saved,checked):
             (staged/'portfolio_frozen.json').write_text(canonical(frozen))
             allocation=frozen['allocation']
             results={}
+            contribution={}
             combined=None
             alternative=None
             exposed=0
@@ -273,6 +284,12 @@ def run(app,saved,checked):
                 write_evidence(staged,name,detail)
                 results[name]=summary(detail)
                 del detail
+                if settings.get('contribution'):
+                    from .economic_portfolio import scenarios,compare
+                    progress('Fixed portfolio contrasts · '+name)
+                    contribution[name]=scenarios(staged,name,current,checkpoint,windows['oos']['start'])
+                    if name=='is':
+                        contribution['execution']=compare(staged,app.state.runs,current,checkpoint)
             checkpoint()
             for name,expected in numerical.items():
                 if file_digest(Path(__file__).parent/name)!=expected:raise ValueError('Portfolio calculation implementation changed during execution.')
@@ -303,6 +320,9 @@ def run(app,saved,checked):
                     'Monthly fee cap excludes receipts, expires unused allowance and reserves activation before purchase. Pending cash is not received cash.',
                     'Observed NQ reference prices may proxy MNQ execution at point value 2; no measured micro basis or provider execution parity is claimed.',
                     ASSUMPTION])
+            if contribution:
+                calculations['contribution']=contribution
+                (staged/'portfolio_contribution.json').write_text(canonical(contribution))
             (staged/'allocation_results.json').write_text(canonical(search['candidates']))
             (staged/'source_checks.json').write_text(canonical(dict(sources=context['sources'],coverage=combined['coverage'],summary=source_coverage,
                 interpretation=ASSUMPTION+' The historical CME pause is excluded. An observed scheduled close and actual flat execution are required.')))
@@ -347,7 +367,7 @@ async def results(id:UUID,request:Request):
         if store.get(aid)['status']!='complete':raise ValueError('Portfolio report is incomplete.')
         calc=read_summary(store,aid)['calculations']
         return dict(id=aid,frozen=calc['frozen'],assumptions=calc['assumptions'],allocation_search=calc['allocation_search'],
-            source_coverage=calc.get('source_coverage'),
+            source_coverage=calc.get('source_coverage'), contribution=calc.get('contribution'),
             abstention_alternative=({k:v for k,v in calc['abstention_alternative'].items() if k in ('allocation','cash','counts','open_accounts')} if calc.get('abstention_alternative') else None),
             results={name:summary(r) for name,r in calc['results'].items()})
     return await invoke(read)
