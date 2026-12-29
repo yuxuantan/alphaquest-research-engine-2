@@ -38,7 +38,8 @@ def evaluate(owner,s,late):
     period=[d for d in days if (d[:7]>=split)==late]
     summaries={}
     legs=[]
-    for family in plan.FAMILIES:
+    families=s['night']['families']
+    for family in families:
         base=evidence(owner,s,family)
         stress=evidence(owner,s,family+'_stress')
         for i in (1,2,3):
@@ -53,7 +54,7 @@ def evaluate(owner,s,late):
                 if late and role=='base' and i==2:
                     legs.append(events)
     if not late:
-        order=metrics.rank(summaries)
+        order=metrics.rank(summaries,families,s['night']['policy'].get('rounds',1))
         return dict(result='frozen',order=order,order_sha256=digest(order))
     ranked=s['records']['ranking']
     if ranked.get('result')!='frozen' or ranked['order_sha256']!=digest(ranked['order']):
@@ -66,11 +67,11 @@ def evaluate(owner,s,late):
         if min(metrics.D(v['net']) for v in pair.values())<=0:
             why.append('nonpositive late profit')
     return dict(result='measured',order_sha256=ranked['order_sha256'],late=summaries,
-                blockers=blockers,portfolio=metrics.diversification(legs,days))
+                blockers=blockers,portfolio=metrics.diversification(legs,days,tuple(families)))
 
 
 def economic_source(state,child,proof,trial):
-    if child.get('market_batch') not in plan.FAMILIES:
+    if child.get('market_batch') not in (*plan.FAMILIES,'orb'):
         raise ResearchConflict('Require an original development grid.')
     row,=[x for x in proof['trials'] if x['trial']==trial]
     run=state.runs.get(row['run_id'])
@@ -125,9 +126,10 @@ def advance(owner,s,m,stage,pending):
         return night_run.close(owner,s,'source_changed')
     s['status']='running'
     key=uuid5(UUID(s['id']),stage).hex
-    if stage in plan.BATCHES:
+    if stage in (b['stage'] for b in s['night']['branches']):
         from .session_plan import InternalGridStart
-        b=plan.batch(m,stage,d)
+        f=s['night']['families'][stage.removesuffix('_stress')]
+        b=plan.batch(m,stage,d,f.get('design'))
         preview=plan.validate(owner.state,b)[0]
         if owner.expired(s) or owner.closing:
             return night_run.close(owner,s,'admission_closed')
@@ -174,6 +176,10 @@ def csv_fields(s,key):
     late=rows.get('stability',{}).get('late',{}).get(key,{})
     cash=rows[key].get('phases',{}).get('funded_is',{})
     why=next(x['blockers'] for x in review(s)['decisions'] if x['member']==key)
-    return dict(rank=early['rank'],early_stress=early['early']['stress']['net'],holm=early['holm'],
+    extra={}
+    if 'memory' in s['night']:
+        f=s['night']['families'][key.split('_')[0]]
+        extra=dict(design=f['label'],rule=f['rule'],adjusted=early['adjusted'])
+    return dict(**extra,rank=early['rank'],early_stress=early['early']['stress']['net'],holm=early['holm'],
         late_stress=late.get('stress',{}).get('net'),mean_receipts=cash.get('expected_funded_cash_payouts_within_horizon'),
         blockers=' / '.join(why))

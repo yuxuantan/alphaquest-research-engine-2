@@ -15,9 +15,9 @@ log=logging.getLogger(__name__)
 
 
 def initial(preview):
-    if preview['night']['version']=='market-development-v1':
-        from .market_plan import BATCHES,MEMBERS
-        return dict(action='market_research',job_id=None,stages=[*BATCHES,'ranking','stability',*MEMBERS],
+    if preview['night']['version'] in ('market-development-v1','market-discovery-v1'):
+        stages=[b['stage'] for b in preview['night']['branches']]
+        return dict(action='market_research',job_id=None,stages=[*stages,'ranking','stability',*preview['budget']['work']],
                     records={},turns=[],pending=None,started_at_utc=now().isoformat())
     stages=['continuation',preview['mandate']['rival'],'design','recipe','control','review']
     if preview['night']['validation']:

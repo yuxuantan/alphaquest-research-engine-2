@@ -61,6 +61,8 @@ def publish(root,s,events):
                 conclusion=s['night']['limitations'])
     if s['action']=='market_research':
         report['version']='market-evidence-v1'
+        if 'memory' in s['night']:
+            report['version']='market-discovery-evidence-v1'
         report['funnel']=dict(families=2,configurations=6,verified=s['usage']['verified'],
                               shortlisted=len(report['review']['shortlist']))
     with TemporaryDirectory(dir=root) as temp:
@@ -71,6 +73,8 @@ def publish(root,s,events):
                     'net_usd','trades','units']
             if s['action']=='market_research':
                 fields+=['rank','early_stress','holm','late_stress','mean_receipts','blockers']
+                if 'memory' in s['night']:
+                    fields+=['design','rule','adjusted']
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():

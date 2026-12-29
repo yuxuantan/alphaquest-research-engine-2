@@ -5,7 +5,7 @@ from decimal import Decimal as D
 from math import comb
 from statistics import correlation
 
-from .market_plan import MEMBERS, POLICY
+from .market_plan import FAMILIES, POLICY
 from .session_calendar import session_date
 
 
@@ -52,8 +52,8 @@ def measure(values,days):
                 without_best=str(pnl-max(blocks.values())))
 
 
-def rank(early):
-    if set(early)!=set(MEMBERS):
+def rank(early,families=FAMILIES,rounds=1):
+    if len(families)!=2 or set(early)!={f'{family}_{i}' for family in families for i in (1,2,3)}:
         raise ValueError('All six paired candidates are required for ranking.')
     n=POLICY['early_blocks']
     raw={}
@@ -86,14 +86,18 @@ def rank(early):
             if any(D(early[family+'_'+i]['stress']['net'])<minimum or
                    D(early[family+'_'+i]['stress']['net'])<=0 for i in ('1','3')):
                 reasons.append('unstable neighbors')
-        if adjusted[key]>float(POLICY['adjusted_limit']):
+        corrected=min(1,rounds*adjusted[key])
+        if corrected>float(POLICY['adjusted_limit']):
             reasons.append('adjusted sign test')
-        result.append(dict(member=key,rank=len(result)+1,early=row,p=raw[key],holm=adjusted[key],
-                           blockers=reasons,selected=not reasons))
+        item=dict(member=key,rank=len(result)+1,early=row,p=raw[key],holm=adjusted[key],
+                  blockers=reasons,selected=not reasons)
+        if rounds>1:
+            item['adjusted']=corrected
+        result.append(item)
     return result
 
 
-def diversification(legs,days):
+def diversification(legs,days,families=('vwap','momentum')):
     a,b=legs
     def series(ts):
         values=dict.fromkeys(days,D(0))
@@ -117,4 +121,4 @@ def diversification(legs,days):
                     drawdown=str(drawdown(values)),worst_day=str(min(values)))
     return dict(sessions=len(days),correlation=corr,overlap_seconds=overlap,
         baseline=summary([2*v for v in x]),mixed=summary([p+q for p,q in zip(x,y)]),
-        daily=[dict(session=day,vwap=str(p),momentum=str(q)) for day,p,q in zip(days,x,y)])
+        daily=[{'session':day,families[0]:str(p),families[1]:str(q)} for day,p,q in zip(days,x,y)])

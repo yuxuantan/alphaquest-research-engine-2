@@ -152,6 +152,8 @@ class Sessions:
             preview, dataset, definition, config = validate(self.state, body.mandate)
             budget = preview['budget']
             total = budget['executions']
+            if preview.get('night',{}).get('memory',{}).get('exhausted'):
+                raise ResearchConflict('No untried pair remains for this development history.')
             if body.preview_sha256 != preview['preview_sha256'] or body.confirmed_executions != total:
                 raise ResearchConflict('Preview or count changed. Review again.')
             sid, started = uuid4().hex, now()
@@ -196,6 +198,15 @@ class Sessions:
                     if 'market_batch' in preview and (not parent or parent['action']!='market_research'
                             or preview['scope']!=parent['night']['scope'] or preview['engine']!=parent['engine']):
                         raise ResearchConflict('Development grid requires the frozen market session.')
+                    if 'market_batch' in preview:
+                        stage=preview['market_batch']
+                        approved=next((b for b in parent['night']['branches'] if b['stage']==stage),None)
+                        if (not approved or approved['axes']!=preview['axes'] or
+                                approved['strategy']!=preview['plan']['strategy_id'] or
+                                approved['costs']!=body.mandate.grid.execution_settings.model_dump() or
+                                parent['pending']['stage']!=stage or
+                                body.mandate.parent.model_dump(mode='json')!=parent['mandate']):
+                            raise ResearchConflict('Development grid differs from its approved proposal.')
                     reservation(db, sid, 'grid', total, body.mandate.executions)
                     research = metadata(preview['plan'], session_id=sid, session_limits=budget, cutoff_utc=cutoff.isoformat())
                     if 'market_batch' in preview:
