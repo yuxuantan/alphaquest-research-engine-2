@@ -91,9 +91,9 @@ def campaign_evidence(state, source):
                 limitation='Operator-selected after strategy OOS access. Historical campaign evidence only.')
 
 
-def plan(request, sid, proposal):
+def plan(request, sid, proposal, *, market_trial=None):
     state = request.app.state
-    session, _ = closed(state,sid)
+    session, proof = closed(state,sid)
     route = proposal.route
     kind = {'generated':Exploratory,'qualified':prop_sim.Configuration,
             'contribution':prop_portfolio.PortfolioRequest}[route]
@@ -120,9 +120,15 @@ def plan(request, sid, proposal):
     if body.background_prepare:
         raise ValueError('Research binds both checked source identities at launch.')
     if route=='generated':
-        source=generated(state,sid)
+        if market_trial is None:
+            source=generated(state,sid)
+        else:
+            from .market_run import economic_source
+            source=economic_source(state,session,proof,market_trial)
+            preview.update(disclosure='Retrospective development only. Saved opportunity schedule, '
+                'fixed MNQ sizing and declared MNQ costs. No independent validation or campaign qualification.')
         record=state.runs.get(source['source_backtest_id'])
-        if Decimal(body.commission_per_mnq_side)!=Decimal(record['execution_settings']['commission_per_contract_per_side']):
+        if market_trial is None and Decimal(body.commission_per_mnq_side)!=Decimal(record['execution_settings']['commission_per_contract_per_side']):
             raise ValueError('Preserve the generated run commission.')
         definitions=prop_sim.declarations(body,dict(source,_native=record))
         manifests={p:state.campaigns.expand(d) for p,d in definitions.items()}
@@ -139,10 +145,10 @@ def plan(request, sid, proposal):
     return preview,body,definitions
 
 
-def launch(request,sid,approval,*,admitted=None):
+def launch(request,sid,approval,*,admitted=None,market_trial=None):
     state=request.app.state
     with state.prop_analyses.lock:
-        preview,body,definitions=plan(request,sid,approval.proposal)
+        preview,body,definitions=plan(request,sid,approval.proposal,market_trial=market_trial)
         if approval.preview_sha256!=digest(preview) or approval.confirmed_work!=preview['maximum_work']:
             raise ResearchConflict('Terms, work or source changed. Review a fresh preview.')
         if admitted is not None and not admitted():

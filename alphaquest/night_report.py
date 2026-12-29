@@ -13,6 +13,9 @@ from .research import ResearchConflict
 
 def describe(s):
     rows=s['records']
+    if s['action']=='market_research':
+        from .market_run import review
+        return review(s)
     result=rows.get('generated',{}).get('result')
     concerns=[]
     if s['status']!='complete':
@@ -56,15 +59,24 @@ def publish(root,s,events):
                     rejected=sum(x['result'] in ('rejected','economic rejection') for x in records.values()),
                     inconclusive=sum(x['result']=='inconclusive' for x in records.values())),
                 conclusion=s['night']['limitations'])
+    if s['action']=='market_research':
+        report['version']='market-evidence-v1'
+        report['funnel']=dict(families=2,configurations=6,verified=s['usage']['verified'],
+                              shortlisted=len(report['review']['shortlist']))
     with TemporaryDirectory(dir=root) as temp:
         stage=Path(temp)/'export'
         stage.mkdir()
         with (stage/'trials.csv').open('w',newline='',encoding='utf8') as stream:
             fields=['stage','result','child','source','source_sha256','economic_id','executions','reuse',
                     'net_usd','trades','units']
+            if s['action']=='market_research':
+                fields+=['rank','early_stress','holm','late_stress','mean_receipts','blockers']
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():
+                if s['action']=='market_research':
+                    from .market_run import csv_fields
+                    r=dict(r,**csv_fields(s,key))
                 writer.writerow(dict(r,stage=key))
         seal_report(stage,report,s['id'],s['finished_at_utc'],size_limit_bytes=s['budget']['report_bytes']//3)
         if destination.exists():

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from . import session_evidence as evidence
 from .session_errors import checked
-from . import economic_api, night_plan, night_schedule
+from . import economic_api, night_plan, night_schedule, market_plan
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
 from . import discovery_sources, discovery_planner, event_plan, event_evidence, recipe_plan, validation_plan
 from .planner_provider import discovery_grant
@@ -46,6 +46,9 @@ def settings(request: Request):
     grant = codex_grant() if enabled else None
     rival_grant = discovery_grant() if grant else None
     return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
+                market=[dict(id=d['id'],name=d['name'],symbol=d['symbol'],bars=d['row_count'],
+                             first=market_plan.coverage(d)['first_session'][:7])
+                        for d in state.store.list() if market_plan.eligible(d)] if enabled else [],
                 banks=[dict(id=d['id'],name=d['name']) for d in state.store.list()
                        if validation_plan.eligible(d)] if enabled else [],
                 studies=[dict(id=d['id'],name=d['name'],bars=d['row_count'],dates=event_plan.dates(d))
@@ -59,7 +62,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]

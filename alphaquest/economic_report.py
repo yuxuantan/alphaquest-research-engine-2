@@ -118,6 +118,8 @@ def summary(request,item):
             return result
         if parent['campaign_ids']!=item['campaign_ids']:
             raise ResearchConflict('Phase assignment changed.')
+    elif item['source'].get('market_trial'):
+        result['execution']=dict(status='saved_schedule',reason=item['disclosure'])
     else:
         result['execution']=dict(status='incomparable',
             reason=item['source']['sizing_support']['native_fixed_contracts']['reason'])

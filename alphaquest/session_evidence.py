@@ -87,6 +87,8 @@ def publish(root, session, rows, events):
                               trades='runs.manifest.summary.trades_taken (count)'),
                   conclusion='Synthetic development only. No selection, OOS, prop or live qualification.')
     extra = []
+    if 'market_batch' in session:
+        report.update(version='market-grid-evidence-v1',conclusion='Whole-file development only. No OOS or live qualification.')
     if 'children' in session:
         extra = ['claim','option','job_id','strategy']
         report.update(version='planner-evidence-v1',review=review(rows))

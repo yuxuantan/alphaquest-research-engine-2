@@ -15,6 +15,10 @@ log=logging.getLogger(__name__)
 
 
 def initial(preview):
+    if preview['night']['version']=='market-development-v1':
+        from .market_plan import BATCHES,MEMBERS
+        return dict(action='market_research',job_id=None,stages=[*BATCHES,'ranking','stability',*MEMBERS],
+                    records={},turns=[],pending=None,started_at_utc=now().isoformat())
     stages=['continuation',preview['mandate']['rival'],'design','recipe','control','review']
     if preview['night']['validation']:
         stages.append('validation')
@@ -300,7 +304,7 @@ def economic_result(owner,s,p):
         automation=owner.state.prop_sim_automation._read(key)['automation']
         if any(v['stage'] not in TERMINAL for v in automation['phases'].values()):
             return
-    elif stage=='generated':
+    elif item['route']=='generated':
         for cid in item['campaign_ids'].values():
             status=owner.state.campaigns.get(cid)['status']
             if status in ('running','queued'):
@@ -330,7 +334,7 @@ def economic_result(owner,s,p):
     if report.get('contribution'):
         result['proofs'].append(report['proof'])
         result['incremental_usd']={k:report['contribution'][k]['incremental_usd'] for k in ('is','oos','combined')}
-    if stage=='generated' and result['result']=='complete':
+    if item['route']=='generated' and result['result']=='complete':
         result['result']=result['phases']['funded_is']['assessment']
         if (result['result']=='positive modeled outcome' and
                 result['phases']['evaluation_is']['assessment'] in ('inconclusive','economic rejection')):
@@ -343,7 +347,12 @@ def step(owner,sid):
         s=owner.get(sid)
         if owner.closing or s['status'] not in ACTIVE or s['owner']!=owner.owner:
             return
-        m=plan.Night(**s['mandate'])
+        market=s['action']=='market_research'
+        if market:
+            from . import market_plan, market_run
+            m=market_plan.Market(**s['mandate'])
+        else:
+            m=plan.Night(**s['mandate'])
         stage=next((x for x in s['stages'] if x not in s['records']),None)
         if owner.expired(s):
             close(owner,s,'deadline')
@@ -351,6 +360,8 @@ def step(owner,sid):
         if not stage or (s.get('stop_reason') and not p):
             return finish(owner,s)
         try:
+            if market:
+                return market_run.advance(owner,s,m,stage,p)
             if p:
                 if p['type']=='economic':
                     value=economic_result(owner,s,p)
@@ -399,7 +410,7 @@ def step(owner,sid):
                 persist(owner,s,'child_reserved',executions=total,**s['pending'])
                 return owner.start(Start(request_id=key,mandate=choice,confirmed_executions=total,
                                        preview_sha256=preview['preview_sha256']),parent=s)
-        except Exception:
+        except Exception as exc:
             log.exception('Overnight branch blocked')
             p=s.get('pending') or {}
             if p.get('type')=='economic' and p['stage']=='qualified':
@@ -407,13 +418,16 @@ def step(owner,sid):
                 owner.night_assessments.pop(p['key'],None)
             failure=dict(result='unavailable',reason='Admission, execution or evidence check failed.',
                          units=p.get('units',0))
+            if market and isinstance(exc,(ValueError,ResearchConflict)):
+                failure.update(reason=str(exc)[:300])
             if p.get('type')=='economic':
                 failure.update(source=p['source'],attempt=p['key'])
             if p.get('type')=='child':
                 child=find_child(owner,p)
                 if child:
                     failure.update(child=child['id'],uncertain=sum(child['dispatches'].values())
-                        if stage=='validation' else int(bool(child['dispatches']) and stage in ('recipe','control')))
+                        if stage=='validation' else len(child['dispatches']) if market else
+                        int(bool(child['dispatches']) and stage in ('recipe','control')))
             return record(owner,s,stage,failure)
     exchange(owner,sid,stage)
 

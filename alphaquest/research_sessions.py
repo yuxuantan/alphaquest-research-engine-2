@@ -193,8 +193,14 @@ class Sessions:
                 elif isinstance(body.mandate,Adaptive):
                     session.update(self.planner.initial(preview),action='adaptive')
                 else:
+                    if 'market_batch' in preview and (not parent or parent['action']!='market_research'
+                            or preview['scope']!=parent['night']['scope'] or preview['engine']!=parent['engine']):
+                        raise ResearchConflict('Development grid requires the frozen market session.')
                     reservation(db, sid, 'grid', total, body.mandate.executions)
                     research = metadata(preview['plan'], session_id=sid, session_limits=budget, cutoff_utc=cutoff.isoformat())
+                    if 'market_batch' in preview:
+                        research.update(exploratory_only=True,market_stage=preview['market_batch'],
+                                        parent_session_id=parent['id'],prior_access='accessed_or_unknown')
                     job = self.jobs.create(body.mandate.grid, dataset, definition, config, preview['axes'], total,
                                            research, connection=db)
                     if job['engine_identity'] != preview['engine']:
@@ -372,7 +378,10 @@ class Sessions:
                 session.update(status='running', waiting_for_workers=False)
                 with self.runs.connect() as db:
                     save(db, session, 'running')
-            self.jobs.run(job, self.state.store, definition, config, dates_for(preview['plan']))
+            # A market extract contains only approved sessions. Filtering by
+            # source civil dates would silently truncate the first CME night.
+            self.jobs.run(job, self.state.store, definition, config,
+                          None if 'market_batch' in session else dates_for(preview['plan']))
         except Exception as error:
             if self.get(sid).get('step')=='planning':
                 with self.lock:
