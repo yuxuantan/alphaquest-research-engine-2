@@ -1,6 +1,7 @@
 """Isolated synthetic publications only. Never invoke a Windows scheduled task."""
 import json
 import os
+import subprocess
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -16,6 +17,63 @@ from alphaquest.session_calendar import load_calendar
 from test_multicharts_parameters import example
 from test_multicharts_replay_api import BASE, api, capture, desktop, fixture, linked
 from test_noise import DAY, history, row
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell task wrapper")
+@pytest.mark.parametrize("case,reason,stopped", [
+    ("busy", "already queued or running", False),
+    ("own", "Requested stop of this export only", True),
+    ("other", "Check Task Scheduler", False),
+    ("multiple", "Check Task Scheduler", False),
+    ("shared", "Check Task Scheduler", False),
+    ("finished", "Completed", False),
+])
+def test_export_timeout_is_instance_scoped(tmp_path, case, reason, stopped):
+    # Replace the COM connection entirely. Even a broken test cannot dispatch a real task.
+    fake = r"""
+    $case = $env:AQ_TEST_CASE
+    $action = @{Type=0;Path='C:\Program Files\TS Support\MultiCharts .NET64\qmExportASCII.exe';
+                Arguments='ASCIIExportSchedule0'}
+    $actions = [pscustomobject]@{Count=1}
+    $actions | Add-Member ScriptMethod Item { $action }
+    $definition = @{Actions=$actions;Principal=@{UserId=$env:USERNAME;LogonType=3};
+                    Settings=@{AllowDemandStart=$true;MultipleInstances=1}}
+    if ($case -eq 'shared') { $definition.Settings.MultipleInstances=2 }
+    $instance = [pscustomobject]@{InstanceGuid='ours'}
+    $instance | Add-Member ScriptMethod Stop { [Console]::WriteLine('STOP') }
+    $runs = [pscustomobject]@{Count=1}
+    if ($case -eq 'multiple') { $runs.Count=2 }
+    $runs | Add-Member ScriptMethod Item {
+        if ($case -eq 'other') { return @{InstanceGuid='later'} }
+        return $instance
+    }
+    $job = [pscustomobject]@{State=3;Definition=$definition;LastRunTime=1;LastTaskResult=0}
+    if ($case -eq 'busy') { $job.State=4 }
+    $job | Add-Member ScriptMethod GetInstances { $runs }
+    $job | Add-Member ScriptMethod Run {
+        [Console]::WriteLine('RUN')
+        $this.LastRunTime=2
+        if ($case -ne 'finished') { $this.State=4 }
+        return $instance
+    }
+    $service = [pscustomobject]@{}
+    $service | Add-Member ScriptMethod Connect {}
+    $service | Add-Member ScriptMethod GetFolder { $this }
+    $service | Add-Member ScriptMethod GetTask { $job }
+    function Get-FileHash { @{Hash=$ExporterHash} }
+    """
+    source = qm.SCRIPT.read_text().replace("$service = New-Object -ComObject Schedule.Service", fake)
+    assert "Schedule.Service" not in source and fake in source
+    script = tmp_path / "wrapper.ps1"
+    script.write_text(source.replace("[Diagnostics.Stopwatch]::StartNew()", "@{Elapsed=@{TotalSeconds=91}}"))
+    completed = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(script),
+         "-ExporterHash", "a"*64, "-SettingsHash", "a"*64],
+        env=dict(os.environ, AQ_TEST_CASE=case), capture_output=True, text=True, timeout=10)
+    assert completed.returncode == (0 if case == "finished" else 1)
+    assert reason in completed.stdout + completed.stderr
+    assert ("RUN" in completed.stdout) == (case != "busy")
+    assert ("STOP" in completed.stdout) == stopped
 
 
 def test_settings_pin_excludes_only_instrument_clocks():

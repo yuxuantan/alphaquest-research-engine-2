@@ -26,8 +26,14 @@ try {
         $action.Arguments -cne 'ASCIIExportSchedule0' -or $action.WorkingDirectory -or
         $definition.Principal.LogonType -ne 3 -or
         $definition.Principal.UserId -notin @($env:USERNAME, [Security.Principal.WindowsIdentity]::GetCurrent().Name) -or
-        !$definition.Settings.AllowDemandStart -or $task.State -ne 3) {
-        throw 'Expected the approved, idle ASCII export task for this signed-in user.'
+        !$definition.Settings.AllowDemandStart) {
+        throw 'Expected the approved ASCII export task for this signed-in user.'
+    }
+    if ($task.State -in @(2,4)) {
+        throw "ASCII export already queued or running (last start $($task.LastRunTime)). Check Task Scheduler. Recalculate this window when idle."
+    }
+    if ($task.State -ne 3) {
+        throw 'ASCII export is not ready. Check Task Scheduler before retrying.'
     }
     Confirm-AsciiExporter
     # Python verifies the stable settings before and after the run. Before
@@ -38,12 +44,25 @@ try {
     if ($CheckOnly) { Write-Output 'Ready'; exit 0 }
     $previous = $task.LastRunTime
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    $null = $task.Run($null)
+    $run = $task.Run($null)
     do {
         Start-Sleep -Milliseconds 200
         $task = $folder.GetTask($name)
-        if ($clock.Elapsed.TotalSeconds -gt 90) { throw 'Export timed out. Check Task Scheduler before retrying.' }
-    } while ($task.State -in @(2,4) -or $task.LastRunTime -le $previous)
+        if ($task.State -notin @(2,4) -and $task.LastRunTime -gt $previous) { break }
+        if ($clock.Elapsed.TotalSeconds -gt 90) {
+            # Limit cleanup to the reviewed queue policy (TASK_INSTANCES_QUEUE).
+            # Never stop the registered task, a process by name, or a later run.
+            if ($definition.Settings.MultipleInstances -eq 1 -and $task.State -eq 4) {
+                $instances = $task.GetInstances(0)
+                if ($instances.Count -eq 1 -and $run.InstanceGuid -and
+                    $instances.Item(1).InstanceGuid -eq $run.InstanceGuid) {
+                    $run.Stop()
+                    throw 'Export timed out. Requested stop of this export only. Recalculate this window when the task is idle.'
+                }
+            }
+            throw 'Export timed out. Check Task Scheduler before retrying.'
+        }
+    } while ($true)
     if ($task.State -ne 3 -or $task.LastTaskResult -ne 0) {
         throw "ASCII export failed with task result $($task.LastTaskResult)."
     }
