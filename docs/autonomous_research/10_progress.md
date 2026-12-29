@@ -1,8 +1,8 @@
 # 10 · Program progress
 
-**0.1 · 28 December 2026 · M6 fixed-family pilot verified under D19**
+**0.1 · 29 December 2026 · M7 economic pilot verified under D20**
 
-Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](milestones/M6_statistical_validation.md). No signed-in requests remain, external discovery is disabled and M7 awaits operator approval.
+Review the [M7 demonstration](evidence/M7/README.md) and [economic scope](milestones/M7_economic_qualification.md). No signed-in requests remain. External discovery stays disabled. M8 requires explicit operator approval.
 
 | Milestone | State | Evidence and exit dependency |
 |---|---|---|
@@ -14,7 +14,7 @@ Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](mile
 | M4 | Verified | [AT08–09](evidence/M4/README.md) · Offline synthetic development only |
 | M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
 | M6 | Verified | [AT12–14](evidence/M6/README.md) · Offline fixed-family procedure and separate synthetic assessment checks |
-| M7 | In progress | [D20 plan](milestones/M7_plan.md), AT15–16 |
+| M7 | Verified | [AT15–16](evidence/M7/README.md) · Synthetic generated IS, independent qualified campaign and common-history portfolio |
 | M8 | Not started | M7, AT17–18 |
 
 ## Continuity between work sessions
@@ -57,3 +57,7 @@ Review the [M6 demonstration](evidence/M6/README.md) and [validation scope](mile
 * 28 December 2026 · D19 · AAR-M6-001–006 verified within the synthetic pilot. 4c3129a and 64e7b6c record protocol and calendar amendment. 68b5a36 implements fixed validation, 99c5e2f checks token scope and verified restoration, 82a8025 exposes the two reviews and portal workflow, 1cd42ee tests ordering and rollback. [AT12–14](evidence/M6/README.md) includes paired cash outcomes, a corrected hand estimate, separate four-member OOS and reserved checks, and 33 hashed files. All 133 earlier checksum entries and 45 total archives passed integrity checks. Six procedure API cases and the reserved Chrome journey passed. The focused 92-case run had one Windows publication denial on the bound restart case. All eight restart cases passed on the 18-case follow-up including the price-read guard and offline planner simulations. No measured edge, real-data authority or generative validation. Next item is operator review before [M7](milestones/M7_economic_qualification.md).
 
 * 29 December 2026 · D20 · Begin AAR-M7-001 at 8c6e8dc. Preserve subsequent audit changes and old evidence. Next verify separate generated and qualified source contracts under the [protocol](milestones/M7_plan.md).
+
+* Verification package 96c0856 contains [35 checked artifacts](evidence/M7/SHA256SUMS.txt), including 13 ZIPs. [Capacity](evidence/M7/capacity.json) records a peak sampled process tree of 1,110,884,352 bytes. The legacy stopless source failed v2 admission. The ordinary Apex browser passed from a clean protected campaign. Historical controls, current results and known limitations are documented together.
+
+* 29 December 2026 · D20 · AAR-M7-001–007 verified in the isolated synthetic scope. df9ed10 records the plan. cc00b37 binds generated IS only, 8f305c6 adds paired native comparisons, 6f144a7 and 7fb0888 bind economic approvals and phase evidence, cf88e54 adds the operator workflow. 0bd54f3 and 5248f3d reconcile exports, separate comparison measurements and correct the default worker count. 4b8032f preserves rare-event precision and exercises current portal navigation. [Reports and instructions](evidence/M7/README.md) · [Independent sums](evidence/M7/reconciliation.json) · [Compatibility](evidence/M7/compatibility.json). The generated candidate missed the $2,000 minimum. The separate campaign needs paper review. Its addition lost $2,000 on a fresh OOS start. The matched comparison used sparse OHLC and a deliberately artificial payoff series. No conclusion about market edge, provider parity or overnight reliability. No assessment feedback is authorized. Next item is operator review of D20. Hold before M8.

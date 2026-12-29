@@ -16345,3 +16345,9 @@ for graceful termination when idle.
 [Live ranking and path counts](evidence/prop-desk-top-five/live-verification.json) ·
 [Desktop ranking](evidence/prop-desk-top-five/actual-top-five.png) ·
 [Mobile rank-five inspection](evidence/prop-desk-top-five/actual-mobile-inspection.png)
+
+## 29 December 2026 · M7 operator economics
+
+The [synthetic reproduction and independent calculations](autonomous_research/evidence/M7/README.md) cover AAR-M7-001–007 and AT15–16. Start at Job history, reopen the completed recipe, save its development source, open the [backtest](autonomous_research/evidence/M7/backtest.png) and choose **Review development economics**. Configure, inspect work, approve, close and reopen. Both 3 and 4 MNQ pass acquisition point limits. [Mean receipts](autonomous_research/evidence/M7/generated.png) miss the $2,000 mandate despite 16 paid paths out of 16. The four-tick target variant lacks a scaling declaration.
+
+For the separate [qualified comparison](autonomous_research/evidence/M7/qualified.png), inspect 3 MNQ frozen before OOS. The 90-day deadline includes one unfunded account. Historical checks leave execution pending. For the [shared portfolio](autonomous_research/evidence/M7/contribution.png), compare zero, incumbent and equal shares. Fresh OOS loses $2,000 incrementally. The stitched $20 advantage reflects an outstanding activation reservation. Inspect the [paired fills and nine ledgers](autonomous_research/evidence/M7/contribution-native.zip) and [test-only cash control](autonomous_research/evidence/M7/analytical-controls.json) separately. There is no portfolio probability or provider parity claim.

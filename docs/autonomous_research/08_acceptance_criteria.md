@@ -12,6 +12,8 @@
 
 **M6 update, 28 December 2026.** [AT12–14 verified](evidence/M6/README.md) under D19 for the offline fixed-family pilot, read-only campaign review and separate synthetic final exercise. The protocol cost example had a one-dollar arithmetic discrepancy. Independent trade sums and the saved ledger agree on rejection. Statistical calibration and generative discovery validation remain open. AT15 onward remain proposed.
 
+**M7 update, 29 December 2026.** [AT15–16](evidence/M7/README.md) exercise distinct generated and campaign routes, risk equality, inferred eligibility boundaries and matched historical cash ledgers. The exact AT16 ledger is a test oracle. The provider-constrained portal run has its own adverse outcome and continuation. D20 authorizes neither scheduling nor execution outside the synthetic pilot.
+
 Use an isolated temporary data root, ordinary dataset import, actual normal portal actions and existing report/download readers. Independent fixture arithmetic belongs in tests. Clearly label synthetic data in demonstrations. Use temporary servers and shut them down. Never use live accounts, launch production desktop windows or send private market data to test failures. Tests must observe actual artifacts, tool requests and persisted transitions. A screenshot or count alone cannot establish correctness.
 
 | ID | Setup and action | Required independent observation |

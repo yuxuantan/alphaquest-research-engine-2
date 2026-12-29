@@ -3855,3 +3855,9 @@ application. The tested v5 code was then applied during an idle portal restart;
 no running job was interrupted or rerun. The completed v4 reports retain their
 original rules, findings and seals. Review and normal-product evidence are kept
 locally in `artifacts/lucid-maintained-activity-20261120/`.
+
+## 29 December 2026 · Closed research session assessments
+
+D20 authorizes [isolated synthetic economic review](autonomous_research/evidence/M7/README.md). A completed M5 continuation with a verified stop and no target can publish its original saved artifacts for independent fixed-size IS estimates. Its read-only sizing declaration supplies no native replay, campaign promotion, freeze or OOS authority. Operator cost, time and cash limits describe point estimates only. The operator chooses a separately qualified campaign for automatic comparisons with the existing saved-trade policies and complementary v2 rules. Current Prop Sim and phase campaign worker defaults respect host capacity. Explicit counts remain validated.
+
+Portfolio contribution is an opt-in contrast between zero, one declared incumbent and that incumbent plus an equal-share addition, with even whole-contract totals and one shared account. The named replays are fixed before IS search. The existing lifecycle still selects its own allocation on IS, freezes it and applies it to OOS and stitched history. The additional Funded execution pair uses the candidate's common observed IS calendar and costs. The current data authorization covers a synthetic MNQ control only. See [product review](prop_simulation_review.md) for the scope of evidence.
