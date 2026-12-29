@@ -1,0 +1,42 @@
+{
+  "development": {
+    "seconds": 5.984,
+    "peak_tree_rss_bytes": 553525248,
+    "observed_cpu_seconds": 4.14,
+    "retained_delta_bytes": 493607,
+    "root_bytes": 1333287,
+    "free_bytes": 159303630848
+  },
+  "generated": {
+    "seconds": 3.875,
+    "peak_tree_rss_bytes": 852967424,
+    "observed_cpu_seconds": 3.34,
+    "retained_delta_bytes": 1926732,
+    "root_bytes": 3318647,
+    "free_bytes": 159301230592
+  },
+  "campaign": {
+    "seconds": 37.344,
+    "peak_tree_rss_bytes": 804737024,
+    "observed_cpu_seconds": 51.97,
+    "retained_delta_bytes": 33932288,
+    "root_bytes": 37250935,
+    "free_bytes": 159262007296
+  },
+  "contribution": {
+    "seconds": 6.391,
+    "peak_tree_rss_bytes": 1001598976,
+    "observed_cpu_seconds": 5.89,
+    "retained_delta_bytes": 682050,
+    "root_bytes": 37949369,
+    "free_bytes": 159269715968
+  },
+  "qualified": {
+    "seconds": 36.312,
+    "peak_tree_rss_bytes": 1110884352,
+    "observed_cpu_seconds": 49.67,
+    "retained_delta_bytes": 87711689,
+    "root_bytes": 125661058,
+    "free_bytes": 159180988416
+  }
+}

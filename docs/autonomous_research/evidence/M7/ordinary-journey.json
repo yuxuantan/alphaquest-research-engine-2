@@ -1,0 +1,231 @@
+{
+  "synthetic": true,
+  "profile": "apex-50k-eod",
+  "source": {
+    "selection": {
+      "workflow_id": "e9065d2f-aecc-434c-aa74-93dd3f56b064",
+      "oos_job_id": "77dc5c89-11d4-4a5c-9b12-9248634041df",
+      "monte_carlo_id": "9e9b869a-409a-4277-996c-2ab03a4e2e78",
+      "candidate": 1
+    },
+    "source_backtest_id": "f04c4715c94a4ecd8f328db4500da95c",
+    "sizing_support": {
+      "version": "strategy-sizing-contract-v1",
+      "fixed_contracts": {
+        "supported": true,
+        "reason": null
+      },
+      "percentage_risk": {
+        "supported": true,
+        "reason": null,
+        "model": "saved-trade-stop-budget-v1"
+      },
+      "native_fixed_contracts": {
+        "supported": true,
+        "reason": null
+      },
+      "accelerated_native": true,
+      "native_source_version_matches": true,
+      "native_percentage_risk": {
+        "supported": true,
+        "reason": null
+      }
+    },
+    "strategy_id": "vwap_pullback_adx",
+    "dataset": {
+      "id": "d928a58faf3840da888703742c421054",
+      "name": "SYNTHETIC paired VWAP",
+      "sha256": "d01b715bdede5fe44ed8f894152870e23440e058e19a37451f7573d1872325c1",
+      "bytes": 2281871,
+      "row_count": 53046,
+      "source_timezone": "UTC",
+      "instrument_settings": {
+        "tick_size": "0.25",
+        "point_value": "2"
+      },
+      "symbol": "MNQ",
+      "start": "2023-07-28T04:01:00Z",
+      "end": "2026-10-30T21:00:00Z"
+    },
+    "parameters": {
+      "use_order_flow": false,
+      "minimum_delta_pct": "10",
+      "maximum_unknown_volume_pct": "10",
+      "minimum_trade_records": 1,
+      "use_vol_sizing": false,
+      "position_size": 1,
+      "mm_capital_usd": "500000",
+      "mm_risk_pct": "2",
+      "max_contracts": 1,
+      "trade_longs": true,
+      "trade_shorts": false,
+      "min_rr": "0",
+      "max_stop_points": "0",
+      "use_adx_elev": false,
+      "adx_elev_thr": "20",
+      "use_adx_decay": false,
+      "adx_decay_lb": 1,
+      "adx_len": 14,
+      "retest_mode": 1,
+      "stop_mode": 1,
+      "max_trades_per_day": 1,
+      "stop_swing_len": 1,
+      "target_swing_len": 1,
+      "buffer_mode": 2,
+      "buffer_amount": "1",
+      "or_start_time": 830,
+      "or_end_time": 900,
+      "vwap_start_time": 830,
+      "vwap_end_time": 1700,
+      "entry_start_time": 900,
+      "entry_end_time": 1700,
+      "day_reset_time": 700,
+      "use_eod_flat": true,
+      "eod_flat_time": 1555,
+      "plot_trade_levels": false,
+      "max_bars_back": 42,
+      "close_buffer_minutes": 5,
+      "use_external_calendar": true
+    },
+    "plan": {
+      "strategy_id": "vwap_pullback_adx",
+      "source_sha256": "d01b715bdede5fe44ed8f894152870e23440e058e19a37451f7573d1872325c1",
+      "source_timezone": "UTC",
+      "is_start": "2023-07-28",
+      "is_end": "2025-07-31",
+      "oos_start": "2025-08-01",
+      "oos_end": "2026-10-30",
+      "is_bars": 32382,
+      "oos_bars": 20664,
+      "percentage_basis": "chronological whole trading dates; floor(IS% \u00d7 date count)",
+      "version": 1
+    },
+    "broad_trial": 1,
+    "narrow_trial": 2,
+    "oos_report_id": "6f86a0d297c844adb5b3f08143bc06c7",
+    "monte_carlo_report_sha256": "8f250a6bf5f79c823e10075f1b5762eb25d3c3f615f08d4e5a074b987d7ad0e3",
+    "frozen_identity": "15362e394f0289374d09cf3b03059f0261006eb4d129b594891b5f065cf7e4b0",
+    "qualification": "mechanics, IS Broad, IS Narrow, OOS and Monte Carlo passed"
+  },
+  "simulation": "a6bebd0e93754dc1a276aee74be07e0d",
+  "outputs": {
+    "evaluation": {
+      "analysis_id": "d3ba24d41ede4ef893e17974002f5e15",
+      "status": "GO",
+      "findings": [
+        {
+          "key": "coverage",
+          "next_step": "Continue to the other checks.",
+          "state": "PASS",
+          "summary": "Coverage minima met.",
+          "title": "Historical coverage"
+        },
+        {
+          "key": "economics",
+          "next_step": "Review expenditure and downside below; positive outcomes alone do not establish profitable replacement economics.",
+          "state": "PASS",
+          "summary": "Funding was observed within 365 days.",
+          "title": "Account economics"
+        },
+        {
+          "key": "precision",
+          "next_step": "Intervals quantify simulation error only; market-history uncertainty remains.",
+          "state": "PASS",
+          "summary": "Conditional simulation error is within the saved tolerances.",
+          "title": "Simulation precision"
+        },
+        {
+          "capped_wait_ratio": 0.9529296738599063,
+          "guardrails": {
+            "maximum_wait_ratio": 1.5,
+            "minimum_outcome_ratio": 0.7
+          },
+          "interpretation": "Point-estimate review guardrails, not historical confidence bounds or a statistical non-inferiority test.",
+          "key": "deterioration",
+          "next_step": "Check chronology and stress results before paper execution review.",
+          "outcome_ratio": 1.0,
+          "state": "PASS",
+          "summary": "No review guardrail was crossed by the point estimates.",
+          "title": "IS \u2192 OOS stability"
+        },
+        {
+          "key": "starts",
+          "next_step": "Review the worst starting windows and their fee/cash outcomes. Overlapping starts are dependent; this fraction is not a future success probability.",
+          "state": "PASS",
+          "summary": "24 / 24 chronological starts became funded.",
+          "title": "Account-start sensitivity"
+        },
+        {
+          "key": "stress",
+          "next_step": "No scenario fell below 70% of the comparable baseline outcome; inspect the full ranges below.",
+          "state": "PASS",
+          "summary": "0 weak and 0 unresolved of 5 predefined scenarios.",
+          "title": "Stress resilience",
+          "unresolved_scenarios": [],
+          "weak_scenarios": []
+        }
+      ]
+    },
+    "funded": {
+      "analysis_id": "547c9d3649aa4c389596b7e4c410d636",
+      "status": "GO",
+      "findings": [
+        {
+          "key": "coverage",
+          "next_step": "Continue to the other checks.",
+          "state": "PASS",
+          "summary": "Coverage minima met.",
+          "title": "Historical coverage"
+        },
+        {
+          "key": "economics",
+          "next_step": "Review expenditure and downside below; positive outcomes alone do not establish profitable replacement economics.",
+          "state": "PASS",
+          "summary": "Mean received cash is positive over the frozen horizon.",
+          "title": "Account economics"
+        },
+        {
+          "key": "precision",
+          "next_step": "Intervals quantify simulation error only; market-history uncertainty remains.",
+          "state": "PASS",
+          "summary": "Conditional simulation error is within the saved tolerances.",
+          "title": "Simulation precision"
+        },
+        {
+          "capped_wait_ratio": null,
+          "guardrails": {
+            "maximum_wait_ratio": null,
+            "minimum_outcome_ratio": 0.7
+          },
+          "interpretation": "Point-estimate review guardrails, not historical confidence bounds or a statistical non-inferiority test.",
+          "key": "deterioration",
+          "next_step": "Check chronology and stress results before paper execution review.",
+          "outcome_ratio": 1.0321900332351033,
+          "state": "PASS",
+          "summary": "No review guardrail was crossed by the point estimates.",
+          "title": "IS \u2192 OOS stability"
+        },
+        {
+          "key": "starts",
+          "next_step": "Review the worst starting windows and their fee/cash outcomes. Overlapping starts are dependent; this fraction is not a future success probability.",
+          "state": "PASS",
+          "summary": "24 / 24 chronological starts received cash.",
+          "title": "Account-start sensitivity"
+        },
+        {
+          "key": "stress",
+          "next_step": "No scenario fell below 70% of the comparable baseline outcome; inspect the full ranges below.",
+          "state": "PASS",
+          "summary": "0 weak and 0 unresolved of 5 predefined scenarios.",
+          "title": "Stress resilience",
+          "unresolved_scenarios": [],
+          "weak_scenarios": []
+        }
+      ]
+    }
+  },
+  "required_followup_actions": 0,
+  "navigated_away_during_work": true,
+  "server": "Temporary server stopped by fixture teardown.",
+  "interpretation": "Actual existing product workflow and local calculation; synthetic market source, no forward evidence or future-confidence claim."
+}

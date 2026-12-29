@@ -1,0 +1,451 @@
+{
+  "ledger": {
+    "plans": {
+      "zero": {
+        "cash": {
+          "received_trader_cash": "0.00",
+          "paid_evaluation_fees": "0.00",
+          "paid_activation_fees": "0.00",
+          "paid_fees": "0.00",
+          "net_cash": "0.00",
+          "pending_receipts": "0.00",
+          "outstanding_activation_reservations": "0.00",
+          "monthly": [
+            {
+              "month": "2026-01",
+              "paid_fees": "0.00",
+              "trader_receipts": "0.00",
+              "net_cash": "0.00",
+              "cap": "100.00"
+            },
+            {
+              "month": "2026-02",
+              "paid_fees": "0.00",
+              "trader_receipts": "0.00",
+              "net_cash": "0.00",
+              "cap": "100.00"
+            }
+          ]
+        },
+        "ledger": [
+          {
+            "date": "2026-01-31",
+            "month": "2026-01",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          }
+        ]
+      },
+      "baseline": {
+        "cash": {
+          "received_trader_cash": "270.00",
+          "paid_evaluation_fees": "80.00",
+          "paid_activation_fees": "20.00",
+          "paid_fees": "100.00",
+          "net_cash": "170.00",
+          "pending_receipts": "50.00",
+          "outstanding_activation_reservations": "0.00",
+          "monthly": [
+            {
+              "month": "2026-01",
+              "paid_fees": "0.00",
+              "trader_receipts": "0.00",
+              "net_cash": "0.00",
+              "cap": "100.00"
+            },
+            {
+              "month": "2026-02",
+              "paid_fees": "100.00",
+              "trader_receipts": "270.00",
+              "net_cash": "170.00",
+              "cap": "100.00"
+            }
+          ]
+        },
+        "ledger": [
+          {
+            "date": "2026-01-31",
+            "month": "2026-01",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "evaluation_purchase",
+            "slot": 0,
+            "paid_fee": "80.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "-80.00",
+            "paid_this_month": "80.00",
+            "reserved_allowance": "20.00",
+            "available_allowance": "0.00",
+            "net_cash": "-80.00",
+            "activation_reserved": "20.00"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "activation_payment",
+            "slot": 0,
+            "paid_fee": "20.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "-20.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "payout_request",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "270.00",
+            "gross_account_deduction": "280"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "account_deduction",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "280",
+            "already_applied_by_account_owner": true
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "payout_request",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "50.00",
+            "gross_account_deduction": "60"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "account_deduction",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "60",
+            "already_applied_by_account_owner": true
+          },
+          {
+            "date": "2026-02-28",
+            "month": "2026-02",
+            "event": "trader_receipt",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "270.00",
+            "cash_delta": "270.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "170.00",
+            "receipt_date": "2026-02-28"
+          }
+        ]
+      },
+      "addition": {
+        "cash": {
+          "received_trader_cash": "300.00",
+          "paid_evaluation_fees": "80.00",
+          "paid_activation_fees": "20.00",
+          "paid_fees": "100.00",
+          "net_cash": "200.00",
+          "pending_receipts": "50.00",
+          "outstanding_activation_reservations": "0.00",
+          "monthly": [
+            {
+              "month": "2026-01",
+              "paid_fees": "0.00",
+              "trader_receipts": "0.00",
+              "net_cash": "0.00",
+              "cap": "100.00"
+            },
+            {
+              "month": "2026-02",
+              "paid_fees": "100.00",
+              "trader_receipts": "300.00",
+              "net_cash": "200.00",
+              "cap": "100.00"
+            }
+          ]
+        },
+        "ledger": [
+          {
+            "date": "2026-01-31",
+            "month": "2026-01",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "month_reset",
+            "slot": null,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "0.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "100.00",
+            "net_cash": "0.00",
+            "policy": "No rollover; existing activation obligations are reserved against the new month. Receipts never enlarge the cap."
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "evaluation_purchase",
+            "slot": 0,
+            "paid_fee": "80.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "-80.00",
+            "paid_this_month": "80.00",
+            "reserved_allowance": "20.00",
+            "available_allowance": "0.00",
+            "net_cash": "-80.00",
+            "activation_reserved": "20.00"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "activation_payment",
+            "slot": 0,
+            "paid_fee": "20.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "-20.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "payout_request",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "300.00",
+            "gross_account_deduction": "310"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "account_deduction",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "310",
+            "already_applied_by_account_owner": true
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "payout_request",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "50.00",
+            "gross_account_deduction": "60"
+          },
+          {
+            "date": "2026-02-02",
+            "month": "2026-02",
+            "event": "account_deduction",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "0.00",
+            "cash_delta": "0.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "-100.00",
+            "amount": "60",
+            "already_applied_by_account_owner": true
+          },
+          {
+            "date": "2026-02-28",
+            "month": "2026-02",
+            "event": "trader_receipt",
+            "slot": 0,
+            "paid_fee": "0.00",
+            "trader_receipt": "300.00",
+            "cash_delta": "300.00",
+            "paid_this_month": "100.00",
+            "reserved_allowance": "0.00",
+            "available_allowance": "0.00",
+            "net_cash": "200.00",
+            "receipt_date": "2026-02-28"
+          }
+        ]
+      }
+    },
+    "incremental_usd": "30.00"
+  },
+  "skip": {
+    "account": {
+      "quantity": 0,
+      "action": "skip",
+      "requested_contracts": 1,
+      "denominator": null,
+      "denominator_value": null,
+      "risk_budget": null,
+      "planned_risk_per_mnq": "11.00",
+      "planned_total_risk": "0.00",
+      "caps": {
+        "policy": 40,
+        "provider": 40,
+        "user": 40
+      },
+      "reasons": [
+        "planned_position_risk_reaches_account_limit",
+        "below_minimum_tradable_quantity"
+      ],
+      "minimum_one_override": false,
+      "risk_budget_override": false,
+      "actual_risk_percent": null,
+      "account_limit_action": "skip",
+      "interpretation": "Planning stop loss including declared costs; no gap guarantee. This amount sizes quantity only and is never deducted again from source net P&L."
+    },
+    "daily": {
+      "quantity": 0,
+      "action": "skip",
+      "requested_contracts": 1,
+      "denominator": null,
+      "denominator_value": null,
+      "risk_budget": null,
+      "planned_risk_per_mnq": "11.00",
+      "planned_total_risk": "0.00",
+      "caps": {
+        "policy": 40,
+        "provider": 40,
+        "user": 40
+      },
+      "reasons": [
+        "planned_position_risk_reaches_daily_limit",
+        "below_minimum_tradable_quantity"
+      ],
+      "minimum_one_override": false,
+      "risk_budget_override": false,
+      "actual_risk_percent": null,
+      "account_limit_action": "skip",
+      "interpretation": "Planning stop loss including declared costs; no gap guarantee. This amount sizes quantity only and is never deducted again from source net P&L."
+    },
+    "room": {
+      "quantity": 1,
+      "action": "trade",
+      "requested_contracts": 1,
+      "denominator": null,
+      "denominator_value": null,
+      "risk_budget": null,
+      "planned_risk_per_mnq": "11.00",
+      "planned_total_risk": "11.00",
+      "caps": {
+        "policy": 40,
+        "provider": 40,
+        "user": 40
+      },
+      "reasons": [],
+      "minimum_one_override": false,
+      "risk_budget_override": false,
+      "actual_risk_percent": "0.02200",
+      "account_limit_action": "skip",
+      "interpretation": "Planning stop loss including declared costs; no gap guarantee. This amount sizes quantity only and is never deducted again from source net P&L."
+    }
+  }
+}

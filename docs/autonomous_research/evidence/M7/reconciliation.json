@@ -1,0 +1,238 @@
+{
+  "generated_net": "2976.00",
+  "boundary_risk": 11,
+  "ledger_increment": 30,
+  "generated-evaluation-is": [
+    {
+      "mnq": 3,
+      "passed": 16,
+      "total_days": 237,
+      "cost": 178.0,
+      "mean_days": 14.8125
+    },
+    {
+      "mnq": 4,
+      "passed": 16,
+      "total_days": 179,
+      "cost": 178.0,
+      "mean_days": 11.1875
+    }
+  ],
+  "generated-funded-is": [
+    {
+      "mnq": 3,
+      "paid": 16,
+      "received": 28500.0,
+      "mean": 1781.25,
+      "pending": 6000.0
+    },
+    {
+      "mnq": 4,
+      "paid": 16,
+      "received": 28500.0,
+      "mean": 1781.25,
+      "pending": 6000.0
+    }
+  ],
+  "qualified-evaluation-is": [
+    {
+      "mnq": 3,
+      "passed": 15,
+      "total_days": 117,
+      "cost": 181.26666666666665,
+      "mean_days": 7.3125
+    }
+  ],
+  "qualified-evaluation-oos": [
+    {
+      "mnq": 3,
+      "passed": 16,
+      "total_days": 210,
+      "cost": 178.0,
+      "mean_days": 13.125
+    }
+  ],
+  "evaluation-comparisons": {
+    "is-90": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.7244,
+      "capped_wait": 14.0182
+    },
+    "is-180": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.7244,
+      "capped_wait": 14.0182
+    },
+    "is-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.7244,
+      "capped_wait": 14.0182
+    },
+    "oos-90": {
+      "funded_probability": 0.9998,
+      "fees_spent": 180.0224,
+      "capped_wait": 13.7196
+    },
+    "oos-180": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.0482,
+      "capped_wait": 13.7204
+    },
+    "oos-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.0482,
+      "capped_wait": 13.7204
+    },
+    "stress-0-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 178.0,
+      "capped_wait": 11.615
+    },
+    "stress-1-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 181.234,
+      "capped_wait": 14.406
+    },
+    "stress-2-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 179.911,
+      "capped_wait": 13.65
+    },
+    "stress-3-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 181.038,
+      "capped_wait": 14.849
+    },
+    "stress-4-365": {
+      "funded_probability": 1.0,
+      "fees_spent": 180.058,
+      "capped_wait": 13.609
+    }
+  },
+  "qualified-funded-is": [
+    {
+      "mnq": 3,
+      "paid": 15,
+      "received": 34000.0,
+      "mean": 2125.0,
+      "pending": 8500.0
+    }
+  ],
+  "qualified-funded-oos": [
+    {
+      "mnq": 3,
+      "paid": 14,
+      "received": 53000.0,
+      "mean": 3312.5,
+      "pending": 3500.0
+    }
+  ],
+  "funded-comparisons": {
+    "is-30": {
+      "received_cash": 2457.9,
+      "pending_cash": 303.0,
+      "zero_receipts": 0.1004
+    },
+    "oos-30": {
+      "received_cash": 2544.0,
+      "pending_cash": 317.3,
+      "zero_receipts": 0.093
+    },
+    "stress-0-30": {
+      "received_cash": 2447.5,
+      "pending_cash": 314.0,
+      "zero_receipts": 0.01
+    },
+    "stress-1-30": {
+      "received_cash": 2522.5,
+      "pending_cash": 331.0,
+      "zero_receipts": 0.115
+    },
+    "stress-2-30": {
+      "received_cash": 2559.0,
+      "pending_cash": 311.5,
+      "zero_receipts": 0.09
+    },
+    "stress-3-30": {
+      "received_cash": 2319.5,
+      "pending_cash": 292.0,
+      "zero_receipts": 0.114
+    },
+    "stress-4-30": {
+      "received_cash": 2640.0,
+      "pending_cash": 333.0,
+      "zero_receipts": 0.07
+    }
+  },
+  "contribution": {
+    "is": {
+      "addition": {
+        "net": "2900.00",
+        "fees": "100.00",
+        "received": "3000.00",
+        "pending": 0,
+        "august_net": 0
+      },
+      "baseline": {
+        "net": "4900.00",
+        "fees": "100.00",
+        "received": "5000.00",
+        "pending": 0,
+        "august_net": 0
+      },
+      "zero": {
+        "net": "0.00",
+        "fees": "0.00",
+        "received": "0.00",
+        "pending": 0,
+        "august_net": 0
+      }
+    },
+    "oos": {
+      "addition": {
+        "net": "2900.00",
+        "fees": "100.00",
+        "received": "3000.00",
+        "pending": 0,
+        "august_net": "2900.00"
+      },
+      "baseline": {
+        "net": "4900.00",
+        "fees": "100.00",
+        "received": "5000.00",
+        "pending": 0,
+        "august_net": "4900.00"
+      },
+      "zero": {
+        "net": "0.00",
+        "fees": "0.00",
+        "received": "0.00",
+        "pending": 0,
+        "august_net": "0.00"
+      }
+    },
+    "combined": {
+      "addition": {
+        "net": "12820.00",
+        "fees": "180.00",
+        "received": "13000.00",
+        "pending": 0,
+        "august_net": "9920.00"
+      },
+      "baseline": {
+        "net": "12800.00",
+        "fees": "200.00",
+        "received": "13000.00",
+        "pending": "1500.00",
+        "august_net": "7900.00"
+      },
+      "zero": {
+        "net": "0.00",
+        "fees": "0.00",
+        "received": "0.00",
+        "pending": 0,
+        "august_net": "0.00"
+      }
+    }
+  }
+}
