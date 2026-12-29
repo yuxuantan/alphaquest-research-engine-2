@@ -213,7 +213,8 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",s.night ? "Overnight research · "+s.status : s.validation ? "Statistical validation · "+s.status : s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
+      element("strong",s.action==="market_research" ? "Market research · "+s.status :
+        s.night ? "Overnight research · "+s.status : s.validation ? "Statistical validation · "+s.status : s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
         "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} ${s.validation?"synthetic bank":"development"} bars`),
       element("p",`Started ${stamp(s.created_at_utc)} · cutoff ${stamp(s.cutoff_utc)} · deadline ${stamp(s.deadline_utc)}`));
@@ -238,7 +239,7 @@
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active work" : s.waiting_for_workers ? "Waiting for shared workers" :
-        s.night ? "Overnight · "+(s.stages.find(x=>!s.records[x]) || "Publishing") :
+        s.night ? (s.action==="market_research" ? "Market research · " : "Overnight · ")+(s.stages.find(x=>!s.records[x]) || "Publishing").replaceAll("_"," ") :
         s.validation ? (s.dispatches.outer ? "Replaying frozen choices" : "Checking training windows") :
         s.recipe ? "Checking generated strategy" :
         s.study ? (s.status==="queued" ? "Queued study" : "Measuring development events") :
@@ -248,7 +249,7 @@
       const dispatched = s.night ? Object.keys(s.records).length + Number(!!s.pending) : s.validation ? Object.values(s.dispatches).reduce((a,b)=>a+b,0) : (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       if (s.night) {
-        panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
+        if (s.action!=="market_research") panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
         for (const name of s.stages) {
           const row=s.records[name];
           if (!row) break;
@@ -261,8 +262,23 @@
       stop.disabled = !!s.stop_reason;
       stop.onclick = async () => {
         stop.disabled = true;
-        try { await api(path+"/stop",{revision:s.revision}); }
-        catch (error) {panel.append(element("p",error.message));}
+        try {
+          // A child may settle between the last poll and the operator's click.
+          for (let attempt=0;attempt<3;attempt++) {
+            const latest=s.night ? await api(path) : s;
+            if (latest.request_sha256!==s.request_sha256 || latest.generation!==s.generation)
+              throw Error("Session restarted. Review before stopping.");
+            try {
+              await api(path+"/stop",{revision:latest.revision});
+              break;
+            } catch (error) {
+              if (!s.night || attempt===2 || error.message!=="Session changed. Refresh before stopping.") throw error;
+            }
+          }
+        } catch (error) {
+          stop.disabled=false;
+          panel.append(element("p",error.message));
+        }
       };
       panel.append(stop);
       timer = setTimeout(() => detail(sid,current).catch(error => panel.append(element("p",error.message))), 750);
@@ -276,10 +292,11 @@
     if (current !== version) return;
     if (s.night) {
       const settings=await api("/settings");
-      if (current===version) window.researchNight.report(panel,report,base+path,settings.enabled);
+      const viewer=s.action==="market_research" ? window.researchMarket : window.researchNight;
+      if (current===version) viewer.report(panel,report,base+path,settings.enabled);
       return;
     }
-    if (s.status === "complete") window.researchEconomics(panel,s,path,api);
+    if (s.status === "complete" && !s.market_batch) window.researchEconomics(panel,s,path,api);
     if (s.validation) return window.researchValidation.report(panel,report,base+path);
     if (s.recipe) return window.researchRecipes.report(panel,report,base+path);
     if (s.study) return events.report(panel,report,base+path,api);
@@ -297,6 +314,10 @@
     panel.append(element("p",report.conclusion));
     const table = document.createElement("table");
     table.innerHTML = "<thead><tr><th>Trial</th><th>Green bars</th><th>Hold (min)</th><th>Trades</th><th>Net USD</th></tr></thead>";
+    if (s.market_batch) {
+      panel.append(link("Open parent market research","#research/"+s.parent_night));
+      table.innerHTML = "<thead><tr><th>Trial</th><th>Grid</th><th>Parameter</th><th>Trades</th><th>Net USD</th></tr></thead>";
+    }
     if (report.review) {
       table.innerHTML = "<thead><tr><th>Claim</th><th>Grid</th><th>Configuration</th><th>Trades</th><th>Net USD</th></tr></thead>";
       const contrary = report.review.contrary.join(", ") || "none";
@@ -309,7 +330,8 @@
       const p = t.parameters;
       const config = t.strategy === "vwap_pullback_adx" ? `Retest ${p.retest_mode}, target swing ${p.target_swing_len}`
         : `${p.green_bar_count} green bars, hold ${p.hold_minutes} min`;
-      const values = t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];
+      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),p.mo_trigger===undefined ?
+        "Target swing "+p.target_swing_len : "Trigger "+p.mo_trigger] : t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];
       for (const value of [...values,t.trades,t.net_usd]) {
         row.insertCell().textContent = value;
       }
@@ -353,6 +375,7 @@
       if (settings.enabled) {
         form(settings);
         window.researchNight.controls(host,settings,api);
+        window.researchMarket.controls(host,settings,api);
         window.researchValidation.controls(host,settings.banks,api);
       }
       else host.append(element("p","Research sessions are disabled. Saved sessions remain readable."));

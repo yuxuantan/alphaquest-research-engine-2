@@ -16,7 +16,14 @@
 #fixed-sessions p { color: var(--muted); margin: 10px 0; }
 #fixed-sessions details { margin-top: 12px; }
 #fixed-sessions summary { cursor: pointer; }
-#overnight > summary { color: var(--accent); font-size: 1.1rem; font-weight: 600; }
+#overnight > summary, #market-search > summary { color: var(--accent); font-size: 1.1rem; font-weight: 600; }
+#market-search form > label:first-child { max-width: 620px; }
+#market-search .ack { display: flex; align-items: center; margin-bottom: 16px; }
+#market-search .ack input { flex: 0 0 18px; width: 18px; }
+#market-search > div:not(:empty) { background: var(--accent-soft); padding: 18px; margin-top: 16px; }
+#market-search details { margin-bottom: 14px; }
+#market-search pre { max-height: 320px; overflow: auto; }
+#morning tr > :nth-child(2) a { white-space: nowrap; }
 #overnight button { margin-top: 14px; }
 #overnight form > label { max-width: 560px; }
 #overnight form > div:not(.calendar):not(:empty) { background: var(--accent-soft); margin-top: 14px; padding: 18px; }
