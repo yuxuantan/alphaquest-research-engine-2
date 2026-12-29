@@ -213,7 +213,7 @@
     panel.className = "panel";
     host.replaceChildren(panel);
     panel.append(link("← Research sessions","#research"), element("h2",s.mandate.purpose),
-      element("strong",s.action==="market_research" ? "Market research · "+s.status :
+      element("strong",s.action==="research_program" ? "Autonomous program · "+s.status : s.action==="market_research" ? "Market research · "+s.status :
         s.night ? "Overnight research · "+s.status : s.validation ? "Statistical validation · "+s.status : s.recipe ? "Generated strategy · "+s.status : s.study ? "Event study · "+s.status : s.discovery && s.status==="complete" && s.discovery.match ?
         "Complete · prior evidence reused · no duplicate trials" : `${s.status} · ${s.completed_trials} / ${s.budget.executions} trials`),
       element("p",`${s.dataset_name} · ${s.plan.is_start} to ${s.plan.is_end} · ${s.plan.is_bars} ${s.validation?"synthetic bank":"development"} bars`),
@@ -239,7 +239,7 @@
     if (["queued","running","draining"].includes(s.status)) {
       const remaining = Math.max(0, Math.ceil((Date.parse(s.cutoff_utc)-Date.now())/1000));
       const state = s.stop_reason ? "Draining active work" : s.waiting_for_workers ? "Waiting for shared workers" :
-        s.night ? (s.action==="market_research" ? "Market research · " : "Overnight · ")+(s.stages.find(x=>!s.records[x]) || "Publishing").replaceAll("_"," ") :
+        s.night ? (s.action==="research_program"?"Program · ":s.action==="market_research" ? "Market research · " : "Overnight · ")+(s.stages.find(x=>!s.records[x]) || "Publishing").replaceAll("_"," ") :
         s.validation ? (s.dispatches.outer ? "Replaying frozen choices" : "Checking training windows") :
         s.recipe ? "Checking generated strategy" :
         s.study ? (s.status==="queued" ? "Queued study" : "Measuring development events") :
@@ -249,7 +249,7 @@
       const dispatched = s.night ? Object.keys(s.records).length + Number(!!s.pending) : s.validation ? Object.values(s.dispatches).reduce((a,b)=>a+b,0) : (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       if (s.night) {
-        if (s.action!=="market_research") panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
+        if (s.budget.calls) panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
         for (const name of s.stages) {
           const row=s.records[name];
           if (!row) break;
@@ -291,6 +291,7 @@
     const report = await api(path+"/report");
     if (current !== version) return;
     if (s.night) {
+      if (s.action==="research_program") return window.researchProgram.report(panel,report,base+path);
       const settings=await api("/settings");
       const viewer=s.action==="market_research" ? window.researchMarket : window.researchNight;
       if (current===version) viewer.report(panel,report,base+path,settings.enabled);
@@ -330,7 +331,8 @@
       const p = t.parameters;
       const config = t.strategy === "vwap_pullback_adx" ? `Retest ${p.retest_mode}, target swing ${p.target_swing_len}`
         : `${p.green_bar_count} green bars, hold ${p.hold_minutes} min`;
-      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),p.take_profit_rr!==undefined ?
+      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),s.market_batch.startsWith("pivot") ?
+        "Target "+p.bo_target_mult+" ATR" : p.take_profit_rr!==undefined ?
         "Target "+p.take_profit_rr+"R" : p.mo_trigger===undefined ?
         "Target swing "+p.target_swing_len : "Trigger "+p.mo_trigger] : t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];
       for (const value of [...values,t.trades,t.net_usd]) {

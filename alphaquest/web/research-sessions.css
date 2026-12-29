@@ -25,6 +25,17 @@
 #fixed-sessions .market-discovery details { margin-bottom:16px; }
 #market-search .market-discovery h3 { margin-top:0; }
 #market-search details + p { margin-bottom:16px; }
+#market-search fieldset[hidden] { display:none; }
+#program-report .program-scroll { overflow:auto; }
+#program-report td details { margin:0; }
+#program-report table { white-space:nowrap; }
+#program-report :is(th,td) { padding:10px 8px; font-size:.88rem; }
+#fixed-sessions #program-report :is(th,td):last-child { white-space:normal; text-align:left; min-width:170px; }
+#program-report li + li { margin-top:6px; }
+#program-report pre { max-height:340px; overflow:auto; }
+#program-report article { border-top:1px solid var(--border); padding-block:12px; }
+#program-report article h4 { margin:0; }
+#program-report .program-rounds { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:18px; }
 #market-search .ack { display: flex; align-items: center; margin-bottom: 16px; }
 #market-search .ack input { flex: 0 0 18px; width: 18px; }
 #market-search > div:not(:empty) { background: var(--accent-soft); padding: 18px; margin-top: 16px; }

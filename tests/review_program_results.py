@@ -1,0 +1,117 @@
+"""Independent D24 arithmetic on saved CSVs. No app imports or provider connection."""
+import csv
+from datetime import datetime,timedelta
+from decimal import Decimal as D
+from hashlib import sha256
+from itertools import combinations
+import json
+from math import comb
+from pathlib import Path
+import sys
+from zoneinfo import ZoneInfo
+
+from review_market_results import read,drawdown,accounts
+
+
+def check(root):
+    report=read(root/'morning.zip')
+    s=report['session']
+    assert s['status']=='complete' and s['usage']['verified']==s['budget']['executions']
+    n=s['night']
+    rows=s['records']
+    scope=n['scope']
+    days=scope['sessions']
+    months=scope['months']
+    early=[d for d in days if d[:7]<months[4]]
+    multiplier=D(scope['instrument']['point_value'])
+    seen={p['rule'] for p in n['prior']}
+    all_cash={}
+    results={}
+    for i in range(1,n['rounds']+1):
+        ref=rows[f'round_{i}']
+        child=read(root/'research_sessions'/ref['child']/'analysis.zip',ref['seal'])['session']
+        assert child['parent_night']==s['id']
+        saved=child['records']
+        signs=[]
+        for family,rule in child['night']['families'].items():
+            assert rule['rule'] not in seen
+            seen.add(rule['rule'])
+            for suffix in ('','_stress'):
+                grid=saved[family+suffix]
+                trials=read(root/'research_sessions'/grid['child']/'analysis.zip',grid['seal'])['trials']
+                assert len(trials)==3
+                for t in trials:
+                    assert t['parameters'][rule['axis']]==rule['values'][t['trial']-1]
+                    key=family+'_'+str(t['trial'])
+                    ident=f'R{i}-{key}'
+                    role='stress' if suffix else 'base'
+                    cash=dict.fromkeys(days,D(0))
+                    dates=[]
+                    with (root/'backtest_runs'/t['run_id']/'trades.csv').open(encoding='utf-8-sig',newline='') as f:
+                        for tr in csv.DictReader(f):
+                            assert int(tr['contracts'])==1
+                            sign={'long':1,'short':-1}[tr['side']]
+                            net=sign*multiplier*(D(tr['exit_fill_price'])-D(tr['entry_fill_price']))
+                            net-=D(tr['entry_commission'])+D(tr['exit_commission'])
+                            assert net==D(tr['net_pnl'])
+                            end=datetime.fromisoformat(tr['exit_time_utc'].replace('Z','+00:00'))
+                            day=(end.astimezone(ZoneInfo('America/Chicago'))+timedelta(hours=7)).date().isoformat()
+                            dates.append(day)
+                            cash[day]+=net
+                    total=sum(cash.values())
+                    assert total==D(str(t['net_usd'])) and len(dates)==t['trades']
+                    all_cash.setdefault(ident,{})[role]=(cash,dates)
+                    result=results.setdefault(ident,{})
+                    result[role]=str(total)
+                    rank,=[x for x in saved['ranking']['order'] if x['member']==key]
+                    assert sum(cash[d] for d in early)==D(rank['early'][role]['net'])
+                    if not suffix and dates:
+                        result.update(accounts(root,saved[key]))
+                    if suffix:
+                        positive=0
+                        for m in months[:4]:
+                            ds=[d for d in days if d[:7]==m]
+                            bounds=[(len(ds)*j+3)//4 for j in range(5)]
+                            positive+=sum(sum(cash[d] for d in ds[a:b])>0 for a,b in zip(bounds,bounds[1:]))
+                        p=sum(comb(16,k) for k in range(positive,17))/65536
+                        assert p==rank['p']
+                        signs.append((p,rank.get('adjusted',rank['holm'])))
+        running=0
+        for j,(p,reported) in enumerate(sorted(signs)):
+            running=max(running,p*(6-j))
+            assert reported==min(1,running*n['comparisons'])
+    audit=rows['assessment']
+    assert set(all_cash)=={x['id'] for x in audit['ranking']}
+    for fold in audit['folds']:
+        month=fold['month']
+        train=[d for d in days if d[:7]<month]
+        later=[d for d in days if d[:7]==month][1:]
+        def amounts(weights,role,period):
+            values=[sum(all_cash[k][role][0][d]*q for k,q in weights.items()) for d in period]
+            return sum(values),drawdown(values)
+        eligible=[k for k,legs in all_cash.items() if k.endswith('_2') and
+                  all(sum(d in early for d in dates)>=20 and sum(c[d] for d in early)>0
+                      and sum(c[d] for d in train)>0 for c,dates in legs.values())]
+        expected=[{}]+[{k:4} for k in eligible]
+        for a,b in combinations(eligible,2):
+            if a.split('-')[1]!=b.split('-')[1]:
+                expected.extend({a:q,b:4-q} for q in (1,2,3))
+        candidates=fold['plan']['candidates']
+        assert len(expected)==len(candidates)
+        choices=[]
+        for weights in expected:
+            saved,=[x for x in candidates if x['weights']==weights]
+            net,dd=amounts(weights,'stress',train)
+            assert (net,dd)==(D(saved['train']['net']),D(saved['train']['drawdown']))
+            if dd<=s['mandate']['drawdown_limit_usd'] and (net>0 or not weights):
+                choices.append((-net,dd,sorted(weights.items())))
+        best=dict(min(choices)[2])
+        assert best==fold['plan']['selected']
+        for role in ('base','stress'):
+            val=fold['outcomes']['selected'][role]
+            assert amounts(best,role,later)==(D(val['net']),D(val['drawdown']))
+    return dict(members=results,allocation_net=audit['allocation_net'],shortlist=audit['shortlist'])
+
+
+if __name__=='__main__':
+    print(json.dumps(check(Path(sys.argv[1])),indent=2))
