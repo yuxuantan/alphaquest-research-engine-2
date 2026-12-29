@@ -198,6 +198,22 @@ Check Task Scheduler status and the inbox if a run fails. The exporter writes
 a new file per symbol on each run. Monitor free space and retain original
 evidence privately. AlphaQuest never deletes these files.
 
+**Export timeout recovery, 28 December 2026.** An export can write one
+contract and stall before publishing its companion. After 90 seconds the
+wrapper requests a stop only for its own running instance, with the Windows
+queue policy and a single matching instance GUID. The audit rejects the
+timed-out publication. A queued or busy task found before launch is left
+alone. If it remains busy, check the last start time and task status in
+Task Scheduler. Once idle, use **Recalculate this window** to request both
+files again with the saved orders. Earlier reports stay available.
+
+Minute coverage and qualification are separate. With all requested intervals
+covered, **Incomplete audit** can still indicate missing independent historical
+comparisons, sparse warmup, unconfirmed deployment or missing chart links in
+the retained automation logs. See [Qualifying a configuration](#qualifying-a-configuration)
+before interpreting zero provisional executions. The wrapper belongs to the
+reviewed scope, so prior approvals cannot transfer across a wrapper change.
+
 **Warmup and qualification.** The **chart_sessions** option counts the current
 trading session in Days Back, including the prior evening. The observed
 100-session request on December 24 began August 6 at 22:00 UTC. The optional

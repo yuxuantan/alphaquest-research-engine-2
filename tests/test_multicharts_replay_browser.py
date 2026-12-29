@@ -46,11 +46,14 @@ def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
     report = run(page)
     panel = page.locator("#audit-performance")
     playwright.expect(panel).to_contain_text("QuoteManager · exported")
+    playwright.expect(panel).to_contain_text("Minute data covers each replay interval")
+    playwright.expect(panel).to_contain_text("independently reviewed historical comparison")
     assert report["performance"]["expected"] == 2 and calls == [1]
     data["MESZ6"] = data["MESZ6"].rsplit(b"\n", 2)[0] + b"\n"
     partial = run(page, True)
     assert not partial["performance"]["complete"] and partial["performance"]["expected"] == 2
     playwright.expect(panel).to_contain_text("Partial replay")
+    playwright.expect(panel).not_to_contain_text("Minute data covers each replay interval")
     playwright.expect(panel).to_contain_text("MESZ6 · 1 missing minute")
     playwright.expect(panel).to_contain_text("Expected (partial)")
     playwright.expect(page.locator("#audit-overview")).to_contain_text("Replayed through")
@@ -68,6 +71,7 @@ def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
     retry = run(page, True)
     assert retry["id"] != report["id"] and calls == [1, 2, 3, 4]
     playwright.expect(panel).to_contain_text("QuoteManager · failed")
+    playwright.expect(panel).not_to_contain_text("Minute data covers each replay interval")
     playwright.expect(entries).to_have_text("Unknown")
     playwright.expect(expected).to_have_text("Unknown")
     page.locator("#audit-history").select_option(empty["id"])
@@ -90,6 +94,7 @@ def test_independent_daily(page, portal, tmp_path, monkeypatch):
     good = run(page, True)
     assert good["performance"]["complete"]
     playwright.expect(panel).to_contain_text("Replay · qualified")
+    playwright.expect(panel).not_to_contain_text("independently reviewed historical comparison")
     playwright.expect(page.locator("#audit-overview")).to_contain_text("Matched")
     data = source()
     run(page)

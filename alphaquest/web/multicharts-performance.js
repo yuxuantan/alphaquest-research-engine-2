@@ -105,8 +105,13 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     box.append(el('p', 'Independent replay · ' + covered + ' of ' + independent.length +
       ' configurations with minute coverage · ' + qualified + ' qualified · ' + report.filled_orders +
       ' retained filled orders across accounts'));
-    if (qualified < independent.length) box.append(el('p',
-      'Review gaps below. Provisional comparisons cannot verify an execution or prove a missing order.'));
+    if (qualified < independent.length) {
+      const replayed = independent.every(s => s.freshness?.state === 'covered' && overlaps(s));
+      if (replayed && independent.some(s => s.replay.state === 'unqualified strategy')) {
+        box.append(el('p', 'Minute data covers each replay interval. Unqualified strategies still need an independently reviewed historical comparison. Recalculating the same data cannot supply that evidence.'));
+      }
+      box.append(el('p', 'Review gaps below. Provisional comparisons cannot verify an execution or prove a missing order.'));
+    }
   }
   if (result.changes?.length) {
     box.append(el('h3', 'Saved configuration changes'),
