@@ -188,7 +188,8 @@ def implementation():
     import os
     root=Path(__file__).parent
     result={name:sha256((root/name).read_bytes()).hexdigest() for name in (
-        'prop_portfolio.py','economic_portfolio.py','prop/portfolio_sources.py','prop/portfolio_search.py','prop/portfolio_lifecycle.py','prop/portfolio_cash.py',
+        'prop_portfolio.py','economic_portfolio.py','prop/phase_profiles.py','prop/saved_trade_simulation.py',
+        'prop/portfolio_sources.py','prop/portfolio_search.py','prop/portfolio_lifecycle.py','prop/portfolio_cash.py',
         'execution.py','prop/native_control.py','prop/evaluation_profiles.py','prop/funded_profiles.py','prop/sizing.py',
         'prop/native_engine.py','prop/lucid_engine.py','prop/native_money.py','prop/cash_ledger.py','strategy.py',
         'strategy_sizing.py','strategies/vwap_features.py','strategies/registry.py',

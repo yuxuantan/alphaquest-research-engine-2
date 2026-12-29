@@ -64,9 +64,12 @@ def projected(report,phase,limits):
         paths=row.get('paths') or []
         item={k:row[k] for k in ('candidate_id','frozen_candidate_id','metrics','status','reason','censoring',
             'feasible','constraint_violations','pareto_member','rank','uncertainty','assumptions','prop_qualification',
-            'economic_assessment','quantity_summary','simulation_model','schedule_sha256') if k in row}
+            'economic_assessment','quantity_summary','simulation_model','schedule_sha256','chronological_replay',
+            'is_comparison','outcome_summary','dominance_status') if k in row}
         item.update(assessment=verdict,explanation=why,configuration=config,
                     outcomes=dict(Counter(p.get('outcome',p.get('event','unknown')) for p in paths)))
+        if row.get('component',{}).get('outcomes'):
+            item['attempts']=dict(Counter(row['component']['outcomes']))
         if paths and 'manifest' in row:
             item['distribution']=distribution(row,phase)
         if phase=='funded' and paths:
@@ -77,7 +80,8 @@ def projected(report,phase,limits):
                 pending=str(sum(D(str(p['pending_cash'])) for p in paths)),
                 example=next(iter(requests),None),scope='Totals across modeled paths. Pending amounts are excluded.')
         result.append(item)
-    data=dict(candidates=result,provider=report.get('provider_rules'),frontier=calc.get('frontier'),ranking=calc.get('ranking'))
+    data=dict(candidates=result,provider=report.get('provider_rules'),frontier=calc.get('frontier'),
+              ranking=calc.get('ranking'),selection_status=calc.get('selection_status'))
     if phase=='funded' and not report.get('assessment'):
         eligible=[r for r in result if r['status']=='estimated' and r.get('feasible') is not False]
         data['probability_order']=[r['candidate_id'] for r in sorted(eligible,key=lambda r:(

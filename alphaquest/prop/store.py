@@ -416,6 +416,15 @@ class AnalysisStore:
             if [c['candidate_id'] for c in checks] != [c['candidate_id'] for c in campaign_checks]:
                 raise ValueError('Campaign source identity changed before queueing.')
             checks = campaign_checks
+        for check in checks:
+            saved = check['manifest']['source']['backtest']
+            research = saved['run_metadata'].get('research') or {}
+            if not research.get('exploratory_only'):
+                continue
+            policy = check['manifest']['configuration'].get('sizing') or {}
+            if (assessment or training_context or search.native_execution or
+                    policy.get('policy',{}).get('kind','fixed_contracts')!='fixed_contracts'):
+                raise ValueError('Exploratory development supports only independent fixed-contract IS studies.')
         key = module.search_key(search, checks)
         if assessment:
             key = sha256(canonical(dict(search=key, assessment=assessment)).encode()).hexdigest()

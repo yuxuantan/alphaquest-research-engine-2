@@ -66,7 +66,7 @@ def phase_work(manifest, qualified):
     paths = candidate.simulation.simulations
     evaluation = phase == 'evaluation'
     deadlines = RULES['evaluation_deadlines'] if evaluation else [search.horizon_calendar_days]
-    units = dict(is_paths=members*paths, ordinary_frozen_oos=frozen*paths,
+    units = dict(is_paths=members*paths, ordinary_frozen_oos=frozen*paths, chronological_replays=frozen,
                  comparisons=2*frozen*len(deadlines)*RULES['account_paths'],
                  stresses=5*frozen*RULES['stress_paths'], chronological_starts=frozen*RULES['account_starts'],
                  historical_refits=RULES['historical_replicates'])
@@ -80,6 +80,15 @@ def phase_work(manifest, qualified):
                 terms=manifest['request'], calculation_key=manifest['calculation_key'],
                 implementation_sha256=digest(manifest['numerical_implementation']),
                 access=manifest['source_checks'][0]['prior_access'])
+
+
+def campaign_evidence(state, source):
+    runs = state.runs
+    mc = UUID(str(source['selection']['monte_carlo_id'])).hex
+    return dict(is_summary=runs.get(source['source_backtest_id'])['summary'],
+                oos_summary=runs.get(source['oos_report_id'])['summary'],
+                monte_carlo='/api/prop-analyses/'+mc+'/downloads/analysis.zip',
+                limitation='Operator-selected after strategy OOS access. Historical campaign evidence only.')
 
 
 def plan(request, sid, proposal):
@@ -100,7 +109,11 @@ def plan(request, sid, proposal):
         if not body.contribution:
             raise ValueError('Declare the baseline and addition before replay.')
         info=prop_portfolio.metadata(request,body)
-        preview.update(portfolio=info, maximum_work=info['allocation_count']+4+9+2, jobs=1)
+        units=dict(allocation_search=info['allocation_count'],selected_replays=3,
+                   abstention_alternative=1,portfolio_contrasts=9,execution_pair=2)
+        preview.update(portfolio=info, units=units, maximum_work=sum(units.values()), jobs=1,
+                       statistical_evidence=[campaign_evidence(state,s) for s in info['sources']],
+                       implementation_sha256=digest(prop_portfolio.implementation()))
         return preview,body,{}
     if body.background_prepare:
         raise ValueError('Research binds both checked source identities at launch.')
@@ -115,7 +128,8 @@ def plan(request, sid, proposal):
         if not body.automatic or not body.evaluation_trade_handling or not body.funded_trade_handling:
             raise ValueError('Qualified assessment requires automatic frozen comparisons and explicit v2 handling.')
         info,definitions=prop_sim.check(request,body)
-        source,manifests=info['source'],info['phases']
+        source,manifests=dict(info['source']),info['phases']
+        source['statistical_evidence']=campaign_evidence(state,source)
         preview.update(frozen_policy=prop_sim_selection.POLICY,comparison_rules=RULES,disclosure=info['disclosure'])
     work={p:phase_work(m,route=='qualified') for p,m in manifests.items()}
     preview.update(source=source, phases=work, maximum_work=sum(w['maximum_work'] for w in work.values()),
@@ -135,6 +149,11 @@ def launch(request,sid,approval):
             if row and row!=(sid,digest(preview)):
                 raise ResearchConflict('Assessment identity is already bound.')
             if not row:
+                if preview['route']!='contribution':
+                    with state.prop_analyses.connect() as jobs:
+                        active=jobs.execute("SELECT COUNT(*) FROM analyses WHERE status IN ('queued','running')").fetchone()[0]
+                    if active+len(definitions)>8:
+                        raise ResearchConflict('Analysis queue lacks room for both independent searches.')
                 db.execute('INSERT INTO session_economic_links VALUES (?,?,?,?,?)',
                     (key,sid,datetime.now(timezone.utc).isoformat(),canonical(preview),digest(preview)))
         if preview['route']=='generated':
@@ -228,9 +247,16 @@ async def stop(request:Request,sid:UUID,key:UUID):
     def cancel():
         state=request.app.state
         with state.prop_analyses.lock:
-            for cid in item['campaign_ids'].values():
-                row=state.campaigns.get(cid)
-                if row['status'] in ('queued','running'):
-                    state.prop_analyses.cancel_phase(row['analysis_id'])
+            active=[]
+            with state.prop_analyses.connect() as db:
+                for cid in item['campaign_ids'].values():
+                    row=state.campaigns.get(cid)
+                    if row['status'] in ('queued','running'):
+                        if db.execute('SELECT 1 FROM research_campaigns WHERE analysis_id=? AND id<>?',
+                                      (row['analysis_id'],cid)).fetchone():
+                            raise ResearchConflict('Shared study still in use by another campaign.')
+                        active.append(row['analysis_id'])
+            for aid in active:
+                state.prop_analyses.cancel_phase(aid)
         return dict(status='stop requested')
     return await run_in_threadpool(checked,cancel)

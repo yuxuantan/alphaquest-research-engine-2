@@ -13,6 +13,22 @@ from test_prop_trade_handling import configured,decision
 from test_economic_research import portal, development, config, API, post, authorize
 
 
+def test_incomparable_and_incomplete(tmp_path):
+    from types import SimpleNamespace
+    from alphaquest.economic_portfolio import compare
+    from alphaquest.economic_report import decision
+    source=dict(run_metadata=dict(strategy=dict(id='a',parameters={})),
+                execution_settings=dict(commission_per_contract_per_side='0.50'))
+    common=dict(funded_sizing=SimpleNamespace(policy=dict(kind='fixed_contracts')),
+                sources=[{},dict(is_id='a'*32)],funded_profile=None,
+                strategies=[{},dict(symbol='MNQ',strategy_id='a',parameters={})],
+                execution=SimpleNamespace(commission_per_contract_per_side=D('0.51')))
+    assert compare(tmp_path,SimpleNamespace(get=lambda key:source),common,None)['status']=='incomparable'
+    assert not list(tmp_path.iterdir())
+    assert decision(dict(status='censored'), 'evaluation', {})[0]=='inconclusive'
+    assert decision(dict(status='estimated',feasible=False), 'funded', {})[0]=='economic rejection'
+
+
 def test_cash_and_touch():
     # Establish expected entitlement, dates and deductions outside the engine.
     rows={}
