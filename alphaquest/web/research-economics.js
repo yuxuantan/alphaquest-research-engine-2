@@ -40,6 +40,17 @@ window.researchEconomics = (host,session,path,api) => {
   function phase(name,role,study){
     const evaluation=name==="evaluation", rows=study.candidates;
     review.append(node("h4",(evaluation?"Evaluation":"Funded")+" · "+(role==="is"?"independent IS":"frozen OOS")));
+    for(const r of rows){
+      const comparison=r.prop_qualification?.account_comparison;
+      if(!comparison?.oos?.length)continue;
+      review.append(node("p",r.configuration.micros+" MNQ · frozen comparison · "+comparison.oos[0].paths.toLocaleString()+" paths per history and deadline. Intervals show simulation precision."));
+      grid(review,evaluation?["History","Days","Funded by deadline","Mean fees","Capped wait"]:
+        ["History","Days","Zero receipts","Mean received","95% interval"],
+        ["is","oos"].flatMap(k=>comparison[k].map(x=>[k.toUpperCase(),x.horizon_calendar_days,...(evaluation?
+          [pct(x.funded_probability.mean),usd(x.fees_spent.mean),x.capped_wait.mean.toFixed(2)]:
+          [pct(x.zero_receipts.mean),usd(x.received_cash.mean),x.received_cash.interval?.map(usd).join(" – ")])])));
+    }
+    review.append(node("p","Ordinary estimates · "+rows[0].configuration.simulation.simulations.toLocaleString()+" paths per policy"));
     grid(review,evaluation?["Policy","Pass","Mean cost","Mean days","Mandate"]:["Policy","Paid","Mean received","Pending","Breach","Mandate"],
       rows.map(r=>{
         const m=r.metrics||{},s=r.configuration.sizing?.policy;
@@ -69,6 +80,7 @@ window.researchEconomics = (host,session,path,api) => {
       const card=node("div",label);card.append(node("b",usd(value)));cards.append(card);
     }
     review.append(cards,node("p","Observed cash only · one shared account. The first strategy has tie priority. Receipts never expand the monthly cap."));
+    review.append(node("p",report.coverage.missing_holding_minutes.toLocaleString()+" missing holding minutes across "+report.coverage.affected_sessions+" sessions. Inspect source coverage before interpretation."));
     for(const [name,r] of [["IS",c.is],["Fresh OOS",c.oos],["Stitched history",c.combined]]){
       review.append(node("h4",name+" · "+r.first+" to "+r.last));
       grid(review,["Plan","Received","Fees","Net","Pending","Cash DD","Conflicts"],Object.entries(r.plans).map(([key,v])=>
@@ -166,7 +178,7 @@ window.researchEconomics = (host,session,path,api) => {
       const handling={account_limit_action:"skip"};
       Object.assign(configuration,{evaluation_minimum_micros:+f.emin.value,evaluation_maximum_micros:+f.emax.value,
         funded_minimum_micros:+f.fmin.value,funded_maximum_micros:+f.fmax.value,evaluation_trade_handling:handling,
-        funded_trade_handling:handling,simulations:+f.paths.value,workers:2,seed:42,start_date:f.start.value,funded_horizon_calendar_days:+f.days.value});
+        funded_trade_handling:handling,simulations:+f.paths.value,seed:42,start_date:f.start.value,funded_horizon_calendar_days:+f.days.value});
       Object.assign(proposal,{minimum_receipts_usd:+f.minimum.value||null,maximum_acquisition_usd:+f.cost.value||null,maximum_days:+f.time.value||null});
     }
     await check(proposal);

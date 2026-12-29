@@ -47,7 +47,7 @@ class CandidateSource(StrictModel):
 
 class CampaignRequest(StrictModel):
     campaign_id: str = Field(pattern=r'^[0-9a-f]{32}$')
-    workers: int = Field(default=4,ge=1,le=CAPACITY)
+    workers: int = Field(default=min(4,CAPACITY),ge=1,le=CAPACITY)
     phase: Literal['evaluation', 'funded']
     profile: dict
     sources: list[CandidateSource] = Field(min_length=1)

@@ -13,6 +13,18 @@ from test_prop_trade_handling import configured,decision
 from test_economic_research import portal, development, config, API, post, authorize
 
 
+def test_default_workers_respect_runtime():
+    import pytest
+    from alphaquest import prop_sim
+    from alphaquest.economic_api import Exploratory
+    from alphaquest.prop.parallel import CAPACITY
+    settings=config()
+    del settings['workers']
+    assert Exploratory(**settings).workers==prop_sim.defaults()['defaults']['workers']==min(4,CAPACITY)
+    with pytest.raises(ValueError):
+        Exploratory(**settings,workers=CAPACITY+1)
+
+
 def test_incomparable_and_incomplete(tmp_path):
     from types import SimpleNamespace
     from alphaquest.economic_portfolio import compare

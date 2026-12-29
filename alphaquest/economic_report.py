@@ -68,8 +68,9 @@ def projected(report,phase,limits):
             'is_comparison','outcome_summary','dominance_status') if k in row}
         item.update(assessment=verdict,explanation=why,configuration=config,
                     outcomes=dict(Counter(p.get('outcome',p.get('event','unknown')) for p in paths)))
-        if row.get('component',{}).get('outcomes'):
+        if (row.get('component') or {}).get('outcomes'):
             item['attempts']=dict(Counter(row['component']['outcomes']))
+            item['expiry']=row['component'].get('evaluation')
         if paths and 'manifest' in row:
             item['distribution']=distribution(row,phase)
         if phase=='funded' and paths:

@@ -50,7 +50,7 @@ class Configuration(BaseModel):
     request_id: UUID
     profile_id: Literal['apex-50k-eod','lucidflex-50k'] = PROFILE
     automatic: StrictBool = True
-    workers: StrictInt = Field(default=4,ge=1,le=CAPACITY)
+    workers: StrictInt = Field(default=min(4,CAPACITY),ge=1,le=CAPACITY)
     background_prepare: StrictBool = False
     daily_loss_limit: StrictBool = True
     evaluation_consistency_percent: StrictInt = 40
@@ -387,7 +387,7 @@ def account_defaults(id):
             'Preserved local model: 21-session Evaluation expiry/inactivity and exactly 50% Funded consistency; reviewed provider calendar/boundary rules differ.'),
         report_limits=dict(size_dependent_path_cap=False),
         defaults=dict(profile_id=id,daily_loss_limit=True,evaluation_consistency_percent=40,evaluation_minimum_micros=1,evaluation_maximum_micros=10,
-            funded_minimum_micros=1,funded_maximum_micros=10,simulations=1000,workers=4,seed=42,block_weekdays=5,
+            funded_minimum_micros=1,funded_maximum_micros=10,simulations=1000,workers=min(4,CAPACITY),seed=42,block_weekdays=5,
             evaluation_price=account['price'],activation_fee=account['activation'],commission_per_mnq_side=account['commission'],
             funded_horizon_calendar_days=90,receipt_delay_calendar_days=2,maximum_funded_breach_probability=None,automatic=True))
 

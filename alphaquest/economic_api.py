@@ -98,8 +98,10 @@ def plan(request, sid, proposal):
     kind = {'generated':Exploratory,'qualified':prop_sim.Configuration,
             'contribution':prop_portfolio.PortfolioRequest}[route]
     body = kind.model_validate(proposal.configuration)
+    account = prop_sim.account_defaults(body.profile_id)
     preview = dict(version='operator-economics-v1', session_id=sid, session_sha256=session['checks']['report.json'],
                    proposal=proposal.model_dump(), route=route, id=body.request_id.hex, role='operator_assessment_only',
+                   provider_reference={k:account[k] for k in ('evaluation_rules','funded_rules','notes')},
                    disclosure='Descriptive synthetic estimates. Conditional simulation precision only. Human review required. No live authorization.')
     if route != 'generated':
         for selection in body.selections:
@@ -132,7 +134,7 @@ def plan(request, sid, proposal):
         source['statistical_evidence']=campaign_evidence(state,source)
         preview.update(frozen_policy=prop_sim_selection.POLICY,comparison_rules=RULES,disclosure=info['disclosure'])
     work={p:phase_work(m,route=='qualified') for p,m in manifests.items()}
-    preview.update(source=source, phases=work, maximum_work=sum(w['maximum_work'] for w in work.values()),
+    preview.update(source=source, phases=work, workers=body.workers, maximum_work=sum(w['maximum_work'] for w in work.values()),
         jobs=sum(w['jobs'] for w in work.values()),campaign_ids={p:d.campaign_id for p,d in definitions.items()})
     return preview,body,definitions
 

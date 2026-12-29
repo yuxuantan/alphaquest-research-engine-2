@@ -60,6 +60,44 @@ def phase_rows(z, phase, view):
     return sorted(rows,key=lambda r:r['mnq'])
 
 
+def complementary(z, phase, view):
+    pack,=json.loads(z.read('report.json'))['calculations']['qualification_complementary']
+    q=view['candidates'][0]['prop_qualification']
+    assert len(pack['account_starts']['candidates'][0]['paths'])==24
+    result={}
+    groups=[]
+    for role,rows in pack['primary'].items():
+        assert [r['summary'] for r in rows]==q['account_comparison'][role]
+        groups.extend((role,r,5000) for r in rows)
+    assert len(pack['stress'])==5
+    groups.extend((f'stress-{i}',r,1000) for i,r in enumerate(pack['stress']))
+    for role,group,n in groups:
+        paths,summary=group['paths'],group['summary']
+        assert len(paths)==n
+        if phase=='evaluation':
+            fees=sum(49*r['attempts']+129*int(r['activation_paid']) for r in paths)
+            days=sum(r['observed_calendar_days'] for r in paths)
+            funded=sum(r['funded_date'] is not None for r in paths)
+            means=dict(funded_probability=funded/n,fees_spent=fees/n,capped_wait=days/n)
+        else:
+            received=pending=zeros=0
+            for r in paths:
+                paid=0
+                for event in r['payout_events']:
+                    if event['receipt_date']<r['cutoff_exclusive']:
+                        paid+=event['trader_cash_entitlement']
+                    else:
+                        pending+=event['trader_cash_entitlement']
+                received+=paid
+                zeros+=int(paid==0)
+            means=dict(received_cash=received/n,pending_cash=pending/n,zero_receipts=zeros/n)
+        for k,v in means.items():
+            assert abs(summary[k]['mean']-v)<1e-9,(role,k,v,summary[k])
+        result[role+'-'+str(summary['horizon_calendar_days'])]=means
+    assert sum(n for _,_,n in groups)==q['workload']['declared_account_paths']
+    return result
+
+
 def ledger(z,view):
     answer={}
     for role in ('is','oos','combined'):
@@ -148,6 +186,8 @@ def main(root):
                 view=block[role]
                 with verify(phase+'-'+role,view['proof']) as z:
                     result[route+'-'+phase+'-'+role]=phase_rows(z,phase,view)
+                    if role=='oos':
+                        result[phase+'-comparisons']=complementary(z,phase,view)
             if route=='qualified':
                 assert [r['candidate_id'] for r in block['is']['candidates']]==[r['frozen_candidate_id'] for r in block['oos']['candidates']]
                 q=block['oos']['candidates'][0]['prop_qualification']
