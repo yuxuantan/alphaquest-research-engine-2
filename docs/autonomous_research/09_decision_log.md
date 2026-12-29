@@ -98,3 +98,7 @@ Plan AAR-M8-001–006. Reuse the existing session catalogue, queue, timer, study
 **D21 implementation record.** The approved run used two signed-in turns and 704 reported tokens. No further calls are authorized. A bounded two-tick proposal advanced to exploratory IS economics. The offline one-tick control failed the receipt minimum. The separate campaign passed historical checks with paper execution pending. [Review the exports](evidence/M8/README.md). Recurrence is offline, opt-in and revocable. The disposable test calendar was revoked without a start. No permanent schedule was created.
 
 **Release status.** No release approval. AT17 needs three real eight-hour windows. AT18 clock cases and disabled cold reopen were rehearsed under controlled dates. A real next-night observation and timed human comparison remain outstanding.
+
+## 29 December 2026 · D22 · Market development research
+
+The operator asked to proceed with M9 after 1d222df. [Scope and prospective checks](milestones/M9_market_research.md). Local NQ/MNQ development only. Preserve M8's observation hold and exhausted provider authorization. Separate retrospective development comparisons from campaign qualification. Do not publish the private library or its reports.
