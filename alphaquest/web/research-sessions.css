@@ -16,6 +16,17 @@
 #fixed-sessions p { color: var(--muted); margin: 10px 0; }
 #fixed-sessions details { margin-top: 12px; }
 #fixed-sessions summary { cursor: pointer; }
+#overnight > summary { color: var(--accent); font-size: 1.1rem; font-weight: 600; }
+#overnight button { margin-top: 14px; }
+#overnight form > label { max-width: 560px; }
+#overnight form > div:not(.calendar):not(:empty) { background: var(--accent-soft); margin-top: 14px; padding: 18px; }
+#overnight pre, #morning pre { overflow: auto; max-height: 360px; }
+#morning { margin-top: 22px; }
+#morning > div { overflow-x: auto; }
+#morning :is(th,td) { padding: 9px 12px; font-size: .9rem; }
+#morning td:first-child { text-transform: capitalize; }
+#morning td:last-child { white-space: nowrap; }
+#morning li { margin: 6px 0; }
 #session-preview:not(:empty) { padding: 16px; margin: 16px 0; background: var(--accent-soft); }
 #fixed-sessions fieldset[hidden] { display: none; }
 #fixed-sessions label[hidden] { display: none; }
