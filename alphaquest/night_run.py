@@ -15,7 +15,10 @@ log=logging.getLogger(__name__)
 
 
 def initial(preview):
-    if preview['night']['version'] in ('market-development-v1','market-discovery-v1'):
+    if preview['night']['version']=='research-program-v1':
+        from . import program_run
+        return program_run.initial(preview)
+    if preview['night']['version'] in ('market-development-v1','market-discovery-v1','program-round-v1'):
         stages=[b['stage'] for b in preview['night']['branches']]
         return dict(action='market_research',job_id=None,stages=[*stages,'ranking','stability',*preview['budget']['work']],
                     records={},turns=[],pending=None,started_at_utc=now().isoformat())
@@ -343,6 +346,9 @@ def economic_result(owner,s,p):
 
 
 def step(owner,sid):
+    if owner.get(sid)['action']=='research_program':
+        from . import program_run
+        return program_run.step(owner,sid)
     with owner.lock:
         s=owner.get(sid)
         if owner.closing or s['status'] not in ACTIVE or s['owner']!=owner.owner:
@@ -350,7 +356,8 @@ def step(owner,sid):
         market=s['action']=='market_research'
         if market:
             from . import market_plan, market_run
-            m=market_plan.Market(**s['mandate'])
+            model=market_plan.Round if s['mandate']['version']=='program-round-v1' else market_plan.Market
+            m=model(**s['mandate'])
         else:
             m=plan.Night(**s['mandate'])
         stage=next((x for x in s['stages'] if x not in s['records']),None)

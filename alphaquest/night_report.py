@@ -13,6 +13,12 @@ from .research import ResearchConflict
 
 def describe(s):
     rows=s['records']
+    if s['action']=='research_program':
+        result=rows.get('assessment',{})
+        leads=result.get('shortlist',[]) if s['status']=='complete' else []
+        return dict(headline='Incomplete research program' if s['status']!='complete' else
+                    'Exploratory leads for review' if leads else 'No candidate cleared every check',
+                    shortlist=leads,release=False)
     if s['action']=='market_research':
         from .market_run import review
         return review(s)
@@ -59,6 +65,11 @@ def publish(root,s,events):
                     rejected=sum(x['result'] in ('rejected','economic rejection') for x in records.values()),
                     inconclusive=sum(x['result']=='inconclusive' for x in records.values())),
                 conclusion=s['night']['limitations'])
+    if s['action']=='research_program':
+        report['version']='research-program-evidence-v1'
+        report['funnel']=dict(rounds=sum(k.startswith('round_') and r['result']=='complete' for k,r in records.items()),
+            configurations=len(records.get('assessment',{}).get('ranking',[])),verified=s['usage']['verified'],
+            shortlisted=len(report['review']['shortlist']))
     if s['action']=='market_research':
         report['version']='market-evidence-v1'
         if 'memory' in s['night']:
@@ -75,6 +86,9 @@ def publish(root,s,events):
                 fields+=['rank','early_stress','holm','late_stress','mean_receipts','blockers']
                 if 'memory' in s['night']:
                     fields+=['design','rule','adjusted']
+            if s['action']=='research_program':
+                fields+=['id','session','rule','label','axis','value','run','early','adjusted','receipts',
+                         'acquisition','allocations','later','blockers']
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():
@@ -82,6 +96,9 @@ def publish(root,s,events):
                     from .market_run import csv_fields
                     r=dict(r,**csv_fields(s,key))
                 writer.writerow(dict(r,stage=key))
+            if s['action']=='research_program':
+                for item in records.get('assessment',{}).get('ranking',[]):
+                    writer.writerow(dict(item,stage='candidate',blockers=' / '.join(item['blockers'])))
         seal_report(stage,report,s['id'],s['finished_at_utc'],size_limit_bytes=s['budget']['report_bytes']//3)
         if destination.exists():
             for name in ('report.json','trials.csv'):

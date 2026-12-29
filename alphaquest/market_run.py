@@ -39,6 +39,7 @@ def evaluate(owner,s,late):
     summaries={}
     legs=[]
     families=s['night']['families']
+    policy=s['night']['policy']
     for family in families:
         base=evidence(owner,s,family)
         stress=evidence(owner,s,family+'_stress')
@@ -49,12 +50,12 @@ def evaluate(owner,s,late):
             pair=summaries[key]={}
             for role,row in [('base',base[i]),('stress',stress[i])]:
                 events=metrics.trades(owner.runs.root,row,days)
-                pair[role]=metrics.measure(events,period)
+                pair[role]=metrics.measure(events,period,quarters=not late and policy['early_blocks']==16)
                 pair[role]['run_id']=row['run_id']
                 if late and role=='base' and i==2:
                     legs.append(events)
     if not late:
-        order=metrics.rank(summaries,families,s['night']['policy'].get('rounds',1))
+        order=metrics.rank(summaries,families,policy.get('rounds',1),policy['early_blocks'])
         return dict(result='frozen',order=order,order_sha256=digest(order))
     ranked=s['records']['ranking']
     if ranked.get('result')!='frozen' or ranked['order_sha256']!=digest(ranked['order']):
@@ -71,7 +72,7 @@ def evaluate(owner,s,late):
 
 
 def economic_source(state,child,proof,trial):
-    if child.get('market_batch') not in (*plan.FAMILIES,'orb'):
+    if child.get('market_batch') not in (*plan.FAMILIES,'orb','pivot','reclaim'):
         raise ResearchConflict('Require an original development grid.')
     row,=[x for x in proof['trials'] if x['trial']==trial]
     run=state.runs.get(row['run_id'])
@@ -179,7 +180,7 @@ def csv_fields(s,key):
     extra={}
     if 'memory' in s['night']:
         f=s['night']['families'][key.split('_')[0]]
-        extra=dict(design=f['label'],rule=f['rule'],adjusted=early['adjusted'])
+        extra=dict(design=f['label'],rule=f['rule'],adjusted=early.get('adjusted',early['holm']))
     return dict(**extra,rank=early['rank'],early_stress=early['early']['stress']['net'],holm=early['holm'],
         late_stress=late.get('stress',{}).get('net'),mean_receipts=cash.get('expected_funded_cash_payouts_within_horizon'),
         blockers=' / '.join(why))

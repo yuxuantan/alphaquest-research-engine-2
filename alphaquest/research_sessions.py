@@ -110,6 +110,9 @@ class Sessions:
             event_sessions.evidence.migrate(db)
             from . import night_schedule
             night_schedule.migrate(db)
+            from . import program_readiness
+            program_readiness.migrate(db)
+        self.observation_check=0
         self.schedule = night_schedule
         self.schedule_check = 0
 
@@ -164,10 +167,21 @@ class Sessions:
                     raise ResearchConflict('Overnight admission closed.')
                 end=datetime.fromisoformat(parent['deadline_utc'])
                 cutoff=datetime.fromisoformat(parent['cutoff_utc'])
+            from .market_plan import Round
+            if isinstance(body.mandate,Round) and (not parent or parent['action']!='research_program'
+                    or parent['pending']['preview']!=preview['preview_sha256']
+                    or parent['engine']!=preview['engine'] or parent['night']['scope']!=preview['night']['scope']):
+                raise ResearchConflict('A round requires the approved program.')
+            ancestor=parent.get('parent_night','') if parent else ''
+            if ancestor:
+                top=self.get(ancestor)
+                if (top['action']!='research_program' or top['status'] not in ACTIVE or top.get('stop_reason')
+                        or self.expired(top) or (top.get('pending') or {}).get('key')!=parent['request_id']):
+                    raise ResearchConflict('Program admission closed.')
             with self.runs.connect() as db:
                 db.execute('BEGIN IMMEDIATE')
-                if db.execute("SELECT 1 FROM research_sessions WHERE status IN ('queued','running','draining') AND id<>?",
-                              (parent['id'] if parent else '',)).fetchone():
+                if db.execute("SELECT 1 FROM research_sessions WHERE status IN ('queued','running','draining') AND id NOT IN (?,?)",
+                              (parent['id'] if parent else '',ancestor)).fetchone():
                     raise ResearchConflict('One session is already active. Retry after settlement.')
                 session = dict(preview, id=sid, request_id=key, request_sha256=request_hash,
                                status='queued', revision=0, owner=self.owner, generation=1,
@@ -220,6 +234,9 @@ class Sessions:
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
                            (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
                 save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
+                if session['action']=='research_program':
+                    from .program_readiness import begin
+                    begin(db,session)
                 if 'validation' in session:
                     save(db,session,'procedure_frozen',procedure=session['procedure_sha256'],
                          experiment=session['experiment_sha256'])
@@ -279,6 +296,12 @@ class Sessions:
         with self.lock:
             from . import night_run
             if not self.closing:
+                if self.enabled and time.monotonic()>=self.observation_check:
+                    from .program_readiness import tick as observe
+                    try:
+                        observe(self,now())
+                    except Exception:
+                        log.exception('Observation interrupted. Research controls remain active.')
                 for sid in self.nights-self.advancing:
                     self.advancing.add(sid)
                     self.jobs.executor.submit(night_run.advance,self,sid)

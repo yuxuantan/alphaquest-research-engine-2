@@ -63,13 +63,17 @@ def restore(session):
 class Start(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
-    mandate: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market
+    mandate: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program
     preview_sha256: StrictStr = Field(pattern='^[a-f0-9]{64}$')
     confirmed_executions: StrictInt
 
 
 class InternalGridStart(Start):
     mandate: market_plan.Batch
+
+
+class InternalRoundStart(Start):
+    mandate: market_plan.Round
 
 
 class Revision(BaseModel):
@@ -105,6 +109,9 @@ def preset(request, option):
 
 
 def validate(state, mandate):
+    if isinstance(mandate,market_plan.Program):
+        from .program_plan import preview
+        return preview(state,mandate)
     if isinstance(mandate,(market_plan.Market,market_plan.Batch)):
         return market_plan.validate(state,mandate)
     if isinstance(mandate, night_plan.Night):

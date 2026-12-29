@@ -35,7 +35,7 @@ def drawdown(values):
     return worst
 
 
-def measure(values,days):
+def measure(values,days,*,quarters=False):
     daily=dict.fromkeys(days,D(0))
     n=0
     for day,_,_,amount in values:
@@ -44,7 +44,11 @@ def measure(values,days):
             n+=1
     blocks={}
     for day,v in daily.items():
-        block=day[:7]+('a' if int(day[-2:])<=15 else 'b')
+        if quarters:
+            month=[d for d in days if d[:7]==day[:7]]
+            block=day[:7]+'abcd'[4*month.index(day)//len(month)]
+        else:
+            block=day[:7]+('a' if int(day[-2:])<=15 else 'b')
         blocks[block]=blocks.get(block,D(0))+v
     pnl=sum(daily.values())
     return dict(net=str(pnl),trades=n,drawdown=str(drawdown(daily.values())),
@@ -52,10 +56,10 @@ def measure(values,days):
                 without_best=str(pnl-max(blocks.values())))
 
 
-def rank(early,families=FAMILIES,rounds=1):
+def rank(early,families=FAMILIES,rounds=1,blocks=8):
     if len(families)!=2 or set(early)!={f'{family}_{i}' for family in families for i in (1,2,3)}:
         raise ValueError('All six paired candidates are required for ranking.')
-    n=POLICY['early_blocks']
+    n=blocks
     raw={}
     for key,row in early.items():
         stress=row['stress']

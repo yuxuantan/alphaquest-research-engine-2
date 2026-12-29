@@ -51,6 +51,10 @@ def wire(context):
     discovery = context.get('version') == discovery_planner.VERSION
     schema = (discovery_planner.Proposal if discovery else Proposal).model_json_schema()
     instructions = discovery_planner.TEMPLATE if discovery else INSTRUCTIONS
+    if context.get('version') == 'program-synthetic-v1':
+        from .program_plan import Composition, PROMPT
+        instructions = PROMPT
+        schema = Composition.model_json_schema()
     if context.get('version') == 'opening-development-v1':
         from .night_plan import Design, Review, PROMPTS
         instructions = PROMPTS[context['task']]

@@ -44,9 +44,13 @@ def settings(request: Request):
     state = request.app.state
     enabled = state.sessions.enabled
     grant = codex_grant() if enabled else None
+    from .program_plan import grant as program_grant, SYNTHETIC
+    program=program_grant() if grant else None
     rival_grant = discovery_grant() if grant else None
     return dict(enabled=enabled, codex_approval=digest(grant) if grant else None,
+                program_approval=digest(program) if program else None,
                 market=[dict(id=d['id'],name=d['name'],symbol=d['symbol'],bars=d['row_count'],
+                             synthetic_program=d['sha256']==SYNTHETIC and d['symbol']=='MNQ' and d['source_timezone']=='America/Chicago',
                              first=market_plan.coverage(d)['first_session'][:7])
                         for d in state.store.list() if market_plan.eligible(d)] if enabled else [],
                 banks=[dict(id=d['id'],name=d['name']) for d in state.store.list()
@@ -62,7 +66,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]
@@ -96,6 +100,12 @@ def detail(request: Request, sid: UUID):
 @router.post('/{sid}/stop')
 def stop(request: Request, sid: UUID, body: Revision):
     return checked(request.app.state.sessions.stop, sid.hex, body.revision)
+
+
+@router.get('/{sid}/readiness')
+def readiness(request: Request, sid: UUID):
+    from .program_readiness import inspect
+    return checked(inspect,request.app.state.sessions,sid.hex)
 
 
 @router.get('/{sid}/report')

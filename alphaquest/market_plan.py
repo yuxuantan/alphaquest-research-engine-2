@@ -31,6 +31,22 @@ class Market(Closed):
     reserve_seconds: int = Field(default=30,ge=15,le=120)
 
 
+class Program(Market):
+    version: Literal['research-program-v1']
+    rounds: int = Field(ge=1,le=4)
+    drawdown_limit_usd: int = Field(ge=1,le=1000000)
+    planner: Literal['offline','codex'] = 'offline'
+    approval: str | None = None
+    observe_seconds: Literal[0,30,28800] = 0
+
+
+class Round(Market):
+    """Only the controller can bind this mandate."""
+    version: Literal['program-round-v1']
+    choices: dict[str,int]
+    comparisons: int = Field(ge=1)
+
+
 class DevelopmentGrid(OptimizationRequest):
     # Internal request only. There is no outside sample in a development extract.
     sample_split: None = None
@@ -39,8 +55,8 @@ class DevelopmentGrid(OptimizationRequest):
 class Batch(Closed):
     version: Literal['market-grid-v1']
     purpose: str
-    parent: Market
-    stage: Literal['vwap','momentum','orb','vwap_stress','momentum_stress','orb_stress']
+    parent: Market | Round
+    stage: str = Field(pattern='^(vwap|momentum|orb|pivot|reclaim)(_stress)?$')
     design: int | None = Field(default=None,ge=0,lt=market_discovery.ROUNDS)
     grid: DevelopmentGrid
     executions: Literal[3] = 3
@@ -114,7 +130,12 @@ def source(state,m):
 
 def batch(m,stage,d,design=None):
     family=stage.removesuffix('_stress')
-    if m.version==market_discovery.VERSION:
+    if isinstance(m,Round):
+        from .program_plan import grammar
+        if design is None or design!=m.choices.get(family):
+            raise ResearchConflict('Unapproved program grid.')
+        f=grammar()[family][design]
+    elif m.version==market_discovery.VERSION:
         if design is None or family not in market_discovery.FAMILIES:
             raise ResearchConflict('Missing generated design.')
         f=market_discovery.designs()[family][design]
@@ -178,7 +199,13 @@ def validate(state,body):
                 strategy=b.grid.strategy_id,axes=axes,costs=b.grid.execution_settings.model_dump())
         families,policy=FAMILIES,POLICY
         memory=None
-        if m.version==market_discovery.VERSION:
+        if isinstance(m,Round):
+            from .program_plan import round_rules
+            families,memory=round_rules(m,compile_rule)
+            policy=dict(POLICY,rounds=m.comparisons,early_blocks=16,
+                        comparison='Two of the first center versus one of each. Independent legs only.',
+                        admission=POLICY['admission']+' '+memory['adjustment'])
+        elif m.version==market_discovery.VERSION:
             families,memory=market_discovery.propose(state.sessions,scope,engine,compile_rule)
             policy=dict(POLICY,rounds=market_discovery.ROUNDS,
                         admission=POLICY['admission']+' '+memory['adjustment'])
