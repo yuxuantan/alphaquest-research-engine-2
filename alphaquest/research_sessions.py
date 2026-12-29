@@ -234,7 +234,8 @@ class Sessions:
                 db.execute('INSERT INTO research_sessions VALUES (?,?,?,?,?,?)',
                            (sid, key, session['job_id'], started.isoformat(), 'queued', '{}'))
                 save(db, session, 'reserved', job_id=session['job_id'], reserved=budget)
-                if session['action']=='research_program':
+                if session['action']=='research_program' or (
+                        session['action']=='overnight' and not occurrence and body.mandate.duration_seconds==28800):
                     from .program_readiness import begin
                     begin(db,session)
                 if 'validation' in session:

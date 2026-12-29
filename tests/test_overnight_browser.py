@@ -15,7 +15,7 @@ from test_overnight import API,development,upload,wait
 from overnight_campaign import prepare_all,verify
 
 
-def launch(browser,url,out,name,data,errors,*,signed=False,full=False,stop=False):
+def launch(browser,url,out,name,data,errors,*,signed=False,full=False,stop=False,duration=600):
     page=browser.new_page(viewport=dict(width=1440,height=1150))
     page.set_default_timeout(45000)
     page.on('pageerror',lambda error:errors.append(str(error)))
@@ -23,7 +23,7 @@ def launch(browser,url,out,name,data,errors,*,signed=False,full=False,stop=False
     panel=page.locator('#overnight')
     panel.locator(':scope > summary').click()
     panel.locator('[name=dataset]').select_option(data)
-    panel.locator('[name=duration]').fill('600')
+    panel.locator('[name=duration]').fill(str(duration))
     panel.locator('[name=purpose]').fill('Synthetic opening study · '+name)
     if signed:
         panel.locator('[name=planner]').select_option('codex')

@@ -31,7 +31,7 @@
           <label>Window in seconds<input required name="duration" type="number" min="90" max="28800" value="28800"></label>
           <label>Minimum mean receipts · USD<input required name="minimum" type="number" min="1" max="1000000" value="2000"></label>
         </fieldset>
-        <p>Stops after exhausting the approved work. Reserves 15 seconds for reporting. Leave the portal service running. The browser can close.</p>
+        <p>Stops after exhausting the approved work. One-time eight-hour launches also record a portal heartbeat through the window. Reserves 15 seconds for reporting. Leave the portal service running. The browser can close.</p>
         <fieldset><legend>Independent controls · optional</legend>
           <label>Fixed validation bank<select name="bank"><option value="">None</option></select></label>
           <label>Qualified addition<select name="candidate"><option value="">None</option></select></label>

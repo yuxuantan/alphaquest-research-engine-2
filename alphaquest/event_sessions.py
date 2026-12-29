@@ -15,7 +15,7 @@ from .event_plan import Study, validate, scope
 from .optimization_cache import digest, engine_identity
 from .research import ResearchConflict
 from .research_sessions import ACTIVE, now, save
-from .session_limits import MIB, isolate_worker
+from .session_limits import MIB, isolate_worker, check_worker_memory
 
 log = logging.getLogger(__name__)
 _stop = None
@@ -29,6 +29,7 @@ def initialize(limit, stop):
 
 def check_worker(engine, cutoff):
     def check():
+        check_worker_memory()
         if _stop.is_set() or datetime.now(timezone.utc).isoformat()>=cutoff:
             raise InterruptedError('Closed study admission.')
     check()

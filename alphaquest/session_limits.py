@@ -45,8 +45,43 @@ def capacity(root, mandate, dataset, total, *, snapshots=1):
                 prop_executions=0, floor_bytes=HOST_FLOOR)
 
 
+_rss_ceiling = None
+
+
+def check_worker_memory():
+    """Darwin reports the process high-water RSS in bytes, including transient peaks."""
+    if _rss_ceiling is None:
+        return
+    import resource
+    try:
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        if 0 < peak <= _rss_ceiling:
+            return
+    except Exception:
+        pass
+    # Only an isolated spawn child may arm this. The owner records lost work.
+    os._exit(78)
+
+
 def isolate_worker(limit):
     """Called once in a dedicated spawn child, before admitting any trials."""
+    if sys.platform == 'darwin':
+        import multiprocessing
+        import threading
+        import time
+        global _rss_ceiling
+        if multiprocessing.parent_process() is None or _rss_ceiling is not None:
+            raise RuntimeError("RSS guard requires a dedicated worker.")
+        _rss_ceiling = limit
+        check_worker_memory()
+
+        def watch():
+            while True:
+                time.sleep(.025)
+                check_worker_memory()
+
+        threading.Thread(target=watch, name="research-rss", daemon=True).start()
+        return
     if sys.platform == 'linux':
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (limit, limit))

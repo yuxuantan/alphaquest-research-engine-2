@@ -14,19 +14,37 @@ def migrate(db):
         CREATE TABLE IF NOT EXISTS research_observations(
             session_id TEXT PRIMARY KEY REFERENCES research_sessions(id),
             status TEXT, payload TEXT, seal TEXT);
+        CREATE TABLE IF NOT EXISTS research_heartbeats(
+            session_id TEXT REFERENCES research_observations(session_id),
+            sequence INTEGER, payload TEXT, PRIMARY KEY(session_id,sequence));
     """)
 
 
 def save(db,sid,value):
-    db.execute('INSERT OR REPLACE INTO research_observations VALUES (?,?,?,?)',
+    db.execute("""INSERT INTO research_observations VALUES (?,?,?,?)
+                  ON CONFLICT(session_id) DO UPDATE SET status=excluded.status,
+                  payload=excluded.payload,seal=excluded.seal""",
                (sid,value['status'],json.dumps(value),digest(value)))
 
 
+def append(db, sid, value, owner, now, clock):
+    # Keep the original summary format readable. Each observation commits the
+    # sample and its chain head together, independently of the morning seal.
+    sequence = value.get('sequence',0) + 1
+    point = dict(session=sid,sequence=sequence,owner=owner,utc=now.isoformat(),
+                 monotonic=clock,status=value['status'],previous=value.get('head'))
+    value.update(sequence=sequence,head=digest(point))
+    save(db,sid,value)
+    db.execute('INSERT INTO research_heartbeats VALUES (?,?,?)',(sid,sequence,json.dumps(point)))
+
+
 def begin(db,s):
-    seconds=s['mandate']['observe_seconds']
+    seconds=s['mandate'].get('observe_seconds',0) if s['action']=='research_program' else s['mandate']['duration_seconds']
     if seconds:
-        save(db,s['id'],dict(owner=s['owner'],start=s['created_at_utc'],last=s['created_at_utc'],
-            monotonic=time.monotonic(),duration=seconds,samples=1,elapsed=0,max_gap=0,status='observing'))
+        clock=time.monotonic()
+        value=dict(owner=s['owner'],start=s['created_at_utc'],last=s['created_at_utc'],
+            monotonic=clock,duration=seconds,samples=1,elapsed=0,max_gap=0,status='observing')
+        append(db,s['id'],value,s['owner'],datetime.fromisoformat(value['start']),clock)
 
 
 def sample(v,owner,now,clock):
@@ -50,7 +68,26 @@ def tick(owner,now):
             value=json.loads(raw)
             if digest(value)!=seal:
                 raise ResearchConflict('Observation ledger changed.')
-            save(db,sid,sample(value,owner.owner,now,clock))
+            current=sample(value,owner.owner,now,clock)
+            if 'head' in value:
+                append(db,sid,current,owner.owner,now,clock)
+            else:
+                save(db,sid,current)  # historical observations have no raw samples
+
+
+def history(db,sid,observation):
+    previous=None
+    points=[]
+    for i,(raw,) in enumerate(db.execute(
+            'SELECT payload FROM research_heartbeats WHERE session_id=? ORDER BY sequence',(sid,)),1):
+        point=json.loads(raw)
+        if point['previous']!=previous or point['session']!=sid or point['sequence']!=i:
+            raise ResearchConflict('Heartbeat sequence changed.')
+        previous=digest(point)
+        points.append(point)
+    if previous!=observation.get('head') or len(points)!=observation.get('sequence',0):
+        raise ResearchConflict('Heartbeat history changed.')
+    return points
 
 
 def inspect(owner,sid):
@@ -58,10 +95,14 @@ def inspect(owner,sid):
     if s['action']!='research_program':
         raise ValueError('Expected a research program.')
     with owner.runs.connect() as db:
-        row=db.execute('SELECT payload,seal FROM research_observations WHERE session_id=?',(sid,)).fetchone()
-    observation=json.loads(row[0]) if row else None
-    if bool(row)!=bool(s['mandate']['observe_seconds']) or row and digest(observation)!=row[1]:
-        raise ResearchConflict('Missing or changed observation ledger.')
+        db.execute('BEGIN')
+        row=db.execute('SELECT payload,seal,status FROM research_observations WHERE session_id=?',(sid,)).fetchone()
+        observation=json.loads(row[0]) if row else None
+        if bool(row)!=bool(s['mandate']['observe_seconds']) or row and (
+                digest(observation)!=row[1] or observation['status']!=row[2]):
+            raise ResearchConflict('Missing or changed observation ledger.')
+        if observation and 'head' in observation:
+            history(db,sid,observation)
     out=dict(session=sid,status=s['status'],observation=observation,release=False,
              blockers=['Requires separate operator release and review of three actual eight-hour cases, '
                        'next-night operation and human timing.'])

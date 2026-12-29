@@ -140,13 +140,14 @@ def run_trial(trial, values, run_id):
 
     research = _context.research or {}
     if limits := research.get('session_limits'):
-        from .session_limits import bounded_output
+        from .session_limits import bounded_output, check_worker_memory
         if datetime.now(timezone.utc).isoformat() >= research['cutoff_utc']:
             raise BacktestStopped('Session deadline reached.')
         progress('starting', 0, 0)
         cpu_start = time.process_time()
         with bounded_output(_context.output_root, limits['trial_write_bytes']) as usage:
             result = compute_trial(_context, trial, values, run_id, progress)
+        check_worker_memory()
         result['execution'].update(usage)
         result['execution']['cpu_seconds'] = time.process_time() - cpu_start
         return result

@@ -75,7 +75,7 @@
         <label>Time limit · seconds<input name="seconds" type="number" min="300" max="28800" required value="3600"></label>
       </fieldset>
       <fieldset class="program-settings" hidden disabled><legend>Program limits</legend>
-        <label>Maximum rounds<select name="rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <label>Maximum rounds<select name="rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option><option value="10">10 · all remaining pairs (offline, 8 hours with observation)</option></select></label>
         <label>Training drawdown cap · USD<input type="number" name="limit" min="1" max="1000000" value="15000" required></label>
         <label>Planner<select name="planner"><option value="offline">Offline</option><option value="codex" disabled>Codex · synthetic only</option></select></label>
         <label>Observe portal<select name="observe"><option value="0">Off</option><option value="30">30-second rehearsal</option><option value="28800">8-hour observation</option></select></label>
@@ -94,8 +94,13 @@
       const signed=f.planner.value==="codex";
       for (const option of f.rounds.options) option.disabled=signed && +option.value>2;
       if (signed && +f.rounds.value>2) f.rounds.value="2";
+      if (program && f.rounds.value==="10") {
+        f.seconds.value="28800";
+        f.observe.value="28800";
+      }
       form.querySelector("legend").textContent=signed?"Synthetic development · ChatGPT sign-in":"Local development · no model requests";
     }
+    f.rounds.onchange=adjust;
     f.planner.onchange=adjust;
     f.mode.onchange=()=>{
       if (purposes.includes(f.purpose.value)) f.purpose.value=purposes[f.mode.selectedIndex];

@@ -10,7 +10,7 @@ from test_market_research_browser import API, browser, server, upload, wait
 def readback(browser,url,sid,out,errors,expected=12):
     page=browser.new_page(viewport=dict(width=1540,height=1350))
     page.on('pageerror',lambda error:errors.append(str(error)))
-    page.goto(url+'/#jobs?kind=research_session')
+    page.goto(url+'/#jobs?kind=research_session&q='+sid)
     page.locator(f'#jobs-rows tr[data-job-id="{sid}"] a').click()
     page.get_by_role('link',name='Open research session').click()
     view=page.locator('#program-report')
@@ -28,7 +28,7 @@ def readback(browser,url,sid,out,errors,expected=12):
     with page.expect_download() as download:
         view.get_by_role('link',name='Program ZIP').click()
     download.value.save_as(out/'download.zip')
-    view.get_by_role('link',name='Open round 1').click()
+    view.get_by_role('link',name='Open round 1',exact=True).click()
     page.locator('#morning').get_by_text('Frozen development order').wait_for()
     page.get_by_text('Open parent program').click()
     view.get_by_text('Walk-forward allocation',exact=True).wait_for()

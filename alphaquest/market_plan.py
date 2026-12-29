@@ -4,7 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from . import night_plan, market_discovery
 from .backtest_requests import OptimizationRequest, ParameterRange
@@ -33,11 +33,21 @@ class Market(Closed):
 
 class Program(Market):
     version: Literal['research-program-v1']
-    rounds: int = Field(ge=1,le=4)
+    rounds: int = Field(ge=1,le=10,strict=True)
     drawdown_limit_usd: int = Field(ge=1,le=1000000)
     planner: Literal['offline','codex'] = 'offline'
     approval: str | None = None
     observe_seconds: Literal[0,30,28800] = 0
+
+
+    @model_validator(mode='after')
+    def full_catalogue(self):
+        if 4 < self.rounds < 10:
+            raise ValueError("Choose one through four rounds or the complete catalogue.")
+        if self.rounds == 10 and (self.planner != 'offline' or self.duration_seconds != 28800
+                                  or self.observe_seconds != 28800):
+            raise ValueError('The complete catalogue needs an offline eight-hour run and observation.')
+        return self
 
 
 class Round(Market):
