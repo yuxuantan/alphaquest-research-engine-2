@@ -104,3 +104,7 @@ Plan AAR-M8-001–006. Reuse the existing session catalogue, queue, timer, study
 The operator asked to proceed with M9 after 1d222df. [Scope and prospective checks](milestones/M9_market_research.md). Local NQ/MNQ development only. Preserve M8's observation hold and exhausted provider authorization. Separate retrospective development comparisons from campaign qualification. Do not publish the private library or its reports.
 
 **D22 result.** [AT19–21](evidence/M9/README.md) retained all six configurations. No candidate met every condition. Fixed families, costs, neighbor retention, sign diagnostic, dates and account terms were implementation choices for this bounded comparison. No changes to screening, campaign qualification or provider rules. The next decision is whether to specify a new hypothesis and development period. Repeating the search on these same months would add prior use.
+
+## 29 December 2026 · D23 · Discovery across market research sessions
+
+The operator requested M10 after the recommendation to expand local generation and remember prior experiments. [Implementation choices and checks](milestones/M10_market_discovery.md) reuse the existing development history. Preserve D21 and D22 limits. No model or external search authorization is implied.
