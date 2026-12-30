@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D35 · [Priority 5.10 discovery and recovery](evidence/D35/README.md)**
+
+Open **Research → Market research**. Choose **Discovery under changing conditions** to compare training and opening rules or **Recovery after a pause** to inspect booked and paper trades. Both studies use synthetic data only. [Discovery](evidence/D35/discovery-report.png) met 11 of 13 checks. [Recovery](evidence/D35/recovery-report.png) met 12 of 17. Both returned RESEARCH FURTHER. The historical selector remains unchanged and priority 6 is deferred.
+
 **D34 · [Priority 5.9 combined training and early suspension](evidence/D34/README.md)**
 
 Open **Research → Market research → Early suspension**. Compare longer training and opening rules together, then expand a monthly alert to see which entries a pause removed. The combined search improved conditional detection. The pause missed two retention and two expiry checks. [View results](evidence/D34/suspension-report.png). Both changes remain experimental.

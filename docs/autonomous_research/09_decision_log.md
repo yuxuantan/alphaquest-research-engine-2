@@ -184,3 +184,5 @@ The operator requested the proposed follow-up to D33. The [prospective compariso
 ## 31 December 2026 · D35 · Priority 5.10 discovery and recovery
 
 The operator requested the two experiments proposed after D34. [Prospective protocol](milestones/D35_discovery_recovery.md) separates discovery generalization from recovery on identical frozen selections. Both are generated-only diagnostics. Preserve D34, the historical selector and priority 6 deferral.
+
+**D35 disposition.** Both [AT45 studies](evidence/D35/README.md) returned RESEARCH FURTHER. Discovery met 11 of 13 checks. Shifted openings missed both capture and precision requirements on both sides. Recovery met 12 of 17 checks. Restarts improved the interruption cases, but five expiry checks missed. The original monthly pause also missed the 20% reduction threshold on both mid-month conditional cases. Keep the historical policy unchanged and priority 6 deferred. No retuning on either bank.
