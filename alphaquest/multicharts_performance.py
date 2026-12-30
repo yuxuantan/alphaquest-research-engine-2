@@ -161,6 +161,7 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     opening_claims = set()
     carry = {}
     partial_ends = {}
+    omitted_bars = {}
     candidates = []
     if not source.books:
         issues.append("No historical strategy reports available.")
@@ -221,13 +222,20 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if lo > start:
             gaps.append("Report begins after the interval started")
         info["freshness"] = freshness(chart, hi, end)
-        tail = info.get("replay", {}).get("market", {}).get("missing_tail")
+        market = info.get("replay", {}).get("market", {})
+        tail = market.get("missing_tail")
+        if independent and market.get("omitted_closes"):
+            width = timedelta(minutes=report["settings"]["bar_minutes"])
+            closes = map(datetime.fromisoformat, market["omitted_closes"])
+            omitted_bars[index] = [(t - width, t) for t in closes if start < t <= hi]
         if independent and tail:
             partial_ends[index] = hi
             info["freshness"].update(state="partial", required=tail["last_required"], through=report["end"])
             gaps.append(f"Partial replay through {report['end']}. First missing minute {tail['first_missing']}.")
             if report.get("pending"):
                 gaps.append("Pending simulated order at the last completed bar. Subsequent execution unknown.")
+        elif index in omitted_bars:
+            info["freshness"].update(state="gaps", required=report["end"])
         elif independent:
             # The acquisition calendar already checked every required close,
             # including scheduled early closes and maintenance breaks.
@@ -297,7 +305,10 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     def within_replay(i, order):
         # Do not extend a bar's matching tolerance into an unreplayed interval.
         end = partial_ends.get(i)
-        return end is None or (order.generated < end and order.final is not None and order.final < end)
+        if end is not None and (order.generated >= end or order.final is None or order.final >= end):
+            return False
+        return not any(order.generated < hi and (order.final is None or order.final >= lo)
+                       for lo, hi in omitted_bars.get(i, ()))
 
     withheld = set()
     for index, event, due, when in candidates:

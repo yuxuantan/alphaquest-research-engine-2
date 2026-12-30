@@ -82,7 +82,7 @@ def strategy_overview(report, capture):
             end = min(end, datetime.fromisoformat(chart["until"]))
         available = (info.get("sha256") and start < end and datetime.fromisoformat(info["start"]) < end
                      and datetime.fromisoformat(info["end"]) >= start)
-        partial = available and (info.get("freshness", {}).get("state") == "partial"
+        partial = available and (info.get("freshness", {}).get("state") in ("partial", "gaps")
                                  or "Report ends early or data is stale" in info["issues"]
                                  or "Report begins after the interval started" in info["issues"])
         rows = grouped[index]

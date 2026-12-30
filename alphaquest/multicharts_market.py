@@ -218,28 +218,37 @@ class Archive:
             except FileNotFoundError:
                 raise ValueError(f"Scheduled {spec['symbol']} export missing. Check archive publication.") from None
         tail = None
+        omitted = {}
         if allow_partial and audit_start is not None and all(series):
             # Keep reference acquisitions strict. For an audit only, a missing suffix
             # can shorten the replay, never the saved order or configuration window.
             common = min(next(reversed(data)) for data in series)
             if common > audit_start:
                 tail = missing_tail(calendar, specs, series, common, cutoff)
-                if tail:
-                    cutoff = common
-                    series = [{t: row for t, row in data.items() if t <= common}
-                              if next(reversed(data)) > common else data for data in series]
+            if all(s.get("quotemanager") for s in specs):
+                omitted = regular_close_gaps(calendar, specs, series, start, common, audit_start, chart.minutes, tail)
+            if tail:
+                cutoff = common
+                series = [{t: row for t, row in data.items() if t <= common}
+                          if next(reversed(data)) > common else data for data in series]
+        # Keep original observations in the evidence. Omit the paired calculation
+        # when either leg is missing, without carrying a stale secondary price.
+        source_series = series
+        if omitted:
+            series = [{t: row for t, row in data.items() if t not in omitted} if not data.keys().isdisjoint(omitted)
+                      else data for data in series]
         primary = series[0]
         warmup = None
         aligned = {}
         if all(s.get("quotemanager") and s.get("warmup") for s in specs):
-            warmup, aligned = observed_history(calendar, series, specs, start, cutoff, audit_start, chart.minutes)
+            warmup, aligned = observed_history(calendar, series, specs, start, cutoff, audit_start, chart.minutes, omitted)
             if warmup and warmup["leading_unpaired"]:
                 first = next(iter(series[1]))
                 primary = {t: row for t, row in primary.items() if t >= first}
         else:
             if any(s.keys() != primary.keys() for s in series[1:]):
                 raise ValueError("Data1 and Data2 close times differ. Supply synchronized minutes.")
-            require_minutes(primary, labels(calendar, start, cutoff), start)
+            require_minutes(primary, (t for t in labels(calendar, start, cutoff) if t not in omitted), start)
         metadata = calendar.metadata()
         if self.sources().get("calendar"):
             metadata["file"] = self.sources()["calendar"]
@@ -248,7 +257,9 @@ class Archive:
         evidence = dict(start=stamp(start), cutoff=stamp(cutoff), first=stamp(next(iter(primary))),
                         last=stamp(next(reversed(primary))), minutes=len(primary), calendar=metadata,
                         exceptions={d.isoformat(): dict(row) for d, row in calendar.entries.items()},
-                        sources=specs, snapshots=[snapshot(s) for s in series])
+                        sources=specs, snapshots=[snapshot(s) for s in source_series])
+        if omitted:
+            evidence["omitted_closes"] = {stamp(t): symbols for t, symbols in omitted.items()}
         if warmup:
             evidence["observed_warmup"] = warmup
         if tail:
@@ -264,6 +275,31 @@ class Archive:
                 fields = row + ((str(secondary),) if secondary is not None else ())
                 yield Bar(index, at, *row[:2], *values, fields, es_close=secondary)
         return evidence, bars(), calendar
+
+
+def regular_close_gaps(calendar, specs, series, start, common, audit_start, minutes, tail):
+    """Isolated 16:00 CT omissions in provisional QuoteManager audits only."""
+    omitted = {}
+    # A missing final close still shortens coverage under the normal tail rules.
+    tail_close = common + MINUTE if tail and tail["missing_minutes"] == 1 else None
+    day = session_date(start)
+    final_day = session_date(common)
+    while day <= final_day:
+        plan = calendar.plan(day)
+        day += DAY
+        if plan.kind != "regular" or plan.close.time() != time(16):
+            continue
+        close = plan.close.astimezone(UTC)
+        if not (start < close < common or close == tail_close):
+            continue
+        if not all(close - MINUTE in data for data in series):
+            continue
+        missing = [spec for spec, data in zip(specs, series, strict=True) if close not in data]
+        # Earlier sparse history already has a separate, exact prefix contract.
+        if missing and any(not s.get("warmup") or close > datetime.fromisoformat(s["warmup"]["through"])
+                           or close >= audit_start - minutes * MINUTE for s in missing):
+            omitted[close] = [s["symbol"] for s in missing]
+    return omitted
 
 
 def missing_tail(calendar, specs, series, common, requested):
@@ -295,9 +331,10 @@ def require_minutes(primary, expected, start):
         raise ValueError(f"Stale or empty minute archive. First required close {stamp(missing or start)}.")
 
 
-def observed_history(calendar, series, specs, start, cutoff, audit_start, minutes):
-    """Only a separately pinned historical prefix can be sparse. Never bridge the audit itself."""
+def observed_history(calendar, series, specs, start, cutoff, audit_start, minutes, omitted=()):
+    """Validate every scheduled label except explicitly recorded regular closes."""
     schedule = set(labels(calendar, start, cutoff))
+    schedule.difference_update(omitted)
     gaps = {}
     for spec, data in zip(specs, series, strict=True):
         symbol = spec["symbol"]

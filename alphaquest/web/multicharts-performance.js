@@ -51,7 +51,8 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   const available = result.coverage.filter(overlaps).length;
   const independent = result.coverage.filter(s => s.replay);
   const shortened = independent.filter(s => s.freshness?.state === 'partial');
-  const partial = shortened.length > 0 || available < result.coverage.length || strategies?.some(s => s.partial);
+  const partial = independent.some(s => ['partial', 'gaps'].includes(s.freshness?.state)) ||
+    available < result.coverage.length || strategies?.some(s => s.partial);
   const expected = available ? result.expected : 'Unknown';
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
     const item = pair(name === 'Expected' ? expected : result.totals[name] || 0,
@@ -97,6 +98,22 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
       box.append(el('p', receipt ? 'QuoteManager · exported ' + time(receipt.started) + ' · ' +
         Object.keys(receipt.files).join(', ') : 'QuoteManager · ' + qm[0].quotemanager.status + ' · ' +
         (qm[0].issues[0] || 'Check the export task.')));
+      const omitted = new Map();
+      for (const replay of qm) {
+        for (const [at, symbols] of Object.entries(replay.market.omitted_closes || {})) {
+          for (const symbol of symbols) {
+            if (!omitted.has(symbol)) omitted.set(symbol, new Set());
+            omitted.get(symbol).add(at.slice(0, 10));
+          }
+        }
+      }
+      if (omitted.size) {
+        box.append(el('p', 'Provisional replay skips missing 4:00 PM Central closes and any affected 15-minute candles. ' +
+          'No prices were substituted. Later signals can change.'));
+        for (const [symbol, days] of omitted) {
+          box.append(el('p', symbol + ' · ' + [...days].sort().join(', ')));
+        }
+      }
       if (qm.some(r => r.market.observed_warmup)) box.append(el('p',
         'Historical warmup contains gaps. Expected executions are provisional. Review the missing minutes and Data2 timing in source evidence.'));
     }

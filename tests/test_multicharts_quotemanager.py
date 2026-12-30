@@ -1,7 +1,9 @@
 """Isolated synthetic publications only. Never invoke a Windows scheduled task."""
+import base64
 import json
 import os
 import subprocess
+import zlib
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
@@ -15,7 +17,7 @@ from alphaquest.multicharts_parameters import AUDITS, history_start, translate
 from alphaquest.multicharts_replay import completed_candles, simulate
 from alphaquest.session_calendar import load_calendar
 from test_multicharts_parameters import example
-from test_multicharts_replay_api import BASE, api, capture, desktop, fixture, linked
+from test_multicharts_replay_api import BASE, api, bind, capture, desktop, fixture, linked
 from test_noise import DAY, history, row
 
 
@@ -292,6 +294,97 @@ def test_partial_audit_keeps_orders_beyond_replay_unresolved(tmp_path, monkeypat
         assert retry["end"] == report["end"] and retry["id"] != report["id"]
         assert retry["performance"]["coverage"][0]["freshness"]["state"] == "covered"
         assert client.get(path).json() == report
+
+
+def without_minute(data, label):
+    rows = data.splitlines(True)
+    kept = [row for row in rows if not row.startswith(label + b",")]
+    assert len(kept) == len(rows) - 1
+    return b"".join(kept)
+
+
+def test_missing_regular_closes_provisional_even_with_matching_reference(tmp_path, monkeypatch):
+    config, files, _, key = binding(tmp_path, monkeypatch)
+    for spec in config["series"]:
+        symbol = spec["symbol"]
+        normalized = qm.normalize(files[symbol], spec)
+        prefix = normalized.split(b"12/01/2026,15:01,")[0].split(b"\n", 1)[1]
+        spec["warmup"] = dict(through="2026-12-01T15:00:00Z", sha256=digest(prefix))
+        files[symbol] = without_minute(files[symbol], b"12/4/2026,22:00:00")
+        files[symbol] = without_minute(files[symbol], b"12/7/2026,22:00:00")
+    (tmp_path / "sources.json").write_text(json.dumps(config))
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        report = client.post(BASE + "/capture", json=dict(generate=True, confirmed_hash=key,
+                             effective="2026-11-01T12:00Z")).json()
+        result = report["performance"]
+        info, = result["coverage"]
+        market = info["replay"]["market"]
+        assert market["omitted_closes"] == {f"2026-12-0{d}T22:00:00Z": ["MNQZ6", "MESZ6"] for d in (4, 7)}
+        assert market["minutes"] == len(files["MNQZ6"].splitlines()) - 1
+        assert "observed_warmup" not in market and "missing_tail" not in market
+        assert not result["complete"] and result["expected"] == 2
+        assert [r["provisional"] for r in result["rows"]] == ["Matched", "Matched"]
+        assert info["freshness"]["state"] == "gaps"
+        assert info["replay"]["state"] == "provisional"
+        assert any("4:00 PM Central" in s for s in info["issues"])
+        bind(tmp_path, info)
+        again = client.post(BASE + "/capture", json=dict(generate=True, recalculate=report["id"])).json()
+        assert again["performance"]["coverage"][0]["replay"]["state"] == "provisional"
+        assert not again["performance"]["complete"]
+        # A matching submission cannot establish a fill inside the omitted minute.
+        spanning = capture()
+        spanning.rows[0].final = datetime.fromisoformat("2026-12-07T21:59:01Z")
+        monkeypatch.setattr(api, "read_local", lambda: spanning)
+        check = client.post(BASE + "/capture", json=dict(generate=True)).json()["performance"]
+        entry, target, unresolved = check["rows"]
+        assert not entry["orders"] and target["provisional"] == "Matched"
+        assert unresolved["finding"] == "Coverage unknown" and unresolved["orders"][0]["id"] == 17
+        files["MESZ6"] = without_minute(files["MESZ6"], b"12/7/2026,21:59:00")
+        bad = client.post(BASE + "/capture", json=dict(generate=True, recalculate=report["id"])).json()
+        assert bad["performance"]["coverage"][0]["replay"]["state"] == "insufficient market data"
+        assert client.get(BASE + "/" + report["id"]).json() == report
+
+
+@pytest.mark.parametrize("day,close,opening", [
+    ("2026-03-06", "22:00", "2026-03-08T22:01Z"),
+    ("2026-03-09", "21:00", "2026-03-09T22:01Z"),
+    ("2026-12-24", "18:15", "2026-12-27T23:01Z"),
+])
+def test_paired_close_omission_is_audit_only(tmp_path, monkeypatch, day, close, opening):
+    _, files, _, _ = binding(tmp_path, monkeypatch)
+    chart = desktop.snapshot(tmp_path / "Test.wsp")[2][0].chart
+    end = datetime.fromisoformat(opening)
+    at = datetime.fromisoformat(day + "T" + close + "Z")
+    start = at - timedelta(minutes=2)
+    for symbol in files:
+        labels = [start, start + timedelta(minutes=1), at, end]
+        if symbol == "MESZ6":
+            labels.remove(at)
+        files[symbol] = (",".join(qm.HEADER) + "\n" + "".join(
+            f"{t:%m/%d/%Y,%H:%M:%S},100,100,100,100,1,0,1\n" for t in labels)).encode()
+    archive = Archive(None, tmp_path, enable_export=True)
+    with pytest.raises(ValueError, match="synchronized"):
+        archive.acquire(chart, start, end, audit_start=start)
+    if close == "18:15":
+        with pytest.raises(ValueError, match="synchronized"):
+            archive.acquire(chart, start, end, audit_start=start, allow_partial=True)
+        return
+    market, bars, _ = archive.acquire(chart, start, end, audit_start=start, allow_partial=True)
+    assert [b.timestamp_utc for b in bars] == [start, at - timedelta(minutes=1), end]
+    assert market["omitted_closes"] == {day + "T" + close + ":00Z": ["MESZ6"]}
+    raw = zlib.decompress(base64.b64decode(market["snapshots"][0]["csv_zlib_base64"]))
+    assert f"{at:%m/%d/%Y,%H:%M},".encode() in raw
+    tail, _, _ = archive.acquire(chart, start, at, audit_start=start, allow_partial=True)
+    assert tail["missing_tail"]["first_missing"] == day + "T" + close + ":00Z"
+    assert tail["omitted_closes"] == market["omitted_closes"]
+
+
+def test_omitted_close_cannot_finalize_a_partial_quarter_hour():
+    bars = [row(DAY, t) for t in (1545, 1546, 1559, 1701, 1715)]
+    closes = {row(DAY, 1600).timestamp_utc}
+    candles = list(completed_candles(bars, closes))
+    assert [(b.bar_number, b.timestamp_utc) for b in candles] == [
+        (1, bars[0].timestamp_utc), (2, bars[-1].timestamp_utc)]
 
 
 def test_chart_session_count_and_unmagnified_candle():

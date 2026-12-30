@@ -115,6 +115,11 @@ use the historical allocation attached to the ticket.
    preserves the order capture and cutoff and records the previous report ID.
    Server replay evidence cannot be imported as a qualification.
 
+If the portal lists missing **4:00 PM Central** closes, QuoteManager replay
+skips those regular session closes and any affected 15-minute candles.
+The warning lists dates and contracts. Results remain provisional because
+the gaps may affect subsequent signals. See the [independent replay rules](independent_trade_audit.md#on-demand-quotemanager-publication-24-december-2026).
+
 **Incomplete audit** can appear with all chart histories up to date and every execution matched. Chart freshness checks the simulated bars. Verifying historical Auto Trading separately requires an accepted order ID that links the controller session to one specific chart. Two strategies on the same contract and interval cannot be distinguished by those fields alone. A session with no link leaves automation unverified even if the strategy simulated zero trades. Reopening the workspace cannot rebuild missing order links.
 
 **Expected entries** counts simulated entries, including entries into still-open trades. **Filled entries** counts unique physical entry orders with a fill on that account and contract, wholly inside the interval. A partial fill counts as one order. A split submission can have multiple order IDs. Entries on other contracts appear separately. Manual orders and follower routes have their own reviews. The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit. The execution totals below include both entry and exit legs. Provisional matches remain under review even when hidden from the exceptions list.
