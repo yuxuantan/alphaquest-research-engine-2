@@ -162,6 +162,141 @@
   }
   const percent=value=>value==null?"Inconclusive":(100*value).toFixed(1)+"%";
   const comparisonNames={baseline:"Current",longer:"Longer history",expanded:"Opening rules",within:"Within band"};
+  const suspensionLabels={baseline:"Current",longer:"Longer",within:"Opening rules",combined:"Combined",suspended:"With suspension"};
+  function suspensionPreview(host,plan,start) {
+    const {budget:b,night:n,mandate:m}=plan,g=n.qualification.generator,monitor=g.monitor;
+    const rehearsal=g.bank==="rehearsal";
+    host.replaceChildren(el("h3","Combined rules and early suspension"),
+      el("strong",b.paired_markets.toLocaleString()+" generated markets · "+b.paths.toLocaleString()+
+        " comparisons · "+b.executions.toLocaleString()+" evaluations maximum"),
+      el("p","Every approach sees the same openings and price shocks. No historical data, holdout or model requests."),
+      grid(["Approach","Training months","Proposals per fit","Opening rules","Pause on losses"],g.arms.map(a=>[
+        suspensionLabels[a],g.training[a],g.proposals[a],g.proposals[a]>10?"Yes":"No",a==="suspended"?"Yes":"No"])),
+      el("p","After "+monitor.trades+" completed trades, pause if their total under stressed costs is "+
+        money(monitor.threshold_cents/100)+" or lower. Recheck after every trade using the latest six. Keep the triggering trade. Skip later entries until the next monthly fit."),
+      el("p","Compare clean detection, premature stops and losses after expiry. Signals can end at the start of a month or halfway through it."),
+      el("p",rehearsal?"Separate rehearsal only. It always returns an inconclusive verdict.":
+        "Require at least 20% fewer trades after expiry and better net after expiry in each case. Also check earlier captures, full net, noise and persistent signals."),
+      el("small",m.duration_seconds+" seconds including publication · Policy "+n.policy_sha256.slice(0,16)),
+      more("Inspect the frozen protocol and limits",plan));
+    start.textContent=rehearsal?"Start suspension rehearsal":"Start 99-seed suspension study";
+    host.append(start);
+  }
+
+  function suspensionReport(host,p,assessment,scope) {
+    const view=el("div"),r=assessment.review,g=p.generator,t=g.targets,sc=r.scenarios;
+    const rehearsal=g.bank==="rehearsal",cases=g.case_order,arms=g.arms;
+    view.className="diagnosis-report suspension-report";
+    host.append(view);
+    const label=k=>{
+      if (k==="noise") return "Noise · any trade";
+      const c=g.scenarios[k];
+      const what=c.regime?c.regime+" only":"+"+(c.drift-5)+(c.drift===6?" tick":" ticks");
+      return (c.side==="long"?"Long":"Short")+" · "+what+(c.expires?" expires "+c.expires:"");
+    };
+    const result=key=>{
+      const tag=el("span",rehearsal?"Rehearsal":r.checks[key]?"Met":"Missed");
+      if (!rehearsal) tag.className=r.checks[key]?"check-met":"check-missed";
+      return tag;
+    };
+    const rate=(n,d)=>d>0?percent(n/d):"—";
+    const mean=x=>money(x/(100*p.repetitions));
+    const expired=cases.filter(k=>g.scenarios[k].expires);
+    const persistent=cases.filter(k=>k!=="noise"&&!g.scenarios[k].expires&&!k.endsWith("_weak"));
+    const heading=rehearsal?"Rehearsal · one independent seed":Object.values(r.checks).filter(Boolean).length+
+      " of "+Object.keys(r.checks).length+" predeclared checks met";
+    view.append(el("h3",heading),
+      el("p","Combined uses 23 months of training and conditional opening rules. Suspension keeps the same monthly decisions and pauses after the last six trades total "+
+        money(g.monitor.threshold_cents/100)+" or less under stress. Each new monthly fit resets the monitor."),
+      el("h3","Did suspension limit losses after expiry?"),
+      el("p","Each date is the first day without drift. Amounts are averages across all paths, including those in cash. Positive changes favor suspension."),
+      grid(["Signal and expiry","Trades · combined → suspended","Fewer trades","Post-expiry net saved","Full net change","Captures retained","Check"],
+        expired.map(k=>{
+          const {combined:c,suspended:s}=sc[k],pair=r.pairs[k];
+          return [label(k),c.post_trades+" → "+s.post_trades,rate(c.post_trades-s.post_trades,c.post_trades),
+            mean(pair.post_savings),mean(pair.net_change),rate(s.captures,c.captures),result(k)];
+        })),
+      el("p","Require at least "+percent(t.minimum_reduction)+" fewer post-expiry trades, improved post-expiry net, no decline in full net and "+
+        percent(t.retention)+" earlier captures retained."),
+      el("h3","What did early stops cost while the signal persisted?"),
+      grid(["Persistent signal","Paths paused early","Skipped trades","Captures retained","Net retained","Clean detections lost","Check"],
+        persistent.map(k=>{
+          const {combined:c,suspended:s}=sc[k],pair=r.pairs[k];
+          return [label(k),pair.premature_paths+" / "+p.repetitions,pair.skipped_before,rate(s.captures,c.captures),
+            rate(s.net,c.net),pair.losses,result(k+"_retention")];
+        })),
+      el("p","A premature stop skips a scheduled trade before expiry. Retain at least "+percent(t.retention)+
+        " of aggregate captures and stressed net. Lose at most "+t.max_lost+" clean detections per condition."),
+      el("h3","Clean detections by approach"),
+      el("p","A clean path captures the correct side at 08:38, has positive stressed net on captures and overall, and avoids inactive or mistimed entries before expiry. Noise counts any trade."),
+      grid(["Signal",...arms.map(a=>suspensionLabels[a])],cases.map(k=>[label(k),...arms.map(a=>{
+        const x=k==="noise"?sc[k][a].acted:sc[k][a].clean;
+        if (k==="noise") return x.count+" / "+x.total;
+        const box=el("div"),bar=el("meter");
+        box.className="detection-rate";
+        bar.max=x.total;
+        bar.value=x.count;
+        bar.setAttribute("aria-label",x.count+" of "+x.total+" clean detections");
+        box.append(bar,el("span",x.count+" / "+x.total));
+        return box;
+      })])),
+      el("p","Current and opening rules train for 11 months. Longer uses 23 months without the added rules. The weak +1 tick cases are descriptive."),
+      el("h3","Detection and noise checks"),
+      grid(["Condition","Measured","Target","Check"],[
+        ["Noise · highest upper bound",percent(Math.max(...arms.map(a=>sc.noise[a].acted.high))),"≤ "+percent(t.maximum_noise),result("noise")],
+        ...persistent.map(k=>[label(k),percent(Math.min(sc[k].combined.clean.low,sc[k].suspended.clean.low)),
+          "≥ "+percent(g.scenarios[k].regime?t.minimum_conditional:t.minimum_persistent),result(k+"_detection")]),
+        ...["long","short"].map(side=>{
+          const x=sc[side+"_conditional"];
+          return [side+" · combined vs single changes",x.combined.clean.count+" clean","> "+Math.max(x.longer.clean.count,x.within.clean.count),result(side+"_gain")];
+        })]),
+      el("p","Detection uses the lower of the two individual 95% Wilson lower bounds for combined and suspended. Combined must also beat both single changes on conditional signals."));
+    const select=el("select"),choice=el("label","Inspect suspension decisions "),detail=el("div");
+    for (const k of cases) select.add(new Option(label(k),k));
+    select.value="long_temporary";
+    choice.append(select);
+    detail.setAttribute("aria-live","polite");
+    function show() {
+      const k=select.value,pair=r.pairs[k];
+      const events=[];
+      const reference=new Map(assessment.calibration.filter(row=>row.case===k&&row.arm==="combined").map(row=>[row.seed,row]));
+      for (const row of assessment.calibration) {
+        if (row.arm!=="suspended"||row.case!==k) continue;
+        for (const d of row.decisions) if (d.trigger) {
+          const month=reference.get(row.seed).decisions.find(x=>x.month===d.month);
+          const days=scope.sessions.filter(day=>day.startsWith(d.month)).slice(1);
+          const count=d.fills.length,omitted=month.fills.length-count;
+          const trace=el("details");
+          trace.className="suspension-trace";
+          trace.append(el("summary",omitted+" skipped"));
+          trace.ontoggle=()=>{
+            if (!trace.open||trace.querySelector("table")) return;
+            const fills=month.fills.slice(count-g.monitor.trades);
+            trace.append(grid(["Session","Action","Stress without pause","Stress with pause"],
+              fills.map(([index,,,,,net],i)=>{
+                const kept=i<g.monitor.trades;
+                return [days[index],kept?(i===g.monitor.trades-1?"Trigger · kept":"Kept"):"Skipped",money(net/100),kept?money(net/100):"—"];
+              })));
+          };
+          events.push([row.seed,d.trigger.day,d.selected,money(d.trigger.loss_cents/100),trace]);
+        }
+      }
+      detail.replaceChildren(el("p","Full stressed net improved in "+pair.improved+" paths, declined in "+pair.worse+
+          " and was unchanged in "+pair.unchanged+". Alerts fired "+pair.alerts+" times. "+pair.skipped+" entries were skipped, including "+
+          pair.skipped_before+" before expiry."),
+        grid(["Approach","Captures","Trades","Mean stressed net","Mean post-expiry net"],arms.map(a=>{
+          const x=sc[k][a];
+          return [suspensionLabels[a],x.opportunities?x.captures+" / "+x.opportunities:"—",x.trades,mean(x.net),g.scenarios[k].expires?mean(x.post_net):"—"];
+        })));
+      if (events.length) detail.append(el("p","Expand an alert to compare the last six completed trades and any later opportunities that month. Skipped outcomes belong only to the unpaused comparison."),
+        grid(["Seed","Alert date","Frozen rule","Last six trades","Trade details"],events));
+      else detail.append(el("p","No alerts in this condition."));
+    }
+    select.onchange=show;
+    show();
+    view.append(el("h3","Monthly suspension record"),choice,detail,more("Review all paired results",r));
+  }
+
   function diagnosisPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,g=p.generator;
     const rehearsal=g.bank==="rehearsal";
@@ -363,6 +498,7 @@
   }
   function qualificationPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
+    if (m.version==="research-suspension-v1") return suspensionPreview(host,plan,start);
     if (m.version==="research-diagnosis-v1") return diagnosisPreview(host,plan,start);
     if (m.version==="research-power-v1") return powerPreview(host,plan,start);
     host.replaceChildren(el("h3",p.calibration?"Synthetic calibration":"Qualification against cash · "+p.symbol),
@@ -395,9 +531,10 @@
   }
   function qualificationReport(view,s,base) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
+    const suspension=s.mandate.version==="research-suspension-v1";
     const diagnosis=s.mandate.version==="research-diagnosis-v1";
     const power=s.mandate.version==="research-power-v1";
-    view.append(el("h2",diagnosis?"Missed signal results":power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
+    view.append(el("h2",suspension?"Early suspension results":diagnosis?"Missed signal results":power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
       link("Program ZIP",base+"/downloads/zip"),link("Results CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"),
       el("p",p.version+" · Policy "+n.policy_sha256.slice(0,16)),more("Frozen policy",p));
     if (!a?.review) {
@@ -407,6 +544,7 @@
     const r=a.review;
     view.append(el("strong",r.verdict),el("p",p.limitations));
     if (p.calibration) {
+      if (suspension) return suspensionReport(view,p,a,n.scope);
       if (diagnosis) return diagnosisReport(view,p,r);
       if (power) return powerReport(view,p,r);
       const target=p.generator.targets;

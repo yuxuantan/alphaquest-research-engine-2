@@ -30,9 +30,9 @@
 #market-search .market-discovery h3 { margin-top:0; }
 #market-search details + p { margin-bottom:16px; }
 #market-search fieldset[hidden] { display:none; }
-#market-search :is(.calibration,.power-study,.diagnosis-study) { border-block: 1px solid var(--border); padding-block: 14px; }
-#market-search :is(.calibration,.power-study,.diagnosis-study) > summary { color: var(--accent); font-weight: 600; }
-#market-search :is(.calibration,.power-study,.diagnosis-study) form { margin-bottom: 16px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study) { border-block: 1px solid var(--border); padding-block: 14px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study) > summary { color: var(--accent); font-weight: 600; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study) form { margin-bottom: 16px; }
 #market-search .program-scroll, #program-report .program-scroll { overflow:auto; }
 #program-report td details { margin:0; }
 #program-report table { white-space:nowrap; }
@@ -128,3 +128,13 @@
 #program-report .diagnosis-report label { max-width:350px; margin-block:14px; }
 #program-report .diagnosis-report .program-scroll + .program-scroll { margin-top:16px; }
 #program-report .diagnosis-report .detection-rate meter { width:70px; }
+
+#program-report .suspension-report [aria-live] > .program-scroll:last-child { max-height:330px; }
+#program-report .suspension-report [aria-live] th { position:sticky; top:0; background:var(--raised); }
+
+#program-report .suspension-report .check-met { color:#95cca5; }
+#program-report .suspension-report .check-missed { color:#ffb075; font-weight:600; }
+#program-report .suspension-report .suspension-trace { text-align:left; }
+#program-report .suspension-report .suspension-trace summary { color:var(--accent); }
+#program-report .suspension-report .suspension-trace .program-scroll { max-height:230px; max-width:min(540px,64vw); }
+#program-report .suspension-report .suspension-trace :is(th,td) { padding:6px; font-size:.8rem; }

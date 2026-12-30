@@ -49,22 +49,25 @@
   }
 
   function calibration(box,api,kind="calibration") {
-    const power=kind==="power",diagnosis=kind==="diagnosis";
+    const [title,description,purpose,preview]={
+      calibration:["Calibrate safeguards","Run the same monthly selection on six generated markets. No saved prices, holdout or model requests. The one-repeat check tests the workflow. Only 99 repeats can support a calibration verdict.","Synthetic safeguard calibration","Preview synthetic calibration"],
+      power:["Detection power","Measure detection, false positives and trading after expiry. The full study uses 99 paired seeds. Both options use generated data only.","Synthetic detection power","Preview detection power"],
+      diagnosis:["Missed signals","Compare training history, new opening rules and regime coverage to identify why a signal was missed.","Synthetic missed signals","Preview missed signals"],
+      suspension:["Early suspension","Test longer training with conditional rules. Compare losses avoided after expiry with profitable trades missed by pausing too early.","Synthetic early suspension","Preview early suspension"]
+    }[kind];
     const panel=el("details"),form=el("form"),output=el("div");
-    panel.className=diagnosis?"diagnosis-study":power?"power-study":"calibration";
-    panel.append(el("summary",diagnosis?"Missed signals · synthetic only":power?"Detection power · synthetic only":"Calibrate safeguards · synthetic only"),
-      el("p",diagnosis?"Compare training history, new opening rules and regime coverage to identify why a signal was missed.":power?"Measure detection, false positives and trading after expiry. The full study uses 99 paired seeds. Both options use generated data only.":
-        "Run the same monthly selection on six generated markets. No saved prices, holdout or model requests. The one-repeat check tests the workflow. Only 99 repeats can support a calibration verdict."));
+    panel.className=kind==="calibration"?kind:kind+"-study";
+    panel.append(el("summary",title+" · synthetic only"),el("p",description));
     form.innerHTML=`
       <fieldset><legend>Known conditions</legend>
         <label>Repetitions per condition<select name="repeats"><option>1</option><option>5</option><option>19</option><option>99</option></select></label>
         <label>Time limit · seconds<input name="duration" type="number" min="300" max="28800" required value="3600"></label>
       </fieldset>
       <button type="submit" class="button secondary">Preview synthetic calibration</button>`;
-    if (power||diagnosis) {
+    if (kind!=="calibration") {
       form.elements.repeats.replaceChildren(new Option("Rehearsal · one seed","1"),new Option("Full study · 99 seeds","99"));
-      form.querySelector("button").textContent=diagnosis?"Preview missed signals":"Preview detection power";
     }
+    form.querySelector("button").textContent=preview;
     output.setAttribute("aria-live","polite");
     let version=0;
     form.oninput=()=>{version++;output.replaceChildren();};
@@ -74,7 +77,7 @@
       output.textContent="Checking the synthetic protocol…";
       try {
         const data=await api("/preview",{version:"research-"+kind+"-v1",
-          purpose:diagnosis?"Synthetic missed signals":power?"Synthetic detection power":"Synthetic safeguard calibration",
+          purpose,
           repeats:+fields.repeats.value,duration_seconds:+fields.duration.value});
         if (current===version) window.researchProgram.preview(output,data,api,()=>current===version);
       } catch(error) {if (current===version) output.textContent=error.message;}
@@ -146,6 +149,7 @@
     calibration(box,api);
     calibration(box,api,"power");
     calibration(box,api,"diagnosis");
+    calibration(box,api,"suspension");
     if (!settings.market.length) {
       box.append(link("Import a development extract","#datasets"));
       return;
