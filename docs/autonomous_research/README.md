@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D33 · [Priority 5.8 missed signals](evidence/D33/README.md)**
+
+Open **Research → Market research → Missed signals** to compare training history, opening rules and coverage checks. Use **Inspect a signal** to separate missing proposals from blocked or outranked matches. Longer history helped moderate signals. Both conditional detection and expiry checks still need work. [See the saved comparison](evidence/D33/diagnosis-report.png). The historical policy stays unchanged.
+
 **D32 · [Priority 5.7 detection power](evidence/D32/README.md)**
 
 Open **Research → Market research → Detection power** for a generated rehearsal or a fixed 99-seed study. The selector avoided noise and found every strongest signal, missed the weakest and conditional signals, and continued trading after expiry. [View the saved results](evidence/D32/power-report.png). Research further before considering priority 6.

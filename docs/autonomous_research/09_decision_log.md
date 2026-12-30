@@ -172,3 +172,5 @@ The operator requested the fresh synthetic evaluation recommended after D31. [Pr
 ## 31 December 2026 · D33 · Priority 5.8 missed signals
 
 The operator requested the next diagnostic and improvement study. [Prospective design](milestones/D33_missed_signals.md) compares additional training evidence, opening conditions and a within-band coverage test on fresh generated paths. All alternatives are synthetic only. Retain the historical policy, prior seals and priority 6 deferral.
+
+**D33 disposition.** [AT43 evidence](evidence/D33/README.md) gives RESEARCH FURTHER. Longer history recovered moderate signals. The original proposals lacked exact opening conditions. After adding them, the coverage test could reject rules because they deliberately abstained in another regime. The within-band comparison improved detection, but both conditional lower bounds and both expiry checks missed. Seven of eleven checks passed. Keep the alternatives synthetic only, preserve earlier judgments and defer priority 6. No historical policy relaxation.

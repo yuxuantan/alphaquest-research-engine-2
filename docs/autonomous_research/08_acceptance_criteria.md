@@ -64,6 +64,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT40 | Change the accepted input, restart with research disabled and inspect prior evidence. | Reject stale previews. Check the policy, session, budget, archives and unchanged historical readback. No provider, release or automatic final access. |
 | AT41 | Run the [D31 historical evaluation](milestones/D31_historical_qualification.md) on the approved NQ development history. | Verify the D30 policy, 66 freezes, candidate choices, cash and costs, 999 matched controls, common D29 months, work and prior evidence. Keep single-method results separate from full qualification. |
 | AT42 | Run the [D32 synthetic study](milestones/D32_detection_power.md) with frozen selection, cash baseline and paired inputs. | Check uncached parity, 99 seeds per condition, noise trades, captures, expiry delays, cost and adjustment diagnostics, held-out decisions, export integrity and the predeclared verdict. Rehearsals stay inconclusive. No automatic release. |
+| AT43 | Compare the [D33 missed-signal cases](milestones/D33_missed_signals.md) under the four predeclared approaches. | Check native entry schedules, future invariance, missing proposals, overlapping and sole blockers, paired detection gains and losses, expiry costs, all eleven review checks and sealed browser readback. Keep the proposals and coverage change synthetic only. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 
