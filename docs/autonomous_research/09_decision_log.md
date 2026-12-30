@@ -162,3 +162,7 @@ The operator authorized implementation of priorities 5.1–5.5 and local commits
 The operator requested implementation of 5.6. [AT41 prospective mandate](milestones/D31_historical_qualification.md) fixes one local offline evaluation of the approved multi-year NQ development history under the D30 selector. The matched control compares search and fixed exposure under 999 seeds. This scope can reject or be inconclusive. No change to eligibility, no historical tuning, no final access, no priority 6 or release.
 
 **D31 disposition.** [AT41 results](evidence/D31/README.md) verify the authorized evaluation and its negative decision. The observed procedure and every matched control held cash throughout the outer months. Retain the D30 policy and all earlier results. Historical data alone cannot distinguish an absence of useful signals from insufficient sensitivity. The next recommendation is independent synthetic power and decay testing. No new historical search, policy relaxation, priority 6 or release.
+
+## 31 December 2026 · D32 · Priority 5.7 detection power
+
+The operator requested the fresh synthetic evaluation recommended after D31. [Prospective design](milestones/D32_detection_power.md) locks the generator, denominators, metrics, diagnostic limits and comparison against always holding cash. Preserve historical and previous synthetic reports, selection policy and priority 6 deferral.
