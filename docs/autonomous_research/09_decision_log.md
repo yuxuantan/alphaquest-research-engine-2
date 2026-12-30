@@ -156,3 +156,7 @@ The operator requested a bounded historical pilot before enabling priority 6. [A
 The operator authorized implementation of priorities 5.1–5.5 and local commits. [Prospective protocol](milestones/D30_qualification.md). Preserve the D28/D29 policy and existing seals. Use generated inputs for verification. Priority 5.6 requires a separate historical mandate. No historical launch, real holdout, model decision, trading, push or release.
 
 **D30 disposition.** The [synthetic evidence](evidence/D30/README.md) met the five provisional calibration checks. The selector missed every planted weak continuation and traded through the first month after decay. A 6/2/2 proposal budget, block tests, control counts, synthetic generator and provisional thresholds are engineering choices. They carry no historical authorization. Keep the previous pilot and the new evidence separate. Priority 5.6 awaits an explicit prospective historical mandate. Priority 6 remains deferred.
+
+## 30 December 2026 · D31 · Priority 5.6 historical evaluation
+
+The operator requested implementation of 5.6. [AT41 prospective mandate](milestones/D31_historical_qualification.md) fixes one local offline evaluation of the approved multi-year NQ development history under the D30 selector. The matched control compares search and fixed exposure under 999 seeds. This scope can reject or be inconclusive. No change to eligibility, no historical tuning, no final access, no priority 6 or release.
