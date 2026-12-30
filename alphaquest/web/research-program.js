@@ -97,6 +97,7 @@
       el("p",a.nulls.filter(row=>row.passing>0).length+" of "+a.nulls.length+
         " randomized searches also found at least one eligible variation in their final fit. The strongest randomized outer result was "+
         money(Math.max(...a.nulls.map(row=>row.stress.net))/100)+"."),
+      el("p","Candidate verdicts apply to individual variations. The program verdict also considers monthly results and control searches."),
       el("p","Deflated Sharpe probability · "+display(o.dsr)+" · "+o.dsr.trials+" counted variations"),
       el("p","Probability of backtest overfitting · "+display(o.pbo)+" · "+o.equivalent_paths.length+" groups with identical nonzero daily training results."),
       el("p",s.night.audit.sensitivity),more("Null paths, best validation and passing counts · cents",{comparison:a.comparison,paths:a.nulls}),
@@ -119,6 +120,9 @@
       view.append(el("p",s.night.final?"Final fit chose cash. No final data read.":"No final reservation. Development results only."));
       return;
     }
+    finalAction(view,s,base,last);
+  }
+  function finalAction(view,s,base,last) {
     const final=s.night.final;
     const button=el("button","Authorize one final assessment");
     button.className="button secondary";
@@ -140,11 +144,114 @@
     button.onclick=()=>read(true);
     read(false);
   }
+  function grid(headers,rows) {
+    const scroll=el("div"),table=el("table"),head=table.createTHead().insertRow();
+    scroll.className="program-scroll";
+    for (const label of headers) head.append(el("th",label));
+    const body=table.createTBody();
+    for (const cells of rows) {
+      const tr=body.insertRow();
+      for (const cell of cells) {
+        const td=tr.insertCell();
+        if (cell instanceof Node) td.append(cell);
+        else td.textContent=cell;
+      }
+    }
+    scroll.append(table);
+    return scroll;
+  }
+  const percent=value=>value==null?"Inconclusive":(100*value).toFixed(1)+"%";
+  function qualificationPreview(host,plan,start) {
+    const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
+    host.replaceChildren(el("h3",p.calibration?"Synthetic calibration":"Qualification against cash · "+p.symbol),
+      el("strong",b.paths.toLocaleString()+" "+(p.calibration?"generated markets":"control searches")+" · "+
+        b.executions.toLocaleString()+" evaluations maximum · "+m.duration_seconds+" seconds including publication"));
+    if (p.calibration) {
+      host.append(el("p","Synthetic NQ · six months · two monthly tests and one final fit. Repetitions per condition · "+p.repetitions+"."),
+        grid(["Condition","Known behavior"],Object.entries(p.generator.scenarios)));
+    } else {
+      const scope=n.scope;
+      host.append(el("p",scope.sessions[0]+" to "+scope.sessions.at(-1)+" · "+scope.walk_forward+" · "+
+        (b.fits-1)+" monthly tests plus a final fit. One contract at "+money(p.costs.commission/100)+" per side. One tick per fill and two under stress."),
+        grid(["Control","Procedure · "+p.repetitions+" paths each"],Object.entries(p.control_methods)),
+        el("p","Final review requires "+p.acceptance.minimum_outer_months+" monthly tests, at least "+p.acceptance.minimum_invested+
+          " invested months, a qualifying final fit, positive stressed net and all six controls at "+p.acceptance.minimum_controls+
+          " paths each. Lower levels remain diagnostic. A deadline can end a large run before it completes."),
+        el("p",n.final?"Starting binds the final reservation "+n.final.first+" to "+n.final.last+". A separate approval is required to read it.":"Development only. No final file attached."));
+      inventory(host,n);
+    }
+    host.append(el("h4","When cash wins"),
+      el("p","Each fit tests six initial mechanisms, two refinements and two challenges at three horizons. Validation can eliminate a candidate. Training evidence determines its rank."),
+      el("p","Require "+k.minimum_training+" training trades, "+k.minimum_validation+" validation trades, at least "+k.minimum_blocks+
+        " blocks, and a positive lower bound after counting "+p.history.trials+" variations. Training and validation drawdown cap "+money(k.drawdown_cents/100)+
+        ". Stay in cash if no distinct candidate clears the cost, stability and concentration checks."),
+      more("Mechanisms and input requirements",{available:p.families,unavailable:p.disabled}),
+      el("small",p.version+" · Policy "+n.policy_sha256.slice(0,16)+" · No live approval"),
+      more("Review complete policy, budget and evidence requirements",plan));
+    start.textContent=p.calibration?"Start synthetic calibration":"Authorize up to "+b.executions+" qualification evaluations";
+    host.append(start);
+  }
+  function qualificationReport(view,s,base) {
+    const n=s.night,p=n.qualification,a=s.records.assessment;
+    view.append(el("h2",p.calibration?"Synthetic calibration results":"Qualification against cash"),
+      link("Program ZIP",base+"/downloads/zip"),link("Results CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"),
+      el("p",p.version+" · Policy "+n.policy_sha256.slice(0,16)),more("Frozen policy",p));
+    if (!a?.review) {
+      view.append(el("p",a?.reason||s.reason||"Incomplete evidence"));
+      return;
+    }
+    const r=a.review;
+    view.append(el("strong",r.verdict),el("p",p.limitations));
+    if (p.calibration) {
+      const target=p.generator.targets;
+      const enough=p.repetitions>=target.minimum_repeats;
+      const upper="Upper ≤ "+percent(target.maximum_false_positive);
+      const lower="Lower ≥ "+percent(target.minimum_strong_recovery);
+      const check=key=>enough?(r.checks[key]?"Met":"Missed"):"Insufficient runs";
+      const ratio=x=>x.count+" / "+x.total;
+      const interval=x=>percent(x.low)+" – "+percent(x.high);
+      view.append(el("p",p.repetitions+(p.repetitions===1?" repetition":" repetitions")+" per condition. "+(p.repetitions<p.generator.targets.minimum_repeats?
+        "Too few repetitions for a rate decision.":"Review the interval checks against the frozen limits.")),
+        grid(["Condition","Traded","Positive net","Detected","Missed","Signal captures","Off signal","Final cash"],
+          Object.entries(r.scenarios).map(([name,v])=>[name,ratio(v.acted),ratio(v.positive),
+            v.opportunities?ratio(v.detection):"—",v.opportunities?v.missed:"—",v.opportunities?v.captures+" / "+v.opportunities:"—",v.off_signal,ratio(v.final_cash)])),
+        el("p","Detection requires an entry on a planted opportunity and positive outer stressed net. Traded counts any invested month. Off signal counts entries at the planted time on days without the continuation. A noise or cost trade counts as a false positive."),
+        el("h3","Calibration intervals"),
+        grid(["Check","95% interval","Target","Result"],[
+          ["Noise · traded",interval(r.scenarios.noise.acted),upper,check("noise")],
+          ["Cost erasure · traded",interval(r.scenarios.cost.acted),upper,check("cost")],
+          ["Persistent signal · detected",interval(r.scenarios.strong.detection),lower,check("recovery")],
+          ["Persistent signal · detected and retained",interval(r.scenarios.strong.sustained),lower,check("sustained")],
+          ["Captured before decay and ended in cash",interval(r.scenarios.temporary.recovered_then_cash),"Lower ≥ "+percent(target.minimum_decay_abstention),check("decay")]]),
+        el("p","The final fit follows the last test month. A shift to cash can still come after losses in that month. Weak and conditional results are diagnostic."),
+        more("Per-seed outcomes and decision evidence · cents",a.calibration));
+      return;
+    }
+    const o=a.observed,latest=o.fits.at(-1);
+    view.append(el("p",r.reasons.join(" · ")),el("h3","Frozen monthly decisions"),
+      el("strong",money(o.stress.net/100)+" stressed · "+money(o.base.net/100)+" base · "+o.cash_months+" cash months"),
+      grid(["Test","Frozen decision","Eligible","Trades","Stress"],o.fits.map(f=>[f.outer?.month||"Final fit",
+        f.selected?f.selected.label+" · hold "+f.selected.hold+" min":"Cash",f.passing,f.outer?.stress.trades??"—",f.outer?money(f.outer.stress.net/100):"—"])),
+      el("h3","Randomized search comparisons"),
+      grid(["Method","Median stress","Median cash months","At least observed","Tail fraction"],Object.entries(a.comparisons).map(([name,c])=>
+        [name,money(c.median_stress/100),c.median_cash,c.outer_stress.at_least+" / "+p.repetitions,c.outer_stress.plus_one.toFixed(3)])));
+    const paired=a.comparisons.matched?.paired;
+    if (paired) view.append(el("p","Same traded sessions · median "+money(paired.median/100)+" · tail fraction "+paired.plus_one.toFixed(3)));
+    view.append(el("h3","Final training review"),
+      el("p","Deflated Sharpe probability "+percent(o.dsr.value)+" · backtest overfitting estimate "+percent(o.pbo.value)+". Overlapping tests and correlated rules limit both estimates."),
+      grid(["Mechanism","Hold","Stressed training","Validation","Verdict","Findings"],latest.candidates.map(c=>[c.label,c.hold,
+        money(c.training.net/100),money(c.validation.net/100),c.verdict,c.reasons.join(" · ")||"Cleared the training and validation screen"])),
+      more("All frozen decisions, similarity and evidence · cents",o.fits),more("Controls and matched exposure · cents",a.comparisons));
+    inventory(view,n);
+    if (n.final && r.verdict==="QUALIFIED FOR REVIEW" && latest.selected) finalAction(view,s,base,latest);
+    else view.append(el("p",n.final?"Final access blocked by the procedure verdict.":"No final reservation attached."));
+  }
   function preview(host,plan,api,current) {
     const {budget:b,night:n,mandate:m}=plan;
     const start=el("button",n.transfer?"Authorize "+b.calls+" Codex turns and "+b.executions+" executions":"Authorize "+b.executions+" executions and start");
     start.className="button primary";
-    if (n.audit) auditPreview(host,plan,start);
+    if (n.qualification) qualificationPreview(host,plan,start);
+    else if (n.audit) auditPreview(host,plan,start);
     else {
       host.replaceChildren(el("h3",n.rounds+" round"+(n.rounds===1?"":"s")+" · "+n.scope.symbol+" · "+n.scope.sessions.length+" sessions"),
         el("p",windowText(n.scope)),
@@ -174,6 +281,7 @@
     const view=el("div"),s=r.session,n=s.night,a=s.records.assessment;
     view.id="program-report";
     panel.append(view);
+    if (n.qualification) return qualificationReport(view,s,base);
     if (n.audit) return auditReport(view,s,base);
     view.append(el("h2",r.review.headline),el("strong",r.funnel.rounds+" of "+n.rounds+" rounds complete · "+n.prior.length+" prior grids · "+s.usage.economic_units_reserved+" account work units reserved"),
       el("p",windowText(n.scope)),el("p",n.limitations),link("Program ZIP",base+"/downloads/zip"),link("Decision CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"));

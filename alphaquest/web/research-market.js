@@ -48,6 +48,33 @@
     return section;
   }
 
+  function calibration(box,api) {
+    const panel=el("details"),form=el("form"),output=el("div");
+    panel.className="calibration";
+    panel.append(el("summary","Calibrate safeguards · synthetic only"),
+      el("p","Run the same monthly selection on six generated markets. No saved prices, holdout or model requests. The one-repeat check tests the workflow. Only 99 repeats can support a calibration verdict."));
+    form.innerHTML=`
+      <fieldset><legend>Known conditions</legend>
+        <label>Repetitions per condition<select name="repeats"><option>1</option><option>5</option><option>19</option><option>99</option></select></label>
+        <label>Time limit · seconds<input name="duration" type="number" min="300" max="28800" required value="3600"></label>
+      </fieldset>
+      <button type="submit" class="button secondary">Preview synthetic calibration</button>`;
+    output.setAttribute("aria-live","polite");
+    let version=0;
+    form.oninput=()=>{version++;output.replaceChildren();};
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const current=++version,fields=form.elements;
+      output.textContent="Checking the synthetic protocol…";
+      try {
+        const data=await api("/preview",{version:"research-calibration-v1",purpose:"Synthetic safeguard calibration",
+          repeats:+fields.repeats.value,duration_seconds:+fields.duration.value});
+        if (current===version) window.researchProgram.preview(output,data,api,()=>current===version);
+      } catch(error) {if (current===version) output.textContent=error.message;}
+    };
+    panel.append(form,output);
+    box.append(panel);
+  }
   function controls(host,settings,api) {
     const box=el("details");
     box.className="panel";
@@ -109,6 +136,7 @@
     memory.append(el("summary","Research memory across libraries"),
       el("p","Only transfer authorized development summaries. Includes dates, source and rule hashes, session IDs and outcome categories. Imported attempts persist and count against future searches."),inspect,entries,save,file,merge,note);
     box.append(memory);
+    calibration(box,api);
     if (!settings.market.length) {
       box.append(link("Import a development extract","#datasets"));
       return;
@@ -132,8 +160,13 @@
         <p class="window-summary" aria-live="polite"></p>
       </fieldset>
       <fieldset class="program-settings" hidden disabled><legend>Program limits</legend>
-        <label>Strategy discovery<select name="discovery"><option value="catalogue">Existing catalogue · 20 designs</option><option value="compose">Compose new rules · offline</option><option value="nested">Nested discovery · safeguards</option></select></label>
-        <label hidden>Randomized searches<select name="nulls"><option>19</option><option>99</option></select></label>
+        <label>Strategy discovery<select name="discovery"><option value="catalogue">Existing catalogue · 20 designs</option><option value="compose">Compose new rules · offline</option><option value="nested">Nested discovery · safeguards</option><option value="qualified">Qualification against cash</option></select></label>
+        <label hidden>Randomized searches<select name="nulls"><option>19</option><option>99</option><option>999</option></select></label>
+        <label hidden>Control method<select name="methodSet">
+          <option value="all">All six controls</option><option value="reflection">Minute reflection</option>
+          <option value="blocks">Block resampling</option><option value="timing">Random timing</option>
+          <option value="direction">Random direction</option><option value="exit">Random exit</option>
+          <option value="matched">Matched exposure</option></select></label>
         <label hidden>Optional final reservation ID<input name="reservation" pattern="[0-9a-f]{32}" placeholder="Separate later file only"></label>
         <p class="sequence-help" hidden>Combine consecutive candle, volume and range conditions. Test a breakout and a failed breakout each round. Only earlier training results can guide the next rules.</p>
         <label>Monthly training window<select name="walk"><option value="expanding">Expanding · all prior months</option><option value="rolling">Rolling · fixed training length</option></select></label>
@@ -146,16 +179,28 @@
       <button class="button secondary" type="submit">Preview market search</button>`;
     const f=form.elements;
     const purposes=["Compare reclaim and momentum under higher costs","Explore untried VWAP touches and opening breakouts","Discover and compare untried strategies across rounds"];
+    const cashPurpose="Compare monthly strategy decisions with cash and randomized searches";
     const limits=form.querySelector(".program-settings");
+
     function adjust() {
       const program=f.mode.value==="research-program-v1";
       limits.hidden=limits.disabled=!program;
-      const nested=program && f.discovery.value==="nested";
+      const qualified=program && f.discovery.value==="qualified";
+      if (qualified && f.purpose.value===purposes[2]) f.purpose.value=cashPurpose;
+      if (!qualified && f.purpose.value===cashPurpose) f.purpose.value=purposes[f.mode.selectedIndex];
+      const nested=qualified || program && f.discovery.value==="nested";
+      f.methodSet.disabled=f.methodSet.parentElement.hidden=!qualified;
+      f.rounds.disabled=f.rounds.parentElement.hidden=qualified;
+      if (qualified) f.rounds.value="2";
+      f.nulls.options[2].disabled=!qualified;
+      if (!qualified && f.nulls.value==="999") f.nulls.value="19";
       const compose=nested || program && f.discovery.value==="compose";
-      for (const input of [f.nulls,f.reservation]) input.disabled=input.parentElement.hidden=!nested;
+      f.nulls.disabled=f.nulls.parentElement.hidden=!nested;
+      f.reservation.disabled=f.reservation.parentElement.hidden=!nested ||
+        qualified && (f.methodSet.value!=="all" || f.nulls.value!=="999" || monthIndex(f.last.value)-monthIndex(f.train.value)<6);
       for (const input of [f.observe,f.minimum]) input.disabled=input.parentElement.hidden=nested;
       if (nested) f.observe.value="0";
-      limits.querySelector(".sequence-help").hidden=!compose;
+      limits.querySelector(".sequence-help").hidden=!compose || qualified;
       const available=program && !compose && settings.program_approval && settings.market[f.source.selectedIndex]?.synthetic_program;
       f.planner.options[1].disabled=!available;
       if (!available) f.planner.value="offline";
@@ -169,23 +214,23 @@
       }
       form.querySelector("legend").textContent=signed?"Synthetic development · ChatGPT sign-in":"Local development · no model requests";
     }
-    f.discovery.onchange=adjust;
+    f.discovery.onchange=f.methodSet.onchange=f.nulls.onchange=adjust;
     f.rounds.onchange=adjust;
     f.planner.onchange=adjust;
     f.mode.onchange=()=>{
       if (purposes.includes(f.purpose.value)) f.purpose.value=purposes[f.mode.selectedIndex];
       adjust();
       form.querySelector(".market-description").textContent=!limits.hidden ?
-        "Choose one budget for the entire program. Each round tests two untried designs. Later months and account results stay out of generation." : f.mode.selectedIndex ?
+        "Choose a discovery method and budget. Each monthly fit uses earlier training data to generate rules." : f.mode.selectedIndex ?
         "Generate two designs using the saved history in this library. Each launch needs a new preview." :
         "Repeat the original fixed comparison. This mode can rerun previously tested grids.";
     };
-    f.mode.onchange();
     for (const d of settings.market) f.source.add(new Option(d.symbol+" · "+d.name+" · "+d.bars+" bars",d.id));
     const monthIndex=value=>{
       if (!/^\d{4}-\d{2}$/.test(value)) return NaN;
       return Number(value.slice(0,4))*12+Number(value.slice(5))-1;
     };
+    f.mode.onchange();
     const monthName=i=>Math.floor(i/12)+"-"+String(i%12+1).padStart(2,"0");
     function summary() {
       const first=monthIndex(f.first.value),last=monthIndex(f.last.value),end=monthIndex(f.train.value);
@@ -209,6 +254,7 @@
       summary();
     };
     form.addEventListener("input",summary);
+    f.last.oninput=f.train.oninput=adjust;
     form.addEventListener("change",summary);
     f.source.onchange=dates;
     dates();
@@ -226,7 +272,9 @@
         duration_seconds:+f.seconds.value};
       if (!limits.hidden) Object.assign(mandate,{discovery:f.discovery.value,walk_forward:f.walk.value,rounds:+f.rounds.value,drawdown_limit_usd:+f.limit.value,
         observe_seconds:+f.observe.value,planner:f.planner.value,approval:f.planner.value==="codex"?settings.program_approval:null});
-      if (!limits.hidden && f.discovery.value==="nested") Object.assign(mandate,{null_runs:+f.nulls.value,reservation_id:f.reservation.value.trim()||null});
+      if (!f.nulls.disabled) Object.assign(mandate,{null_runs:+f.nulls.value,
+        reservation_id:f.reservation.disabled?null:f.reservation.value.trim()||null});
+      if (!f.methodSet.disabled) mandate.controls=f.methodSet.value;
       output.replaceChildren(el("p","Checking source bytes, access and session coverage…"));
       try {
         const preview=await api("/preview",mandate);

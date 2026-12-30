@@ -249,7 +249,9 @@
       const dispatched = s.night ? Object.keys(s.records).length + Number(!!s.pending) : s.validation ? Object.values(s.dispatches).reduce((a,b)=>a+b,0) : (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       if (s.night) {
-        if (s.night.audit) panel.append(element("p",(s.pending?.completed||0)+" of "+s.mandate.null_runs+" randomized searches complete"));
+        if (s.night.qualification) panel.append(element("p",(s.pending?.completed||0)+" of "+s.budget.paths+
+          (s.night.qualification.calibration?" synthetic markets":" randomized searches")+" complete"));
+        else if (s.night.audit) panel.append(element("p",(s.pending?.completed||0)+" of "+s.mandate.null_runs+" randomized searches complete"));
         if (s.budget.calls) panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
         for (const name of s.stages) {
           const row=s.records[name];

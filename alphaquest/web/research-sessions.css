@@ -30,7 +30,10 @@
 #market-search .market-discovery h3 { margin-top:0; }
 #market-search details + p { margin-bottom:16px; }
 #market-search fieldset[hidden] { display:none; }
-#program-report .program-scroll { overflow:auto; }
+#market-search .calibration { border-block: 1px solid var(--border); padding-block: 14px; }
+#market-search .calibration > summary { color: var(--accent); font-weight: 600; }
+#market-search .calibration form { margin-bottom: 16px; }
+#market-search .program-scroll, #program-report .program-scroll { overflow:auto; }
 #program-report td details { margin:0; }
 #program-report table { white-space:nowrap; }
 #program-report :is(th,td) { padding:10px 8px; font-size:.88rem; }
