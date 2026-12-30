@@ -161,8 +161,96 @@
     return scroll;
   }
   const percent=value=>value==null?"Inconclusive":(100*value).toFixed(1)+"%";
+  function powerPreview(host,plan,start) {
+    const {budget:b,night:n,mandate:m}=plan,p=n.qualification,g=p.generator;
+    host.replaceChildren(el("h3","Synthetic detection power"),
+      el("strong",b.paths.toLocaleString()+" generated markets · "+b.executions.toLocaleString()+
+        " evaluations maximum · "+m.duration_seconds+" seconds including publication"),
+      el("p","Test the unchanged selector against an always-cash baseline. Each seed pairs the same opening ranges and shocks across 13 conditions. No market file, final assessment or model requests."),
+      grid(["Test","Long continuation","Short reversion"],[
+        ["No signal","Shared noise control","Shared noise control"],
+        ["Persistent edge after stress","+1, +3, +5, +9 ticks","+1, +3, +5, +9 ticks"],
+        ["Conditional edge","Wide openings","Narrow openings"],
+        ["Edge expires","February 2023","March 2023"]]),
+      el("p","One NQ contract. Eleven months of training, one month of validation, four monthly decisions and a final refit. Each path tests "+
+        p.history.planned+" variations using the fixed "+p.history.trials.toLocaleString()+"-test adjustment from D31."),
+      el("p",g.detection+" Cash scores zero. The weakest signal has an expected one-tick profit after stress and a one-tick loss at the severe cost setting."),
+      el("p",g.bank==="rehearsal"?"This one-seed rehearsal is separate from the study. Its verdict will be inconclusive.":
+        "Require a noise trading upper bound of at most "+percent(g.targets.maximum_noise)+
+        ", strong detection lower bounds of at least "+percent(g.targets.minimum_strong)+
+        " and weak detection lower bounds above the noise upper bound for both sides. Use individual 95% Wilson intervals."),
+      el("small",g.version+" · Policy "+n.policy_sha256.slice(0,16)),
+      more("Inspect the frozen signal law, criteria and budget",plan));
+    start.textContent=g.bank==="rehearsal"?"Start power rehearsal":"Start 99-seed power study";
+    host.append(start);
+  }
+
+  function powerReport(view,p,review) {
+    const g=p.generator,sc=review.scenarios,t=g.targets;
+    const enough=p.repetitions>=t.minimum_repeats;
+    const ratio=x=>x.count+" / "+x.total;
+    const interval=x=>percent(x.low)+" – "+percent(x.high);
+    const outcome=key=>enough?(review.checks[key]?"Met":"Missed"):"Rehearsal";
+    const ticks=d=>"+"+(d-5)+(d===6?" tick":" ticks");
+    const label=name=>{
+      const c=g.scenarios[name];
+      if (!c.side) return "Noise";
+      const side=c.side==="long"?"Long":"Short";
+      if (c.regime) return side+" · "+c.regime+" only";
+      if (c.expires) return side+" · expires "+c.expires;
+      return side+" · "+ticks(c.drift);
+    };
+    const gauge=x=>{
+      const box=el("div"),bar=el("meter");
+      box.className="detection-rate";
+      bar.max=x.total;
+      bar.value=x.count;
+      bar.setAttribute("aria-label","Detected in "+ratio(x)+" markets");
+      box.append(bar,el("span",ratio(x)));
+      return box;
+    };
+    view.append(el("p",enough?"The same shocks are shared across conditions within each seed. Intervals describe only these generated markets.":
+        "One rehearsal seed. Use the separate study for rates and confidence intervals."),
+      el("h3","How often did the selector detect a signal?"),
+      el("p","Expected ticks per on-time trade after stressed costs. "+g.detection),
+      grid(["Net edge","Long detected","95% interval","Short detected","95% interval"],[6,8,10,14].map(drift=>{
+        const left=sc["long_"+drift].detection,right=sc["short_"+drift].detection;
+        return [ticks(drift),gauge(left),interval(left),gauge(right),interval(right)];
+      })),
+      el("p","Noise triggered trades in "+ratio(sc.noise.traded)+" markets. Always holding cash scores "+
+        money(review.baseline.net)+" with zero false positives and zero detections."),
+      el("h3","Predeclared checks"),
+      grid(["Check","Measured bound","Requirement","Result"],[
+        ["Noise · any trade",percent(sc.noise.traded.high),"Upper ≤ "+percent(t.maximum_noise),outcome("noise")],
+        ...["long","short"].flatMap(side=>[
+          [label(side+"_6"),percent(sc[side+"_6"].detection.low),"Lower > "+percent(sc.noise.traded.high),outcome(side+"_weak")],
+          [label(side+"_14"),percent(sc[side+"_14"].detection.low),"Lower ≥ "+percent(t.minimum_strong),outcome(side+"_strong")]])]),
+      el("h3","After the signal expires"),
+      grid(["Scenario","Trades after expiry","Mean net after expiry","Refits until cash · counts"],["long_temporary","short_temporary"].map(name=>{
+        const x=sc[name];
+        const delays=Object.entries(x.delays).map(([d,n])=>(d==="censored"?"Still invested":d+" refit"+(d==="1"?"":"s"))+" · "+n);
+        return [label(name),x.post_trades,money(x.post_net/(100*p.repetitions)),delays.join(", ")||"No captures"];
+      })),
+      el("p","Delay starts at the first expired month and includes the final refit. Only runs with an earlier capture count. Zero means the first expired month was already in cash."),
+      el("h3","Coverage and costs"),
+      grid(["Scenario","Traded","Detected","Missed","Captures / opportunities","Inactive trades","Mean stressed net"],
+        g.case_order.map(name=>{
+          const x=sc[name];
+          return [label(name),ratio(x.traded),x.opportunities?ratio(x.detection):"—",x.opportunities?x.missed:"—",
+            x.opportunities?x.captures+" / "+x.opportunities:"—",x.inactive,money(x.net/(100*p.repetitions))];
+        })),
+      el("p","Inactive trades include every entry on a day without the planted signal. Mean net includes those trades and cash months across the full four-month test."),
+      el("h3","Training checks on the planted mechanism"),
+      el("p","Each seed has four monthly training decisions. These counts use the five-minute long impulse or short reversion. The two checks can overlap. The selector also considers other rules."),
+      grid(["Scenario","Positive under severe costs","Cleared both adjusted tests"],g.case_order.filter(k=>sc[k].anchor_fits).map(name=>{
+        const x=sc[name];
+        return [label(name),x.severe_positive+" / "+x.anchor_fits,x.adjusted_positive+" / "+x.anchor_fits];
+      })),
+      el("p","The full report contains each seed, frozen decision, fill and outcome. JSON and CSV monetary fields use cents except net_usd."));
+  }
   function qualificationPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
+    if (m.version==="research-power-v1") return powerPreview(host,plan,start);
     host.replaceChildren(el("h3",p.calibration?"Synthetic calibration":"Qualification against cash · "+p.symbol),
       el("strong",b.paths.toLocaleString()+" "+(p.calibration?"generated markets":"control searches")+" · "+
         b.executions.toLocaleString()+" evaluations maximum · "+m.duration_seconds+" seconds including publication"));
@@ -193,7 +281,8 @@
   }
   function qualificationReport(view,s,base) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
-    view.append(el("h2",p.calibration?"Synthetic calibration results":"Qualification against cash"),
+    const power=s.mandate.version==="research-power-v1";
+    view.append(el("h2",power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
       link("Program ZIP",base+"/downloads/zip"),link("Results CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"),
       el("p",p.version+" · Policy "+n.policy_sha256.slice(0,16)),more("Frozen policy",p));
     if (!a?.review) {
@@ -203,6 +292,7 @@
     const r=a.review;
     view.append(el("strong",r.verdict),el("p",p.limitations));
     if (p.calibration) {
+      if (power) return powerReport(view,p,r);
       const target=p.generator.targets;
       const enough=p.repetitions>=target.minimum_repeats;
       const upper="Upper ≤ "+percent(target.maximum_false_positive);
