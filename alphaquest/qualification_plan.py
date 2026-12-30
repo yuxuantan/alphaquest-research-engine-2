@@ -18,12 +18,20 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
     repeats = spec['repetitions']
     paths = repeats*(len(spec['generator']['scenarios']) if synthetic else len(spec['control_methods']))
     executions = (paths+int(not synthetic))*(60*fits+2*(fits-1))
+    diagnostic = isinstance(m,market_plan.DiagnosisStudy)
+    if diagnostic:
+        proposals = spec['generator']['proposals']
+        executions = paths*sum(6*fits*n+2*(fits-1) for n in proposals.values())
+        paths *= len(proposals)
     if executions>MAX_WORK:
         raise ValueError('Reduce review months or use fewer controls to stay within the qualification budget.')
     report = 96*MIB
     budget = dict(executions=executions, paths=paths, workers=1, prop_executions=0,
                   hypotheses_per_fit=10, variations_per_fit=30, fits=fits,
                   calls=0, external_usd='0.00', report_bytes=report, reserved_bytes=report+2*d.get('bytes',0))
+    if diagnostic:
+        budget.update(hypotheses_per_fit=max(proposals.values()),variations_per_fit=3*max(proposals.values()),
+                      hypotheses_by_arm=proposals,paired_markets=paths//len(proposals))
     check_space(state.runs.root,budget['reserved_bytes'])
     days = scope['sessions']
     plan = dict(strategy_id='market_research',is_start=days[0],is_end=days[-1],is_bars=scope['selected_bars'],
@@ -40,6 +48,10 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
 
 
 def calibration_preview(state,m):
+    if isinstance(m,market_plan.DiagnosisStudy):
+        from .qualification_diagnosis import protocol
+        scope,spec = protocol(m.repeats)
+        return _preview(state,m,dict(name='SYNTHETIC · missed signals'),scope,engine_identity(),None,spec)
     if isinstance(m,market_plan.PowerStudy):
         from .qualification_power import protocol
         scope,spec = protocol(m.repeats)
@@ -118,13 +130,18 @@ def evaluate(owner,s):
 
     check()
     if spec['calibration']:
-        if s['mandate']['version']=='research-power-v1':
-            from . import qualification_power
-            if (scope,spec)!=qualification_power.protocol(s['mandate']['repeats']):
-                raise ResearchConflict('The synthetic power protocol changed.')
-            result = qualification_power.evaluate(spec,scope,check,notify)
+        version = s['mandate']['version']
+        if version=='research-diagnosis-v1':
+            from . import qualification_diagnosis as study
+        elif version=='research-power-v1':
+            from . import qualification_power as study
+        elif version=='research-calibration-v1':
+            study = calibration
         else:
-            result = calibration.evaluate(spec,scope,check,notify)
+            raise ResearchConflict('Unknown synthetic study.')
+        if study is not calibration and (scope,spec)!=study.protocol(s['mandate']['repeats']):
+            raise ResearchConflict('The synthetic protocol changed.')
+        result = study.evaluate(spec,scope,check,notify)
     else:
         dataset_id = s['mandate']['dataset_id']
         d = owner.state.store.get(dataset_id)

@@ -67,7 +67,7 @@ def settings(request: Request):
 
 
 @router.post('/preview')
-def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program | market_plan.Calibration | market_plan.PowerStudy):
+def preview(request: Request, body: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program | market_plan.Calibration | market_plan.PowerStudy | market_plan.DiagnosisStudy):
     if not request.app.state.sessions.enabled:
         raise HTTPException(409, 'Fixed research is disabled for this root.')
     return checked(validate, request.app.state, body)[0]

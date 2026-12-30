@@ -100,8 +100,10 @@ def publish(root,s,events):
                          'acquisition','allocations','later','blockers']
             if 'qualification' in s['night']:
                 fields+=['method','case','seed','cash_months','passing','paired_net_cents','detected','captures','opportunities']
-            if s['mandate'].get('version')=='research-power-v1':
+            if s['mandate'].get('version') in ('research-power-v1','research-diagnosis-v1'):
                 fields+=['acted','captured_net','inactive','mistimed','post_trades','post_net','months_to_cash','selected']
+            if s['mandate'].get('version')=='research-diagnosis-v1':
+                fields+=['arm','clean','absent_months','blocked_months','outranked_months','selected_months']
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():

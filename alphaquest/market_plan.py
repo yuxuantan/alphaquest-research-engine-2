@@ -72,6 +72,10 @@ class PowerStudy(Calibration):
         return values
 
 
+class DiagnosisStudy(PowerStudy):
+    version: Literal['research-diagnosis-v1']
+
+
 class Program(Market):
     version: Literal['research-program-v1']
     discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'
