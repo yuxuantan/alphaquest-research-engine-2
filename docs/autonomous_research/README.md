@@ -8,9 +8,13 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D31 · [Historical evaluation of priority 5.6](evidence/D31/README.md)**
+
+One approved NQ development evaluation completed. All 65 monthly decisions and 999 matched controls held cash. The procedure failed the requirement to beat cash. Review the saved output without launching another search.
+
 **D30 · [Qualification against cash and synthetic calibration](evidence/D30/README.md)**
 
-Open **Research → Market research → Calibrate safeguards** to test six generated conditions without a dataset. For approved development data, **Autonomous program → Qualification against cash** compares each frozen monthly decision with cash and repeats selection under randomized controls. The preview shows the exact policy and budget. A passing candidate can belong to an inconclusive program. Historical evaluation 5.6 needs separate authorization. Priority 6 stays deferred.
+Open **Research → Market research → Calibrate safeguards** to test six generated conditions without a dataset. For approved development data, **Autonomous program → Qualification against cash** compares each frozen monthly decision with cash and repeats selection under randomized controls. The preview shows the exact policy and budget. A passing candidate can belong to an inconclusive program. D31 covers the separately authorized historical evaluation. Priority 6 stays deferred.
 
 **D28 · [Research memory, selection bias and nested discovery](evidence/D28/README.md)**
 

@@ -26,10 +26,10 @@ def measured(daily):
     return dict(net=net, trades=trades, drawdown=drawdown)
 
 
-def verify_statistics(observed):
+def verify_statistics(observed, trials=180):
     matrix = observed['matrix']
     dsr, pbo = observed['dsr'], observed['pbo']
-    assert dsr['trials'] == 24 + 13*12
+    assert dsr['trials'] == trials
     n = len(observed['training_days'])
     assert n > 30 and all(len(xs) == n for xs in matrix.values())
 
@@ -49,7 +49,7 @@ def verify_statistics(observed):
         z = [(v-center)/spread for v in series]
         upper = NormalDist().inv_cdf
         g = 0.5772156649015329
-        hurdle = sample_sd(list(ratios.values()))*((1-g)*upper(1-1/180)+g*upper(1-1/(180*e)))
+        hurdle = sample_sd(list(ratios.values()))*((1-g)*upper(1-1/trials)+g*upper(1-1/(trials*e)))
         variance = 1-mean(x**3 for x in z)*sr+(mean(x**4 for x in z)-1)*sr*sr/4
         expected = (1+erf((sr-hurdle)*sqrt((n-1)/(2*variance))))/2
         assert isclose(expected, dsr['value'], abs_tol=1e-10)

@@ -20,7 +20,8 @@
 | M17 · D27 | [Composed setups and synthetic exports](D27/README.md) · [Checksums](D27/SHA256SUMS.txt) | AT31 on two offline rounds. The next pair was previewed only. |
 | M18–20 · D28 | [Nested discovery and research memory](D28/README.md) · [Checksums](D28/SHA256SUMS.txt) | AT32–34 on isolated synthetic data. Historical preview only. |
 | M20 · D29 | [Historical safeguards pilot](../milestones/D29_historical_pilot.md) · [Record](../10_progress.md) | AT35 complete. Operator downloads stay in the private library. |
-| M21 · D30 | [Qualification and calibration](D30/README.md) · [Checksums](D30/SHA256SUMS.txt) | AT36–40 on generated data. Historical 5.6 and priority 6 remain deferred. |
+| M21 · D30 | [Qualification and calibration](D30/README.md) · [Checksums](D30/SHA256SUMS.txt) | AT36–40 on generated data. See D31 for the separately approved evaluation. |
+| M21 · D31 | [Historical evaluation and verification](D31/README.md) | AT41 complete. Procedure rejected. Private evidence retained locally. Priority 6 remains deferred. |
 
 ## Template for future evidence
 

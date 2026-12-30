@@ -62,6 +62,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT38 | Repeat the frozen selector with each seeded control. Verify cancellation, timing isolation and counts. | Retain method denominators, ties, matched exposure and cash. Partial work cannot support a successful procedure verdict. |
 | AT39 | Run the same monthly selector on known conditions and calculate recovery and mistakes. | Report uncertainty and weak or conditional misses separately. Require the persistent positive control to survive, and require capture before abstention can count after decay. |
 | AT40 | Change the accepted input, restart with research disabled and inspect prior evidence. | Reject stale previews. Check the policy, session, budget, archives and unchanged historical readback. No provider, release or automatic final access. |
+| AT41 | Run the [D31 historical evaluation](milestones/D31_historical_qualification.md) on the approved NQ development history. | Verify the D30 policy, 66 freezes, candidate choices, cash and costs, 999 matched controls, common D29 months, work and prior evidence. Keep single-method results separate from full qualification. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 

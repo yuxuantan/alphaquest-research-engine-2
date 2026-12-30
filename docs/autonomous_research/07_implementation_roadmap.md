@@ -12,7 +12,7 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 4 | [Selection bias safeguards](evidence/D28/README.md) · AAR-M19-001 | Predeclare the budget, calculate DSR and PBO, repeat the adaptive procedure under a randomized null and protect an optional separate final file. |
 | 5 | [Nested walk-forward discovery](evidence/D28/README.md) · AAR-M20-001 | Generate, validate and freeze inside each outer period. Measure successive decisions including cash. |
 | 5.1–5.5 | [Offline qualification and synthetic calibration](evidence/D30/README.md) · AAR-M21-001–005 | Stronger rejection and cash selection, distinct mechanisms, six control families, known synthetic conditions and a versioned policy. |
-| 5.6 | Prospective historical evaluation · pending separate authorization | Freeze data scope, prior access, work and time limits, controls and criteria before any historical launch. Keep D29 as development evidence. |
+| 5.6 | [Historical evaluation](evidence/D31/README.md) · AAR-M21-006 complete | D31 rejected the procedure. All monthly decisions and matched controls held cash. Review detection power on fresh synthetic cases before considering policy changes. |
 | 6 | AI-driven decisions from historical results · deferred | Let an approved model reason about verified evidence within explicit data, cost and tool permissions. Keep private history local unless separately authorized. |
 
 ## Delivery sequence
