@@ -180,3 +180,7 @@ The operator requested the next diagnostic and improvement study. [Prospective d
 The operator requested the proposed follow-up to D33. The [prospective comparison](milestones/D34_suspension.md) fixes the cases, separate controls, loss monitor, retention criteria and expiry checks. No changes to historical qualification or priority 6.
 
 **D34 disposition.** [AT44 results](evidence/D34/README.md) give RESEARCH FURTHER. The combined search detected 94 of 99 wide long signals and 95 of 99 narrow short signals. The six-trade rule reduced losses after expiry but failed both moderate retention checks and both conditional expiry checks. Fifteen of nineteen checks passed. Keep both changes synthetic only. Preserve the historical policy and priority 6 deferral.
+
+## 31 December 2026 · D35 · Priority 5.10 discovery and recovery
+
+The operator requested the two experiments proposed after D34. [Prospective protocol](milestones/D35_discovery_recovery.md) separates discovery generalization from recovery on identical frozen selections. Both are generated-only diagnostics. Preserve D34, the historical selector and priority 6 deferral.
