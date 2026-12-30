@@ -63,7 +63,7 @@ def restore(session):
 class Start(BaseModel):
     model_config = ConfigDict(extra='forbid')
     request_id: UUID
-    mandate: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program
+    mandate: Mandate | Adaptive | Discovery | event_plan.Study | recipe_plan.Recipe | validation_plan.Validation | night_plan.Night | market_plan.Market | market_plan.Program | market_plan.Calibration
     preview_sha256: StrictStr = Field(pattern='^[a-f0-9]{64}$')
     confirmed_executions: StrictInt
 
@@ -109,6 +109,9 @@ def preset(request, option):
 
 
 def validate(state, mandate):
+    if isinstance(mandate,market_plan.Calibration):
+        from .qualification_plan import calibration_preview
+        return calibration_preview(state,mandate)
     if isinstance(mandate,market_plan.Program):
         from .program_plan import preview
         return preview(state,mandate)

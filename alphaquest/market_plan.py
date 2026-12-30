@@ -50,10 +50,21 @@ class Market(Closed):
         return self
 
 
+class Calibration(Closed):
+    version: Literal['research-calibration-v1']
+    purpose: str = Field(min_length=1,max_length=240,pattern=r'\S')
+    repeats: Literal[1, 5, 19, 99]
+    duration_seconds: int = Field(default=3600,ge=300,le=28800)
+    reserve_seconds: Literal[30] = 30
+    observe_seconds: Literal[0] = 0
+    planner: Literal['offline'] = 'offline'
+
+
 class Program(Market):
     version: Literal['research-program-v1']
-    discovery: Literal['catalogue','compose','nested'] = 'catalogue'
-    null_runs: Literal[19,99] | None = None
+    discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'
+    null_runs: Literal[19,99,999] | None = None
+    controls: Literal['all','reflection','blocks','timing','direction','exit','matched'] | None = None
     reservation_id: str | None = Field(default=None,pattern=r'^[0-9a-f]{32}$')
     rounds: int = Field(ge=1,le=10,strict=True)
     drawdown_limit_usd: int = Field(ge=1,le=1000000)
@@ -65,6 +76,15 @@ class Program(Market):
 
     @model_validator(mode='after')
     def full_catalogue(self):
+        if self.discovery=='qualified':
+            if (not self.controls or not self.null_runs or self.planner!='offline' or self.approval is not None
+                    or self.observe_seconds or self.rounds!=2):
+                raise ValueError('Qualified searches require two offline rounds and a fixed control budget.')
+            if self.reservation_id and (self.null_runs!=999 or self.controls!='all'):
+                raise ValueError('Only full qualification can bind a final reservation.')
+            return self
+        if self.null_runs==999 or self.controls is not None:
+            raise ValueError('Control selection and 999 paths require qualified discovery.')
         if self.discovery=='nested':
             if not self.null_runs or self.planner!='offline' or self.approval or self.observe_seconds or self.rounds>4:
                 raise ValueError('Nested discovery requires a fixed offline null budget and 1–4 rounds.')

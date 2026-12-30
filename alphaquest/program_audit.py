@@ -46,6 +46,9 @@ def evaluate(owner,s):
     sid=s['id']
     n=s['night']
     scope=n['scope']
+    if 'qualification' in n:
+        from .qualification_plan import evaluate as qualify
+        return qualify(owner,s)
     m=market_plan.Program(**s['mandate'])
     if n['audit']!=program_nested.POLICY or n['synthesis']!=program_synthesis.POLICY or engine_identity()!=s['engine']:
         raise ResearchConflict('Discovery engine changed.')

@@ -151,6 +151,9 @@ def preview(state,m):
     engine=engine_identity()
     from . import program_registry
     registry=program_registry.summary(state.sessions,scope) if m.planner=='offline' else None
+    if m.discovery=='qualified':
+        from .qualification_plan import development_preview
+        return development_preview(state,m,d,scope,engine,registry)
     if m.discovery=='nested':
         from . import program_audit
         return program_audit.preview(state,m,d,scope,engine,registry)

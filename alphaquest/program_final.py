@@ -61,6 +61,13 @@ def assess(owner,sid,body):
         session_evidence.read(owner,s)
         plan=s['records']['assessment']['observed']['fits'][-1]
         final=s['night']['final']
+        qualified='qualification' in s['night']
+        if qualified:
+            from .qualification_plan import verify
+            from .qualification_policy import QUALIFIED
+            verify(s)
+            if s['records']['assessment']['review']['verdict']!=QUALIFIED:
+                raise ResearchConflict('The full discovery procedure did not qualify.')
         if (not plan['selected'] or plan['freeze']!=body.freeze or s['checks']['report.json']!=body.seal
                 or digest({k:v for k,v in plan.items() if k!='freeze'})!=body.freeze):
             raise ResearchConflict('A matching frozen non-cash decision is required.')
@@ -73,15 +80,24 @@ def assess(owner,sid,body):
         if (not market_plan.eligible(d) or d['sha256']!=final['source'] or
                 d['symbol']!=s['night']['scope']['symbol']):
             raise ResearchConflict('Final source changed.')
+        if qualified and ('ESClose' in d['columns'])!=s['night']['qualification']['paired']:
+            raise ResearchConflict('Final input columns differ from the frozen policy.')
         claim=access.authorize_final(final['id'],procedure_sha256=binding(s),application_id=sid,
             selection_seal_sha256=body.seal,source=research_access.source_identity(d),
             allowed_package_sha256=[body.freeze])
     # A failure after consumption leaves a visible spent authorization. No retuning or retry.
     days=claim['sessions']
     with research_access.final_authorization(claim['token_id']):
-        tape=program_replay.load(owner.state.store,dataset_id,days,lambda:None)
-        replay=program_replay.Replay(tape,d['symbol'],0,lambda:None)
-        base,stress=program_nested.apply(replay,plan['selected'],days)
+        tape=program_replay.load(owner.state.store,dataset_id,days,lambda:None,
+                                 paired=qualified and s['night']['qualification']['paired'])
+        if qualified:
+            from .qualification_replay import Experiment
+            from .qualification_search import apply
+            replay=Experiment(tape,s['night']['qualification'],'observed',0,lambda:None)
+        else:
+            apply=program_nested.apply
+            replay=program_replay.Replay(tape,d['symbol'],0,lambda:None)
+        base,stress=apply(replay,plan['selected'],days)
     result=dict(session=sid,freeze=body.freeze,seal=body.seal,reservation=final,
                 base=program_nested.measure(base),stress=program_nested.measure(stress),
                 days=days,daily_base=base,daily_stress=stress,unit='USD cents',release=False)

@@ -20,7 +20,8 @@ class Attempt(Closed):
     first: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
     last: str = Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
     paths: list[Hash | None] = Field(default_factory=list,max_length=3)
-    family: Literal['breakout','rejection','vwap','orb','reclaim','pivot','momentum']
+    family: Literal['breakout','rejection','vwap','orb','reclaim','pivot','momentum','impulse','reversion','compression',
+                    'sweep','pullback','clock','participation','structure','relative']
     rule: Hash
     group: Hash
     variants: list[Hash] = Field(min_length=3,max_length=3)
@@ -63,7 +64,7 @@ def local(owner):
         ids=db.execute("""SELECT id FROM research_sessions WHERE
             json_extract(payload,'$.plan.role')='development_only' AND
             (json_extract(payload,'$.action')='market_research' OR
-            json_extract(payload,'$.night.audit.version')='nested-sequence-v1') ORDER BY rowid""").fetchall()
+            json_extract(payload,'$.night.audit.version') IN ('nested-sequence-v1','offline-qualification-v1')) ORDER BY rowid""").fetchall()
     for sid, in ids:
         s=owner.get(sid)
         if s['plan']['oos_start'] or s['plan']['oos_end']:
@@ -71,7 +72,10 @@ def local(owner):
         session_evidence.read(owner,s)
         n=s['night']
         if 'audit' in n:
-            from .program_synthesis import compile_rule
+            if 'qualification' in n:
+                from .qualification_rules import rule as compile_rule
+            else:
+                from .program_synthesis import compile_rule
             for event in owner.events(sid):
                 if event['event']!='discovery_pair':
                     continue
@@ -86,7 +90,7 @@ def local(owner):
                     if fit<len(outcomes):
                         outcome=outcomes[fit]['outcomes'][rule['rule']]
                         paths=[r['training_path'] for r in outcomes[fit]['candidates'] if r['rule']==rule['rule']]
-                    yield entry(s,family,rule['rule'],[family,rule['overrides']['long']],
+                    yield entry(s,family,rule['rule'],[family,rule.get('overrides',rule)['long']],
                                 rule['values'],outcome,fit,paths)
             continue
         for family,rule in n['families'].items():

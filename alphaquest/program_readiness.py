@@ -112,9 +112,13 @@ def inspect(owner,sid):
     if 'audit' in s['night']:
         a=s['records'].get('assessment',{})
         u=s['usage']
-        count=sum(r['executions'] for r in a.get('nulls',[]))+a.get('observed',{}).get('executions',0)
+        paths=a.get('calibration',a.get('nulls',[]))
+        if 'qualification' in s['night']:
+            from .qualification_plan import verify
+            verify(s)
+        count=sum(r['executions'] for r in paths)+a.get('observed',{}).get('executions',0)
         reconciled=(count==u['verified'] and count+u['uncertain']+u['released']==s['budget']['executions'])
-        complete=s['status']=='complete' and len(a.get('nulls',[]))==s['mandate']['null_runs']
+        complete=s['status']=='complete' and len(paths)==s['budget'].get('paths',s['mandate'].get('null_runs'))
         out.update(integrity='verified',verified=count,reconciled=reconciled,
                    operational=complete and reconciled and not u['overrun_seconds'],grids=0,phases=0,
                    seal=s['checks']['report.json'],elapsed_window=False,

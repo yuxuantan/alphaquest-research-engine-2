@@ -19,9 +19,10 @@ def rule(family, design):
 
 def explore(index, policy):
     # Calendar-indexed coverage is independent of prior validation and outer results.
-    names = list(policy['families'])
-    start = 3*index
-    return [rule(names[(start+i)%len(names)], (index+i)%2) for i in range(6)]
+    # Keep comparable long and short anchors visible through regime transitions.
+    names = [name for name in policy['family_order'] if name not in ('impulse','reversion')]
+    return [rule('impulse',0),rule('reversion',1)]+[
+        rule(names[(3*index+i)%len(names)], (index+index//2+i)%2) for i in range(4)]
 
 
 def adapt(ranked):
@@ -115,7 +116,7 @@ def similarity(left,right,policy):
     except StatisticsError:
         rho = None
     cfg = policy['similarity']
-    same_side = abs(left['longs']-right['longs'])<=0.1
+    same_side = abs(left['longs']-right['longs'])<=cfg['direction_gap']
     horizon = abs(left['holding']-right['holding'])
     regime = abs(left['high_share']-right['high_share'])
     duplicate = (len(shared)>=cfg['minimum_common'] and same_side and horizon<=cfg['holding_gap']

@@ -15,6 +15,9 @@ def describe(s):
     rows=s['records']
     if s['action']=='research_program':
         result=rows.get('assessment',{})
+        if 'qualification' in s['night']:
+            return dict(headline=result.get('review',{}).get('verdict','Incomplete qualification'),
+                        shortlist=[],release=False)
         if 'audit' in s['night']:
             return dict(headline='Nested discovery review' if s['status']=='complete' else 'Incomplete discovery audit',
                         shortlist=[],release=False)
@@ -95,6 +98,8 @@ def publish(root,s,events):
             if s['action']=='research_program':
                 fields+=['id','session','rule','label','axis','value','run','early','adjusted','receipts',
                          'acquisition','allocations','later','blockers']
+            if 'qualification' in s['night']:
+                fields+=['method','case','seed','cash_months','passing','paired_net_cents','detected','captures','opportunities']
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():
@@ -105,10 +110,14 @@ def publish(root,s,events):
             if s['action']=='research_program':
                 if 'audit' in s['night'] and s['status']=='complete':
                     assessment=records['assessment']
-                    for row in [assessment['observed'],*assessment['nulls']]:
-                        writer.writerow(dict(stage='randomized' if row.get('seed') else 'observed',
-                            id=row.get('seed',0),executions=row['executions'],trades=row['stress']['trades'],
-                            net_usd=f"{row['stress']['net']/100:.2f}"))
+                    paths=assessment.get('calibration')
+                    if paths is None:
+                        paths=[assessment['observed'],*assessment['nulls']]
+                    for row in paths:
+                        row_stage='calibration' if 'case' in row else 'randomized' if row.get('seed') else 'observed'
+                        writer.writerow(dict(row,stage=row_stage,id=row.get('seed',0),executions=row['executions'],
+                            paired_net_cents=row.get('paired_net'),
+                            trades=row['stress']['trades'],net_usd=f"{row['stress']['net']/100:.2f}"))
                 for item in records.get('assessment',{}).get('ranking',[]):
                     writer.writerow(dict(item,stage='candidate',blockers=' / '.join(item['blockers'])))
         seal_report(stage,report,s['id'],s['finished_at_utc'],size_limit_bytes=s['budget']['report_bytes']//3)

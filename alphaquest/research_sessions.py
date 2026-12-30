@@ -200,7 +200,11 @@ class Sessions:
                         session.update(actor='approved_recurrence',occurrence=occurrence)
                     if 'audit' in preview['night']:
                         from . import program_audit, program_final
-                        reservation(db,sid,'nested',total,program_audit.MAX_WORK)
+                        if 'qualification' in preview['night']:
+                            from . import qualification_plan
+                            reservation(db,sid,'qualification',total,qualification_plan.MAX_WORK)
+                        else:
+                            reservation(db,sid,'nested',total,program_audit.MAX_WORK)
                         if preview['night']['final']:
                             self.state.research_access.bind(body.mandate.reservation_id,program_final.binding(session))
                     else:
