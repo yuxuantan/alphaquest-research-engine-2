@@ -18,6 +18,10 @@
 #fixed-sessions summary { cursor: pointer; }
 #overnight > summary, #market-search > summary { color: var(--accent); font-size: 1.1rem; font-weight: 600; }
 #market-search form > label { max-width: 620px; }
+#market-search .window-summary, #market-search .history-field { grid-column: 1 / -1; }
+#market-search .history-field { max-width: 620px; }
+#fixed-sessions #market-search .window-summary { margin: 0; }
+#fixed-sessions #market-search .program-settings { grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); }
 .market-discovery .market-pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; }
 .market-discovery article { padding:16px; border:1px solid var(--border); border-radius:8px; }
 .market-discovery h4 { margin:18px 0 0; }
@@ -98,3 +102,13 @@
 #economics button { margin:4px 8px 4px 0; }
 #economics .report { margin:20px 0; }
 #economics .report h4 { margin:16px 0 4px; }
+#market-search .sequence-help { grid-column: 1 / -1; margin: 0; }
+#fixed-sessions .sequence-rule, #fixed-sessions .sequence-summary {
+  margin: 12px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px;
+}
+#fixed-sessions .sequence-rule strong, #fixed-sessions .sequence-summary h4 { color: var(--accent); }
+#fixed-sessions .sequence-rule p, #fixed-sessions .sequence-summary p { margin: 6px 0; }
+#market-search .inventory-entries { max-height: 370px; overflow: auto; }
+#market-search .inventory-entries table { white-space: nowrap; font-size: .86rem; }
+#market-search .inventory-entries :is(td,th) { padding: 8px; }
+#market-search details > input[type=file] { display: block; margin-block: 10px; }

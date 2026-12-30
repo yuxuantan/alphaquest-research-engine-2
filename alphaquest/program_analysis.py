@@ -1,4 +1,4 @@
-"""Expanding development assessment over verified, continuous fixed-rule replays."""
+"""Expanding and rolling development assessment over verified, continuous fixed-rule replays."""
 from decimal import Decimal as D
 from itertools import combinations
 from math import isfinite
@@ -53,13 +53,16 @@ def fit(legs,centers,days,limit):
                 pair=next((x['weights'] for x in order if len(x['weights'])==2),None))
 
 
-def walk(data,labels,days,months,limit):
+def walk(data,labels,days,months,limit,*,training_months=4,mode='expanding'):
     """Never pass assessment cash into the optimizer. Caller supplies eligible early centers."""
     folds=[]
     stress={k:v['stress'] for k,v in data.items()}
     base={k:v['base'] for k,v in data.items()}
-    for month in months[4:]:
-        training=[day for day in days if day[:7]<month]
+    if mode not in ('expanding','rolling') or not 4<=training_months<=len(months)-2:
+        raise ResearchConflict('Invalid walk-forward window.')
+    for i,month in enumerate(months[training_months:],training_months):
+        first=months[i-training_months] if mode=='rolling' else months[0]
+        training=[day for day in days if first<=day[:7]<month]
         embargo,*test=[day for day in days if day[:7]==month]
         if not test:
             raise ResearchConflict('Empty walk-forward assessment.')
@@ -131,14 +134,16 @@ def summarize(owner,s,rounds):
                 axis=f['axis'],value=f['values'][int(number)-1],run=early['base']['run_id'],
                 early=early['stress']['net'],adjusted=x.get('adjusted',x['holm']),
                 receipts=cash,acquisition=acquisition,blockers=blockers))
-    folds=walk(data,labels,days,months,s['mandate']['drawdown_limit_usd'])
+    scope=s['night']['scope']
+    folds=walk(data,labels,days,months,s['mandate']['drawdown_limit_usd'],
+               training_months=scope['training_months'],mode=scope['walk_forward'])
     for row in decisions:
         key=row['id']
         row['allocations']=sum(key in f['plan']['selected'] for f in folds)
         row['later']=str(sum(D(f['members'][key]['stress']['net']) for f in folds))
         if any(min(D(leg['net']) for leg in f['members'][key].values())<=0 for f in folds):
             row['blockers'].append('nonpositive walk-forward window')
-    # This presentation order is computed only after generation and both frozen assessments.
+    # This presentation order is computed only after generation and all frozen assessments.
     decisions.sort(key=lambda x:(bool(x['blockers']),len(x['blockers']),x['adjusted'],
         -(x['receipts'] or 0),-x['allocations'],-D(x['early']),x['id']))
     return dict(result='measured',ranking=decisions,folds=folds,

@@ -112,6 +112,8 @@ class Sessions:
             night_schedule.migrate(db)
             from . import program_readiness
             program_readiness.migrate(db)
+            from . import program_registry
+            program_registry.migrate(db)
         self.observation_check=0
         self.schedule = night_schedule
         self.schedule_check = 0
@@ -196,7 +198,13 @@ class Sessions:
                     if occurrence:
                         self.schedule.bind(db,occurrence,sid)
                         session.update(actor='approved_recurrence',occurrence=occurrence)
-                    reservation(db,sid,'night',total,130)
+                    if 'audit' in preview['night']:
+                        from . import program_audit, program_final
+                        reservation(db,sid,'nested',total,program_audit.MAX_WORK)
+                        if preview['night']['final']:
+                            self.state.research_access.bind(body.mandate.reservation_id,program_final.binding(session))
+                    else:
+                        reservation(db,sid,'night',total,130)
                 elif 'validation' in preview:
                     session.update(action='validation',job_id=None)
                     reservation(db,sid,'validation',total,128)
@@ -413,10 +421,14 @@ class Sessions:
                 session.update(status='running', waiting_for_workers=False)
                 with self.runs.connect() as db:
                     save(db, session, 'running')
-            # A market extract contains only approved sessions. Filtering by
-            # source civil dates would silently truncate the first CME night.
-            self.jobs.run(job, self.state.store, definition, config,
-                          None if 'market_batch' in session else dates_for(preview['plan']))
+            # An overnight session starts on the previous civil day.
+            if 'market_batch' in session:
+                from .research_folds import SessionDateRange
+                plan=preview['plan']
+                dates=SessionDateRange.parse(plan['is_start'],plan['is_end']) if preview['scope']['subset'] else None
+            else:
+                dates=dates_for(preview['plan'])
+            self.jobs.run(job, self.state.store, definition, config, dates)
         except Exception as error:
             if self.get(sid).get('step')=='planning':
                 with self.lock:

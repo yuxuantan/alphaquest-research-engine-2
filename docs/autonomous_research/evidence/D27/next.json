@@ -1,0 +1,82 @@
+{
+  "choices": {
+    "breakout": 1360,
+    "rejection": 1361
+  },
+  "rules": {
+    "breakout": {
+      "strategy": "research_sequence_v1",
+      "axis": "hold_minutes",
+      "values": [
+        3,
+        5,
+        7
+      ],
+      "label": "Breakout \u00b7 long \u00b7 6 min \u00b7 green candle \u2192 volume rises \u2192 range narrows",
+      "setup": [
+        "green candle",
+        "volume rises",
+        "range narrows"
+      ],
+      "trigger": "On the next bar, close above the prior high. Use the previous 6 completed minutes as the range.",
+      "thesis": "A close outside the range after this sequence may continue.",
+      "contrary": "A wick alone fails the trigger. A close back inside after entry can trap the breakout.",
+      "overrides": {
+        "pattern": 136,
+        "lookback": 6,
+        "long": true,
+        "breakout": true
+      },
+      "design": 1360,
+      "rule": "50493f8619154273eba52e26f3a4f317372974256a8dd95598f16a357eda5a18"
+    },
+    "rejection": {
+      "strategy": "research_sequence_v1",
+      "axis": "hold_minutes",
+      "values": [
+        3,
+        5,
+        7
+      ],
+      "label": "Rejection \u00b7 short \u00b7 6 min \u00b7 green candle \u2192 volume rises \u2192 range narrows",
+      "setup": [
+        "green candle",
+        "volume rises",
+        "range narrows"
+      ],
+      "trigger": "On the next bar, trade above the prior high and close strictly inside the range. Use the previous 6 completed minutes as the range.",
+      "thesis": "A failed range break after this sequence may reverse as the move loses support.",
+      "contrary": "A close on the boundary fails the trigger. A renewed break can stop out the reversal.",
+      "overrides": {
+        "pattern": 136,
+        "lookback": 6,
+        "long": false,
+        "breakout": false
+      },
+      "design": 1361,
+      "rule": "21a8c21f4d9fbec3035a6bde619cb59e91ab3652b26e1d7a81ee6f7b3248d205"
+    }
+  },
+  "reasons": [
+    "Test an additional confirmation minute.",
+    "Test an additional confirmation minute."
+  ],
+  "parents": {
+    "breakout": {
+      "session": "9618a999ee5f49d19c08fe0dab93a628",
+      "rule": "d1e1f39d2696a4d3f6ef6582d528fceb5a3cdc0249bae4bf25b63f2e8ef61f0d",
+      "label": "Breakout \u00b7 long \u00b7 6 min \u00b7 green candle \u2192 volume rises",
+      "outcome": "positive",
+      "trades": 41,
+      "stressed_net": "369.00"
+    },
+    "rejection": {
+      "session": "9618a999ee5f49d19c08fe0dab93a628",
+      "rule": "704b28c680a0b365f5b2a11fe6d3aa44e45965c38fa28a31060aa89adf880471",
+      "label": "Rejection \u00b7 short \u00b7 6 min \u00b7 green candle \u2192 volume rises",
+      "outcome": "positive",
+      "trades": 41,
+      "stressed_net": "369.00"
+    }
+  }
+}

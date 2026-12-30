@@ -1,8 +1,8 @@
-"""D24. A closed family grammar, transfer contract and cumulative budget."""
+"""Autonomous catalogue and offline sequence planning with cumulative budgets."""
 from itertools import product
 from typing import Literal
 
-from . import market_discovery as memory, market_plan as market, planner_codex
+from . import market_discovery as memory, market_plan as market, planner_codex, program_synthesis
 from .optimization_cache import digest, engine_identity
 from .planner_contract import Closed
 from .research import ResearchConflict
@@ -64,19 +64,31 @@ def grammar():
 
 def make_round(m,choices,comparisons):
     fields=m.model_dump(include=set(market.Market.model_fields)-{'version'})
-    return market.Round(**fields,version='program-round-v1',choices=choices,comparisons=comparisons)
+    return market.Round(**fields,version='program-round-v1',choices=choices,comparisons=comparisons,
+                        walk_forward=m.walk_forward,discovery=m.discovery)
+
+
+def design_for(m,family,index):
+    if m.discovery=='compose':
+        return program_synthesis.compile_rule(family,index)
+    rules=grammar()
+    if family not in rules or not 0<=index<len(rules[family]):
+        raise ResearchConflict('Unavailable catalogue design.')
+    return rules[family][index]
 
 
 def round_rules(m,compile_rule):
-    rules=grammar()
-    if len(m.choices)!=2 or any(k not in rules or not 0<=i<len(rules[k]) for k,i in m.choices.items()):
+    if len(m.choices)!=2:
         raise ResearchConflict('Require two distinct approved recipes.')
     selected={}
     for family,i in m.choices.items():
         rule=memory.identity(compile_rule(family,i))
-        selected[family]=dict(rules[family][i],design=i,rule=rule)
+        proposal=design_for(m,family,i)
+        if m.discovery=='compose' and proposal['rule']!=rule:
+            raise ResearchConflict('Sequence differs from the normalized execution grid.')
+        selected[family]=dict(proposal,design=i,rule=rule)
     return selected,dict(exhausted=False,rounds=m.comparisons,
-        adjustment=f'Six Holm tests over 16 early blocks, multiplied by {m.comparisons} pairs including prior work.')
+        adjustment=f'Six Holm tests over {4*market.training_count(m)} early blocks, multiplied by {m.comparisons} pairs including prior work.')
 
 
 def options(catalogue,prior):
@@ -113,7 +125,7 @@ def context(catalogue,prior):
     return dict(version='program-synthetic-v1',role='synthetic_development',
         available=[components(k,x) for k,v in available.items() for x in v],
         prior=[dict(**components(*known[p['rule']]),outcome=p['early']['outcome'])
-               for p in prior if p['rule'] in known and p['same_engine']])
+               for p in prior if p['rule'] in known and p['same_engine'] and p['early']['outcome']!='incomplete'])
 
 
 def parse(candidate,ctx):
@@ -129,9 +141,19 @@ def parse(candidate,ctx):
     return dict(choices=choices,reasons=[proposal.rationale])
 
 
+def exclusions(registry,prior):
+    used={p['rule'] for p in prior}
+    return [dict(rule=rule,same_engine=False) for rule in (registry or {}).get('excluded',[]) if rule not in used]
+
+
 def preview(state,m):
     d,scope=market.source(state,m)
     engine=engine_identity()
+    from . import program_registry
+    registry=program_registry.summary(state.sessions,scope) if m.planner=='offline' else None
+    if m.discovery=='nested':
+        from . import program_audit
+        return program_audit.preview(state,m,d,scope,engine,registry)
     transfer=None
     if m.planner=='codex':
         transfer=grant()
@@ -141,7 +163,14 @@ def preview(state,m):
     elif m.approval is not None:
         raise ValueError('Offline sessions require no provider approval.')
     prior=memory.history(state.sessions,scope,engine)
-    catalogue=grammar()
+    composing=m.discovery=='compose'
+    if composing:
+        from datetime import date
+        from .session_calendar import load_calendar
+        calendar=load_calendar(symbol=d['symbol'])
+        for boundary in (scope['sessions'][0],scope['sessions'][-1]):
+            calendar.plan(date.fromisoformat(boundary))
+    catalogue={} if composing else grammar()
     for family,rules in catalogue.items():
         for index,rule in enumerate(rules):
             trial=make_round(m,{family:index},1)
@@ -151,16 +180,22 @@ def preview(state,m):
                         rule=memory.identity(dict(strategy=grid.grid.strategy_id,axes=axes)))
     if len({r['rule'] for rules in catalogue.values() for r in rules})!=sum(map(len,catalogue.values())):
         raise ResearchConflict('Designs must be distinct.')
-    remaining=options(catalogue,prior)
-    count=min(m.rounds,capacity(remaining))
-    comparisons=(len(prior)+1)//2+count
+    excluded=exclusions(registry,prior)
+    remaining=options(catalogue,prior+excluded)
+    count=m.rounds if composing else min(m.rounds,capacity(remaining))
+    comparisons=(max(len(prior),registry["attempts"] if registry else 0)+1)//2+count
     if not count:
         raise ResearchConflict('No pair of untried families remains on this source.')
-    first=choose(catalogue,prior)
+    first=program_synthesis.choose(prior+excluded) if composing else choose(catalogue,prior+excluded)
     sample=market.validate(state,make_round(m,first['choices'],comparisons))[0]
     b=sample['budget']
+    # Every monthly plan stores all eligible cash, single and pair comparisons.
+    review_months=len(scope['months'])-scope['training_months']
+    max_options=1+2*count+3*count*(2*count-1)
+    report=max(12*MIB,3*(MIB+review_months*(max_options*320+12*count*512)))
     budget=dict(b,executions=12*count,stress_executions=6*count,prop_executions=count*b['prop_executions'],
-        reserved_bytes=count*b['reserved_bytes']+12*MIB,report_bytes=12*MIB,calls=count if transfer else 0,
+        reserved_bytes=count*(b['reserved_bytes']-b['preparation_bytes'])+b['preparation_bytes']+report,
+        report_bytes=report,calls=count if transfer else 0,
         work={f'round_{i+1}':b['prop_executions'] for i in range(count)})
     check_space(state.runs.root,budget['reserved_bytes'])
     night=dict(version=m.version,scope=scope,catalogue=catalogue,prior=prior,comparisons=comparisons,
@@ -169,6 +204,10 @@ def preview(state,m):
         costs=sample['night']['branches'][0]['costs'],
         limitations='Previously used development history. Continuous strategy state. No clean OOS, '
                     'shared-account qualification or production approval.')
+    if registry:
+        night['registry']=registry
+    if composing:
+        night['synthesis']=program_synthesis.POLICY
     result=dict(engine=engine,plan=sample['plan'],budget=budget,mandate=m.model_dump(mode='json'),night=night)
     result['experiment_sha256']=digest(result)
     result['preview_sha256']=digest(result)

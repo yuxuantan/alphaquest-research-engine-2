@@ -58,7 +58,10 @@ def compute_trial(context, trial, values, run_id, progress):
     """Retain compact reports; only small metadata crosses process boundaries."""
     started = time.monotonic()
     started_at = datetime.now(timezone.utc).isoformat()
-    definition = get_strategy(context.strategy_id)
+    scope = context.research or {}
+    development = (scope.get('exploratory_only') is True and scope.get('session_id')
+                   and scope.get('market_stage') and not context.default_prop)
+    definition = get_strategy(context.strategy_id, development_grid=bool(development))
     automatic = descriptor() if context.default_prop else None
     timings = Performance()
     research = context.research

@@ -11,12 +11,12 @@ from alphaquest.session_calendar import load_calendar
 from test_research_program import program,API,prepare,start,wait
 
 
-def fixture():
+def fixture(first=date(2023,1,1),last=date(2023,6,30)):
     calendar=load_calendar(symbol='NQ')
     rows=['Date,Time,Open,High,Low,Close,Volume,UpVol,DownVol']
-    day=date(2023,1,1)
+    day=first
     count=0
-    while day.month<=6:
+    while day<=last:
         close=calendar.plan(day).close
         if close:
             count+=1

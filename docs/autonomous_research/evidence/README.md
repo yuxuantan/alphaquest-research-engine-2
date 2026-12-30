@@ -16,6 +16,9 @@
 | M10 | [Discovery and prior evidence](M10/README.md) · [Checksums](M10/SHA256SUMS.txt) | D23 local and synthetic development. Four-round exhaustion verified. |
 | M11–M15 | [Program, model transfers, monthly decisions and readiness](M11-M15/README.md) · [Checksums](M11-M15/SHA256SUMS.txt) | D24 local history and synthetic controls. Short observation only. See D25 for subsequent disposition. |
 | D25 | [Local Mac endurance](D25/README.md) · [Checksums](D25/SHA256SUMS.txt) | Closed by operator. One full window, two completed corrective programs. Remaining idle tests waived. |
+| M16 · D26 | [Multi-year development, review and exports](D26/README.md) · [Checksums](D26/SHA256SUMS.txt) | AT30 on synthetic data. Private 78-month inventory and preview only. |
+| M17 · D27 | [Composed setups and synthetic exports](D27/README.md) · [Checksums](D27/SHA256SUMS.txt) | AT31 on two offline rounds. The next pair was previewed only. |
+| M18–20 · D28 | [Nested discovery and research memory](D28/README.md) · [Checksums](D28/SHA256SUMS.txt) | AT32–34 on isolated synthetic data. Historical preview only. |
 
 ## Template for future evidence
 

@@ -26,7 +26,10 @@ def check(root, *, partial_rounds=None):
     scope=n['scope']
     days=scope['sessions']
     months=scope['months']
-    early=[d for d in days if d[:7]<months[4]]
+    train_count=scope.get('training_months',4)
+    early=[d for d in days if d[:7]<months[train_count]]
+    assert scope.get('training_end_month',months[3])==months[train_count-1]
+    assert scope.get('walk_forward','expanding')==s['mandate'].get('walk_forward','expanding')
     multiplier=D(scope['instrument']['point_value'])
     seen={p['rule'] for p in n['prior']}
     all_cash={}
@@ -89,11 +92,12 @@ def check(root, *, partial_rounds=None):
                             result.update(accounts(root,source))
                     if suffix:
                         positive=0
-                        for m in months[:4]:
+                        for m in months[:train_count]:
                             ds=[d for d in days if d[:7]==m]
                             bounds=[(len(ds)*j+3)//4 for j in range(5)]
                             positive+=sum(sum(cash[d] for d in ds[a:b])>0 for a,b in zip(bounds,bounds[1:]))
-                        p=sum(comb(16,k) for k in range(positive,17))/65536
+                        nblocks=4*train_count
+                        p=sum(comb(nblocks,k) for k in range(positive,nblocks+1))/(2**nblocks)
                         assert p==rank['p']
                         signs.append((p,rank.get('adjusted',rank['holm'])))
         running=0
@@ -105,11 +109,17 @@ def check(root, *, partial_rounds=None):
     audit=rows['assessment']
     assert set(all_cash)=={x['id'] for x in audit['ranking']}
     totals=dict(base=D(0),stress=D(0))
-    assert [fold['month'] for fold in audit['folds']]==months[4:]
+    assert [fold['month'] for fold in audit['folds']]==months[train_count:]
     for fold in audit['folds']:
         month=fold['month']
-        train=[d for d in days if d[:7]<month]
+        prior=months[:months.index(month)]
+        if scope.get('walk_forward')=='rolling':
+            prior=prior[-train_count:]
+        train=[d for d in days if d[:7] in prior]
+        assert (train[0],train[-1],len(train))==(fold['plan']['train_first'],fold['plan']['train_last'],fold['plan']['train_sessions'])
         later=[d for d in days if d[:7]==month][1:]
+        assert fold['embargo']==next(d for d in days if d[:7]==month)
+        assert (later[0],later[-1],len(later))==(fold['test_first'],fold['test_last'],fold['test_sessions'])
         def amounts(weights,role,period):
             values=[sum(all_cash[k][role][0][d]*q for k,q in weights.items()) for d in period]
             return sum(values),drawdown(values)

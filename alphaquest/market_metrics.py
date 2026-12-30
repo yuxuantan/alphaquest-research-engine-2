@@ -11,6 +11,7 @@ from .session_calendar import session_date
 
 def trades(root,trial,days):
     result=[]
+    days=set(days)
     last=None
     with (root/trial['run_id']/'trades.csv').open(encoding='utf-8-sig',newline='') as f:
         for t in csv.DictReader(f):
@@ -43,10 +44,15 @@ def measure(values,days,*,quarters=False):
             daily[day]+=amount
             n+=1
     blocks={}
+    if quarters:
+        from collections import Counter
+        sizes=Counter(d[:7] for d in days)
+        seen=Counter()
     for day,v in daily.items():
         if quarters:
-            month=[d for d in days if d[:7]==day[:7]]
-            block=day[:7]+'abcd'[4*month.index(day)//len(month)]
+            month=day[:7]
+            block=month+'abcd'[4*seen[month]//sizes[month]]
+            seen[month]+=1
         else:
             block=day[:7]+('a' if int(day[-2:])<=15 else 'b')
         blocks[block]=blocks.get(block,D(0))+v

@@ -53,8 +53,62 @@
     box.className="panel";
     box.id="market-search";
     box.append(el("summary","Market research · NQ and MNQ"),
-      el("p","Import only six consecutive Chicago session months of one-minute development bars, up to 300,000 rows. Keep evaluation and protected periods out of the file."));
+      el("p","Use a development-only file of one-minute bars (up to 4 million rows and 384 MiB). Select 6–120 Chicago session months. Keep protected dates out of the entire file."));
     host.prepend(box);
+    const memory=el("details"),save=link("Export inventory","/api/research-sessions/inventory");
+    save.download="research-inventory.json";
+    const file=el("input"),merge=el("button","Merge authorized inventory"),note=el("p");
+    file.type="file";
+    file.accept=".json";
+    merge.className="button secondary";
+    const inspect=el("button","Review previous attempts"),entries=el("div");
+    inspect.className="button secondary";
+    entries.className="inventory-entries";
+    inspect.onclick=async()=>{
+      inspect.disabled=true;
+      try {
+        const {rows}=await api("/inventory");
+        entries.replaceChildren(el("p",rows.length+" grids · Each grid contains three variations. Outcomes refer to the center during training."));
+        if (!rows.length) return;
+        const table=el("table"),head=table.createTHead().insertRow(),tbody=table.createTBody();
+        for (const name of ["Source","Dates","Family","Fit","Training","Rule","Related group","Daily matches","Session"]) head.append(el("th",name));
+        const matches=new Map();
+        for (const r of rows) for (const [i,path] of r.paths.entries()) if (path) {
+          if (!matches.has(path)) matches.set(path,new Set());
+          matches.get(path).add(r.variants[i]);
+        }
+        entries.append(table);
+        const more=el("button","Show more attempts");
+        let cursor=0;
+        more.onclick=()=>{
+          for (const r of rows.slice(cursor,cursor+100)) {
+            const tr=tbody.insertRow();
+            const shared=r.paths.filter(path=>path && matches.get(path).size>1);
+            for (const text of [r.symbol+" "+r.source.slice(0,8),r.first+" – "+r.last,r.family,r.fit+1,
+              r.outcome,r.rule.slice(0,10),r.group.slice(0,10),shared.map(x=>x.slice(0,8)).join(" · ")||"—",r.session.slice(0,10)])
+              tr.insertCell().textContent=text;
+          }
+          cursor+=100;
+          more.hidden=cursor>=rows.length;
+        };
+        entries.append(more);
+        more.click();
+      } catch(e) {entries.textContent=e.message;}
+      finally {inspect.disabled=false;}
+    };
+    merge.onclick=async()=>{
+      try {
+        if (!file.files.length) throw Error("Select an inventory file.");
+        const payload=JSON.parse(await file.files[0].text());
+        if (!payload?.rows) throw Error("Select an exported research inventory.");
+        const result=await api("/inventory",payload);
+        entries.replaceChildren();
+        note.textContent=result.added+" new attempts · "+result.total+" total. Preview again.";
+      } catch(e) {note.textContent=e.message;}
+    };
+    memory.append(el("summary","Research memory across libraries"),
+      el("p","Only transfer authorized development summaries. Includes dates, source and rule hashes, session IDs and outcome categories. Imported attempts persist and count against future searches."),inspect,entries,save,file,merge,note);
+    box.append(memory);
     if (!settings.market.length) {
       box.append(link("Import a development extract","#datasets"));
       return;
@@ -69,12 +123,20 @@
       <p class="market-description"></p>
       <label>Objective<input name="purpose" required maxlength="240" value="Compare reclaim and momentum under higher costs"></label>
       <fieldset><legend>Local development · no model requests</legend>
-        <label>History<select name="source" required></select></label>
+        <label class="history-field">History<select name="source" required></select></label>
         <label>First session month<input type="month" name="first" required></label>
+        <label>Train through<input type="month" name="train" required></label>
+        <label>Last session month<input type="month" name="last" required></label>
         <label>Minimum receipts · USD<input name="minimum" type="number" min="1" max="1000000" required value="2000"></label>
         <label>Time limit · seconds<input name="seconds" type="number" min="300" max="28800" required value="3600"></label>
+        <p class="window-summary" aria-live="polite"></p>
       </fieldset>
       <fieldset class="program-settings" hidden disabled><legend>Program limits</legend>
+        <label>Strategy discovery<select name="discovery"><option value="catalogue">Existing catalogue · 20 designs</option><option value="compose">Compose new rules · offline</option><option value="nested">Nested discovery · safeguards</option></select></label>
+        <label hidden>Randomized searches<select name="nulls"><option>19</option><option>99</option></select></label>
+        <label hidden>Optional final reservation ID<input name="reservation" pattern="[0-9a-f]{32}" placeholder="Separate later file only"></label>
+        <p class="sequence-help" hidden>Combine consecutive candle, volume and range conditions. Test a breakout and a failed breakout each round. Only earlier training results can guide the next rules.</p>
+        <label>Monthly training window<select name="walk"><option value="expanding">Expanding · all prior months</option><option value="rolling">Rolling · fixed training length</option></select></label>
         <label>Maximum rounds<select name="rounds"><option>1</option><option selected>2</option><option>3</option><option>4</option><option value="10">10 · all remaining pairs (offline, 8 hours with observation)</option></select></label>
         <label>Training drawdown cap · USD<input type="number" name="limit" min="1" max="1000000" value="15000" required></label>
         <label>Planner<select name="planner"><option value="offline">Offline</option><option value="codex" disabled>Codex · synthetic only</option></select></label>
@@ -88,11 +150,18 @@
     function adjust() {
       const program=f.mode.value==="research-program-v1";
       limits.hidden=limits.disabled=!program;
-      const available=program && settings.program_approval && settings.market[f.source.selectedIndex]?.synthetic_program;
+      const nested=program && f.discovery.value==="nested";
+      const compose=nested || program && f.discovery.value==="compose";
+      for (const input of [f.nulls,f.reservation]) input.disabled=input.parentElement.hidden=!nested;
+      for (const input of [f.observe,f.minimum]) input.disabled=input.parentElement.hidden=nested;
+      if (nested) f.observe.value="0";
+      limits.querySelector(".sequence-help").hidden=!compose;
+      const available=program && !compose && settings.program_approval && settings.market[f.source.selectedIndex]?.synthetic_program;
       f.planner.options[1].disabled=!available;
       if (!available) f.planner.value="offline";
       const signed=f.planner.value==="codex";
-      for (const option of f.rounds.options) option.disabled=signed && +option.value>2;
+      for (const option of f.rounds.options) option.disabled=compose && +option.value>4 || signed && +option.value>2;
+      if (compose && +f.rounds.value>4) { f.rounds.value="2"; f.observe.value="0"; }
       if (signed && +f.rounds.value>2) f.rounds.value="2";
       if (program && f.rounds.value==="10") {
         f.seconds.value="28800";
@@ -100,6 +169,7 @@
       }
       form.querySelector("legend").textContent=signed?"Synthetic development · ChatGPT sign-in":"Local development · no model requests";
     }
+    f.discovery.onchange=adjust;
     f.rounds.onchange=adjust;
     f.planner.onchange=adjust;
     f.mode.onchange=()=>{
@@ -112,7 +182,34 @@
     };
     f.mode.onchange();
     for (const d of settings.market) f.source.add(new Option(d.symbol+" · "+d.name+" · "+d.bars+" bars",d.id));
-    const dates=()=>{ f.first.value=settings.market[f.source.selectedIndex].first; adjust(); };
+    const monthIndex=value=>{
+      if (!/^\d{4}-\d{2}$/.test(value)) return NaN;
+      return Number(value.slice(0,4))*12+Number(value.slice(5))-1;
+    };
+    const monthName=i=>Math.floor(i/12)+"-"+String(i%12+1).padStart(2,"0");
+    function summary() {
+      const first=monthIndex(f.first.value),last=monthIndex(f.last.value),end=monthIndex(f.train.value);
+      const count=last-first+1,training=end-first+1,later=last-end;
+      const valid=count>=6 && count<=120 && training>=4 && later>=2;
+      const message="Choose 6–120 months with at least four training and two review months.";
+      f.train.setCustomValidity(valid?"":message);
+      const method=limits.disabled?"later review months":(f.walk.value==="rolling"?
+        "monthly reviews using the previous "+training+" months":"monthly reviews with expanding training");
+      form.querySelector(".window-summary").textContent=valid?
+        training+" months for discovery · "+later+" "+method+". Review starts "+monthName(end+1)+".":message;
+    }
+    const dates=()=>{
+      const d=settings.market[f.source.selectedIndex];
+      for (const input of [f.first,f.train,f.last]) { input.min=d.first; input.max=d.last; }
+      const start=monthIndex(d.first),count=Math.min(120,monthIndex(d.last)-start+1);
+      f.first.value=d.first;
+      f.last.value=monthName(start+count-1);
+      f.train.value=monthName(start+Math.max(4,Math.floor(count*2/3))-1);
+      adjust();
+      summary();
+    };
+    form.addEventListener("input",summary);
+    form.addEventListener("change",summary);
     f.source.onchange=dates;
     dates();
     const output=el("div");
@@ -124,10 +221,12 @@
       event.preventDefault();
       const current=++revision;
       const mandate={version:f.mode.value,dataset_id:f.source.value,first_month:f.first.value,
+        last_month:f.last.value,training_end_month:f.train.value,
         purpose:f.purpose.value,development_only:f.development.checked,minimum_receipts_usd:+f.minimum.value,
         duration_seconds:+f.seconds.value};
-      if (!limits.hidden) Object.assign(mandate,{rounds:+f.rounds.value,drawdown_limit_usd:+f.limit.value,
+      if (!limits.hidden) Object.assign(mandate,{discovery:f.discovery.value,walk_forward:f.walk.value,rounds:+f.rounds.value,drawdown_limit_usd:+f.limit.value,
         observe_seconds:+f.observe.value,planner:f.planner.value,approval:f.planner.value==="codex"?settings.program_approval:null});
+      if (!limits.hidden && f.discovery.value==="nested") Object.assign(mandate,{null_runs:+f.nulls.value,reservation_id:f.reservation.value.trim()||null});
       output.replaceChildren(el("p","Checking source bytes, access and session coverage…"));
       try {
         const preview=await api("/preview",mandate);
@@ -144,7 +243,7 @@
         const body={request_id:crypto.randomUUID(),mandate,preview_sha256:preview.preview_sha256,confirmed_executions:b.executions};
         output.replaceChildren(el("h3",n.scope.symbol+" · "+n.scope.sessions.length+" observed sessions"),
           el("strong","6 configurations × 2 fill assumptions · "+b.prop_executions+" maximum account work units"),
-          el("p","First four months determine rank. The final two can reject an early choice. "+n.policy.scope),
+          el("p","Ranking through "+n.scope.training_end_month+". Later results can reject an early choice. "+n.policy.scope),
           el("p","One "+n.scope.symbol+" · "+money(costs.commission_per_contract_per_side)+" per side · one tick per fill, two under stress. Apex 50K EOD estimates use 3 MNQ at $0.50 per side and 16 paths per phase. Minimum mean receipts "+money(mandate.minimum_receipts_usd)+"."),
           el("p",b.workers+" workers · "+Math.ceil(b.reserved_bytes/1048576)+" MiB reserved · 30 seconds for publication. Keep the portal service running."),
           details("Inspect every parameter, assumption and limit",preview),start);
@@ -182,11 +281,14 @@
       link("Decision CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"));
     if (n.version==="program-round-v1") {
       view.append(link("Open parent program","#research/"+s.parent_night));
-      for (const f of Object.values(n.families)) view.append(el("p",f.label+" · "+f.axis.replaceAll("_"," ")+" · "+f.values.join(" / ")));
+      for (const f of Object.values(n.families)) {
+        view.append(el("p",f.label+" · "+f.axis.replaceAll("_"," ")+" · "+f.values.join(" / ")));
+        if (f.trigger) view.append(el("p",f.trigger+" "+f.contrary));
+      }
     } else if (n.memory) view.append(discovery(n,s.status));
     if (order.length) {
       view.append(el("h3","Frozen development order"),
-        el("p","Early window "+n.scope.months[0]+" to "+n.scope.months[3]+" · late review "+n.scope.months[4]+" to "+n.scope.months[5]+". Stress doubles slippage to two ticks per fill. Open a configuration to inspect the base backtest."));
+        el("p","Early window "+n.scope.months[0]+" to "+n.scope.months[(n.scope.training_months||4)-1]+" · late review "+n.scope.months[n.scope.training_months||4]+" to "+n.scope.months.at(-1)+". Stress doubles slippage to two ticks per fill. Open a configuration to inspect the base backtest."));
       const scroll=el("div"),table=el("table");
       scroll.append(table);
       const header=table.createTHead().insertRow();
@@ -206,7 +308,7 @@
         blockers.append(li);
       }
       const adjustment=n.memory?.adjustment||"Holm adjusts six early block sign tests. Dependence limits interpretation.";
-      view.append(scroll,el("p",adjustment+" Account estimates use the whole development file and fixed 3 MNQ. Minimum receipts "+money(s.mandate.minimum_receipts_usd)+". A dash means no resolved estimate."),
+      view.append(scroll,el("p",adjustment+" Account estimates use the selected development window and fixed 3 MNQ. Minimum receipts "+money(s.mandate.minimum_receipts_usd)+". A dash means no resolved estimate."),
         el("h3","Selection review"),blockers);
     }
     const p=rows.stability?.portfolio;

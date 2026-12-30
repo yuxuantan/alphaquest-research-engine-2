@@ -43,6 +43,16 @@ def claims(runs, session, job):
                 or item['parameters'] != expected[trial-1] or 'prop_analysis' in item
                 or any(item['metrics'][key] != record['summary'][key] for key in ('trades_taken', 'total_net_pnl'))):
             raise ResearchConflict(f'Trial {trial} differs from the frozen grid.')
+        # Old reports predate selected-window evidence. New market jobs must
+        # prove all approved bars, including the first overnight observation.
+        scope = session.get('scope', {})
+        if 'market_batch' in session and 'selected_bars' in scope:
+            selection = meta.get('selection', {})
+            if (selection.get('row_count') != scope['selected_bars']
+                    or selection.get('start_utc') != scope['start_utc']
+                    or selection.get('end_utc') != scope['end_utc']
+                    or scope['subset'] and selection.get('date_convention') != 'cme_chicago_1700_v1'):
+                raise ResearchConflict('Trial dates or bar count differ from the approved session window.')
         output.append(dict(trial=trial, run_id=run_id, parameters=item['parameters'],
                            trades=item['metrics']['trades_taken'], net_usd=item['metrics']['total_net_pnl'],
                            worker_written_bytes=item['execution']['worker_written_bytes'],
@@ -88,7 +98,7 @@ def publish(root, session, rows, events):
                   conclusion='Synthetic development only. No selection, OOS, prop or live qualification.')
     extra = []
     if 'market_batch' in session:
-        report.update(version='market-grid-evidence-v1',conclusion='Whole-file development only. No OOS or live qualification.')
+        report.update(version='market-grid-evidence-v1',conclusion='Selected development sessions only. No OOS or live qualification.')
     if 'children' in session:
         extra = ['claim','option','job_id','strategy']
         report.update(version='planner-evidence-v1',review=review(rows))

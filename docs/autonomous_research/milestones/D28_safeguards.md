@@ -1,0 +1,7 @@
+# D28 · Prospective safeguards contract
+
+* AT32 / AAR-M18-001. Reconstruct attempted market grids from sealed sessions, including incomplete dispatches. Count repeated designs and prior windows, show similarity and overlapping dates, and allow explicit portable inventory exchange across authorized roots. Never feed outcomes from another window into training.
+* AT33 / AAR-M19-001. Freeze rounds, variations, costs, null generator, seed schedule, decision rule and work limit before launch. Retain all outcomes including cash. Compute DSR and CSCV PBO with undefined cases explicit. Compare the complete procedure with equal-budget randomized searches. Allow an optional separate, eligible, pre-reserved later file to be assessed once against a sealed decision, with manual authorization only.
+* AT34 / AAR-M20-001. Restart the offline rule generator in each outer window. Use past inner training for proposal feedback and a separate past validation month for selection. Freeze before the next month, embargo one session, retain chronological outcomes and test future perturbation. Never present historical folds as proof of untouched history.
+
+Engineering defaults are for research diagnostics. No trading gate or statistical pass threshold is approved. Check normal synthetic portal launch, stop, saved evidence, altered requests, prior access and disabled readback. Leave model decisions deferred.

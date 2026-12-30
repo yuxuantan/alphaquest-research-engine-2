@@ -249,6 +249,7 @@
       const dispatched = s.night ? Object.keys(s.records).length + Number(!!s.pending) : s.validation ? Object.values(s.dispatches).reduce((a,b)=>a+b,0) : (s.children?.length || 0)*2 + Object.keys(s.dispatches).length;
       panel.append(element("p", `${stage} · ${remaining}s to cutoff · ${dispatched} dispatched · ${(s.budget.reserved_bytes/1048576).toFixed(2)} MiB reserved`));
       if (s.night) {
+        if (s.night.audit) panel.append(element("p",(s.pending?.completed||0)+" of "+s.mandate.null_runs+" randomized searches complete"));
         if (s.budget.calls) panel.append(element("p",s.turns.length+" of "+s.budget.calls+" Codex requests reserved"));
         for (const name of s.stages) {
           const row=s.records[name];
@@ -291,7 +292,7 @@
     const report = await api(path+"/report");
     if (current !== version) return;
     if (s.night) {
-      if (s.action==="research_program") return window.researchProgram.report(panel,report,base+path);
+      if (s.action==="research_program") return window.researchProgram.report(panel,{...report,session:s},base+path);
       const settings=await api("/settings");
       const viewer=s.action==="market_research" ? window.researchMarket : window.researchNight;
       if (current===version) viewer.report(panel,report,base+path,settings.enabled);
@@ -331,7 +332,8 @@
       const p = t.parameters;
       const config = t.strategy === "vwap_pullback_adx" ? `Retest ${p.retest_mode}, target swing ${p.target_swing_len}`
         : `${p.green_bar_count} green bars, hold ${p.hold_minutes} min`;
-      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),s.market_batch.startsWith("pivot") ?
+      const values = s.market_batch ? [s.market_batch.replaceAll("_"," "),p.hold_minutes!==undefined ?
+        "Hold "+p.hold_minutes+" min" : s.market_batch.startsWith("pivot") ?
         "Target "+p.bo_target_mult+" ATR" : p.take_profit_rr!==undefined ?
         "Target "+p.take_profit_rr+"R" : p.mo_trigger===undefined ?
         "Target swing "+p.target_swing_len : "Trigger "+p.mo_trigger] : t.claim ? [t.option,config] : [p.green_bar_count,p.hold_minutes];

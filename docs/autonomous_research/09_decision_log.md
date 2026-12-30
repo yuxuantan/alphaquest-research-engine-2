@@ -124,3 +124,29 @@ The operator authorized [three temporary synthetic observations](milestones/D25_
 **D25 request settlement.** Both newly approved signed-in requests were used by session 941d9f4edc9c40bd86467bc27618c5ae. The accepted design and critique reported 358 and 333 tokens. No requests remain. Only offline or explicitly simulated work remains authorized.
 
 **D25 closure · 30 December 2026 at 17:24 Singapore.** The operator removed the remaining eight-hour endurance tests from scope because useful work had already ended. Stop the idle observation and cancel subsequent starts. The original elapsed clock passed once. The corrected program completed twice. Neither shorter interval counts as an elapsed night. [Evidence](evidence/D25/README.md) retains the original failure and the limits of AT17, AT18 and AT29. No further endurance tests are required. Future live workload observation requires a separately assigned research mandate. No release, new data access, model calls or recurrence authorized.
+
+## 30 December 2026 · D26 · Development windows
+
+AAR-M16-001 addresses the six-month restriction first. [Protocol](milestones/D26_multi_year.md) and [ordered priorities](07_implementation_roadmap.md) distinguish this work from future discovery, cross-library memory and model permissions. Preserve the active Mac run and old reports. Use isolated synthetic checks. No release decision.
+
+**D26 local data authorization.** The operator approved a development-only copy of June 2017 through November 29, 2023 from the Mac's saved NQ IS history. Three saved plans and one campaign declaration placed the interval inside IS. The source catalogue had no active or consumed holdout reservation. Use Chicago session labels, preserving the evening before June 1 and excluding the November 29 evening belonging to November 30. Keep prices, files and private results outside Git. Verify the import and a preview only. No new historical launch.
+
+**D26 local data result.** The 1,680 Chicago sessions matched the original inventory individually by content hash, bar count and UTC bounds. The local preview accepted 2,281,650 bars. There was no new historical launch. The prior six-month report and ZIP remained intact. [AT30 evidence](evidence/D26/README.md) separates the operator-approved data window from the example training cutoff, method and budget.
+
+## 30 December 2026 · D27 · Compositional strategy discovery
+
+The operator requested implementation of priority 2. AAR-M17-001 adds locally generated, data-only hypotheses beyond the existing 20 designs, with causal execution, counterexamples and preflight checks. [AT31 protocol](milestones/D27_composition.md). Retain the catalogue, existing development limits, saved results and protected dates. No new historical run, external requests, persistent cross-source memory, release or trading.
+
+**D27 result.** The [AT31 record](evidence/D27/README.md) shows the chosen implementation boundaries. The user selected priority 2. The ordered candle, range and volume language, two triggers, three range lengths, three holding periods and one-to-four-round offline budget are engineering choices. Two synthetic rounds passed, and a third pair was previewed. The private multi-year preview required no historical start. No further development priority or release decision is implied.
+
+## 30 December 2026 · D28 · Research safeguards
+
+The operator requested priorities 3, 4 and 5 and deferred priority 6. AAR-M18-001 through AAR-M20-001 cover persistent experiment memory, multiplicity and randomized controls, protected final assessment and nested offline discovery. [AT32–34 protocol](milestones/D28_safeguards.md). Use only synthetic executions, no historical launch, real holdout read, provider request, schedule, trading or release. Preserve earlier evidence and the operator's existing IS limits.
+
+**D28 result.** [AT32–34 evidence](evidence/D28/README.md) verifies the local inventory and nested sequence workflow on synthetic data. Explicit cross-library imports preserve isolation. The new mode uses the existing sequence generator and execution engine, with a separate monthly selection policy, no phase search and no model calls. Engineering defaults include 19 or 99 fixed-seed minute-reflection controls, one validation month, a one-session embargo, a single variation or cash and an optional pre-reserved whole-file final assessment. Read the diagnostic assumptions before interpreting any tail fraction. The operator has not adopted statistical promotion limits. Priority 6 remains deferred. No production or data authorization follows.
+
+## 30 December 2026 · D29 · One historical safeguards pilot
+
+The operator requested a bounded historical pilot before enabling priority 6. [AAR-M20-002 / AT35 prospective plan](milestones/D29_historical_pilot.md) freezes the settings chosen for this evaluation. Use one local offline NQ development session. No authority for a holdout, historical model decisions, additional model requests, schedules or trading. Protect private data and prior results.
+
+**D29 disposition.** One historical session completed. Its frozen decisions and randomized outcomes reconciled against the predeclared plan. The pilot does not support advancing priority 6. Keep the original rules, costs and results intact. The operator has not authorized any further search. The protected final pathway remained unused.

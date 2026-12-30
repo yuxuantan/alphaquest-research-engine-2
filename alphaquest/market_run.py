@@ -36,7 +36,7 @@ def evidence(owner,s,stage):
 def evaluate(owner,s,late):
     scope=s['night']['scope']
     days=scope['sessions']
-    split=scope['months'][4]
+    split=scope['months'][scope['training_months']]
     period=[d for d in days if (d[:7]>=split)==late]
     summaries={}
     legs=[]
@@ -52,7 +52,7 @@ def evaluate(owner,s,late):
             pair=summaries[key]={}
             for role,row in [('base',base[i]),('stress',stress[i])]:
                 events=metrics.trades(owner.runs.root,row,days)
-                pair[role]=metrics.measure(events,period,quarters=not late and policy['early_blocks']==16)
+                pair[role]=metrics.measure(events,period,quarters=not late and s['night']['version']=='program-round-v1')
                 pair[role]['run_id']=row['run_id']
                 if late and role=='base' and i==2:
                     legs.append(events)
@@ -74,7 +74,7 @@ def evaluate(owner,s,late):
 
 
 def economic_source(state,child,proof,trial):
-    if child.get('market_batch') not in (*plan.FAMILIES,'orb','pivot','reclaim'):
+    if child.get('market_batch') not in (*plan.FAMILIES,'orb','pivot','reclaim','breakout','rejection'):
         raise ResearchConflict('Require an original development grid.')
     row,=[x for x in proof['trials'] if x['trial']==trial]
     run=state.runs.get(row['run_id'])

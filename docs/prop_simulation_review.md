@@ -1,5 +1,13 @@
 # Prop simulation review and evidence
 
+## 30 December 2026 · D27 · Generated intraday schedules
+
+[AT31 portal path, outputs and independent checks](autonomous_research/evidence/D27/README.md) cover the new fixed-path development strategy. Follow the second-round breakout grid back to the individual saved backtest and inspect its paired estimates from the round. Expect 63 trades for each holding period, $630 base net and $567 stressed net on the synthetic input. Both rounds had zero modeled Evaluation passes and zero Funded receipts. Keep an unresolved acquisition estimate distinct from free acquisition. The strategy declares fixed saved-path support only. The registry update changes provenance. Historical reports retain their captured identities and incompatible frozen launches remain blocked. No phase law or qualification criteria changed.
+
+## 30 December 2026 · D26 · Session dates for saved-stop reconstruction
+
+[AT30 steps and synthetic evidence](autonomous_research/evidence/D26/README.md) use a selected two-year development interval. From the autonomous program, open its round, inspect the base momentum backtest and verify the account evidence. January 3, 2022 starts with a Chicago evening bar at 05:01 UTC. The first schedule contains 511 trades. The saved-stop adapter must reproduce all of them from the same session interval before it can supply the phase simulations. An unknown date convention or changed session metadata must block that replay. The ordinary calendar-date case keeps source-local dates. The adapter hash changes, so prior evidence retains its captured identity. No changes to the sizing law, simulation rules, selection policy or historical verdicts.
+
 ## 29 December 2026 · M10 market discovery
 
 [AT24 review and reproduction](autonomous_research/evidence/M10/README.md) covers six new saved development schedules using the existing D22 fixed 3 MNQ assumptions. Only the two-risk-unit opening breakout recorded an Evaluation pass, one in 16. All 96 Funded paths paid zero. The next contrast used early development evidence only. Account estimates, late results and shared-account outcomes cannot steer it. No provider, sizing, campaign or OOS policy changed.

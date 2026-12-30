@@ -8,9 +8,21 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
-Open **Research → Market research → Autonomous program** in an isolated portal. Preview up to four rounds on the same six months of development history. Set the drawdown cap, review the total work and authorize once. Return through Job history for the frozen monthly allocations, individual findings and evidence checks. [M11–M15 guide and downloads](evidence/M11-M15/README.md) · [D24 protocol](milestones/M11_M15_research_program.md).
+**D28 · [Research memory, selection bias and nested discovery](evidence/D28/README.md)**
 
-The local historical comparison held cash in both months. The signed-in demonstration used both authorized requests on a synthetic file. Three elapsed overnight windows remain deferred. Release stays blocked.
+Choose **Strategy discovery → Nested discovery · safeguards** to repeat offline discovery within historical training windows and compare it with equal-budget randomized searches. An optional later reservation requires a separate manual decision. **Market research → Research memory across libraries** shows failed and repeated attempts and supports explicit inventory transfer. The existing catalogue remains the default. AI-driven historical decisions remain deferred.
+
+
+**D27 · [Compose new rules](evidence/D27/README.md)**
+
+Choose **Strategy discovery → Compose new rules · offline** to explore ordered candle, volume and range conditions beyond the original catalogue. Each round compares a breakout with a failed breakout. The preview explains the triggers, failure cases, stops and budget. Use **Round evidence** to see which earlier training results led to each change. The catalogue remains the default.
+
+
+**D26 · [Multi-year guide](evidence/D26/README.md) · [Next priorities](07_implementation_roadmap.md)**
+
+In an enabled isolated portal open **Research → Market research → Autonomous program**. Select a development-only NQ or MNQ file. Choose **First session month**, **Train through** and **Last session month**. Select expanding or rolling training for monthly allocations. Check the proposed dates, bar count, costs and work budget before starting. Return through Job history for allocations, rejections and evidence checks. [M11–M15 guide and downloads](evidence/M11-M15/README.md) · [D24 protocol](milestones/M11_M15_research_program.md).
+
+The local historical comparison held cash in both months. The signed-in demonstration used both authorized requests on a synthetic file. D25 closed the remaining elapsed-time tests by waiver. Release stays blocked.
 
 ## Discover new hypotheses
 
@@ -20,7 +32,7 @@ Open **Research → Market research → Discover new hypotheses** in an isolated
 
 [M9 results and instructions](evidence/M9/README.md) · [D22 protocol](milestones/M9_market_research.md)
 
-In an enabled isolated portal, open **Research → Market research** to compare VWAP reclaim and Twin momentum across six months of development history. Check all 12 backtests, the frozen ranking, account estimates and fixed pair in Job history. The January–June 2023 NQ review returned an empty shortlist. This offline workflow needs no model requests or calendar.
+In an enabled isolated portal, open **Research → Market research** to compare VWAP reclaim and Twin momentum over your selected development months. Check all 12 backtests, the frozen ranking, account estimates and fixed pair in Job history. The January–June 2023 NQ review returned an empty shortlist. This offline workflow needs no model requests or calendar.
 
 ## What a night can deliver
 
@@ -30,7 +42,7 @@ In an enabled isolated portal, open **Research → Market research** to compare 
 | Already verified configuration | Within the mandate, run eligible historical and economic assessments through their owners. Keep assessment outcomes isolated from future planning. |
 | Unavailable data, unsupported sizing or missing independent review | Explain the exact gap. Continue eligible branches. An empty qualified shortlist is acceptable. |
 
-In an enabled isolated root, **Research → Overnight research** supports one synthetic opening study and a rival. Preview a one-time launch or an explicitly capped offline calendar. The portal must remain running. Reopen the morning download in Job history. Release is pending three actual eight-hour observations.
+In an enabled isolated root, **Research → Overnight research** supports one synthetic opening study and a rival. Preview a one-time launch or an explicitly capped offline calendar. The portal must remain running. Reopen the morning download in Job history. Release requires separate review.
 
 ## Review in this order
 

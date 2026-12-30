@@ -1,0 +1,282 @@
+{
+  "version": "market-inventory-v1",
+  "rows": [
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4",
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4",
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4"
+      ],
+      "family": "breakout",
+      "rule": "53d6fe7692410c3d810be4dc9d8704b853297f9dd408277ed69859d1d630950e",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "5e585aab28e2a8310311ec23bab582009003dbf7602418ae56c0c019fbc68bb2",
+        "54abac8155abf05adab1132ea6bc966702daf89645f16cc50aad589f8ba868a4",
+        "f6df517a00deb62f894e2a411391ba149788b08c8ee32c5ba309819922f62000"
+      ],
+      "fit": 0,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4",
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4",
+        "5fff1da329649b34caf3ca65373fa6051f21dc33f0cc3cfc7ffe64c5fe8d41f4"
+      ],
+      "family": "rejection",
+      "rule": "d7c4120dcfd08b3cafddf4d59c5008bed289f65e9b5b00aa5d585f21ce8aac2b",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "c8affaf0dc2c28ee8dd4d6c759514a256659a63e7ddc1918dd79d9f3e778ba99",
+        "50f3ad3f4c51fcaaeb4a331864b148e7987754684712885c5f47f0f37aba0beb",
+        "fd699fda55fe38ac0e2c644b87b5e362efbbee6bc5fc07bfe235aa6833ff9dc6"
+      ],
+      "fit": 0,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be",
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be",
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be"
+      ],
+      "family": "breakout",
+      "rule": "d1e1f39d2696a4d3f6ef6582d528fceb5a3cdc0249bae4bf25b63f2e8ef61f0d",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "43cc56f6e3b1f39513d774d052264ecbb5020b2d7c311be63d36104eb9eadcb8",
+        "cd6f1f3f6cf7a0963eac87524edb003d1760d6d380a5e6a341cdd43f147e0fcb",
+        "037c14820bd63f8ef9f65d8ec8dfdc25a2caa44cd3afb140364a5ea5af11cf3a"
+      ],
+      "fit": 0,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be",
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be",
+        "2d957145cc93b2223a5e46dc9a7193d59c1f7e585138272f46cf352be7e367be"
+      ],
+      "family": "rejection",
+      "rule": "704b28c680a0b365f5b2a11fe6d3aa44e45965c38fa28a31060aa89adf880471",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "a7ed4033661bd26c37da392df0c922e4828aa5111114d02bd2c7347f7827edf9",
+        "3a4f61bae51d43fbdac5b30ac593c62852752a54930505aad1793f3729fb257c",
+        "bf2fca8fae225a239e0874c5aa1fbc771838279fd5c595c1d811ec01843c6672"
+      ],
+      "fit": 0,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f",
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f",
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f"
+      ],
+      "family": "breakout",
+      "rule": "53d6fe7692410c3d810be4dc9d8704b853297f9dd408277ed69859d1d630950e",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "5e585aab28e2a8310311ec23bab582009003dbf7602418ae56c0c019fbc68bb2",
+        "54abac8155abf05adab1132ea6bc966702daf89645f16cc50aad589f8ba868a4",
+        "f6df517a00deb62f894e2a411391ba149788b08c8ee32c5ba309819922f62000"
+      ],
+      "fit": 1,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f",
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f",
+        "85360c12a73eb1fcd76be7f8cc914d692052e5ff7605bfe0b151e59c33e7c00f"
+      ],
+      "family": "rejection",
+      "rule": "d7c4120dcfd08b3cafddf4d59c5008bed289f65e9b5b00aa5d585f21ce8aac2b",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "c8affaf0dc2c28ee8dd4d6c759514a256659a63e7ddc1918dd79d9f3e778ba99",
+        "50f3ad3f4c51fcaaeb4a331864b148e7987754684712885c5f47f0f37aba0beb",
+        "fd699fda55fe38ac0e2c644b87b5e362efbbee6bc5fc07bfe235aa6833ff9dc6"
+      ],
+      "fit": 1,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43",
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43",
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43"
+      ],
+      "family": "breakout",
+      "rule": "d1e1f39d2696a4d3f6ef6582d528fceb5a3cdc0249bae4bf25b63f2e8ef61f0d",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "43cc56f6e3b1f39513d774d052264ecbb5020b2d7c311be63d36104eb9eadcb8",
+        "cd6f1f3f6cf7a0963eac87524edb003d1760d6d380a5e6a341cdd43f147e0fcb",
+        "037c14820bd63f8ef9f65d8ec8dfdc25a2caa44cd3afb140364a5ea5af11cf3a"
+      ],
+      "fit": 1,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43",
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43",
+        "e3ad2e411bcfb97e76dc497273ed5021c926dc2b2686de1cbf63e56e80ee1e43"
+      ],
+      "family": "rejection",
+      "rule": "704b28c680a0b365f5b2a11fe6d3aa44e45965c38fa28a31060aa89adf880471",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "a7ed4033661bd26c37da392df0c922e4828aa5111114d02bd2c7347f7827edf9",
+        "3a4f61bae51d43fbdac5b30ac593c62852752a54930505aad1793f3729fb257c",
+        "bf2fca8fae225a239e0874c5aa1fbc771838279fd5c595c1d811ec01843c6672"
+      ],
+      "fit": 1,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486",
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486",
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486"
+      ],
+      "family": "breakout",
+      "rule": "53d6fe7692410c3d810be4dc9d8704b853297f9dd408277ed69859d1d630950e",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "5e585aab28e2a8310311ec23bab582009003dbf7602418ae56c0c019fbc68bb2",
+        "54abac8155abf05adab1132ea6bc966702daf89645f16cc50aad589f8ba868a4",
+        "f6df517a00deb62f894e2a411391ba149788b08c8ee32c5ba309819922f62000"
+      ],
+      "fit": 2,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486",
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486",
+        "3aadc3b84608dd57674c4a78c53dc0e82d9809eb97a3ece83895dad5fa2fd486"
+      ],
+      "family": "rejection",
+      "rule": "d7c4120dcfd08b3cafddf4d59c5008bed289f65e9b5b00aa5d585f21ce8aac2b",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "c8affaf0dc2c28ee8dd4d6c759514a256659a63e7ddc1918dd79d9f3e778ba99",
+        "50f3ad3f4c51fcaaeb4a331864b148e7987754684712885c5f47f0f37aba0beb",
+        "fd699fda55fe38ac0e2c644b87b5e362efbbee6bc5fc07bfe235aa6833ff9dc6"
+      ],
+      "fit": 2,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef",
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef",
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef"
+      ],
+      "family": "breakout",
+      "rule": "d1e1f39d2696a4d3f6ef6582d528fceb5a3cdc0249bae4bf25b63f2e8ef61f0d",
+      "group": "f8f57ef847cdfdfb7e60c4522e9d27aa852141f4b68217f8b44a9200047e511a",
+      "variants": [
+        "43cc56f6e3b1f39513d774d052264ecbb5020b2d7c311be63d36104eb9eadcb8",
+        "cd6f1f3f6cf7a0963eac87524edb003d1760d6d380a5e6a341cdd43f147e0fcb",
+        "037c14820bd63f8ef9f65d8ec8dfdc25a2caa44cd3afb140364a5ea5af11cf3a"
+      ],
+      "fit": 2,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    },
+    {
+      "session": "c947bfd1e73b40e58cf295ee174307c1",
+      "source": "b0ca141a1afe90c1bdc592fa6aab11e95f3acde38a80286b0987a4c1377faa99",
+      "symbol": "MNQ",
+      "first": "2023-01-03",
+      "last": "2023-06-30",
+      "paths": [
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef",
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef",
+        "5ffd01c9419ba1dea1b3352ee7236dfb6fcc131ed7a93b0e18bcb7a21d3c70ef"
+      ],
+      "family": "rejection",
+      "rule": "704b28c680a0b365f5b2a11fe6d3aa44e45965c38fa28a31060aa89adf880471",
+      "group": "d9369d80aebd1ef7b00a30be2bbc505d979a0e2ecba31d42f9e1cf9261c953af",
+      "variants": [
+        "a7ed4033661bd26c37da392df0c922e4828aa5111114d02bd2c7347f7827edf9",
+        "3a4f61bae51d43fbdac5b30ac593c62852752a54930505aad1793f3729fb257c",
+        "bf2fca8fae225a239e0874c5aa1fbc771838279fd5c595c1d811ec01843c6672"
+      ],
+      "fit": 2,
+      "outcome": "positive",
+      "seal": "731adc118a705a812cb122a2931fa6ad00155e4a7b7a0952a4a9a9b71ea8a2a1"
+    }
+  ],
+  "sha256": "06e961c9ee2698260f57d38bcdd51162b805fd367879595a22e553d15837d598"
+}

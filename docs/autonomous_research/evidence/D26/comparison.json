@@ -1,0 +1,31 @@
+{
+  "baseline_engine": "17dd380504ddf9e911f3dc0c9f273021f46bb3d436eedb796ae27e621eb5e107",
+  "shared_engine": "97ff04a54ba593f60f975482c27f3e2f44557e21a40022cae009b2fca191f03f",
+  "max_worker_written_bytes": {
+    "private": 91790833,
+    "shared": 1495556
+  },
+  "total_worker_written_bytes": {
+    "private": 668779821,
+    "shared": 13469613
+  },
+  "baseline": "dd0857743d10429286c9c0572e1a15a2",
+  "shared": "cba267da7d074c3f80ee8a4ea8068a55",
+  "selected_bars": 352056,
+  "trade_files": {
+    "momentum-1": "b4fb5c43cf21a2d1ee91a85fa903d49b0ab533dc809c4fe93836c4c5b8419f26",
+    "momentum-2": "76087b2556109ee312438436ef37cf6caa6714a97887b7a8f4c7fc0c6023d41d",
+    "momentum-3": "76087b2556109ee312438436ef37cf6caa6714a97887b7a8f4c7fc0c6023d41d",
+    "momentum_stress-1": "6f58fe8405ace1e86e6502873a0fcf29456b8d636a4d2f3dcb84398e662afd31",
+    "momentum_stress-2": "5577db5fec8801f8c147922f542a46b1173be2a769518dc784a408f1cfdf0140",
+    "momentum_stress-3": "5577db5fec8801f8c147922f542a46b1173be2a769518dc784a408f1cfdf0140",
+    "reclaim-1": "2faaf139ba861aae97c568770f476298991c72e7c4dffd1ff11e6da5da3ccdfc",
+    "reclaim-2": "2faaf139ba861aae97c568770f476298991c72e7c4dffd1ff11e6da5da3ccdfc",
+    "reclaim-3": "2faaf139ba861aae97c568770f476298991c72e7c4dffd1ff11e6da5da3ccdfc",
+    "reclaim_stress-1": "57aa8314f5e013d9ce0af4c108844da6c2d0f7245ea37a78b10cad53bce7f0b1",
+    "reclaim_stress-2": "57aa8314f5e013d9ce0af4c108844da6c2d0f7245ea37a78b10cad53bce7f0b1",
+    "reclaim_stress-3": "57aa8314f5e013d9ce0af4c108844da6c2d0f7245ea37a78b10cad53bce7f0b1"
+  },
+  "monthly_plans_and_outcomes_equal": true,
+  "independent_checks_equal": true
+}

@@ -94,10 +94,16 @@ def history(owner, scope, engine):
             if not attempted:
                 continue
             base, = [b for b in night['branches'] if b['stage'] == family]
-            same = s['engine'] == engine
+            # Keep prior exclusions but never use a different split's results to
+            # steer generation, even when both runs have the same engine.
+            compatible = night['scope'].get('training_months',4)==scope.get('training_months',4)
+            early = (early_result(s['records'].get('ranking', {}), family) if compatible else
+                     dict(outcome='incomplete',reasons=['Different discovery cutoff']))
             prior.append(dict(session=sid, seal=s['checks']['report.json'], family=family,
                 rule=identity(base), label=rule.get('label', 'M9 ' + family), version=night['version'],
-                same_engine=same, early=early_result(s['records'].get('ranking', {}), family)))
+                same_engine=s['engine']==engine, early=early))
+            if s['mandate'].get('discovery')=='compose':
+                prior[-1]['sequence'] = rule['design']
     return prior
 
 
@@ -127,14 +133,18 @@ def select(options, prior):
 
 def propose(owner, scope, engine, compile_rule):
     prior = history(owner, scope, engine)
+    from . import program_registry
+    registry=program_registry.summary(owner,scope)
+    attempts=prior+[dict(rule=key,same_engine=False) for key in registry['excluded']]
+    comparisons=max(ROUNDS,(registry['attempts']+1)//2+1)
     selected, decisions = {}, []
-    used = {p['rule'] for p in prior}
+    used = {p['rule'] for p in attempts}
     for family, options in designs().items():
         for i, option in enumerate(options):
             option.update(design=i, rule=identity(compile_rule(family, i)))
         if len({r['rule'] for r in options}) != ROUNDS:
             raise ResearchConflict('Duplicate generated grid.')
-        choice, reason = select(options, prior)
+        choice, reason = select(options, attempts)
         if choice:
             selected[family] = choice
         decisions.append(dict(family=family, reason=reason,
@@ -143,8 +153,8 @@ def propose(owner, scope, engine, compile_rule):
                              'proposed' if r == choice else 'deferred') for r in options]))
     exhausted = len(selected) != len(FAMILIES)
     return ({} if exhausted else selected), dict(
-        prior=prior, decisions=decisions, exhausted=exhausted, rounds=ROUNDS,
+        prior=prior, registry=registry, decisions=decisions, exhausted=exhausted, rounds=comparisons,
         evidence='Only early development results from this engine guide the next contrast. '
                  'Attempted grids stay excluded across engine versions. No late or account feedback.',
-        adjustment='Six early Holm values multiplied by four planned comparisons, capped at one. '
+        adjustment=f'Six early Holm values multiplied by {comparisons} comparisons, capped at one. '
                    'Exploratory only. Previous research and adaptive choices limit interpretation.')

@@ -109,6 +109,17 @@ def inspect(owner,sid):
     if not s.get('checks'):
         return dict(out,integrity='pending',operational=False)
     session_evidence.read(owner,s)
+    if 'audit' in s['night']:
+        a=s['records'].get('assessment',{})
+        u=s['usage']
+        count=sum(r['executions'] for r in a.get('nulls',[]))+a.get('observed',{}).get('executions',0)
+        reconciled=(count==u['verified'] and count+u['uncertain']+u['released']==s['budget']['executions'])
+        complete=s['status']=='complete' and len(a.get('nulls',[]))==s['mandate']['null_runs']
+        out.update(integrity='verified',verified=count,reconciled=reconciled,
+                   operational=complete and reconciled and not u['overrun_seconds'],grids=0,phases=0,
+                   seal=s['checks']['report.json'],elapsed_window=False,
+                   blockers=['Research diagnostics only. No release approval.'])
+        return out
     verified=units=phases=grids=0
     try:
         for key,r in s['records'].items():

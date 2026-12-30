@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from . import session_evidence as evidence
+from . import session_evidence as evidence, program_registry, program_final
 from .session_errors import checked
 from . import economic_api, night_plan, night_schedule, market_plan
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
@@ -51,7 +51,8 @@ def settings(request: Request):
                 program_approval=digest(program) if program else None,
                 market=[dict(id=d['id'],name=d['name'],symbol=d['symbol'],bars=d['row_count'],
                              synthetic_program=d['sha256']==SYNTHETIC and d['symbol']=='MNQ' and d['source_timezone']=='America/Chicago',
-                             first=market_plan.coverage(d)['first_session'][:7])
+                             first=market_plan.coverage(d)['first_session'][:7],
+                             last=market_plan.coverage(d)['last_session'][:7])
                         for d in state.store.list() if market_plan.eligible(d)] if enabled else [],
                 banks=[dict(id=d['id'],name=d['name']) for d in state.store.list()
                        if validation_plan.eligible(d)] if enabled else [],
@@ -83,6 +84,26 @@ def history(request: Request, offset: int = Query(0, ge=0), limit: int = Query(1
         count, = db.execute('SELECT COUNT(*) FROM research_sessions').fetchone()
         rows = db.execute('SELECT payload FROM research_sessions ORDER BY created DESC LIMIT ? OFFSET ?', (limit, offset))
         return dict(total=count, items=[json.loads(raw) for raw, in rows])
+
+
+@router.get('/inventory')
+def inventory(request: Request):
+    return checked(program_registry.transfer,request.app.state.sessions)
+
+
+@router.post('/inventory')
+def merge_inventory(request: Request,body: program_registry.Inventory):
+    return checked(program_registry.transfer,request.app.state.sessions,body)
+
+
+@router.get('/{sid}/final')
+def final_result(request: Request,sid: UUID):
+    return checked(program_final.saved,request.app.state.sessions,sid.hex)
+
+
+@router.post('/{sid}/final')
+def final_assessment(request: Request,sid: UUID,body: program_final.Approval):
+    return checked(program_final.assess,request.app.state.sessions,sid.hex,body)
 
 
 @router.get('/{sid}')

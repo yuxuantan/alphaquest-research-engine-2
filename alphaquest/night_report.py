@@ -15,6 +15,9 @@ def describe(s):
     rows=s['records']
     if s['action']=='research_program':
         result=rows.get('assessment',{})
+        if 'audit' in s['night']:
+            return dict(headline='Nested discovery review' if s['status']=='complete' else 'Incomplete discovery audit',
+                        shortlist=[],release=False)
         leads=result.get('shortlist',[]) if s['status']=='complete' else []
         return dict(headline='Incomplete research program' if s['status']!='complete' else
                     'Exploratory leads for review' if leads else 'No candidate cleared every check',
@@ -70,6 +73,9 @@ def publish(root,s,events):
         report['funnel']=dict(rounds=sum(k.startswith('round_') and r['result']=='complete' for k,r in records.items()),
             configurations=len(records.get('assessment',{}).get('ranking',[])),verified=s['usage']['verified'],
             shortlisted=len(report['review']['shortlist']))
+    if 'audit' in s['night']:
+        report['funnel'].update(rounds=s['night']['rounds'] if s['status']=='complete' else 0,
+            configurations=s['budget']['variations_per_fit'] if s['status']=='complete' else 0)
     if s['action']=='market_research':
         report['version']='market-evidence-v1'
         if 'memory' in s['night']:
@@ -97,6 +103,12 @@ def publish(root,s,events):
                     r=dict(r,**csv_fields(s,key))
                 writer.writerow(dict(r,stage=key))
             if s['action']=='research_program':
+                if 'audit' in s['night'] and s['status']=='complete':
+                    assessment=records['assessment']
+                    for row in [assessment['observed'],*assessment['nulls']]:
+                        writer.writerow(dict(stage='randomized' if row.get('seed') else 'observed',
+                            id=row.get('seed',0),executions=row['executions'],trades=row['stress']['trades'],
+                            net_usd=f"{row['stress']['net']/100:.2f}"))
                 for item in records.get('assessment',{}).get('ranking',[]):
                     writer.writerow(dict(item,stage='candidate',blockers=' / '.join(item['blockers'])))
         seal_report(stage,report,s['id'],s['finished_at_utc'],size_limit_bytes=s['budget']['report_bytes']//3)

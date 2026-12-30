@@ -112,12 +112,14 @@ STRATEGIES = {
 }
 
 
-def get_strategy(strategy_id: str) -> StrategyDefinition:
+def get_strategy(strategy_id: str, *, development_grid=False) -> StrategyDefinition:
     try:
         return STRATEGIES[canonical_strategy_id(strategy_id)]
     except KeyError:
         # Read a saved evidence contract without registering a runnable strategy.
-        from . import saved_opening
+        from . import research_sequence, saved_opening
+        if strategy_id == research_sequence.STRATEGY_ID:
+            return research_sequence.DEFINITION if development_grid else research_sequence.SAVED
         if strategy_id == saved_opening.STRATEGY_ID:
             return saved_opening.DEFINITION
         raise ValueError(f"Unknown strategy {strategy_id!r}. Available strategies: {', '.join(STRATEGIES)}.") from None

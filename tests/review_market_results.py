@@ -3,9 +3,9 @@ import csv
 from datetime import datetime, timedelta
 from decimal import Decimal as D
 from hashlib import sha256
-from itertools import accumulate, product
+from itertools import accumulate
 import json
-from math import isclose
+from math import comb, isclose
 from pathlib import Path
 import sys
 from zipfile import ZipFile
@@ -163,7 +163,8 @@ def verify(root):
                     spans.append((entry,exit_))
             totals[role]=str(sum(daily.values()))
             assert D(totals[role])==D(str(trial['net_usd'])) and len(spans)==trial['trades']
-            for months,part in [(scope['months'][:4],early),(scope['months'][4:],late)]:
+            training=scope.get('training_months',4)
+            for months,part in [(scope['months'][:training],early),(scope['months'][training:],late)]:
                 values=[v for d,v in daily.items() if d[:7] in months]
                 assert sum(values)==D(part['net']) and drawdown(values)==D(part['drawdown'])
                 assert sum(d[:7] in months for d in dates)==part['trades']
@@ -173,7 +174,8 @@ def verify(root):
                         assert total==D(part['blocks'][m+suffix])
             if role=='stress':
                 wins=sum(D(v)>0 for v in early['blocks'].values())
-                tail=sum(sum(flags)>=wins for flags in product([0,1],repeat=8))/256
+                size=2*training
+                tail=sum(comb(size,k) for k in range(wins,size+1))/2**size
                 assert row['p']==tail
                 keys.append((-D(early['net']),D(early['drawdown']),key))
             elif num=='2':

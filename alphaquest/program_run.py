@@ -2,7 +2,7 @@
 from uuid import UUID, uuid5
 
 from . import (market_discovery, market_plan, night_run, planner_codex, program_analysis,
-               program_plan, session_evidence)
+               program_plan, program_synthesis, session_evidence)
 from .optimization_cache import digest, engine_identity
 from .research import ResearchConflict
 from .research_sessions import ACTIVE
@@ -12,6 +12,8 @@ from .session_limits import check_space
 def initial(preview):
     stages=[stage for i in range(1,preview['night']['rounds']+1)
             for stage in (f'design_{i}',f'round_{i}')]
+    if 'audit' in preview['night']:
+        stages=[]
     return dict(action='research_program',job_id=None,stages=stages+['assessment'],records={},
                 turns=[],pending=None,started_at_utc=night_run.now().isoformat())
 
@@ -104,6 +106,9 @@ def exchange(owner,sid,stage,ctx):
 
 
 def step(owner,sid):
+    if 'audit' in owner.get(sid)['night']:
+        from . import program_audit
+        return program_audit.step(owner,sid)
     with owner.lock:
         s=owner.get(sid)
         if owner.closing or s['owner']!=owner.owner or s['status'] not in ACTIVE:
@@ -125,13 +130,21 @@ def step(owner,sid):
             n=s['night']
             s['status']='running'
             history=prior(owner,s)
+            history+=program_plan.exclusions(n.get('registry'),history)
             if stage=='assessment':
                 result=program_analysis.summarize(owner,s,children(owner,s))
                 return night_run.record(owner,s,stage,result)
+            generated=None
+            if m.discovery=='compose':
+                if n['synthesis']!=program_synthesis.POLICY or n['transfer']:
+                    raise ResearchConflict('Sequence generation policy changed.')
+                generated=program_synthesis.choose(history)
+                if stage in ('design_1','round_1') and generated!=n['first']:
+                    raise ResearchConflict('First sequence proposal changed.')
             if stage.startswith('design_'):
                 if not n['transfer']:
                     return night_run.record(owner,s,stage,dict(result='accepted',
-                        **program_plan.choose(n['catalogue'],history)))
+                        **(generated or program_plan.choose(n['catalogue'],history))))
                 if len(s['turns'])>=s['budget']['calls'] or owner.remaining(s)<planner_codex.TIMEOUT:
                     raise ResearchConflict('Insufficient remaining provider allowance or time.')
                 ctx=program_plan.context(n['catalogue'],history)
@@ -141,12 +154,15 @@ def step(owner,sid):
                 night_run.persist(owner,s,'turn_reserved',request=turn['request'])
             else:
                 from .session_plan import InternalRoundStart
-                choices=s['records'][stage.replace('round_','design_')]['choices']
+                accepted=s['records'][stage.replace('round_','design_')]
+                if generated and accepted!=dict(result='accepted',**generated):
+                    raise ResearchConflict('Accepted sequence proposal changed.')
+                choices=accepted['choices']
                 used={p['rule'] for p in history}
                 trial=program_plan.make_round(m,choices,n['comparisons'])
                 plan=market_plan.validate(owner.state,trial)[0]
                 for family,rule in plan['night']['families'].items():
-                    approved=n['catalogue'][family][choices[family]]
+                    approved=generated['rules'][family] if generated else n['catalogue'][family][choices[family]]
                     if approved['rule']!=rule['rule'] or rule['rule'] in used:
                         raise ResearchConflict('Unapproved or repeated composition.')
                 count=sum(r.get('executions',0) for r in s['records'].values())

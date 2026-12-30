@@ -1,5 +1,18 @@
 # 07 · Delivery sequence, effort and cost
 
+## Next development priorities · 30 December 2026
+
+The operator requested priorities 1–5 and deferred model decisions until safeguards are established. D28 implements priorities 3–5 for local market research and offline nested sequence discovery. See the [verification scope and limitations](evidence/D28/README.md).
+
+| Order | Work | Intended outcome |
+|---|---|---|
+| 1 | [Multi-year autonomous research](milestones/D26_multi_year.md) · AAR-M16-001 | Select an in-sample window and training cutoff. Compare rolling or expanding monthly walk-forward results without using protected OOS. |
+| 2 | [Open-ended strategy discovery](evidence/D27/README.md) · AAR-M17-001 | Compose and validate new ordered setups locally beyond the 20 designs. The current language covers range breaks and failed breaks with up to five setup conditions. |
+| 3 | [Persistent research memory](evidence/D28/README.md) · AAR-M18-001 | Sealed market inventory, authorized inventory exchange, rule and daily result matches, cumulative testing and previous failures. |
+| 4 | [Selection bias safeguards](evidence/D28/README.md) · AAR-M19-001 | Predeclare the budget, calculate DSR and PBO, repeat the adaptive procedure under a randomized null and protect an optional separate final file. |
+| 5 | [Nested walk-forward discovery](evidence/D28/README.md) · AAR-M20-001 | Generate, validate and freeze inside each outer period. Measure successive decisions including cash. |
+| 6 | AI-driven decisions from historical results · deferred | Let an approved model reason about verified evidence within explicit data, cost and tool permissions. Keep private history local unless separately authorized. |
+
 ## Delivery sequence
 
 Estimates are planning ranges in engineering person-days including focused tests, user journey and documentation. They assume one engineer working incrementally with AI assistance and supported local data. Calendar duration depends on staffing, evidence availability and review. Re-estimate after M1 and M5. The sequential order below is the proposed default.

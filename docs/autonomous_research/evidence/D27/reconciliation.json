@@ -1,0 +1,105 @@
+{
+  "members": {
+    "R1-breakout_1": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R1-breakout_2": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R1-breakout_3": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R1-rejection_1": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R1-rejection_2": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R1-rejection_3": {
+      "base": "1280.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "1152.00"
+    },
+    "R2-breakout_1": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    },
+    "R2-breakout_2": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    },
+    "R2-breakout_3": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    },
+    "R2-rejection_1": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    },
+    "R2-rejection_2": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    },
+    "R2-rejection_3": {
+      "base": "630.00",
+      "passes": 0,
+      "paths": 16,
+      "receipts": "0",
+      "pending": "0",
+      "stress": "567.00"
+    }
+  },
+  "allocation_net": {
+    "base": "1720.00",
+    "stress": "1548.00"
+  },
+  "shortlist": []
+}
