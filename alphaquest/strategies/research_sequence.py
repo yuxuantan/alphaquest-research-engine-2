@@ -108,7 +108,16 @@ class SequenceStrategy:
     def allow_entry_fill(self, bar):
         if bar.timestamp_utc != self.previous + MINUTE:
             return False
-        return bar.open > self.stop if self.p.long else bar.open < self.stop
+        return bar.open > self.stop if self.submitted_long else bar.open < self.stop
+
+    def signal(self, bar, local):
+        h = self.history
+        if not all(matches(step, h[i-1], h[i]) for i, step in enumerate(self.steps, -len(self.steps))):
+            return False
+        return trigger(self.p, bar, min(x.low for x in h), max(x.high for x in h))
+
+    def order_terms(self):
+        return self.p.long, self.p.hold_minutes
 
     def on_bar(self, bar, position):
         stamp = bar.timestamp_utc
@@ -132,23 +141,22 @@ class SequenceStrategy:
             self.used = False
         if self.used or self.cutoff is None:
             return
-        deadline = stamp + self.p.hold_minutes*MINUTE
-        if deadline > self.cutoff:
-            return
         h = self.history
-        if len(h) == self.p.lookback and all(
-                matches(step, h[i-1], h[i]) for i, step in enumerate(self.steps, -len(self.steps))):
-            low, high = min(x.low for x in h), max(x.high for x in h)
-            if trigger(self.p, bar, low, high):
-                self.used = True
-                self.deadline = deadline
-                self.stop = bar.low-self.tick if self.p.long else bar.high+self.tick
-                if self.stop <= 0 or self.stop % self.tick:
-                    raise ValueError('Invalid signal stop.')
-                self.protection = EntryProtection(stop_price=self.stop)
-                return EntryIntent(1, 'range_break' if self.p.breakout else 'range_rejection',
-                                   exit_deadline_utc=deadline, side='long' if self.p.long else 'short',
-                                   timing='next_open', initial_stop=self.stop, protection=self.protection)
+        if len(h) == self.p.lookback and self.signal(bar, local):
+            long, hold = self.order_terms()
+            deadline = stamp + hold*MINUTE
+            if deadline > self.cutoff:
+                return
+            self.used = True
+            self.submitted_long = long
+            self.deadline = deadline
+            self.stop = bar.low-self.tick if long else bar.high+self.tick
+            if self.stop <= 0 or self.stop % self.tick:
+                raise ValueError('Invalid signal stop.')
+            self.protection = EntryProtection(stop_price=self.stop)
+            return EntryIntent(1, 'range_break' if self.p.breakout else 'range_rejection',
+                               exit_deadline_utc=deadline, side='long' if long else 'short',
+                               timing='next_open', initial_stop=self.stop, protection=self.protection)
         h.append(bar)
 
     def on_finish(self, last_bar, position):

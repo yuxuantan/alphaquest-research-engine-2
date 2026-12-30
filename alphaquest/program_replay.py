@@ -11,7 +11,7 @@ from .strategies import research_sequence as seq
 from .strategy import ExecutionConfig
 
 
-def load(store,dataset_id,days,check):
+def load(store,dataset_id,days,check,*,paired=False):
     # No strategy state survives outside this interval. Include every potential
     # exit and reject missing held minutes via the ordinary strategy callbacks.
     if len(days)>3700:
@@ -29,7 +29,7 @@ def load(store,dataset_id,days,check):
                 if day in tape:
                     if len(tape[day])>=157 or (tape[day] and tape[day][-1].timestamp_utc>=bar.timestamp_utc):
                         raise ValueError('Duplicate or disordered minute.')
-                    tape[day].append(replace(bar,source_fields=(),es_close=None))
+                    tape[day].append(replace(bar,source_fields=(),es_close=bar.es_close if paired else None))
     return tape
 
 
@@ -65,6 +65,13 @@ class Replay:
             self.transformed[day]=list(randomized(self.tape[day],self.seed,day))
         return self.transformed[day]
 
+    def strategy(self,rule,hold,cfg):
+        params=seq.Parameters(**rule['overrides'],hold_minutes=hold)
+        return seq.DEFINITION.create(params,cfg,instrument_symbol=self.symbol)
+
+    def record_trade(self,key,day,trade):
+        return int(trade.net_pnl*100)
+
     def path(self,rule,hold,slip,days):
         """Only ask for the currently admitted dates. Cache trade results, never future bars."""
         self.check()
@@ -75,8 +82,7 @@ class Replay:
             nq=self.symbol=='NQ'
             cfg=ExecutionConfig(Decimal(50000),Decimal('.25'),Decimal(20 if nq else 2),slip,
                                 Decimal('2.50' if nq else '0.50'))
-            params=seq.Parameters(**rule['overrides'],hold_minutes=hold)
-            strategy=seq.DEFINITION.create(params,cfg,instrument_symbol=self.symbol)
+            strategy=self.strategy(rule,hold,cfg)
             def bars():
                 for i,b in enumerate(chain.from_iterable(map(self.day_bars,missing)),1):
                     if i%2048==0:
@@ -88,5 +94,5 @@ class Replay:
                     day=trade.entry_time_utc.astimezone(CT).date().isoformat()
                     if day!=trade.exit_time_utc.astimezone(CT).date().isoformat() or saved[day] is not None:
                         raise ValueError('Unexpected cross-session or repeated entry.')
-                    saved[day]=int(trade.net_pnl*100)
+                    saved[day]=self.record_trade(key,day,trade)
         return [saved[d] for d in days]
