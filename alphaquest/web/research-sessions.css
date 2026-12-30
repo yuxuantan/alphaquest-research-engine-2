@@ -30,9 +30,9 @@
 #market-search .market-discovery h3 { margin-top:0; }
 #market-search details + p { margin-bottom:16px; }
 #market-search fieldset[hidden] { display:none; }
-#market-search :is(.calibration,.power-study) { border-block: 1px solid var(--border); padding-block: 14px; }
-#market-search :is(.calibration,.power-study) > summary { color: var(--accent); font-weight: 600; }
-#market-search :is(.calibration,.power-study) form { margin-bottom: 16px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study) { border-block: 1px solid var(--border); padding-block: 14px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study) > summary { color: var(--accent); font-weight: 600; }
+#market-search :is(.calibration,.power-study,.diagnosis-study) form { margin-bottom: 16px; }
 #market-search .program-scroll, #program-report .program-scroll { overflow:auto; }
 #program-report td details { margin:0; }
 #program-report table { white-space:nowrap; }
@@ -119,3 +119,12 @@
 #program-report .detection-rate { display:flex; align-items:center; justify-content:flex-end; gap:10px; }
 #program-report .detection-rate meter { width:96px; accent-color:var(--accent); }
 #program-report .detection-rate span { min-width:54px; }
+
+#fixed-sessions #program-report .diagnosis-report :is(th,td):last-child {
+  text-align:right;
+  min-width:105px;
+  white-space:nowrap;
+}
+#program-report .diagnosis-report label { max-width:350px; margin-block:14px; }
+#program-report .diagnosis-report .program-scroll + .program-scroll { margin-top:16px; }
+#program-report .diagnosis-report .detection-rate meter { width:70px; }

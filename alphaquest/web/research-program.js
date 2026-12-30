@@ -161,6 +161,119 @@
     return scroll;
   }
   const percent=value=>value==null?"Inconclusive":(100*value).toFixed(1)+"%";
+  const comparisonNames={baseline:"Current",longer:"Longer history",expanded:"Opening rules",within:"Within band"};
+  function diagnosisPreview(host,plan,start) {
+    const {budget:b,night:n,mandate:m}=plan,p=n.qualification,g=p.generator;
+    const rehearsal=g.bank==="rehearsal";
+    host.replaceChildren(el("h3","Why signals are missed"),
+      el("strong",b.paired_markets.toLocaleString()+" generated markets · "+b.paths.toLocaleString()+
+        " comparisons · "+b.executions.toLocaleString()+" evaluations maximum"),
+      el("p","Test the same daily shocks under four approaches. No market file, holdout or model requests. The historical selector stays unchanged."),
+      grid(["Approach","Training","Variations per fit","Regime coverage"],g.arms.map(a=>[
+        comparisonNames[a],g.training[a]+" months",3*g.proposals[a],
+        a==="within"?"Within each added rule’s opening band":"All training days"])),
+      el("p","Both expanded searches add wide and narrow opening rules for each direction. All four use the same "+
+        p.history.trials.toLocaleString()+"-test adjustment, one validation month, four test months and a final refit."),
+      el("p","Eleven conditions per seed include noise, +1, +4 and +10 expected ticks after stress, openings with a signal only in one band and signals that expire."),
+      el("p",rehearsal?"This separate rehearsal has no rate verdict.":
+        "Check noise and strong signals across all four approaches. Measure paired gains at +4 and in conditional cases, conditional detection bounds and trading after expiry. All checks must pass."),
+      el("small",m.duration_seconds+" seconds including publication · Policy "+n.policy_sha256.slice(0,16)),
+      more("Inspect the frozen cases, rules and review limits",plan));
+    start.textContent=rehearsal?"Start diagnosis rehearsal":"Start 99-seed diagnosis";
+    host.append(start);
+  }
+
+  function diagnosisReport(host,p,r) {
+    const view=el("div");
+    view.className="diagnosis-report";
+    host.append(view);
+    const g=p.generator,sc=r.scenarios,t=g.targets,rehearsal=g.bank==="rehearsal";
+    const labels={weak:"+1 tick",moderate:"+4 ticks",strong:"+10 ticks",
+      conditional:"Conditional",temporary:"Expires"};
+    const label=k=>{
+      if (k==="noise") return "Noise · any trade";
+      const [side,kind]=k.split("_"),c=g.scenarios[k];
+      return (side==="long"?"Long":"Short")+" · "+labels[kind]+(c.regime?" ("+c.regime+")":c.expires?" "+c.expires:"");
+    };
+    const ratio=x=>x.count+" / "+x.total;
+    const names=g.arms.map(a=>comparisonNames[a]);
+    const gauge=x=>{
+      const box=el("div"),bar=el("meter");
+      box.className="detection-rate";
+      bar.max=x.total;
+      bar.value=x.count;
+      bar.setAttribute("aria-label",ratio(x)+" clean detections");
+      box.append(bar,el("span",ratio(x)));
+      return box;
+    };
+    const condition=el("select"),choice=el("label","Inspect a signal "),details=el("div");
+    for (const key of g.case_order.filter(k=>k!=="noise")) condition.add(new Option(label(key),key));
+    condition.value="long_conditional";
+    choice.append(condition);
+    details.setAttribute("aria-live","polite");
+    const reasons={adjusted:"Adjusted evidence",coverage:"Regime coverage",sample:"Minimum samples",cost:"Severe costs",
+      regime_loss:"Regime loss",training:"Training net",validation:"Validation net",risk:"Drawdown",
+      stability:"Stability",concentration:"Concentration",neighbors:"Neighboring horizons",duplicate:"Duplicate"};
+    function explain() {
+      const k=condition.value,group=sc[k];
+      const blockers=Object.keys(reasons).filter(key=>g.arms.some(a=>group[a].overlap[key]));
+      const selected=g.scenarios[k];
+      const context=selected.regime?
+        "The signal only occurs on "+selected.regime+" openings. Check whether any proposal traded exactly those days.":
+        selected.expires?"The signal expires in "+selected.expires+". The counts below cover earlier months.":
+        "Expected ticks per on-time trade are "+(selected.drift-5)+" after stress and "+(selected.drift-7)+" after severe costs.";
+      details.replaceChildren(el("p",context),grid(["Approach","No match","Blocked","Outranked","Selected","Clean rate · 95% interval"],
+        g.arms.map(a=>{
+          const x=group[a],s=x.status;
+          return [comparisonNames[a],s.absent||0,s.blocked||0,s.outranked||0,s.selected||0,
+            rehearsal?"Rehearsal":percent(x.clean.low)+" – "+percent(x.clean.high)];
+        })),
+        el("p","Counts cover monthly decisions while the signal was active. An exact match trades the right side at 08:38 on all active training days and stays out on other days."));
+      if (blockers.length) details.append(
+        grid(["Blocking check",...names],blockers.map(key=>[reasons[key],...g.arms.map(a=>
+          (group[a].overlap[key]||0)+" / "+(group[a].alone[key]||0))])),
+        el("p","Each cell shows blocked months with this reason / months where it was the only reason for at least one match. Reasons can overlap."));
+      else details.append(el("p","No matching proposal was blocked in this case."));
+      details.append(grid(["Approach","Captures / opportunities","Inactive trades","Mean stressed net"],
+        g.arms.map(a=>{
+          const x=group[a];
+          return [comparisonNames[a],x.captures+" / "+x.opportunities,x.inactive,money(x.net/(100*p.repetitions))];
+        })),grid(["Compared with","New clean detections","Lost clean detections"],
+        Object.entries(r.pairs[k]).map(([pair,v])=>[pair.split("_").map(a=>comparisonNames[a]).join(" vs "),v.gains,v.losses])));
+    }
+    condition.onchange=explain;
+    explain();
+    const check=(key,title,limit)=>[title,limit,rehearsal?"Rehearsal":r.checks[key]?"Met":"Missed"];
+    const limits=[check("noise","Noise trading","All upper bounds ≤ "+percent(t.maximum_noise))];
+    for (const side of ["long","short"]) {
+      const name=side==="long"?"Long · ":"Short · ";
+      limits.push(check(side+"_strong",name+"+10 ticks","All lower bounds ≥ "+percent(t.minimum_strong)),
+        check(side+"_longer",name+"+4 ticks","Longer history gains more than it loses vs current"),
+        check(side+"_gains",name+"conditional gains","Within band gains more than it loses vs current and opening rules"),
+        check(side+"_conditional",name+"conditional detection","Within band lower bound ≥ "+percent(t.minimum_conditional)),
+        check(side+"_expiry",name+"after expiry","Within band must keep trades at or below current and net at or above current"));
+    }
+    view.append(el("p",rehearsal?"Rehearsal only. Use the separate study for rates.":
+        "Each seed pairs four searches on identical markets. The comparisons describe these generated conditions only."),
+      el("h3","Clean detections by market"),
+      el("p","Longer history increases training from 11 to 23 months. The opening rules add wide and narrow ranges for both directions. The last approach checks regime coverage inside each added rule’s range."),
+      el("p","A clean detection captures the signal at 08:38, earns positive stressed net on captures and overall, and avoids other entries before expiry. The noise row counts any trade. Cash scores zero throughout."),
+      grid(["Condition",...names],g.case_order.map(k=>[label(k),...g.arms.map(a=>k==="noise"?ratio(sc[k][a].acted):gauge(sc[k][a].clean))])),
+      el("p",rehearsal?"Use the full bank to check the noise limit.":"Highest 95% upper bound on noise trading across the four approaches is "+
+        percent(Math.max(...g.arms.map(a=>sc.noise[a].acted.high)))+"."),
+      el("h3","Where did the signal get lost?"),choice,details,
+      el("h3","After expiry"),
+      grid(["Signal","Approach","Trades","Mean net per path","Refits to cash · counts"],
+        ["long_temporary","short_temporary"].flatMap(k=>g.arms.map(a=>{
+          const x=sc[k][a];
+          const delay=Object.entries(x.delays).map(([d,n])=>(d==="censored"?"Still invested":d+" refit"+(d==="1"?"":"s"))+" · "+n);
+          return [label(k),comparisonNames[a],x.post_trades,money(x.post_net/(100*p.repetitions)),delay.join(", ")||"No captures"];
+        }))),
+      el("p","Delay starts at the first expired month. Only paths with earlier captures count. The final refit is included."),
+      el("h3","Predeclared checks"),grid(["Check","Requirement","Result"],limits),
+      el("p","Intervals use individual 95% Wilson bounds across seeds. Paired counts describe gains and losses without a significance test."),
+      more("Inspect all saved counts, intervals and comparisons",r));
+  }
   function powerPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,g=p.generator;
     host.replaceChildren(el("h3","Synthetic detection power"),
@@ -250,6 +363,7 @@
   }
   function qualificationPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
+    if (m.version==="research-diagnosis-v1") return diagnosisPreview(host,plan,start);
     if (m.version==="research-power-v1") return powerPreview(host,plan,start);
     host.replaceChildren(el("h3",p.calibration?"Synthetic calibration":"Qualification against cash · "+p.symbol),
       el("strong",b.paths.toLocaleString()+" "+(p.calibration?"generated markets":"control searches")+" · "+
@@ -281,8 +395,9 @@
   }
   function qualificationReport(view,s,base) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
+    const diagnosis=s.mandate.version==="research-diagnosis-v1";
     const power=s.mandate.version==="research-power-v1";
-    view.append(el("h2",power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
+    view.append(el("h2",diagnosis?"Missed signal results":power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
       link("Program ZIP",base+"/downloads/zip"),link("Results CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"),
       el("p",p.version+" · Policy "+n.policy_sha256.slice(0,16)),more("Frozen policy",p));
     if (!a?.review) {
@@ -292,6 +407,7 @@
     const r=a.review;
     view.append(el("strong",r.verdict),el("p",p.limitations));
     if (p.calibration) {
+      if (diagnosis) return diagnosisReport(view,p,r);
       if (power) return powerReport(view,p,r);
       const target=p.generator.targets;
       const enough=p.repetitions>=target.minimum_repeats;
