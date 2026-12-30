@@ -25,7 +25,7 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
         paths *= len(proposals)
     if executions>MAX_WORK:
         raise ValueError('Reduce review months or use fewer controls to stay within the qualification budget.')
-    report = 96*MIB
+    report = (144 if isinstance(m,market_plan.BoundaryStudy) else 96)*MIB
     budget = dict(executions=executions, paths=paths, workers=1, prop_executions=0,
                   hypotheses_per_fit=10, variations_per_fit=30, fits=fits,
                   calls=0, external_usd='0.00', report_bytes=report, reserved_bytes=report+2*d.get('bytes',0))
@@ -48,6 +48,10 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
 
 
 def calibration_preview(state,m):
+    if isinstance(m,market_plan.BoundaryStudy):
+        from .qualification_boundaries import protocol
+        scope,spec = protocol(m.repeats,m.experiment,m.stage)
+        return _preview(state,m,dict(name=scope['label']),scope,engine_identity(),None,spec)
     if isinstance(m,market_plan.ResilienceStudy):
         from .qualification_resilience import protocol
         scope,spec = protocol(m.repeats,m.experiment)
@@ -140,7 +144,10 @@ def evaluate(owner,s):
     if spec['calibration']:
         version = s['mandate']['version']
         args = (s['mandate']['repeats'],)
-        if version=='research-resilience-v1':
+        if version=='research-boundaries-v1':
+            from . import qualification_boundaries as study
+            args += (s['mandate']['experiment'],s['mandate']['stage'])
+        elif version=='research-resilience-v1':
             from . import qualification_resilience as study
             args += (s['mandate']['experiment'],)
         elif version=='research-suspension-v1':

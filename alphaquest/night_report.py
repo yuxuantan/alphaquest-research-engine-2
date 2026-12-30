@@ -100,14 +100,17 @@ def publish(root,s,events):
                          'acquisition','allocations','later','blockers']
             if 'qualification' in s['night']:
                 fields+=['method','case','seed','cash_months','passing','paired_net_cents','detected','captures','opportunities']
-            if s['mandate'].get('version') in ('research-power-v1','research-diagnosis-v1','research-suspension-v1','research-resilience-v1'):
+            if s['mandate'].get('version') in ('research-power-v1','research-diagnosis-v1','research-suspension-v1','research-resilience-v1','research-boundaries-v1'):
                 fields+=['acted','captured_net','inactive','mistimed','post_trades','post_net','months_to_cash','selected']
             if s['mandate'].get('version')=='research-diagnosis-v1':
                 fields+=['arm','clean','absent_months','blocked_months','outranked_months','selected_months']
-            if s['mandate'].get('version') in ('research-suspension-v1','research-resilience-v1'):
+            if s['mandate'].get('version') in ('research-suspension-v1','research-resilience-v1','research-boundaries-v1'):
                 fields+=['arm','clean','alerts','premature','skipped','skipped_before','skipped_net','skipped_post_net']
-            if s['mandate'].get('version')=='research-resilience-v1':
+            if s['mandate'].get('version') in ('research-resilience-v1','research-boundaries-v1'):
                 fields+=['early','late','early_inactive','late_inactive','gap_net','gap_trades','restored','confirmations','restarts']
+            if s['mandate'].get('version')=='research-boundaries-v1':
+                from .qualification_boundaries import DIAGNOSTICS
+                fields+=list(DIAGNOSTICS)
             writer=csv.DictWriter(stream,fields,extrasaction='ignore')
             writer.writeheader()
             for key,r in records.items():

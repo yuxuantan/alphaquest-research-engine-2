@@ -85,6 +85,11 @@ class ResilienceStudy(PowerStudy):
     experiment: Literal['discovery','recovery']
 
 
+class BoundaryStudy(ResilienceStudy):
+    version: Literal['research-boundaries-v1']
+    stage: Literal['study','confirmation']
+
+
 class Program(Market):
     version: Literal['research-program-v1']
     discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'
