@@ -2,6 +2,7 @@
 import json
 import re
 from hashlib import sha256
+from pathlib import Path
 
 import httpx
 from research_fixtures import declare_in_form
@@ -220,6 +221,12 @@ def test_overnight_bias_orb_default_mechanics_and_downloads(page, portal, tmp_pa
         download.value.save_as(tmp_path / path)
     page.get_by_role('link', name='Open IS backtest report', exact=True).click()
     playwright.expect(page.locator('[data-setting="session_flattening"]')).to_contain_text('15:30 ET')
+    playwright.expect(page.locator('[data-setting="session_flattening"]')).to_contain_text('Midnight in America/Chicago')
+    # Render the committed v1 report through the same settings listener, without changing the catalogue.
+    archive = Path(__file__).resolve().parents[1] / 'docs/evidence/overnight-bias-orb/mechanic-review.json'
+    historical = json.loads(archive.read_text(encoding='utf-8'))['report']
+    page.evaluate("detail => window.dispatchEvent(new CustomEvent('report-loaded', {detail}))", historical)
+    playwright.expect(page.locator('[data-setting="session_flattening"]')).to_contain_text('Midnight in America/New_York')
 
 
 def test_noise_campaign_explanation_mechanics_and_downloads(page, portal, tmp_path):

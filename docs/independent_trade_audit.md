@@ -254,6 +254,15 @@ stays provisional and cannot qualify a strategy. A missing final close also
 retains the partial cutoff below. Use **Recalculate this window** to compare
 the same retained orders again if the source is later corrected.
 
+**Overnight Bias ORB, 30 December 2026.** New independent replays and
+backtests use the Chicago date of the completed candle to reset the daily
+state, matching the exchange-time chart. The 00:00 CT candle begins the
+overnight range. Converting the chart's daytime inputs to Eastern preserves
+their wall-clock instants. Both magnified and unmagnified replay use the
+same [strategy calculation](strategies/overnight_bias_orb.md). Older replays
+used Eastern midnight. Recalculate a saved window for a separate comparison
+under the new source hash. Historical qualification does not transfer.
+
 **Partial replay.** If only the end of the requested history is missing,
 Trade audit stops at the last complete chart bar supported by every required
 series. Each series must pass the gap checks, even if another series ends

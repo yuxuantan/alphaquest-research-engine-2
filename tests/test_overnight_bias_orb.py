@@ -35,6 +35,26 @@ def strategy(**kwargs):
                                                 atr_days=1, adx_min=D(0)), **kwargs), execution_config=CFG)
 
 
+@pytest.mark.parametrize("midnight_utc", [
+    "2026-03-06T06:00Z", "2026-03-09T05:00Z",
+    "2026-10-30T05:00Z", "2026-11-02T06:00Z",
+])
+def test_chicago_date_rolls_daily_state_on_both_sides_of_dst(midnight_utc):
+    s = strategy()
+    midnight = datetime.fromisoformat(midnight_utc)
+    s._step(midnight - timedelta(hours=12), candle(100, 102, 98, 100), None)
+    s._step(midnight - timedelta(hours=11), candle(100, 110, 90, 100), None)
+    s.submissions = 2
+    for minutes in (60, 15):
+        s._step(midnight - timedelta(minutes=minutes), candle(100, 150, 50, 100), None)
+        assert s.submissions == 2 and not s._daily_tr
+    s._step(midnight, candle(100, 105, 95, 100), None)
+    assert s.submissions == 0 and list(s._daily_tr) == [20]
+    assert (s.on_low, s.on_high) == (95, 105)
+    s._step(midnight + timedelta(minutes=15), candle(100, 104, 94, 100), None)
+    assert (s.on_low, s.on_high) == (94, 105)
+
+
 def test_midnight_rth_gap_and_regime_gate_use_the_previous_reference():
     s = strategy(atr_days=2, or_median_days=3)
     day = date(2026, 3, 2)
@@ -120,6 +140,10 @@ def test_default_strategy_in_normal_campaign_mechanics(client):
     assert launched.status_code == 200, launched.text
     saved = client.get(url).json()
     report = saved['report']
+    assert report['execution_assumption'] == 'overnight_bias_orb_15m_close_1m_magnifier_ct_reset_v2'
+    clocks = report['run_metadata']['strategy']['session_flattening']
+    assert clocks['overnight_reset_timezone'] == 'America/Chicago'
+    assert clocks['timezone'] == 'America/New_York' and clocks['flat_time'] == 1530
     assert report['summary']['trades_taken'] == 1, saved
     trades = client.get('/api/backtests/' + report['id'] + '/trades').json()['items']
     trade = trades[0]

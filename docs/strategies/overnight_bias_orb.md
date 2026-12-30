@@ -1,7 +1,8 @@
 # Overnight Bias ORB
 
-[Independent Trade audit](../independent_trade_audit.md) converts Central HHMM
-inputs to Eastern and maps NumContracts. Verify the 15-minute history, one-minute
+[Independent Trade audit](../independent_trade_audit.md) and new backtests
+reset on the Chicago date of each completed 15-minute candle. Audit converts
+Central HHMM inputs to Eastern and maps NumContracts. Verify the 15-minute history, one-minute
 fills, signal-close anchors, first-bar gap exits and session boundary. The observed
 chart lacks minute magnification, so its replay remains provisional.
 
@@ -12,7 +13,7 @@ as `overnight_bias_orb`. The MultiCharts .NET signal is
 
 ## Match the clocks and warm-up
 
-| Input | Eastern chart | Central chart |
+| Input | AlphaQuest (Eastern) | MultiCharts (Central) |
 |---|---:|---:|
 | SessStart | 09:30 | 08:30 |
 | OREnd | 09:45 | 08:45 |
@@ -20,16 +21,24 @@ as `overnight_bias_orb`. The MultiCharts .NET signal is
 | FlatTime | 15:30 | 14:30 |
 | SessEnd | 16:00 | 15:00 |
 
-AlphaQuest converts source timestamps to Eastern for the strategy. Set the
-dataset import timezone to the timezone in the file. Use the Eastern strategy
-defaults even for CSVs recorded in Central time. MultiCharts uses the chart
-clock, so use the appropriate column for its inputs.
+Set the dataset import timezone to the timezone in the file. Keep the Eastern
+HHMM inputs in AlphaQuest even for Central data. Use the Chicago exchange clock
+and Central inputs in MultiCharts. An Eastern chart resets an hour earlier
+even when its regular trading hours align.
 
-The source resets on the **civil date change**. The pre-midnight evening
-portion of a Globex session drops out of the bias range. The bar stamped
-09:30 ET extends the overnight range. The bar stamped 09:45 ET supplies the
-RTH Open and default opening range. The 10:00 ET close is the first bar that
-can lock the range and submit a breakout.
+The original signal resets on the **chart date change**. AlphaQuest v2 uses
+`America/Chicago` throughout the year. The candle stamped 00:00 CT starts
+the new day, including the prices in that candle. The daily submission count
+resets and the previous RTH true range rolls into ATR at that same boundary.
+The overnight range includes closes through 08:30 CT. The 08:45 CT candle
+supplies the RTH open and default opening range. The first eligible breakout
+close is 09:00 CT.
+
+New calculations use `overnight_bias_orb_15m_close_1m_magnifier_ct_reset_v2`.
+Saved `overnight_bias_orb_15m_close_1m_magnifier_v1` research used midnight
+Eastern. Existing reports, confirmations and audit verdicts retain their
+original inputs and source identity. Start a new validation study for v2
+before comparing performance or carrying new decisions into IS and OOS.
 
 Both ports use the completed RTH daily high, low and close to construct true
 range at the next date change. The stop distance needs the simple average of
@@ -92,7 +101,7 @@ capture are unsupported for this strategy.
    `OFB_OvernightBiasORB_Signal`, paste the complete C# file and compile it.
 2. Apply it to one **15-minute NQ Globex** chart series. Set **MaxBarsBack** to
    **250**, leave **IOG off**, and enable **Bar Magnifier → Intraday → 1 Minute**.
-   Verify that the first RTH candle reads 09:45 on an Eastern chart. Load
+   Verify that the first RTH candle reads 08:45 on a Chicago chart. Load
    matching data, dates and costs. [C# signal guide](https://www.multicharts.com/trading-software/index.php?title=How_to_Create_a_.NET_Strategy), [Bar Magnifier guide](https://www.multicharts.com/trading-software/index.php?title=Bar_Magnifier)
 3. Set `showValidation=true` and recalculate. The **Output** window shows
    breakout eligibility, direction, prior OR EMA and band, ADX, exhaustion
@@ -133,17 +142,23 @@ is one long trade on March 27, signal close 122 at 10:00 ET, next open 124 in
 the minute stamped 10:01, and target fill 140 in that minute. The prior RTH ATR
 is 20, so the stop is 116 and the target is 140. Expected net P&L is USD 320.
 The mechanics checklist remains pending human comparison.
-[Saved Trades CSV](../evidence/overnight-bias-orb/trades.csv),
-[Saved mechanics review](../evidence/overnight-bias-orb/mechanic-review.json).
+Historical v1 evidence includes the
+[saved Trades CSV](../evidence/overnight-bias-orb/trades.csv) and
+[saved mechanics review](../evidence/overnight-bias-orb/mechanic-review.json).
 
 Run the focused checks from the checkout.
 
 ```sh
-.venv/bin/pytest -q tests/test_overnight_bias_orb.py tests/test_strategy_sizing_contract.py
+.venv/bin/pytest -q tests/test_overnight_bias_orb.py tests/test_strategy_sizing_contract.py tests/test_multicharts_replay.py -k 'orb or sizing'
 ALPHAQUEST_TEST_BROWSER_CHANNEL=chrome .venv/bin/pytest -q tests/test_campaign_mechanics_browser.py::test_overnight_bias_orb_default_mechanics_and_downloads
-pwsh -NoProfile -Command 'Add-Type -CompilerOptions "/define:AQ_ROUTING_TEST" -Path @("tests/multicharts_orb_validation/HostDoubles.cs","tests/multicharts_account_routing/TradingDoubles.cs","multicharts/AQMultiAccountRouting.cs","multicharts/signals/overnight_bias_orb/OFB_OvernightBiasORB_Signal.cs","tests/multicharts_overnight_bias_orb/Program.cs"); [OvernightBiasOrbHostChecks]::Run()'
+# Windows with the .NET Framework compiler
+python -m pytest -q "tests/test_multicharts_notification_context.py::test_real_signal_doubles[overnight_bias_orb]"
 ```
 
 The C# check compiles the full signal against local host doubles and verifies
-orders and validation output for both directions. Installed MultiCharts
+orders and validation output for both directions. The synthetic December 30
+case in `tests/test_multicharts_replay.py` uses the same Central candle
+boundaries. An open of 96 in a 90–110 range is at 30%, permitting a short.
+Including the previous day's 23:00 CT low of 88 would move the open to
+36.36% and suppress the trade. Installed MultiCharts
 compilation and trade-for-trade parity require matching native exports.

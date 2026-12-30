@@ -65,9 +65,34 @@ public static class OvernightBiasOrbHostChecks
         return signal;
     }
 
+    private static void ChicagoMidnight()
+    {
+        // Synthetic Dec 30 regression shared with test_multicharts_replay.py.
+        var signal = new Signal(null) { SessStart = 830, OREnd = 845, LastEntry = 1200,
+            FlatTime = 1430, SessEnd = 1500, ATR_Days = 1, BarAvgLen = 1, ADXLen = 1, ADXMin = 0 };
+        signal.Initialize();
+        DateTime day = new DateTime(2026, 12, 30);
+        signal.Bars.Add(day.AddDays(-1).AddHours(8.5), 100, 110, 90, 100);
+        signal.Bars.CurrentBar = 0;
+        Step(signal, day.AddDays(-1).AddHours(8.75), 100, 110, 90, 100);
+        Step(signal, day.AddHours(-1), 100, 103, 88, 100);
+        Step(signal, day, 100, 105, 90, 100);
+        Step(signal, day.AddHours(8.5), 100, 110, 94, 100);
+        Step(signal, day.AddHours(8.75), 96, 99, 95, 98);
+        Check(signal.OrderCreator.Sent.Count == 0, "No entry before breakout");
+        Step(signal, day.AddHours(9), 98, 98, 93, 94);
+        Check(signal.OrderCreator.Sent.SequenceEqual(new[] {
+            "ORB_S market 1", "S-SL-FB 100.00 1", "S-TP-FB 76.00 1" }), "Chicago midnight short");
+        signal.StrategyInfo.MarketPosition = -1;
+        Step(signal, day.AddHours(9.25), 94, 95, 93, 94);
+        Step(signal, day.AddHours(14.5), 94, 95, 91, 92);
+        Check(signal.OrderCreator.Sent.Last() == "XS market 1", "Central flat time");
+    }
+
     public static string Run()
     {
-        int scenarios = 0;
+        ChicagoMidnight();
+        int scenarios = 1;
         foreach (bool isLong in new[] { true, false })
         {
             Signal clean = Scenario(false, isLong), visual = Scenario(true, isLong);

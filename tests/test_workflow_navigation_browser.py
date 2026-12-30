@@ -109,6 +109,7 @@ def test_overnight_bias_orb_explains_strategy_before_dataset_selection(page, por
     notes = detail.locator('.campaign-strategy-notes')
     playwright.expect(overview.get_by_role('heading', name='How it trades')).to_be_visible()
     playwright.expect(overview).to_contain_text('at least 67%')
+    playwright.expect(overview).to_contain_text('midnight Central through 08:30 CT')
     playwright.expect(overview).to_contain_text('35 points to the stop and 85 to the target')
     playwright.expect(datasets).to_contain_text('No validation studies or saved backtests for this strategy')
     assert notes.bounding_box()['y'] < datasets.bounding_box()['y']

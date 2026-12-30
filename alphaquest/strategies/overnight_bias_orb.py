@@ -10,7 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from ..backtest_data import DatasetReadError
-from ..session_calendar import load_calendar, resolve_calendar, session_date
+from ..session_calendar import CT, load_calendar, resolve_calendar, session_date
 from ..strategy import BracketIntent, CloseIntent, EntryIntent, EntryProtection
 from ..strategy_sizing import SizingSupport
 from . import vwap_pullback_adx as vwap
@@ -19,11 +19,11 @@ D = Decimal
 ET = ZoneInfo("America/New_York")
 STRATEGY_ID = "overnight_bias_orb"
 DESCRIPTION = (
-    "Overnight Bias ORB: civil-midnight overnight range, one direction set at the RTH open, "
-    "and 15-minute close breakouts on Globex one-minute data. Eastern strategy clock. "
+    "Overnight Bias ORB measures the range from midnight Central and sets the direction at the RTH open. "
+    "15-minute close breakouts on Globex one-minute data. Time inputs use Eastern time. "
     "Next-Open entries with fill-bar stop and target anchored to the signal Close."
 )
-EXECUTION_ASSUMPTION = "overnight_bias_orb_15m_close_1m_magnifier_v1"
+EXECUTION_ASSUMPTION = "overnight_bias_orb_15m_close_1m_magnifier_ct_reset_v2"
 SUPPORTS_DECISION_CAPTURE = False
 SIZING_SUPPORT = SizingSupport(
     fixed_path_check=lambda p: None,
@@ -38,7 +38,7 @@ class Parameters:
     last_entry: int = vwap.integer(1300, "Last eligible breakout close, inclusive, Eastern HHMM.", 0, 2359)
     flat_time: int = vwap.integer(1530, "First held-bar close that sends a market exit for the next open, Eastern HHMM.", 0, 2359)
     sess_end: int = vwap.integer(1600, "Last bar included in RTH ATR, Eastern HHMM.", 0, 2359)
-    max_trades_per_day: int = vwap.integer(4, "Maximum entry submissions per civil date.", 0)
+    max_trades_per_day: int = vwap.integer(4, "Maximum entry submissions per Central calendar day.", 0)
     bias_long_min: Decimal = vwap.decimal("0.67", "Minimum open position in the overnight range for long bias.")
     bias_short_max: Decimal = vwap.decimal("0.33", "Maximum open position in the overnight range for short bias.")
     adx_len: int = vwap.integer(16, "Wilder ADX length in completed 15-minute bars.")
@@ -111,6 +111,7 @@ class OvernightBiasORB:
         self.calendar = load_calendar(symbol=instrument_symbol) if self.p.use_session_calendar else None
         self.session_flattening = dict(
             enabled=True, mode="overnight_bias_orb_chart_close_v1", timezone=ET.key,
+            overnight_reset_timezone=CT.key,
             order_timing="same_close", calendar=self.calendar.metadata() if self.calendar else None,
             chart_session_close=self.p.chart_session_close, flat_time=self.p.flat_time,
             fill="scheduled chart closing minute Close after active price exits; FlatTime is a separate next-Open exit",
@@ -180,9 +181,11 @@ class OvernightBiasORB:
 
     def _step(self, stamp, candle, position):
         p = self.p
-        local = stamp.astimezone(ET)
-        day = local.date()
-        hhmm = 100 * local.hour + local.minute
+        # MultiCharts rolls on the Chicago date of the completed candle.
+        # Existing HHMM inputs remain Eastern, including the regular open.
+        day = stamp.astimezone(CT).date()
+        eastern = stamp.astimezone(ET)
+        hhmm = 100 * eastern.hour + eastern.minute
         self._count += 1
         prior_day, self._prior_day = self._prior_day, day
         self._history.append(candle)
@@ -191,7 +194,7 @@ class OvernightBiasORB:
 
         if day != prior_day:
             self._roll_day(candle)
-        elif hhmm <= p.sess_start:
+        elif eastern.date() == day and hhmm <= p.sess_start:
             self.on_high = max(self.on_high, candle.high)
             self.on_low = min(self.on_low, candle.low)
         if p.sess_start < hhmm <= p.sess_end:
