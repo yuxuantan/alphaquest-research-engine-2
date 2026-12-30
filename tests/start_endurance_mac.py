@@ -12,20 +12,22 @@ if __name__=='__main__':
     build=repo/'build'
     assert not (build/name).exists()
     label='local.alphaquest.'+name
-    cli=shutil.which('codex')
-    assert cli and Path(cli).is_file()
+    if not __debug__ or sys.argv[2:] not in (['--signed-once'],['--repeat-program'],['--after-pause'],['--remaining']):
+        raise ValueError('Specify the approved one-shot mode with assertions enabled.')
     job=dict(Label=label,WorkingDirectory=str(repo),RunAtLoad=True,KeepAlive=False,
         LaunchOnlyOnce=True,ProcessType='Interactive',
         ProgramArguments=['/usr/bin/caffeinate','-i',sys.executable,'-u','tests/run_endurance.py',
                           'build/'+name,'--signed-once'],
-        EnvironmentVariables=dict(PATH=os.environ['PATH'],D25_CLI=cli,HOME=str(Path.home()),
+        EnvironmentVariables=dict(PATH=os.environ['PATH'],HOME=str(Path.home()),
             PYTHONPATH=os.pathsep.join([str(repo),str(build/'aar-deps')]),
             ALPHAQUEST_TEST_BROWSER_CHANNEL='chrome',ALPHAQUEST_PROP_WORKERS='1'),
         StandardOutPath=str(build/(name+'.log')),StandardErrorPath=str(build/(name+'.err')))
-    if len(sys.argv)>2:
-        assert sys.argv[2:] in (['--repeat-program'],['--remaining'])
+    if sys.argv[2]=='--signed-once':
+        cli=shutil.which('codex')
+        assert cli and Path(cli).is_file()
+        job['EnvironmentVariables']['D25_CLI']=cli
+    else:
         job['ProgramArguments'][4:]=['tests/resume_endurance.py',sys.argv[2]]
-        del job['EnvironmentVariables']['D25_CLI']
     with (build/(name+'.plist')).open('xb') as f:
         plistlib.dump(job,f)
     print(label)

@@ -60,7 +60,8 @@ def repeat(folder):
 
 
 def main():
-    assert __debug__ and sys.platform=='darwin'
+    if not __debug__ or sys.platform!='darwin':
+        raise RuntimeError('Use ordinary Mac Python with assertions enabled.')
     for key in ('D25_CLI','ALPHAQUEST_CODEX_CLI','ALPHAQUEST_QUALIFICATION_SEED_LIBRARY'):
         os.environ.pop(key,None)
     root=HERE.parent/'build'/'d25mac1'
@@ -73,7 +74,16 @@ def main():
     assert (root/'signed.lock').exists()
     for role,sid in ids.items():
         continuity(original/role,sid,False)
-    if sys.argv[1:]==['--repeat-program']:
+    paused=root/'repeat/1'
+    fresh=root/'resumed/1'
+    if sys.argv[1:]==['--after-pause']:
+        assert (root/'PAUSED.md').is_file()
+        assert all(not (root/k).exists() for k in ('resumed','2','3'))
+        assert lines(paused/'events.jsonl')[-1]['event']=='browser_closed'
+        sid=load(paused/'sessions.json')['program']
+        assert read(paused/'program/research_sessions'/sid/'analysis.zip')['session']['status']=='complete'
+        repeat(fresh)
+    elif sys.argv[1:]==['--repeat-program']:
         assert all(not (root/k).exists() for k in ('repeat','2','3'))
         partial_readback(original,ids)
         if not (original/'opening/readback/download.zip').exists():
@@ -81,7 +91,10 @@ def main():
         repeat(root/'repeat/1')
     else:
         assert sys.argv[1:]==['--remaining']
-    assert lines(root/'repeat/1/events.jsonl')[-1]['event']=='finished'
+    finished=fresh if fresh.exists() else paused
+    assert lines(finished/'events.jsonl')[-1]['event']=='finished'
+    if time.time()-ts(start)>=86400 and not (original/'opening/next-night').exists():
+        disabled(original,dict(opening=ids['opening']),'next-night')
     if not (root/'2').exists():
         window(root/'2',2)
     assert lines(root/'2/events.jsonl')[-1]['event']=='finished'
