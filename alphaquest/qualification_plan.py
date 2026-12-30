@@ -16,7 +16,7 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
     synthetic = bool(spec['calibration'])
     fits = spec['history']['fits']
     repeats = spec['repetitions']
-    paths = repeats*(len(calibration.SCENARIOS) if synthetic else len(spec['control_methods']))
+    paths = repeats*(len(spec['generator']['scenarios']) if synthetic else len(spec['control_methods']))
     executions = (paths+int(not synthetic))*(60*fits+2*(fits-1))
     if executions>MAX_WORK:
         raise ValueError('Reduce review months or use fewer controls to stay within the qualification budget.')
@@ -40,6 +40,10 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
 
 
 def calibration_preview(state,m):
+    if isinstance(m,market_plan.PowerStudy):
+        from .qualification_power import protocol
+        scope,spec = protocol(m.repeats)
+        return _preview(state,m,dict(name='SYNTHETIC · detection power'),scope,engine_identity(),None,spec)
     scope = calibration.scope()
     spec = policy.snapshot(symbol='NQ',paired=False,fits=3,previous=0,limit=15000,
                            controls=[],repetitions=m.repeats,calibration=True)
@@ -114,7 +118,13 @@ def evaluate(owner,s):
 
     check()
     if spec['calibration']:
-        result = calibration.evaluate(spec,scope,check,notify)
+        if s['mandate']['version']=='research-power-v1':
+            from . import qualification_power
+            if (scope,spec)!=qualification_power.protocol(s['mandate']['repeats']):
+                raise ResearchConflict('The synthetic power protocol changed.')
+            result = qualification_power.evaluate(spec,scope,check,notify)
+        else:
+            result = calibration.evaluate(spec,scope,check,notify)
     else:
         dataset_id = s['mandate']['dataset_id']
         d = owner.state.store.get(dataset_id)

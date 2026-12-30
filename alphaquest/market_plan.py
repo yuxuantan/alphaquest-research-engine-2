@@ -60,6 +60,18 @@ class Calibration(Closed):
     planner: Literal['offline'] = 'offline'
 
 
+class PowerStudy(Calibration):
+    version: Literal['research-power-v1']
+    repeats: Literal[1, 99]
+
+    @model_validator(mode='before')
+    @classmethod
+    def strict_count(cls, values):
+        if isinstance(values,dict) and type(values.get('repeats')) is not int:
+            raise ValueError('Power study repeats must be an integer.')
+        return values
+
+
 class Program(Market):
     version: Literal['research-program-v1']
     discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'
