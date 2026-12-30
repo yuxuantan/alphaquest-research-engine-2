@@ -15,6 +15,7 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 5.6 | [Historical evaluation](evidence/D31/README.md) · AAR-M21-006 complete | D31 rejected the procedure. All monthly decisions and matched controls held cash. Review detection power on fresh synthetic cases before considering policy changes. |
 | 5.7 | [Synthetic detection power](evidence/D32/README.md) · AAR-M21-007 complete | D32 found both strongest signals and missed both weakest signals. Measure rule coverage, rejection reasons and expiry response on fresh cases before changing policy. |
 | 5.8 | [Missed signals](evidence/D33/README.md) · AAR-M21-008 complete | D33 separated proposal gaps, evidence limits and coverage checks. The next proposal is to test combined improvements and stale-rule suspension on new cases. |
+| 5.9 | [Combined training and early suspension](evidence/D34/README.md) · AAR-M21-009 complete | D34 improved conditional detection. Four suspension checks missed. Test generalization separately from suspension and vary expiry timing independently of trade frequency. |
 | 6 | AI-driven decisions from historical results · deferred | Let an approved model reason about verified evidence within explicit data, cost and tool permissions. Keep private history local unless separately authorized. |
 
 ## Delivery sequence

@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D34 · [Priority 5.9 combined training and early suspension](evidence/D34/README.md)**
+
+Open **Research → Market research → Early suspension**. Compare longer training and opening rules together, then expand a monthly alert to see which entries a pause removed. The combined search improved conditional detection. The pause missed two retention and two expiry checks. [View results](evidence/D34/suspension-report.png). Both changes remain experimental.
+
 **D33 · [Priority 5.8 missed signals](evidence/D33/README.md)**
 
 Open **Research → Market research → Missed signals** to compare training history, opening rules and coverage checks. Use **Inspect a signal** to separate missing proposals from blocked or outranked matches. Longer history helped moderate signals. Both conditional detection and expiry checks still need work. [See the saved comparison](evidence/D33/diagnosis-report.png). The historical policy stays unchanged.

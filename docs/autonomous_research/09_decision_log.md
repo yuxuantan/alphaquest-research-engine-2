@@ -178,3 +178,5 @@ The operator requested the next diagnostic and improvement study. [Prospective d
 ## 31 December 2026 · D34 · Priority 5.9 combined training and early suspension
 
 The operator requested the proposed follow-up to D33. The [prospective comparison](milestones/D34_suspension.md) fixes the cases, separate controls, loss monitor, retention criteria and expiry checks. No changes to historical qualification or priority 6.
+
+**D34 disposition.** [AT44 results](evidence/D34/README.md) give RESEARCH FURTHER. The combined search detected 94 of 99 wide long signals and 95 of 99 narrow short signals. The six-trade rule reduced losses after expiry but failed both moderate retention checks and both conditional expiry checks. Fifteen of nineteen checks passed. Keep both changes synthetic only. Preserve the historical policy and priority 6 deferral.

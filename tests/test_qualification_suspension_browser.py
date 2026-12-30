@@ -52,7 +52,12 @@ def test_early_suspension(browser,tmp_path,monkeypatch):
         trace=view.locator('.suspension-trace').first
         trace.locator('summary').click()
         trace.get_by_text('Trigger · kept').wait_for()
-        assert trace.locator('tbody tr').count()>=6
+        kept=trace.locator('tbody tr').evaluate_all(
+            'rows=>rows.slice(0,6).map(row=>[...row.cells].map(cell=>cell.textContent))')
+        assert kept[-1][:2]==['2023-02-21','Trigger · kept']
+        assert [row[2] for row in kept]==['$35.00','-$85.00','-$85.00','$35.00','-$85.00','-$85.00']
+        assert all(row[2]==row[3] for row in kept)
+        assert '17 entries were skipped' in view.inner_text()
         assert trace.get_by_text('Skipped',exact=True).count()>0
         choice.select_option('short_band_expiry')
         assert 'Alerts fired' in view.inner_text()
