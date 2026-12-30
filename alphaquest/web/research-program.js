@@ -165,20 +165,28 @@
   const suspensionLabels={baseline:"Current",longer:"Longer",within:"Opening rules",combined:"Combined",suspended:"With suspension"};
   const resilienceLabels={...suspensionLabels,combined:"Combined",suspended:"Monthly pause",recovery:"Recovery"};
   const resilienceTitle={discovery:"Discovery under changing conditions",recovery:"Recovery after a pause"};
+  const studyLabels=g=>g.stage?{...resilienceLabels,fixed:"Fixed ranges",combined:g.adaptive?"Unpaused":"Learned ranges",
+    legacy:"Earlier recovery",recovery:"Training monitor"}:resilienceLabels;
+  const studyTitle=g=>g.stage?(g.adaptive?"Training-based pauses and restarts":"Training-only opening ranges")+
+    (g.stage==="study"?" · initial study":" · independent confirmation"):resilienceTitle[g.experiment];
   function resiliencePreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,g=n.qualification.generator;
-    const kind=g.experiment,rehearsal=g.bank==="rehearsal";
-    host.replaceChildren(el("h3",resilienceTitle[kind]),
+    const labels=studyLabels(g),kind=g.experiment,rehearsal=g.bank==="rehearsal";
+    host.replaceChildren(el("h3",studyTitle(g)),
       el("strong",b.paired_markets.toLocaleString()+" generated markets · "+b.paths.toLocaleString()+
         " comparisons · "+b.executions.toLocaleString()+" evaluations maximum"),
       el("p","Shared daily shocks within this study. No historical data, holdout or model requests."),
       grid(["Approach","Training months","Proposals per fit","Pause rule"],g.arms.map(a=>[
-        resilienceLabels[a],g.training[a],g.proposals[a],a==="suspended"?"Until next fit":a==="recovery"?"Monitor skipped trades":"None"])),
+        labels[a],g.training[a],g.proposals[a],a==="suspended"?"Until next fit":a==="legacy"?"Three paper trades":a==="recovery"?(g.stage?"Training losses and mean":"Monitor skipped trades"):"None"])),
       el("p",g.signal));
+    if (g.stage) {
+      host.append(el("p","Use only earlier training prices to set the range. Reserve two prior months for validation. The adjustment counts "+
+        n.qualification.history.trials.toLocaleString()+" variations including the reference. Opening half-widths in ticks are "+g.widths.join(", ")+"."));
+    }
     if (kind==="discovery") {
       host.append(el("p","Test persistent signals, higher volatility and reversed opening bands. Then shift the true boundaries while keeping the search fixed. Require at least 50% capture and 80% correct entries on shifted bands with positive stressed net."));
     } else {
-      host.append(el("p","Pause when the last six completed trades total "+money(g.monitor.threshold_cents/100)+
+      host.append(el("p",g.adaptive?g.adaptive.pause+" "+g.adaptive.restart:"Pause when the last six completed trades total "+money(g.monitor.threshold_cents/100)+
         " or less after stress. "+g.monitor.recovery),
         el("p","Compare persistent signals, two March expiry dates and a February interruption. Require at least 20% fewer trades after expiry and retain 75% of any monthly pause savings."));
     }
@@ -186,12 +194,13 @@
       el("small",m.duration_seconds+" seconds including publication · Policy "+n.policy_sha256.slice(0,16)),
       more("Inspect the frozen protocol and limits",plan));
     start.textContent=rehearsal?"Start "+kind+" rehearsal":"Start 99-seed "+kind+" study";
+    if (g.stage) start.textContent=(rehearsal?"Start rehearsal":"Start 99-seed "+g.stage)+" · "+kind;
     host.append(start);
   }
 
   function resilienceReport(host,p,a,scope) {
     const g=p.generator,r=a.review,sc=r.scenarios,view=el("div"),n=p.repetitions;
-    const discovery=g.experiment==="discovery",cases=g.case_order.slice(1);
+    const labels=studyLabels(g),discovery=g.experiment==="discovery",cases=g.case_order.slice(1);
     const mean=cents=>money(cents/(100*n));
     const ratio=(x,y)=>y>0?percent(x/y):"—";
     const label=k=>{
@@ -209,16 +218,19 @@
     };
     view.className="diagnosis-report suspension-report";
     host.append(view);
+    if (g.stage) view.append(el("p","The selector uses two prior validation months and a "+p.history.trials.toLocaleString()+
+      "-variation adjustment. Opening half-widths in ticks are "+g.widths.join(", ")+". Each result covers this evaluation alone. No model access or release."));
     view.append(el("h3",n===1?"Rehearsal · one seed":Object.values(r.checks).filter(Boolean).length+
         " of "+Object.keys(r.checks).length+" predeclared checks met"),
       el("p","Synthetic only · "+n+(n===1?" seed":" seeds")+" per condition. Dollar amounts are mean stressed net per path including cash. Counts cover all paths. Cash earns $0."),
-      grid(["Noise",...g.arms.map(a=>resilienceLabels[a]),"Upper bound ≤ 5%"],[
+      grid(["Noise",...g.arms.map(a=>labels[a]),"Upper bound ≤ 5%"],[
         ["Any trade",...g.arms.map(a=>sc.noise[a].acted.count+" / "+n),status("noise")],
         ["95% upper bound",...g.arms.map(a=>percent(sc.noise[a].acted.high)),""]]));
     if (discovery) {
       view.append(el("h3","Does the combined search still detect the signal?"),
-        el("p","Current and Opening rules use 11 months. Longer and Combined use 23. The two searches with opening rules split at four ticks of half-width. Clean paths capture the right side on time, earn positive stressed net on captures and overall, and avoid inactive or mistimed entries."),
-        grid(["Signal",...g.arms.map(a=>resilienceLabels[a]),"Combined lower 95%","Minimum","Check"],
+        el("p",(g.stage?"Opening rules use 11 months. Other searches use 22. The learned search compares both sides of each training boundary with at least two distinct widths per side.":
+          "Current and Opening rules use 11 months. Longer and Combined use 23. The two searches with opening rules split at four ticks of half-width.")+" Clean paths capture the right side on time, earn positive stressed net on captures and overall, and avoid inactive or mistimed entries."),
+        grid(["Signal",...g.arms.map(a=>labels[a]),g.stage?"Learned lower 95%":"Combined lower 95%","Minimum","Check"],
           cases.filter(k=>!k.endsWith("_shifted")).map(k=>[label(k),...g.arms.map(a=>sc[k][a].clean.count+" / "+n),
             percent(sc[k].combined.clean.low),g.scenarios[k].volatile||g.scenarios[k].widths?"50%":"80%",status(k)])),
         el("p","On aligned bands the combined search must also beat both individual changes. Long uses narrow openings and short uses wide openings."),
@@ -227,7 +239,7 @@
           return [label(k),gain("longer"),gain("within"),status(k+"_gain")];
         })),
         el("h3","What happens when the true range shifts?"),
-        el("p","Only widths 1–2 for long and 5–6 for short now carry drift. Require ≥50% capture, ≥80% correct entries and positive net. Staying in cash cannot pass."),
+        el("p","Only widths 1–2 for long and "+g.scenarios.short_shifted.widths.join("–")+" for short now carry drift. Require ≥50% capture, ≥80% correct entries and positive net. Staying in cash cannot pass."),
         grid(["Signal","Captures / possible","Capture","Correct entries","Inactive entries","Net","Check"],
           cases.filter(k=>k.endsWith("_shifted")).map(k=>{
             const x=sc[k].combined;
@@ -235,7 +247,7 @@
           })));
     } else {
       view.append(el("h3","Does recovery preserve savings after expiry?"),
-        el("p","All three approaches use identical monthly selections. Compare recovery with no pause. Retain ≥95% of earlier captures, cut later trades by ≥20%, improve later net and keep ≥75% of positive monthly pause savings without reducing full net."),
+        el("p","All approaches use identical monthly selections. Compare recovery with no pause. Retain ≥95% of earlier captures, cut later trades by ≥20%, improve later net and keep ≥75% of positive monthly pause savings without reducing full net."),
         grid(["Signal ends","Later trades","Fewer","Saved after expiry","Savings kept","Earlier captures kept","Full net change","Check"],
           cases.filter(k=>g.scenarios[k].expires).map(k=>{
             const {combined:c,suspended:s,recovery:x}=sc[k];
@@ -259,6 +271,16 @@
             return [label(k),mean(x.gap_net-c.gap_net),s.restored+" → "+x.restored,mean(x.net-s.net),status(k)];
           })));
     }
+    if (g.adaptive) {
+      view.append(el("h3","When did trading stop and what did restarts change?"),
+        el("p","Alert delay counts opportunities from expiry through the first alert in each alerted month. The denominator includes every exposed month across seeds. Extra entries and net compare with staying paused after the same first alert."),
+        grid(["Signal ends","Months alerted / exposed","Mean delay","Restarts","Extra later entries","Later net from restarts"],
+          cases.filter(k=>g.scenarios[k].expires).map(k=>{
+            const x=sc[k].recovery;
+            return [label(k),x.months_alerted+" / "+x.months_exposed,x.months_alerted?(x.delay_sum/x.months_alerted).toFixed(2):"—",
+              x.restarts_after,x.extra_post_trades,mean(x.extra_post_net)];
+          })));
+    }
     const choice=el("label","Inspect "+g.experiment+" decisions "),select=el("select"),detail=el("div");
     choice.append(select);
     for (const k of g.case_order) select.add(new Option(label(k),k));
@@ -272,12 +294,15 @@
       trace.ontoggle=()=>{
         if (!trace.open||trace.querySelector("table")) return;
         const days=months.get(d.month),executed=new Set(d.fills.map(f=>f[0]));
-        const first=d.fills.filter(f=>f[0]<=event.index).slice(-g.monitor.trades)[0][0];
-        const entries=original.fills.filter(f=>f[0]>=first&&(!event.restart||days[f[0]]<=event.restart));
+        const first=g.adaptive?0:d.fills.filter(f=>f[0]<=event.index).slice(-g.monitor.trades)[0][0];
+        const entries=g.adaptive?original.fills:original.fills.filter(f=>f[0]>=first&&(!event.restart||days[f[0]]<=event.restart));
+        if (g.adaptive) trace.append(el("p","Monthly loss limit "+money(d.params.limit/100)+" · Training mean "+
+          money(d.params.net/d.params.count/100)+" per executed trade."));
         trace.append(grid(["Date","Decision","Scheduled","Booked"],entries.map(f=>{
           const day=days[f[0]],kept=executed.has(f[0]),net=money(f[5]/100);
-          const action=day===event.day?"Pause after fill":day===event.confirmation?"Confirmed on paper":
-            day===event.restart?"Restart":kept?"Executed":"Paper only";
+          const marks=d.events.flatMap(e=>[e.restart===day?"Restart":"",e.day===day?"Pause after fill":"",
+            e.confirmation===day?"Confirmed on paper":""].filter(Boolean));
+          const action=marks.join(" · ")||(kept?"Executed":"Paper only");
           return [day,action,net,kept?net:"—"];
         })));
       };
@@ -289,14 +314,28 @@
         ["08:38 captures","08:41 captures","Inactive early / late","Mistimed"]:
         ["Alerts","Confirmed","Restarted","Skipped","Post-expiry net"])],g.arms.map(arm=>{
           const y=x[arm];
-          return [resilienceLabels[arm],y.trades,mean(y.net),...(discovery?
+          return [labels[arm],y.trades,mean(y.net),...(discovery?
             [y.early,y.late,y.early_inactive+" / "+y.late_inactive,y.mistimed]:
             [y.alerts,y.confirmations,y.restarts,y.skipped,g.scenarios[k].expires?mean(y.post_net):"—"])];
-        })),grid([resilienceLabels[target]+" against","Higher net","Lower net","Same net","Clean gained","Clean lost"],
+        })),grid([labels[target]+" against","Higher net","Lower net","Same net","Clean gained","Clean lost"],
           g.arms.slice(0,-1).map(arm=>{
             const y=r.pairs[k][arm];
-            return [resilienceLabels[arm],y.improved,y.worse,y.unchanged,y.gains,y.losses];
+            return [labels[arm],y.improved,y.worse,y.unchanged,y.gains,y.losses];
           })));
+      if (discovery&&g.stage) {
+        const counts=new Map();
+        for (const row of a.calibration) if (row.case===k&&row.arm==="combined") {
+          for (const d of row.decisions.slice(0,-1)) {
+            const name=d.selected||"Cash";
+            counts.set(name,1+(counts.get(name)||0));
+          }
+        }
+        detail.append(el("p","Each monthly selection uses training prices and a validation veto. The cutoff is the high minus the low in ticks across six completed opening minutes."),
+          grid(["Frozen rule","Opening span","Months selected"],Array.from(counts,([name,count])=>{
+            const band=name.match(/^(low|high)([0-9]+)-/);
+            return [name,band?(band[1]==="low"?"≤ ":"> ")+band[2]+" ticks":name==="Cash"?"—":"All",count];
+          })));
+      }
       if (discovery) return;
       const events=[];
       const originals=new Map(a.calibration.filter(row=>row.case===k&&row.arm==="combined").map(row=>[row.seed,row.decisions]));
@@ -307,9 +346,10 @@
           events.push([row.seed,d.selected,event.day,money(event.loss_cents/100),event.confirmation||"—",event.restart||"—",traceFor(d,event,original)]);
         }
       }
-      detail.append(el("p","Keep the triggering trade when the last six total "+money(g.monitor.threshold_cents/100)+" or less. "+g.monitor.recovery+
+      detail.append(el("p",(g.adaptive?g.adaptive.pause+" "+g.adaptive.restart:
+        "Keep the triggering trade when the last six total "+money(g.monitor.threshold_cents/100)+" or less. "+g.monitor.recovery)+
         " Skipped outcomes never enter net. A confirmation on the last opportunity cannot restart that month."),
-        events.length?grid(["Seed","Frozen rule","Alert date","Six trades","Confirmation","Actual restart","Schedule"],events):el("p","No recovery alerts in this condition."));
+        events.length?grid(["Seed","Frozen rule","Alert date",g.adaptive?"Drawdown":"Six trades","Confirmation","Actual restart","Schedule"],events):el("p","No recovery alerts in this condition."));
     };
     select.onchange=render;
     render();
@@ -652,7 +692,7 @@
   }
   function qualificationPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
-    if (m.version==="research-resilience-v1") return resiliencePreview(host,plan,start);
+    if (["research-resilience-v1","research-boundaries-v1"].includes(m.version)) return resiliencePreview(host,plan,start);
     if (m.version==="research-suspension-v1") return suspensionPreview(host,plan,start);
     if (m.version==="research-diagnosis-v1") return diagnosisPreview(host,plan,start);
     if (m.version==="research-power-v1") return powerPreview(host,plan,start);
@@ -686,11 +726,11 @@
   }
   function qualificationReport(view,s,base) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
-    const resilience=s.mandate.version==="research-resilience-v1";
+    const resilience=["research-resilience-v1","research-boundaries-v1"].includes(s.mandate.version);
     const suspension=s.mandate.version==="research-suspension-v1";
     const diagnosis=s.mandate.version==="research-diagnosis-v1";
     const power=s.mandate.version==="research-power-v1";
-    view.append(el("h2",resilience?resilienceTitle[p.generator.experiment]+" · results":suspension?"Early suspension results":diagnosis?"Missed signal results":power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
+    view.append(el("h2",resilience?studyTitle(p.generator)+" · results":suspension?"Early suspension results":diagnosis?"Missed signal results":power?"Detection power results":p.calibration?"Synthetic calibration results":"Qualification against cash"),
       link("Program ZIP",base+"/downloads/zip"),link("Results CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"),
       el("p",p.version+" · Policy "+n.policy_sha256.slice(0,16)),more("Frozen policy",p));
     if (!a?.review) {

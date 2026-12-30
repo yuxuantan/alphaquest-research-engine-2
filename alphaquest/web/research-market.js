@@ -53,6 +53,8 @@
       calibration:["Calibrate safeguards","Run the same monthly selection on six generated markets. No saved prices, holdout or model requests. The one-repeat check tests the workflow. Only 99 repeats can support a calibration verdict.","Synthetic safeguard calibration","Preview synthetic calibration"],
       power:["Detection power","Measure detection, false positives and trading after expiry. The full study uses 99 paired seeds. Both options use generated data only.","Synthetic detection power","Preview detection power"],
       diagnosis:["Missed signals","Compare training history, new opening rules and regime coverage to identify why a signal was missed.","Synthetic missed signals","Preview missed signals"],
+      boundaries:["Training-only opening ranges","Learn boundaries from earlier prices and compare them with fixed opening rules.","Synthetic discovery","Preview learned ranges"],
+      monitoring:["Training-based pauses and restarts","Distinguish late alerts from costly restarts while keeping the monthly choice fixed.","Synthetic recovery","Preview loss monitoring"],
       discovery:["Discovery under changing conditions","Test signal timing, volatility and opening ranges with four frozen searches.","Synthetic discovery","Preview discovery"],
       recovery:["Recovery after a pause","Compare monthly pauses with a restart based on completed paper trades.","Synthetic recovery","Preview recovery"],
       suspension:["Early suspension","Test longer training with conditional rules. Compare losses avoided after expiry with profitable trades missed by pausing too early.","Synthetic early suspension","Preview early suspension"]
@@ -66,6 +68,16 @@
         <label>Time limit · seconds<input name="duration" type="number" min="300" max="28800" required value="3600"></label>
       </fieldset>
       <button type="submit" class="button secondary">Preview synthetic calibration</button>`;
+    const experiment=({boundaries:"discovery",monitoring:"recovery"})[kind];
+    if (experiment) {
+      const label=el("label","Evaluation ");
+      const stage=el("select");
+      stage.name="stage";
+      stage.add(new Option("Initial study","study"));
+      stage.add(new Option("Independent confirmation","confirmation"));
+      label.append(stage);
+      form.querySelector("fieldset").prepend(label);
+    }
     if (kind!=="calibration") {
       form.elements.repeats.replaceChildren(new Option("Rehearsal · one seed","1"),new Option("Full study · 99 seeds","99"));
     }
@@ -79,8 +91,8 @@
       output.textContent="Checking the synthetic protocol…";
       try {
         const study=kind==="discovery"||kind==="recovery";
-        const data=await api("/preview",{version:study?"research-resilience-v1":"research-"+kind+"-v1",
-          ...(study?{experiment:kind}:{}),
+        const data=await api("/preview",{version:experiment?"research-boundaries-v1":study?"research-resilience-v1":"research-"+kind+"-v1",
+          ...(experiment?{experiment,stage:fields.stage.value}:study?{experiment:kind}:{}),
           purpose,
           repeats:+fields.repeats.value,duration_seconds:+fields.duration.value});
         if (current===version) window.researchProgram.preview(output,data,api,()=>current===version);
@@ -150,6 +162,8 @@
     memory.append(el("summary","Research memory across libraries"),
       el("p","Only transfer authorized development summaries. Includes dates, source and rule hashes, session IDs and outcome categories. Imported attempts persist and count against future searches."),inspect,entries,save,file,merge,note);
     box.append(memory);
+    calibration(box,api,"boundaries");
+    calibration(box,api,"monitoring");
     calibration(box,api);
     calibration(box,api,"power");
     calibration(box,api,"diagnosis");

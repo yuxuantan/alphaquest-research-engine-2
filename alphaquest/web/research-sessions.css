@@ -30,9 +30,9 @@
 #market-search .market-discovery h3 { margin-top:0; }
 #market-search details + p { margin-bottom:16px; }
 #market-search fieldset[hidden] { display:none; }
-#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study) { border-block: 1px solid var(--border); padding-block: 14px; }
-#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study) > summary { color: var(--accent); font-weight: 600; }
-#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study) form { margin-bottom: 16px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study,.boundaries-study,.monitoring-study) { border-block: 1px solid var(--border); padding-block: 14px; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study,.boundaries-study,.monitoring-study) > summary { color: var(--accent); font-weight: 600; }
+#market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study,.boundaries-study,.monitoring-study) form { margin-bottom: 16px; }
 #market-search .program-scroll, #program-report .program-scroll { overflow:auto; }
 #program-report td details { margin:0; }
 #program-report table { white-space:nowrap; }
