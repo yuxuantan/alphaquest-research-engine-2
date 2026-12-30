@@ -39,7 +39,7 @@ def design(kind):
     return arms,cases
 
 
-def read(root,kind):
+def sealed(root,kind):
     if not __debug__:
         raise RuntimeError('Verification requires Python assertions.')
     preview=json.loads((root/f'{kind}-preview.json').read_bytes())
@@ -60,6 +60,14 @@ def read(root,kind):
     spec,scope=n['qualification'],n['scope']
     g=spec['generator']
     assert n['policy_sha256']==digest(dict(policy=spec,scope=scope,engine=s['engine'],budget=b,mandate=s['mandate']))
+    return s,checks,table
+
+
+def read(root,kind):
+    s,checks,table=sealed(root,kind)
+    n,b=s['night'],s['budget']
+    spec,scope=n['qualification'],n['scope']
+    g=spec['generator']
     assert s['mandate']['version']=='research-resilience-v1' and s['mandate']['repeats']==99
     assert s['mandate']['experiment']==kind==g['experiment']
     assert s['plan']['role']=='synthetic_calibration' and not s['plan']['oos_start'] and not n['final']
@@ -85,6 +93,12 @@ def read(root,kind):
     assert set(ref)==set(spec) and {k for k in spec if spec[k]!=ref[k]}=={'history','generator','seed_schedule'}
     assert b['paired_markets']==len(cases)*99 and b['paths']==len(cases)*99*len(arms)
     assert b['executions']==(1603008 if kind=='discovery' else 1906740) and not b['calls']
+    return rows_from(s,checks,table)
+
+
+def rows_from(s,checks,table):
+    days=s['night']['scope']['sessions']
+    b=s['budget']
     u=s['usage']
     assert not (u['calls'] or u['uncertain'] or u['turns_requested'] or u['overrun_seconds'])
     assert u['verified']+u['released']==b['executions']
@@ -174,30 +188,39 @@ def examine(row,line,months,width,move,delay,active,case,reference):
         else:
             assert 'events' not in d
         assert d['fills']==expected,(row['seed'],row['case'],arm,i,d['fills'][:2],expected[:2])
-        for index,direction,entry,_,b,s in expected:
-            day=days[index]
-            bucket='late' if delay[day] else 'early'
-            base.append(b)
-            stress.append(s)
-            if day not in active:
-                counts['inactive']+=1
-                counts[bucket+'_inactive']+=1
-            elif direction==case['side'] and entry==518+delay[day]:
-                counts['captures']+=1
-                counts[bucket]+=1
-                counts['captured_net']+=s
-                counts['restored']+='gap' in case and '2023-02-15'<=day<'2023-03'
-            else:
-                counts['mistimed']+=1
-            if day>=expiry:
-                counts['post_trades']+=1
-                counts['post_net']+=s
-            if 'gap' in case and '2023-02-01'<=day<'2023-02-15':
-                counts['gap_trades']+=1
-                counts['gap_net']+=s
+        score_fills(expected,days,base,stress,counts,delay,active,case)
+    return check_row(row,line,decisions,base,stress,counts,428 if expanded else 308)
+
+
+def score_fills(expected,days,base,stress,counts,delay,active,case):
+    expiry=case.get('expires','9999')
+    for index,direction,entry,_,b,s in expected:
+        day=days[index]
+        bucket='late' if delay[day] else 'early'
+        base.append(b)
+        stress.append(s)
+        if day not in active:
+            counts['inactive']+=1
+            counts[bucket+'_inactive']+=1
+        elif direction==case['side'] and entry==518+delay[day]:
+            counts['captures']+=1
+            counts[bucket]+=1
+            counts['captured_net']+=s
+            counts['restored']+='gap' in case and '2023-02-15'<=day<'2023-03'
+        else:
+            counts['mistimed']+=1
+        if day>=expiry:
+            counts['post_trades']+=1
+            counts['post_net']+=s
+        if 'gap' in case and '2023-02-01'<=day<'2023-02-15':
+            counts['gap_trades']+=1
+            counts['gap_net']+=s
+
+
+def check_row(row,line,decisions,base,stress,counts,maximum):
     assert row['base']==outcome(base) and row['stress']==outcome(stress)
     cash=sum(d['selected'] is None for d in decisions[:4])
-    assert row['cash_months']==cash and row['executions']==(428 if expanded else 308)-2*cash
+    assert row['cash_months']==cash and row['executions']==maximum-2*cash
     hit=counts['captured_net']>0
     clean=hit and sum(stress)>0 and len(stress)==counts['captures']+counts['post_trades']
     assert row['detected']==hit and row['acted']==bool(stress) and row['clean']==clean
@@ -250,6 +273,10 @@ def check(root,kind):
     days,a,lines=read(root,kind)
     arms,cases=design(kind)
     groups=reconstruct(days,a,lines,kind,'study',range(1,100))
+    verify_totals(a,kind,arms,cases,groups)
+
+
+def verify_totals(a,kind,arms,cases,groups):
     review=a['review']
     assert review['cash']==dict(trades=0,net=0,detected=0)
     assert set(review['scenarios'])==set(review['pairs'])==set(cases)
@@ -312,6 +339,7 @@ def check(root,kind):
     assert review['verdict']==('QUALIFIED FOR REVIEW' if all(checks.values()) else 'RESEARCH FURTHER')
     print(kind,a['executions'],'evaluations,',sum(x['trades'] for x in totals.values()),'fills,',
           sum(checks.values()),'of',len(checks),review['verdict'],[k for k,v in checks.items() if not v])
+    return totals
 
 
 if __name__=='__main__':

@@ -74,7 +74,7 @@ def read(root):
     return days,a,rows[1:]
 
 
-def evidence(train,valid,values,width,active,within):
+def evidence(train,valid,values,width,active,within,*,trials=2160,distinct=False):
     """Exact scheduled rule. All three holds see the same single price movement."""
     path=[values[d] if d in active else 0 for d in train]
     observed=[d for d in train if d in active]
@@ -83,8 +83,8 @@ def evidence(train,valid,values,width,active,within):
     blocks=[sum(path[i:i+5]) for i in range(0,len(path)-4,5)]
     n=len(blocks)
     failures=sum(x<=0 for x in blocks)
-    tail=2160*sum(comb(n,k) for k in range(failures+1))/2**n
-    lower=(sum(blocks)/n-NormalDist().inv_cdf(1-.05/2160)*stdev(blocks)/sqrt(n))/5
+    tail=trials*sum(comb(n,k) for k in range(failures+1))/2**n
+    lower=(sum(blocks)/n-NormalDist().inv_cdf(1-.05/trials)*stdev(blocks)/sqrt(n))/5
     reasons=set()
     if len(observed)<30 or len(test)<8 or n<10:
         reasons.add('sample')
@@ -106,7 +106,8 @@ def evidence(train,valid,values,width,active,within):
         reasons.add('stability')
     if max(outcome(path)['drawdown'],outcome(test)['drawdown'])>1500000:
         reasons.add('risk')
-    split=median(width[d] for d in (observed if within else train))
+    spans=[width[d] for d in (observed if within else train)]
+    split=median(set(spans) if distinct else spans)
     buckets=[[values[d] for d in observed if (width[d]>split)==high] for high in (False,True)]
     if min(map(len,buckets))<5:
         reasons.add('coverage')

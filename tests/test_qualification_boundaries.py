@@ -116,3 +116,44 @@ def test_future_prices_cannot_move_cutoff_or_calibration():
         assert [f for f in left['fills'] if f[0]<6]==[f for f in right['fills'] if f[0]<6]
     assert first['recovery'][0]['params']==second['recovery'][0]['params']
     assert first['combined'][0]['selected'].startswith('high')
+
+
+def test_validation_only_vetoes_and_does_not_move_training_values(monkeypatch):
+    scope,p=study.protocol(1,'recovery','study')
+    g=p['generator']
+    _,train,valid,_=next(study.folds(scope))
+    raw=study.generate(scope['sessions'],g,1)
+    shapes={day:(w,(15 if w<=2 else 0,0)) for day,(w,_,_) in raw.items()}
+    bank=study.previous.VariedBank(p,lambda:None)
+    snapshots=[]
+    select=study.policy.select
+    def inspect(rows,spec):
+        if len(rows)==66:
+            snapshots.append([{k:r.get(k) for k in ('id','rule','training','evidence','duplicate_of')} for r in rows])
+        return select(rows,spec)
+    monkeypatch.setattr(study.policy,'select',inspect)
+    def decide(data):
+        return study.fit(study.OpeningReplay(bank,data),0,train,valid,p)['combined'][1]
+    winner=decide(shapes)
+    assert winner['cutoff']==4 and winner['band']=='low'
+    changed=dict(shapes)
+    for day in valid:
+        changed[day]=(shapes[day][0],(-12,0))
+    assert decide(changed) is None
+    assert len(snapshots)==2 and snapshots[0]==snapshots[1]
+
+
+def test_restarted_trade_can_trigger_again_and_is_never_rewritten():
+    _,p=study.protocol(1,'recovery','study')
+    cfg=p['generator']['adaptive']
+    params=study.calibration([11000,-1000],p)
+    days=[f'2023-01-{d:02d}' for d in range(1,10)]
+    def schedule(values):
+        return [[i,'long',518,520,x+1000,x] for i,x in enumerate(values)]
+    values=[-7000,5000,5000,5000,-7000]
+    kept,events=study.monitor(schedule(values),days,params,cfg)
+    assert [f[0] for f in kept]==[0,4]
+    assert events[0]['restart']==events[1]['day']==days[4]
+    for suffix in [[0,0,0,0],[9000,9000,9000,-7000]]:
+        more,alerts=study.monitor(schedule(values+suffix),days,params,cfg)
+        assert more[:2]==kept and alerts[0]==events[0]
