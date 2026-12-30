@@ -1,0 +1,26 @@
+{
+  "study/discovery": {
+    "session": "0422081aa0c24576b4c47a34d65659f6",
+    "engine": "e71e77c1d7d69b68fef756135394be6613ca570be545a27935591b9b05272fb0",
+    "policy": "cbb1b6186268c25a6c9edea1fd106eea2d827f30318f884dbfe70898a1e91d28",
+    "preview": "2ab8bb1ceaee37bf087b43c2a4b916e5f0442fe3a3814ae6f8f5cfc3c240aaed"
+  },
+  "study/recovery": {
+    "session": "4c2fe7a65e2e457bacc7957d6638d197",
+    "engine": "e71e77c1d7d69b68fef756135394be6613ca570be545a27935591b9b05272fb0",
+    "policy": "9c3c02aab73773b48823210c6d2991962b4ba895709e4bbd77cd87b9acd503fb",
+    "preview": "899626cf82a1f649b6914cede08cf7662defb16da1c08d2f5c78a949cf2e9a4d"
+  },
+  "confirmation/discovery": {
+    "session": "b0f6ea4ecb544dea96afb4bd7873b6c3",
+    "engine": "e71e77c1d7d69b68fef756135394be6613ca570be545a27935591b9b05272fb0",
+    "policy": "7a6016c09b34999317687077ff3bb6f26a04734a0babd90e4e89b2ca6e2ef3be",
+    "preview": "07534adcce64b027a15c2763671e55f89c8443ef35297a8ae3f26adda44e1374"
+  },
+  "confirmation/recovery": {
+    "session": "1ffdaf509e224b50b47b6955dd77b66b",
+    "engine": "e71e77c1d7d69b68fef756135394be6613ca570be545a27935591b9b05272fb0",
+    "policy": "410b889089b0b111846744ac884af0c0d06ca40aca3754fb9049110f96b57ac8",
+    "preview": "53f5a42d6b4a05617ca5c2ec043c443e5b89672dded82eca5850d9e0bd91c6a3"
+  }
+}
