@@ -1,0 +1,17 @@
+{
+  "session": "6704d4ba5b03405590e307c66af2cda5",
+  "status": "complete",
+  "observation": null,
+  "release": false,
+  "blockers": [
+    "Research diagnostics only. No release approval."
+  ],
+  "integrity": "verified",
+  "verified": 390410,
+  "reconciled": true,
+  "operational": true,
+  "grids": 0,
+  "phases": 0,
+  "seal": "2a9722fa8308dc0644abaa75113752d6c884111eef51f4e2be16b34689743c1e",
+  "elapsed_window": false
+}

@@ -1,6 +1,6 @@
 # 07 · Delivery sequence, effort and cost
 
-## Next development priorities · 30 December 2026
+## Next development priorities · 31 December 2026
 
 The operator requested priorities 1–5 and deferred model decisions until safeguards are established. D28 implements priorities 3–5 for local market research and offline nested sequence discovery. See the [verification scope and limitations](evidence/D28/README.md).
 
@@ -13,6 +13,7 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 5 | [Nested walk-forward discovery](evidence/D28/README.md) · AAR-M20-001 | Generate, validate and freeze inside each outer period. Measure successive decisions including cash. |
 | 5.1–5.5 | [Offline qualification and synthetic calibration](evidence/D30/README.md) · AAR-M21-001–005 | Stronger rejection and cash selection, distinct mechanisms, six control families, known synthetic conditions and a versioned policy. |
 | 5.6 | [Historical evaluation](evidence/D31/README.md) · AAR-M21-006 complete | D31 rejected the procedure. All monthly decisions and matched controls held cash. Review detection power on fresh synthetic cases before considering policy changes. |
+| 5.7 | [Synthetic detection power](evidence/D32/README.md) · AAR-M21-007 complete | D32 found both strongest signals and missed both weakest signals. Measure rule coverage, rejection reasons and expiry response on fresh cases before changing policy. |
 | 6 | AI-driven decisions from historical results · deferred | Let an approved model reason about verified evidence within explicit data, cost and tool permissions. Keep private history local unless separately authorized. |
 
 ## Delivery sequence

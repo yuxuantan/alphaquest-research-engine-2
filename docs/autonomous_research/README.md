@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D32 · [Priority 5.7 detection power](evidence/D32/README.md)**
+
+Open **Research → Market research → Detection power** for a generated rehearsal or a fixed 99-seed study. The selector avoided noise and found every strongest signal, missed the weakest and conditional signals, and continued trading after expiry. [View the saved results](evidence/D32/power-report.png). Research further before considering priority 6.
+
 **D31 · [Historical evaluation of priority 5.6](evidence/D31/README.md)**
 
 One approved NQ development evaluation completed. All 65 monthly decisions and 999 matched controls held cash. The procedure failed the requirement to beat cash. Review the saved output without launching another search.

@@ -166,3 +166,5 @@ The operator requested implementation of 5.6. [AT41 prospective mandate](milesto
 ## 31 December 2026 · D32 · Priority 5.7 detection power
 
 The operator requested the fresh synthetic evaluation recommended after D31. [Prospective design](milestones/D32_detection_power.md) locks the generator, denominators, metrics, diagnostic limits and comparison against always holding cash. Preserve historical and previous synthetic reports, selection policy and priority 6 deferral.
+
+**D32 disposition.** [AT42 results](evidence/D32/README.md) give RESEARCH FURTHER. Three of five checks met the prospective criteria. Neither weakest-signal detection bound cleared the noise bound. Both conditional signals went undetected and both temporary cases traded beyond expiry. Keep the existing thresholds, historical decisions and priority 6 deferral. The generator, fixed D31 adjustment and diagnostic limits are engineering choices. Future policy experiments need a fresh prospective design and new cases.

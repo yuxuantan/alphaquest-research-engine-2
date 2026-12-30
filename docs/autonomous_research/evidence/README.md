@@ -22,6 +22,7 @@
 | M20 · D29 | [Historical safeguards pilot](../milestones/D29_historical_pilot.md) · [Record](../10_progress.md) | AT35 complete. Operator downloads stay in the private library. |
 | M21 · D30 | [Qualification and calibration](D30/README.md) · [Checksums](D30/SHA256SUMS.txt) | AT36–40 on generated data. See D31 for the separately approved evaluation. |
 | M21 · D31 | [Historical evaluation and verification](D31/README.md) | AT41 complete. Procedure rejected. Private evidence retained locally. Priority 6 remains deferred. |
+| M21 · D32 | [Detection power](D32/README.md) · [Checksums](D32/SHA256SUMS.txt) | AT42 complete. 1,287 generated markets. RESEARCH FURTHER. No change to historical qualification. |
 
 ## Template for future evidence
 
