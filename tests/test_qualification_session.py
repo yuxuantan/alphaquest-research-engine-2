@@ -85,3 +85,50 @@ def test_matched_search(portal):
     assert len(inventory['rows'])==30
     assert c.post(API,json=dict(prepare(c,m),preview_sha256=s['preview_sha256'])).status_code==409
     assert c.get(API+'/'+sid+'/final').json() is None
+
+
+def test_paired_development_all_controls(portal,tmp_path):
+    """Sparse generated file with a single full signal session per month and no reliable edge."""
+    from datetime import datetime, timedelta
+    from alphaquest.qualification_policy import METHODS
+    from alphaquest.qualification_calibration import scope
+
+    c,_=portal
+    rows=['Date,Time,Open,High,Low,Close,Volume,UpVol,DownVol,ESClose']
+    seen=set()
+    for day in scope()['sessions']:
+        start_at=datetime.fromisoformat(day+'T08:31:00')
+        full=day[:7] not in seen
+        seen.add(day[:7])
+        for i in range(157 if full else 1):
+            t=start_at+timedelta(minutes=i)
+            before=100 if i<=6 else 101
+            after=100 if i<6 else 101
+            rows.append(f'{t:%m/%d/%Y,%H:%M},{before},{after},{before},{after},100,50,50,200')
+    raw=('\n'.join(rows)+'\n').encode()
+    d=upload_data(c,raw)
+    m=program(d,discovery='qualified',null_runs=19,controls='all',duration_seconds=600)
+    frozen=c.post(API+'/preview',json=m).json()
+    assert frozen['night']['qualification']['paired']
+    assert frozen['budget']['paths']==114
+    sid=start(c,prepare(c,m))['id']
+    s=wait(c,sid,600)['session']
+    a=s['records']['assessment']
+    assert s['status']=='complete',str(a)[:240]
+    assert s['usage']['verified']==115*180 and s['usage']['released']==115*4
+    assert set(a['comparisons'])==set(METHODS)
+    for method in METHODS:
+        assert [r['seed'] for r in a['nulls'] if r['method']==method]==list(range(1,20))
+        assert a['comparisons'][method]['outer_stress']['plus_one']==1
+    assert any(r['family']=='relative' for f in a['observed']['fits'] for r in f['candidates'])
+    assert a['observed']['cash_months']==2 and a['review']['verdict']=='REJECT'
+    path=API+'/'+sid
+    ready=c.get(path+'/readiness').json()
+    assert ready['operational'] and not ready['release']
+    assert c.post(path+'/final',json=dict(seal=ready['seal'],freeze=a['observed']['fits'][-1]['freeze'],
+                                           authorize_once=True)).status_code==409
+    import json
+    (tmp_path/'PAIRED-SYNTHETIC.csv').write_bytes(raw)
+    (tmp_path/'paired-preview.json').write_text(json.dumps(frozen,indent=2))
+    (tmp_path/'paired-checks.json').write_text(json.dumps(ready,indent=2))
+    (tmp_path/'paired.zip').write_bytes(c.get(path+'/downloads/zip').content)

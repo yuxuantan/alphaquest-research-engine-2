@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D30 · [Qualification against cash and synthetic calibration](evidence/D30/README.md)**
+
+Open **Research → Market research → Calibrate safeguards** to test six generated conditions without a dataset. For approved development data, **Autonomous program → Qualification against cash** compares each frozen monthly decision with cash and repeats selection under randomized controls. The preview shows the exact policy and budget. A passing candidate can belong to an inconclusive program. Historical evaluation 5.6 needs separate authorization. Priority 6 stays deferred.
+
 **D28 · [Research memory, selection bias and nested discovery](evidence/D28/README.md)**
 
 Choose **Strategy discovery → Nested discovery · safeguards** to repeat offline discovery within historical training windows and compare it with equal-budget randomized searches. An optional later reservation requires a separate manual decision. **Market research → Research memory across libraries** shows failed and repeated attempts and supports explicit inventory transfer. The existing catalogue remains the default. AI-driven historical decisions remain deferred.
