@@ -121,6 +121,18 @@ class _Plans:
         self.filled.append(deepcopy(plan))
 
 
+def _replay_period(selection):
+    """Reconstruct the recorded interval, including the first overnight session."""
+    from ..backtest_data import DateRange
+    period = DateRange
+    if 'date_convention' in selection:
+        from ..research_folds import SESSION_CONVENTION, SessionDateRange
+        if selection['date_convention'] != SESSION_CONVENTION:
+            raise ValueError('Unknown saved date convention for causal stop reconstruction.')
+        period = SessionDateRange
+    return period.parse(selection.get('from_date'), selection.get('to_date'))
+
+
 def causal_plans(runs,snapshot):
     """Verify stored plans or reconstruct once with exact completed-trade parity.
 
@@ -141,7 +153,7 @@ def causal_plans(runs,snapshot):
     from ..strategies.registry import get_strategy
     from ..strategy import ExecutionConfig
     from ..execution import execute,Trade
-    from ..backtest_data import read_selected_bars,DateRange
+    from ..backtest_data import read_selected_bars
     from ..execution_scenarios import resolve_execution_scenario,restore_scenario_config
     from tempfile import TemporaryDirectory
     from .. import execution
@@ -187,9 +199,11 @@ def causal_plans(runs,snapshot):
         else:config,fills=resolve_execution_scenario(config,None)
         strategy=_Plans(definition.create(parameters,config,instrument_symbol=dataset.get('symbol')),config.tick_size)
         selection=record['run_metadata']['selection']
-        period=DateRange.parse(selection.get('from_date'),selection.get('to_date'))
+        period=_replay_period(selection)
         actual=[]
         with read_selected_bars(datasets,dataset['id'],period) as selected:
+            if 'date_convention' in selection and selected.metadata != selection:
+                raise ValueError('Saved session selection changed during causal stop reconstruction.')
             for event in execute(selected.bars,strategy,config,fill_assumptions=fills,observe_entry=strategy.entry):
                 if type(event) is Trade:
                     def serial(v):

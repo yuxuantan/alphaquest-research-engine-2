@@ -37,7 +37,8 @@ def test_saved_trade_percentage_product_journey(page,portal,monkeypatch,tmp_path
  page.get_by_role('link',name='Open IS source backtest',exact=True).click()
  playwright.expect(page).to_have_url(portal['url']+'/#backtests/report/'+source['source_backtest_id'])
  playwright.expect(page.locator('#report-prop-setup')).to_be_visible()
- page.get_by_role('navigation',name='Main navigation',exact=True).get_by_role('link',name='Prop Sim',exact=True).click()
+ page.get_by_role('navigation',name='Main navigation',exact=True).get_by_role('link',name='Prop Desk',exact=True).click()
+ page.get_by_role('link',name='Advanced single-strategy analysis',exact=True).click()
  page.locator('#prop-sim-source').select_option('0')
  page.locator('#prop-sim-profile').select_option(profile_id)
  if profile_id=='lucidflex-50k':

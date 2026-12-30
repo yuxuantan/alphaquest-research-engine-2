@@ -165,3 +165,19 @@ def test_one_click_saved_percentage_is_oos_uses_no_native_paths(tmp_path,monkeyp
             monkeypatch.setattr('alphaquest.execution.execute',no_replay)
             cached,again=causal_plans(client.app.state.runs,snap)
             assert cached==actual and again==proof
+
+
+def test_replay_period_preserves_overnight_selection():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from alphaquest.prop.saved_trade_simulation import _replay_period
+    zone = ZoneInfo('America/Chicago')
+    bounds = dict(from_date='2022-01-03', to_date='2022-01-03')
+    civil = _replay_period(bounds)
+    cme = _replay_period(dict(bounds, date_convention='cme_chicago_1700_v1'))
+    evening = datetime.fromisoformat('2022-01-03T05:01:00+00:00')
+    after = datetime.fromisoformat('2022-01-03T23:01:00+00:00')
+    assert cme.contains(evening, zone) and not civil.contains(evening, zone)
+    assert civil.contains(after, zone) and not cme.contains(after, zone)
+    with pytest.raises(ValueError, match='date convention'):
+        _replay_period(dict(bounds, date_convention='unknown'))
