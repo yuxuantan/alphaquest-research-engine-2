@@ -150,3 +150,7 @@ The operator requested priorities 3, 4 and 5 and deferred priority 6. AAR-M18-00
 The operator requested a bounded historical pilot before enabling priority 6. [AAR-M20-002 / AT35 prospective plan](milestones/D29_historical_pilot.md) freezes the settings chosen for this evaluation. Use one local offline NQ development session. No authority for a holdout, historical model decisions, additional model requests, schedules or trading. Protect private data and prior results.
 
 **D29 disposition.** One historical session completed. Its frozen decisions and randomized outcomes reconciled against the predeclared plan. The pilot does not support advancing priority 6. Keep the original rules, costs and results intact. The operator has not authorized any further search. The protected final pathway remained unused.
+
+## 30 December 2026 · D30 · Offline qualification and calibration
+
+The operator authorized implementation of priorities 5.1–5.5 and local commits. [Prospective protocol](milestones/D30_qualification.md). Preserve the D28/D29 policy and existing seals. Use generated inputs for verification. Priority 5.6 requires a separate historical mandate. No historical launch, real holdout, model decision, trading, push or release.
