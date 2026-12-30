@@ -18,7 +18,7 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
     repeats = spec['repetitions']
     paths = repeats*(len(spec['generator']['scenarios']) if synthetic else len(spec['control_methods']))
     executions = (paths+int(not synthetic))*(60*fits+2*(fits-1))
-    diagnostic = isinstance(m,market_plan.DiagnosisStudy)
+    diagnostic = isinstance(m,(market_plan.DiagnosisStudy,market_plan.SuspensionStudy))
     if diagnostic:
         proposals = spec['generator']['proposals']
         executions = paths*sum(6*fits*n+2*(fits-1) for n in proposals.values())
@@ -48,6 +48,10 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
 
 
 def calibration_preview(state,m):
+    if isinstance(m,market_plan.SuspensionStudy):
+        from .qualification_suspension import protocol
+        scope,spec = protocol(m.repeats)
+        return _preview(state,m,dict(name='SYNTHETIC · early suspension'),scope,engine_identity(),None,spec)
     if isinstance(m,market_plan.DiagnosisStudy):
         from .qualification_diagnosis import protocol
         scope,spec = protocol(m.repeats)
@@ -131,7 +135,9 @@ def evaluate(owner,s):
     check()
     if spec['calibration']:
         version = s['mandate']['version']
-        if version=='research-diagnosis-v1':
+        if version=='research-suspension-v1':
+            from . import qualification_suspension as study
+        elif version=='research-diagnosis-v1':
             from . import qualification_diagnosis as study
         elif version=='research-power-v1':
             from . import qualification_power as study
