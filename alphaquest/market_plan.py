@@ -80,6 +80,11 @@ class SuspensionStudy(PowerStudy):
     version: Literal['research-suspension-v1']
 
 
+class ResilienceStudy(PowerStudy):
+    version: Literal['research-resilience-v1']
+    experiment: Literal['discovery','recovery']
+
+
 class Program(Market):
     version: Literal['research-program-v1']
     discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'

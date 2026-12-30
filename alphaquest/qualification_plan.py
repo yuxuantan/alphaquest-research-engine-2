@@ -18,7 +18,7 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
     repeats = spec['repetitions']
     paths = repeats*(len(spec['generator']['scenarios']) if synthetic else len(spec['control_methods']))
     executions = (paths+int(not synthetic))*(60*fits+2*(fits-1))
-    diagnostic = isinstance(m,(market_plan.DiagnosisStudy,market_plan.SuspensionStudy))
+    diagnostic = isinstance(m,(market_plan.DiagnosisStudy,market_plan.SuspensionStudy,market_plan.ResilienceStudy))
     if diagnostic:
         proposals = spec['generator']['proposals']
         executions = paths*sum(6*fits*n+2*(fits-1) for n in proposals.values())
@@ -48,6 +48,10 @@ def _preview(state,m,d,scope,engine,registry,spec,final=None):
 
 
 def calibration_preview(state,m):
+    if isinstance(m,market_plan.ResilienceStudy):
+        from .qualification_resilience import protocol
+        scope,spec = protocol(m.repeats,m.experiment)
+        return _preview(state,m,dict(name='SYNTHETIC · '+m.experiment),scope,engine_identity(),None,spec)
     if isinstance(m,market_plan.SuspensionStudy):
         from .qualification_suspension import protocol
         scope,spec = protocol(m.repeats)
@@ -135,7 +139,11 @@ def evaluate(owner,s):
     check()
     if spec['calibration']:
         version = s['mandate']['version']
-        if version=='research-suspension-v1':
+        args = (s['mandate']['repeats'],)
+        if version=='research-resilience-v1':
+            from . import qualification_resilience as study
+            args += (s['mandate']['experiment'],)
+        elif version=='research-suspension-v1':
             from . import qualification_suspension as study
         elif version=='research-diagnosis-v1':
             from . import qualification_diagnosis as study
@@ -145,7 +153,7 @@ def evaluate(owner,s):
             study = calibration
         else:
             raise ResearchConflict('Unknown synthetic study.')
-        if study is not calibration and (scope,spec)!=study.protocol(s['mandate']['repeats']):
+        if study is not calibration and (scope,spec)!=study.protocol(*args):
             raise ResearchConflict('The synthetic protocol changed.')
         result = study.evaluate(spec,scope,check,notify)
     else:
