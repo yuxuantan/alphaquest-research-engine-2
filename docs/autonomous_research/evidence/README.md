@@ -11,11 +11,11 @@
 | M5 | [Generated strategies and native replay](M5/README.md) · [Downloads and checksums](M5/SHA256SUMS.txt) | AT10–11 verified under D18 for the offline synthetic pilot. |
 | M6 | [Frozen choices, paired banks and separate operator assessments](M6/README.md) · [Checksums](M6/SHA256SUMS.txt) | AT12–14 verified under D19 for fixed synthetic families. |
 | M7 | [Operator assessment, ledger and execution comparison](M7/README.md) · [Checksums](M7/SHA256SUMS.txt) | AT15–16 on offline synthetic controls under D20 |
-| M8 | [Morning reports and reproduction](M8/README.md) · [Checksums](M8/SHA256SUMS.txt) | Short D21 rehearsals only. Three eight-hour observations pending. |
+| M8 | [Morning reports and reproduction](M8/README.md) · [Checksums](M8/SHA256SUMS.txt) | Short D21 rehearsals. See D25 for elapsed evidence and waiver. |
 | M9 | [Market results and reproduction](M9/README.md) · [Checksums](M9/SHA256SUMS.txt) | D22 local history and a synthetic flat control. Both shortlists were empty. |
 | M10 | [Discovery and prior evidence](M10/README.md) · [Checksums](M10/SHA256SUMS.txt) | D23 local and synthetic development. Four-round exhaustion verified. |
-| M11–M15 | [Program, model transfers, monthly decisions and readiness](M11-M15/README.md) · [Checksums](M11-M15/SHA256SUMS.txt) | D24 local history and synthetic controls. Short observation only. AT17 remains open. |
-| D25 | [Local Mac endurance](D25/README.md) | AT17, next-night AT18 and operational AT29 in progress |
+| M11–M15 | [Program, model transfers, monthly decisions and readiness](M11-M15/README.md) · [Checksums](M11-M15/SHA256SUMS.txt) | D24 local history and synthetic controls. Short observation only. See D25 for subsequent disposition. |
+| D25 | [Local Mac endurance](D25/README.md) · [Checksums](D25/SHA256SUMS.txt) | Closed by operator. One full window, two completed corrective programs. Remaining idle tests waived. |
 
 ## Template for future evidence
 

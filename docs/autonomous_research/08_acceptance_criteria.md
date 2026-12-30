@@ -2,6 +2,10 @@
 
 **Status** — AT01–04 verified for the [M1 pilot](evidence/M1/README.md). AT05 and simulated AT06 passed for the [offline M2 demonstration](evidence/M2/README.md). The [signed-in Codex comparison](evidence/M2.1/signed-in/README.md) passed under D15. See [progress](10_progress.md) and [evidence](evidence/README.md). M0 uses its own document review.
 
+## D25 disposition · 30 December 2026
+
+The operator removed the remaining eight-hour waits from required testing. AAR-M8-004 is closed by waiver. The original AT17 case definitions below remain the historical benchmark. One elapsed case was observed. The additional long negative and recovery cases were waived. No further idle runs are due. [Evidence and limitations](evidence/D25/README.md) record partial AT17, AT18 and AT29 coverage. Existing application checks, the evidence already collected and the release decision are unchanged.
+
 ## Test protocol
 
 **M3 update, 27 December 2026.** [AT07 passed](evidence/M3/README.md) for the local opening-range pilot under D16.

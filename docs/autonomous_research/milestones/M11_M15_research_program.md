@@ -1,6 +1,6 @@
 # M11–M15 · Autonomous research program
 
-**D25 · 29 December 2026** · [Mac qualification](../evidence/D25/README.md) follows the earlier observation deferral. AAR-M8-004–006 and AAR-M15-001 remain in progress. No release.
+**D25 closed · 30 December 2026** · The operator waived all remaining eight-hour tests. [Mac results](../evidence/D25/README.md) cover one elapsed window and two corrected research runs. The original AT17 duration target was only partially verified. No further endurance run is scheduled. Operational review and release remain separate decisions.
 
 D24 · 29 December 2026 · proposed checks before execution · baseline 3ceb368
 

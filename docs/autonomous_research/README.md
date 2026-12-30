@@ -1,6 +1,6 @@
 # AlphaQuest Autonomous Research
 
-**D25 · 29 December 2026** · [Mac qualification](evidence/D25/README.md) follows the earlier observation deferral. AAR-M8-004–006 and AAR-M15-001 remain in progress. No release.
+**D25 closed · 30 December 2026** · The operator waived all remaining eight-hour tests. [Mac results](evidence/D25/README.md) cover one elapsed window and two corrected research runs. The original AT17 duration target was only partially verified. No further endurance run is scheduled. Operational review and release remain separate decisions.
 
 **0.1 · 29 December 2026 · [M8 short overnight rehearsals](evidence/M8/README.md).** [M7 receipts and portfolio contribution](evidence/M7/README.md) · [M6 validation and contrary results](evidence/M6/README.md) · [M5 generated strategies](evidence/M5/README.md) · [M4 event studies](evidence/M4/README.md) · [M3 discovery](evidence/M3/README.md) · [M2.1 Codex results](evidence/M2.1/signed-in/README.md) · [M2 adaptive results](evidence/M2/README.md) · [M1 fixed sessions](evidence/M1/README.md) · [Progress](10_progress.md)
 

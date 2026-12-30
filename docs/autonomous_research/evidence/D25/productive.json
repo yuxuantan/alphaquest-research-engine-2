@@ -1,0 +1,476 @@
+{
+  "start": {
+    "utc": "2026-12-29T14:15:31.850373+00:00",
+    "local": "2026-12-29T22:15:31.850373+08:00",
+    "mono": 426835.466733458,
+    "event": "browser_closed",
+    "errors": []
+  },
+  "end": {
+    "utc": "2026-12-29T22:15:46.487904+00:00",
+    "local": "2026-12-30T06:15:46.487904+08:00",
+    "mono": 455650.144399958,
+    "event": "observed",
+    "wall": 28814.603498,
+    "elapsed": 28814.643679917033
+  },
+  "wall": 28814.603497982025,
+  "elapsed": 28814.643679917033,
+  "max_gap": 10.472373666998465,
+  "samples": 3232,
+  "cpu": 885.6208487780001,
+  "peak_rss": 969474048,
+  "peak_processes": 9,
+  "min_available": 3398631424,
+  "min_free": 30559522816,
+  "retained": 190270911,
+  "active": 410.452339887619,
+  "idle": 28404.151158094406,
+  "external": 10.520395994186401,
+  "hour_eight": false,
+  "mean_cores": 0.03073509631476901,
+  "active_cpu_sample": 635.331253898,
+  "program": {
+    "heartbeat": {
+      "status": "observed",
+      "samples": 5709,
+      "max_gap": 8.859023541968782,
+      "wall": 28801.157917022705,
+      "elapsed": 28801.194707041024
+    },
+    "children": 20,
+    "trials": 48,
+    "proofs": 24,
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 459.63457900000003,
+      "economic_units_reserved": 1776,
+      "elapsed_seconds": 416.542818,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 72,
+      "reported_tokens": 0,
+      "reused": 0,
+      "studies_run": 0,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 48
+    },
+    "max_executions": 120,
+    "max_work": 8880,
+    "arithmetic": {
+      "members": {
+        "R1-momentum_1": {
+          "base": "73295.00",
+          "passes": 16,
+          "paths": 16,
+          "receipts": "10500.0",
+          "pending": "3000.0",
+          "stress": "72025.00"
+        },
+        "R1-momentum_2": {
+          "base": "73295.00",
+          "passes": 16,
+          "paths": 16,
+          "receipts": "10500.0",
+          "pending": "3000.0",
+          "stress": "72025.00"
+        },
+        "R1-momentum_3": {
+          "base": "73295.00",
+          "passes": 16,
+          "paths": 16,
+          "receipts": "10500.0",
+          "pending": "3000.0",
+          "stress": "72025.00"
+        },
+        "R1-reclaim_1": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        },
+        "R1-reclaim_2": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        },
+        "R1-reclaim_3": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        },
+        "R2-pivot_1": {
+          "base": "-67375.00",
+          "passes": 0,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "-68625.00"
+        },
+        "R2-pivot_2": {
+          "base": "-67375.00",
+          "passes": 0,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "-68625.00"
+        },
+        "R2-pivot_3": {
+          "base": "-67375.00",
+          "passes": 0,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "-68625.00"
+        },
+        "R2-vwap_1": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R2-vwap_2": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R2-vwap_3": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-momentum_1": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-momentum_2": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-momentum_3": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-orb_1": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-orb_2": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R3-orb_3": {
+          "base": "0",
+          "stress": "0"
+        },
+        "R4-pivot_1": {
+          "base": "-7745.00",
+          "unavailable": "1 validation error for DecisionRisk\n  Value error, Cross-session sizing decisions are not supported by this session-state projection. [type=value_error, input_value={'sizing_decision_time_ut... '2023-01-13T21:45:00Z'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.",
+          "stress": "-8175.00"
+        },
+        "R4-pivot_2": {
+          "base": "-7745.00",
+          "unavailable": "1 validation error for DecisionRisk\n  Value error, Cross-session sizing decisions are not supported by this session-state projection. [type=value_error, input_value={'sizing_decision_time_ut... '2023-01-13T21:45:00Z'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.",
+          "stress": "-8175.00"
+        },
+        "R4-pivot_3": {
+          "base": "-7745.00",
+          "unavailable": "1 validation error for DecisionRisk\n  Value error, Cross-session sizing decisions are not supported by this session-state projection. [type=value_error, input_value={'sizing_decision_time_ut... '2023-01-13T21:45:00Z'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.",
+          "stress": "-8175.00"
+        },
+        "R4-reclaim_1": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        },
+        "R4-reclaim_2": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        },
+        "R4-reclaim_3": {
+          "base": "36205.00",
+          "passes": 2,
+          "paths": 16,
+          "receipts": "0",
+          "pending": "0",
+          "stress": "35350.00"
+        }
+      },
+      "assessment": "missing"
+    },
+    "designs": 8,
+    "phases": 24,
+    "assessment": "missing"
+  },
+  "opening": {
+    "heartbeat": {
+      "status": "observed",
+      "samples": 5712,
+      "max_gap": 5.502878541999962,
+      "wall": 28802.97164297104,
+      "elapsed": 28803.010454000032
+    },
+    "children": 4,
+    "trials": 0,
+    "proofs": 7,
+    "usage": {
+      "calls": 2,
+      "cpu_seconds_children": 0.8175950000000001,
+      "economic_units_reserved": 50515,
+      "elapsed_seconds": 89.36548,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 15,
+      "reported_tokens": 691,
+      "reused": 0,
+      "studies_run": 2,
+      "turns_requested": 2,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 115
+    },
+    "max_executions": 130,
+    "max_work": 50515,
+    "arithmetic": {
+      "pairs": 12,
+      "difference": 149,
+      "net": "3588.00",
+      "generated": {
+        "evaluation_is": [
+          {
+            "mnq": 3,
+            "passed": 16,
+            "total_days": 174,
+            "cost": 178.0,
+            "mean_days": 10.875
+          }
+        ],
+        "funded_is": [
+          {
+            "mnq": 3,
+            "paid": 16,
+            "received": 34500.0,
+            "mean": 2156.25,
+            "pending": 9000.0
+          }
+        ]
+      },
+      "qualified": {
+        "evaluation_is": [
+          {
+            "mnq": 3,
+            "passed": 15,
+            "total_days": 117,
+            "cost": 181.26666666666665,
+            "mean_days": 7.3125
+          }
+        ],
+        "evaluation_oos": [
+          {
+            "mnq": 3,
+            "passed": 16,
+            "total_days": 210,
+            "cost": 178.0,
+            "mean_days": 13.125
+          }
+        ],
+        "evaluation_checks": {
+          "is-90": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.7244,
+            "capped_wait": 14.0182
+          },
+          "is-180": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.7244,
+            "capped_wait": 14.0182
+          },
+          "is-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.7244,
+            "capped_wait": 14.0182
+          },
+          "oos-90": {
+            "funded_probability": 0.9998,
+            "fees_spent": 180.0224,
+            "capped_wait": 13.7196
+          },
+          "oos-180": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.0482,
+            "capped_wait": 13.7204
+          },
+          "oos-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.0482,
+            "capped_wait": 13.7204
+          },
+          "stress-0-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 178.0,
+            "capped_wait": 11.615
+          },
+          "stress-1-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 181.234,
+            "capped_wait": 14.406
+          },
+          "stress-2-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 179.911,
+            "capped_wait": 13.65
+          },
+          "stress-3-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 181.038,
+            "capped_wait": 14.849
+          },
+          "stress-4-365": {
+            "funded_probability": 1.0,
+            "fees_spent": 180.058,
+            "capped_wait": 13.609
+          }
+        },
+        "funded_is": [
+          {
+            "mnq": 3,
+            "paid": 15,
+            "received": 34000.0,
+            "mean": 2125.0,
+            "pending": 8500.0
+          }
+        ],
+        "funded_oos": [
+          {
+            "mnq": 3,
+            "paid": 14,
+            "received": 53000.0,
+            "mean": 3312.5,
+            "pending": 3500.0
+          }
+        ],
+        "funded_checks": {
+          "is-30": {
+            "received_cash": 2457.9,
+            "pending_cash": 303.0,
+            "zero_receipts": 0.1004
+          },
+          "oos-30": {
+            "received_cash": 2544.0,
+            "pending_cash": 317.3,
+            "zero_receipts": 0.093
+          },
+          "stress-0-30": {
+            "received_cash": 2447.5,
+            "pending_cash": 314.0,
+            "zero_receipts": 0.01
+          },
+          "stress-1-30": {
+            "received_cash": 2522.5,
+            "pending_cash": 331.0,
+            "zero_receipts": 0.115
+          },
+          "stress-2-30": {
+            "received_cash": 2559.0,
+            "pending_cash": 311.5,
+            "zero_receipts": 0.09
+          },
+          "stress-3-30": {
+            "received_cash": 2319.5,
+            "pending_cash": 292.0,
+            "zero_receipts": 0.114
+          },
+          "stress-4-30": {
+            "received_cash": 2640.0,
+            "pending_cash": 333.0,
+            "zero_receipts": 0.07
+          }
+        }
+      },
+      "contribution": {
+        "is": {
+          "addition": {
+            "net": "2900.00",
+            "fees": "100.00",
+            "received": "3000.00",
+            "pending": 0,
+            "august_net": 0
+          },
+          "baseline": {
+            "net": "4900.00",
+            "fees": "100.00",
+            "received": "5000.00",
+            "pending": 0,
+            "august_net": 0
+          },
+          "zero": {
+            "net": "0.00",
+            "fees": "0.00",
+            "received": "0.00",
+            "pending": 0,
+            "august_net": 0
+          }
+        },
+        "oos": {
+          "addition": {
+            "net": "2900.00",
+            "fees": "100.00",
+            "received": "3000.00",
+            "pending": 0,
+            "august_net": "2900.00"
+          },
+          "baseline": {
+            "net": "4900.00",
+            "fees": "100.00",
+            "received": "5000.00",
+            "pending": 0,
+            "august_net": "4900.00"
+          },
+          "zero": {
+            "net": "0.00",
+            "fees": "0.00",
+            "received": "0.00",
+            "pending": 0,
+            "august_net": "0.00"
+          }
+        },
+        "combined": {
+          "addition": {
+            "net": "12820.00",
+            "fees": "180.00",
+            "received": "13000.00",
+            "pending": 0,
+            "august_net": "9920.00"
+          },
+          "baseline": {
+            "net": "12800.00",
+            "fees": "200.00",
+            "received": "13000.00",
+            "pending": "1500.00",
+            "august_net": "7900.00"
+          },
+          "zero": {
+            "net": "0.00",
+            "fees": "0.00",
+            "received": "0.00",
+            "pending": 0,
+            "august_net": "0.00"
+          }
+        }
+      }
+    }
+  }
+}

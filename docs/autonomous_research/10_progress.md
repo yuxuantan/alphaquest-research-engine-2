@@ -1,6 +1,6 @@
 # 10 · Program progress
 
-**D25 · 29 December 2026** · [Mac qualification](evidence/D25/README.md) follows the earlier observation deferral. AAR-M8-004–006 and AAR-M15-001 remain in progress. No release.
+**D25 closed · 30 December 2026** · The operator waived all remaining eight-hour tests. [Mac results](evidence/D25/README.md) cover one elapsed window and two corrected research runs. The original AT17 duration target was only partially verified. No further endurance run is scheduled. Operational review and release remain separate decisions.
 
 **0.1 · 29 December 2026 · [M11–M15 autonomous program](evidence/M11-M15/README.md) under D24**
 
@@ -17,14 +17,14 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 | M5 | Verified | [AT10–11](evidence/M5/README.md) · Offline synthetic native replay only |
 | M6 | Verified | [AT12–14](evidence/M6/README.md) · Offline fixed-family procedure and separate synthetic assessment checks |
 | M7 | Verified | [AT15–16](evidence/M7/README.md) · Synthetic generated IS, independent qualified campaign and common-history portfolio |
-| M8 | In progress | [Short rehearsals](evidence/M8/README.md) · AT17 requires three real eight-hour windows. AT18 uses controlled dates and cold reopen. |
+| M8 | Ready for review | AAR-M8-004 closed by waiver. AAR-M8-005 cold reopen verified, actual next-night operation unverified. AAR-M8-006 human comparison remains unmeasured. |
 | M9 | Ready for review | [AT19–21](evidence/M9/README.md) · Local development only. Neither family qualified. |
 | M10 | Ready for review | [AT22–24](evidence/M10/README.md) · Eight designs, four-round synthetic exhaustion and one private historical comparison. |
 | M11 | Ready for review | [AT25](evidence/M11-M15/README.md) · Two completed rounds, 24 verified executions, recovery and exhaustion controls. |
 | M12 | Ready for review | [AT26](evidence/M11-M15/README.md) · Two approved signed-in compositions on pinned synthetic MNQ. |
 | M13 | Ready for review | [AT27](evidence/M11-M15/README.md) · Cumulative adjustment, two expanding windows and a changed-future control. |
 | M14 | Ready for review | [AT28](evidence/M11-M15/README.md) · Historical cash decisions and synthetic allocation checks. |
-| M15 | In progress | [AT29](evidence/M11-M15/README.md) · Verification and short observation implemented. AT17 and operational release remain open. |
+| M15 | Ready for review | AAR-M15-001 · [D25](evidence/D25/README.md) records a partial AT29 result. Remaining idle observation waived. No release. |
 
 ## Continuity between work sessions
 
@@ -86,3 +86,5 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 * 30 December 2026 · D25 first observation. 28,814.603498 wall seconds and 28,814.643680 monotonic seconds after Chrome exit. Both portal clocks passed. The M8 opening report completed with 115 verified executions and seven economic proofs. The D24 program retained 48 executions but stopped in round four on three unsupported cross-session sizing decisions. Its full-report browser assertion timed out. Preserve the partial and repeat the affected offline arm under the [amendment](milestones/D25_endurance.md). No signed repeat.
 
 * 30 December 2026 · D25 restart. The disabled readbacks matched both original downloads. The operator paused the corrected offline observation after 120 trials and 15,806.636 monitored seconds. Preserve c0f179b40c344265b4bffdd58af66d09 as interrupted. Resume authorized. Next start a fresh offline repeat, check the original signed report on the following night and run the untouched controls.
+
+* 30 December 2026 · D25 closed by operator. AAR-M8-004 remaining waits waived after dc9abcf. Final offline program 5bf3b54e7e8242d0855867f2d6c4a367 completed all 120 trials with an empty shortlist. The temporary job was removed at 17:24 Singapore. [Results and downloads](evidence/D25/README.md). No automatic or manual D25 restart due. Recommended next task, when assigned, is a bounded pilot on an approved development dataset. Use it for AAR-M8-006 and AAR-M15-001 review of report usefulness, time spent by the operator and real workload reliability. AAR-M8-005 actual following-night readback remains unverified. No release.

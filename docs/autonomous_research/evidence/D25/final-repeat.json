@@ -1,0 +1,359 @@
+{
+  "status": "Operator waived remaining endurance tests",
+  "credited_seconds": 0,
+  "elapsed": 5472.105249583001,
+  "wall": 5472.099283,
+  "last_sample": "2026-12-30T09:24:09.798268+00:00",
+  "session": "5bf3b54e7e8242d0855867f2d6c4a367",
+  "observation": {
+    "owner": "b1eefe925abe4e1198ea67d4dbe03784",
+    "start": "2026-12-30T07:52:57.594540+00:00",
+    "last": "2026-12-30T09:24:17.749961+00:00",
+    "monotonic": 12737.831567333,
+    "duration": 28800,
+    "samples": 1084,
+    "elapsed": 5480.156567082999,
+    "max_gap": 9.801159124999685,
+    "status": "observing",
+    "sequence": 1084,
+    "head": "6378b6da493460368dfc56af7c484b9064182d8df3d5726627413d66349ad6df"
+  },
+  "program": {
+    "children": 50,
+    "trials": 120,
+    "proofs": 30,
+    "usage": {
+      "calls": 0,
+      "cpu_seconds_children": 1018.152932,
+      "economic_units_reserved": 2220,
+      "elapsed_seconds": 905.738517,
+      "external_usd": "0.00",
+      "overrun_seconds": 0,
+      "released": 0,
+      "reported_tokens": 0,
+      "reused": 0,
+      "studies_run": 0,
+      "turns_requested": 0,
+      "uncertain": 0,
+      "unknown_turns": 0,
+      "verified": 120
+    },
+    "max_executions": 120,
+    "max_work": 8880
+  },
+  "arithmetic": {
+    "members": {
+      "R1-momentum_1": {
+        "base": "73295.00",
+        "passes": 16,
+        "paths": 16,
+        "receipts": "10500.0",
+        "pending": "3000.0",
+        "stress": "72025.00"
+      },
+      "R1-momentum_2": {
+        "base": "73295.00",
+        "passes": 16,
+        "paths": 16,
+        "receipts": "10500.0",
+        "pending": "3000.0",
+        "stress": "72025.00"
+      },
+      "R1-momentum_3": {
+        "base": "73295.00",
+        "passes": 16,
+        "paths": 16,
+        "receipts": "10500.0",
+        "pending": "3000.0",
+        "stress": "72025.00"
+      },
+      "R1-reclaim_1": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R1-reclaim_2": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R1-reclaim_3": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R2-pivot_1": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R2-pivot_2": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R2-pivot_3": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R2-vwap_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R2-vwap_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R2-vwap_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-momentum_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-momentum_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-momentum_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-orb_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-orb_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R3-orb_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R4-pivot_1": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R4-pivot_2": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R4-pivot_3": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R4-reclaim_1": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R4-reclaim_2": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R4-reclaim_3": {
+        "base": "36205.00",
+        "passes": 2,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "35350.00"
+      },
+      "R5-orb_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R5-orb_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R5-orb_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R5-vwap_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R5-vwap_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R5-vwap_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-momentum_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-momentum_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-momentum_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-reclaim_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-reclaim_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R6-reclaim_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R7-pivot_1": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R7-pivot_2": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R7-pivot_3": {
+        "base": "-67375.00",
+        "passes": 0,
+        "paths": 16,
+        "receipts": "0",
+        "pending": "0",
+        "stress": "-68625.00"
+      },
+      "R7-vwap_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R7-vwap_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R7-vwap_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-momentum_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-momentum_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-momentum_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-orb_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-orb_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R8-orb_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R9-pivot_1": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R9-pivot_2": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R9-pivot_3": {
+        "base": "-7745.00",
+        "unsupported": "unsupported cross-session sizing",
+        "stress": "-8175.00"
+      },
+      "R9-reclaim_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R9-reclaim_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R9-reclaim_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-orb_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-orb_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-orb_3": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-vwap_1": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-vwap_2": {
+        "base": "0",
+        "stress": "0"
+      },
+      "R10-vwap_3": {
+        "base": "0",
+        "stress": "0"
+      }
+    },
+    "allocation_net": {
+      "base": "85565.00",
+      "stress": "83990.00"
+    },
+    "shortlist": []
+  }
+}

@@ -200,6 +200,8 @@ def opening(root,n):
 
 def review(folder):
     n=int(folder.name)
+    ids=load(folder/'sessions.json')
+    partial=n==1 and 'opening' in ids
     events=lines(folder/'events.jsonl')
     sampled=lines(folder/'samples.jsonl')
     start,=[x for x in events if x['event']=='browser_closed']
@@ -207,7 +209,9 @@ def review(folder):
     assert not start['errors'] and not any(x['event']=='pageerror' for x in events)
     assert [x['code'] for x in events if x['event']=='exit']==([71,72,73] if n==3 else [])
     assert all(x['code']==0 for x in events if x['event']=='shutdown')
-    assert len([e for e in events if e['event']=='readback' and e['unchanged'] and e['disabled']])==2
+    assert len([e for e in events if e['event']=='readback' and e['unchanged'] and e['disabled']])==len(ids)-partial
+    if partial:
+        assert any(e['event']=='partial_readback' and e['unchanged'] for e in events)
     previous=start
     max_gap=0
     for point in sampled:
@@ -219,17 +223,41 @@ def review(folder):
         previous=point
     assert min(wall,elapsed)>=28800
     result=dict(start=start,end=end,wall=wall,elapsed=elapsed,max_gap=max_gap,samples=len(sampled),
-                cpu=sampled[-1]['tree_cpu'],peak_rss=max(x['rss'] for x in sampled),
-                min_free=min(x['free'] for x in sampled),retained=sampled[-1].get('retained'))
-    ids=load(folder/'sessions.json')
+                cpu=sampled[-1]['tree_cpu']-sampled[0]['tree_cpu'],peak_rss=max(x['rss'] for x in sampled),
+                peak_processes=max(len(x['processes']) for x in sampled),
+                min_available=min(x['available'] for x in sampled),
+                min_free=min(x['free'] for x in sampled),retained=[x['retained'] for x in sampled if 'retained' in x][-1])
+    seconds=[]
+    waits=[]
+    for role in ids:
+        report=read(folder/role/'morning.zip')
+        finish=datetime.fromisoformat(report['session']['finished_at_utc']).timestamp()
+        seconds.append(finish-ts(start))
+        if role=='opening' and n==1:
+            for i,e in enumerate(report['ledger']):
+                if e['event']=='turn_reserved':
+                    a,b=[datetime.fromisoformat(x['at_utc']).timestamp() for x in report['ledger'][i:i+2]]
+                    waits.append(b-a)
+    active=max(seconds)
+    result.update(active=active,idle=wall-active,external=sum(waits),
+                  hour_eight=active>=7*3600,mean_cores=result['cpu']/elapsed,
+                  active_cpu_sample=max(x['tree_cpu'] for x in sampled if x['wall']<=active)-sampled[0]['tree_cpu'])
     for role,sid in ids.items():
         root=folder/role
-        assert (root/'morning.zip').read_bytes()==(root/'readback/download.zip').read_bytes()
+        download='partial.zip' if partial and role=='program' else 'readback/download.zip'
+        assert (root/'morning.zip').read_bytes()==(root/download).read_bytes()
         assert read(root/'morning.zip')['id']==sid
         result[role]=dict(heartbeat=continuity(root,sid,n==3 and role=='opening'),**balances(root))
-    result['opening']['arithmetic']=opening(folder/'opening',n)
+    if 'opening' in ids:
+        result['opening']['arithmetic']=opening(folder/'opening',n)
     root=folder/'program'
     ready=load(root/'readiness.json')
+    if partial:
+        assert not ready['operational'] and not ready['elapsed_window'] and ready['reconciled']
+        assert ready['verified']==48 and ready['phases']==24
+        result['program'].update(arithmetic=program_check(root,partial_rounds=4),designs=8,
+                                 phases=24,assessment='missing')
+        return result
     assert ready['elapsed_window'] and ready['operational'] and ready['reconciled'] and not ready['release']
     plan=read(root/'morning.zip')['session']
     rounds=2 if n==3 else 10

@@ -13,10 +13,14 @@ from zoneinfo import ZoneInfo
 from review_market_results import read,drawdown,accounts
 
 
-def check(root):
+def check(root, *, partial_rounds=None):
     report=read(root/'morning.zip')
     s=report['session']
-    assert s['status']=='complete' and s['usage']['verified']==s['budget']['executions']
+    if partial_rounds is None:
+        assert s['status']=='complete' and s['usage']['verified']==s['budget']['executions']
+    else:
+        assert s['status']=='partial' and 'assessment' not in s['records']
+        assert s['usage']['verified']==12*partial_rounds
     n=s['night']
     rows=s['records']
     scope=n['scope']
@@ -27,7 +31,7 @@ def check(root):
     seen={p['rule'] for p in n['prior']}
     all_cash={}
     results={}
-    for i in range(1,n['rounds']+1):
+    for i in range(1,(partial_rounds or n['rounds'])+1):
         ref=rows[f'round_{i}']
         child=read(root/'research_sessions'/ref['child']/'analysis.zip',ref['seal'])['session']
         assert child['parent_night']==s['id']
@@ -67,7 +71,10 @@ def check(root):
                     assert sum(cash[d] for d in early)==D(rank['early'][role]['net'])
                     if not suffix and dates:
                         source=saved[key]
-                        if source.get('result')=='unsupported cross-session sizing':
+                        if partial_rounds and source.get('result')=='unavailable':
+                            assert 'Cross-session sizing decisions' in source['reason'] and 'proofs' not in source
+                            result.update(unavailable=source['reason'])
+                        elif source.get('result')=='unsupported cross-session sizing':
                             assert not any(k in source for k in ('units','proofs','economic_id','phases'))
                             assert source['source']==grid['child'] and source['trial']==t['trial']
                             def session(utc):
@@ -93,8 +100,12 @@ def check(root):
         for j,(p,reported) in enumerate(sorted(signs)):
             running=max(running,p*(6-j))
             assert reported==min(1,running*n['comparisons'])
+    if partial_rounds:
+        return dict(members=results,assessment='missing')
     audit=rows['assessment']
     assert set(all_cash)=={x['id'] for x in audit['ranking']}
+    totals=dict(base=D(0),stress=D(0))
+    assert [fold['month'] for fold in audit['folds']]==months[4:]
     for fold in audit['folds']:
         month=fold['month']
         train=[d for d in days if d[:7]<month]
@@ -122,7 +133,10 @@ def check(root):
         assert best==fold['plan']['selected']
         for role in ('base','stress'):
             val=fold['outcomes']['selected'][role]
-            assert amounts(best,role,later)==(D(val['net']),D(val['drawdown']))
+            net,dd=amounts(best,role,later)
+            assert (net,dd)==(D(val['net']),D(val['drawdown']))
+            totals[role]+=net
+    assert totals=={k:D(v) for k,v in audit['allocation_net'].items()}
     return dict(members=results,allocation_net=audit['allocation_net'],shortlist=audit['shortlist'])
 
 

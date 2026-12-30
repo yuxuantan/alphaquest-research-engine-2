@@ -2,6 +2,10 @@
 
 29 December 2026 · baseline 51eb803f5a4d2b159744173631034eb0808579ab · AAR-M8-004–006 and AAR-M15-001. Commit before observation. [Acceptance](../08_acceptance_criteria.md) remains authoritative.
 
+## Final disposition · 30 December 2026
+
+The operator terminated the idle wait after the corrected program finished and waived further eight-hour testing. This supersedes the execution plan below. Preserve [the results](../evidence/D25/README.md) and do not resume D25. Actual workload behavior can be reviewed during a separately assigned research task.
+
 ## Audit
 
 History through D24 and the implementation, tests and evidence for M0–M15 are present. All 314 prior registered hashes and 130 archives checked. The M8 export reader reproduced the earlier $3,588 signed and $2,976 scripted results. Prior M8 elapsed times include 20.20 seconds signed, 87.64 integrated, 5.26 negative and 6.92 simulated interruption. The private historical D24 result is documented at 485.45 seconds, 24 executions and 24 phase reports. No private data was read to repeat it. Its heartbeat covered 34.48 seconds. None count here.
