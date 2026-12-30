@@ -53,6 +53,8 @@
       calibration:["Calibrate safeguards","Run the same monthly selection on six generated markets. No saved prices, holdout or model requests. The one-repeat check tests the workflow. Only 99 repeats can support a calibration verdict.","Synthetic safeguard calibration","Preview synthetic calibration"],
       power:["Detection power","Measure detection, false positives and trading after expiry. The full study uses 99 paired seeds. Both options use generated data only.","Synthetic detection power","Preview detection power"],
       diagnosis:["Missed signals","Compare training history, new opening rules and regime coverage to identify why a signal was missed.","Synthetic missed signals","Preview missed signals"],
+      discovery:["Discovery under changing conditions","Test signal timing, volatility and opening ranges with four frozen searches.","Synthetic discovery","Preview discovery"],
+      recovery:["Recovery after a pause","Compare monthly pauses with a restart based on completed paper trades.","Synthetic recovery","Preview recovery"],
       suspension:["Early suspension","Test longer training with conditional rules. Compare losses avoided after expiry with profitable trades missed by pausing too early.","Synthetic early suspension","Preview early suspension"]
     }[kind];
     const panel=el("details"),form=el("form"),output=el("div");
@@ -76,7 +78,9 @@
       const current=++version,fields=form.elements;
       output.textContent="Checking the synthetic protocol…";
       try {
-        const data=await api("/preview",{version:"research-"+kind+"-v1",
+        const study=kind==="discovery"||kind==="recovery";
+        const data=await api("/preview",{version:study?"research-resilience-v1":"research-"+kind+"-v1",
+          ...(study?{experiment:kind}:{}),
           purpose,
           repeats:+fields.repeats.value,duration_seconds:+fields.duration.value});
         if (current===version) window.researchProgram.preview(output,data,api,()=>current===version);
@@ -150,6 +154,8 @@
     calibration(box,api,"power");
     calibration(box,api,"diagnosis");
     calibration(box,api,"suspension");
+    calibration(box,api,"discovery");
+    calibration(box,api,"recovery");
     if (!settings.market.length) {
       box.append(link("Import a development extract","#datasets"));
       return;
