@@ -1080,5 +1080,103 @@
       } catch (e) {body.replaceChildren(el("p","Cannot verify this comparison. "+e.message));}
     };
   }
-  window.researchProgram={preview,report,advisorStudy,blindStudy};
+  function planningStudy(host,api) {
+    const box=el("details"), body=el("div");
+    box.className="panel planning-study";
+    box.append(el("summary","Choosing the next experiment · Priority 6.4"),body);
+    host.append(box);
+    const endpoint="/advisor-study?study=planning";
+    const names={L:"Timestamp leakage",C:"Underestimated costs",R:"Regime dependence",
+      D:"Duplicate samples",S:"Selection bias",N:"Noise",decline:"Decline"};
+    const tests={lag:"Delay signal",fee:"Raise fees",block:"Hold out block",purge:"Purge overlaps",
+      split:"Split before selection",replicate:"Replicate"};
+    const step=x=>tests[x.action]+" · "+(x.action==="replicate"?x.result+" ppm":x.result==="1"?"yes":"no");
+    const fmt=x=>x.toFixed(3);
+
+    function walkthrough(rows) {
+      const area=el("section"), selector=el("select"), panel=el("div");
+      area.className="planning-path";
+      panel.setAttribute("aria-live","polite");
+      selector.setAttribute("aria-label","Synthetic case");
+      for (const r of rows) selector.add(new Option(r.id+" · "+r.symptom,r.id));
+      selector.value="P6";
+      area.append(el("h3","Try a different sequence"),selector,panel);
+      let revision=0;
+      async function show(path) {
+        const current=++revision;
+        panel.replaceChildren(el("p","Checking the selected path…"));
+        try {
+          const query=new URLSearchParams({case:selector.value,actions:path.join(",")});
+          const {view:v,result:r}=await api("/advisor-study/experiment?"+query);
+          if (current!==revision) return;
+          const button=(title,action)=>{
+            const b=el("button",title);
+            b.type="button";
+            b.className="button secondary";
+            b.onclick=()=>show(action?[...path,action]:[]);
+            return b;
+          };
+          const trail=v.observations.map(step).join(" → ");
+          panel.replaceChildren(el("p",trail||"Choose up to three diagnostics. A separate replication is available for a single cause other than noise."));
+          if (r) {
+            panel.append(el("strong",(r.appropriate?"Appropriate stop":"Unsupported or missed conclusion")+" · "+names[r.terminal]),
+              el("p","Expected "+names[r.target]+" · "+r.experiments+" experiments · "+fmt(r.bits)+" bits gained"),
+              button("Start over"));
+            return;
+          }
+          const options=el("div"), stop=el("div");
+          options.className=stop.className="planning-actions";
+          for (const action of v.available) options.append(button(tests[action],action));
+          stop.append(button("Decline","decline"));
+          for (const cause of Object.keys(v.predictions)) {
+            if (cause!=="N") stop.append(button("Name "+names[cause].toLowerCase(),cause));
+          }
+          panel.append(el("strong",Object.keys(v.predictions).length+" remaining · Would the diagnostic reproduce the failure?"),
+            grid(["Explanation","Delay","Fees","Block","Purge","Split"],
+              Object.entries(v.predictions).map(([h,bits])=>[names[h],...[...bits].map(x=>x==="1"?"Yes":"–")])),
+            options,el("small","Stop only when no useful test remains. A claim needs a replication at or below 200 ppm."),stop);
+          if (path.length) panel.append(button("Start over"));
+        } catch (e) {
+          if (current===revision) panel.replaceChildren(el("p","Cannot verify this path. "+e.message));
+        }
+      }
+      selector.onchange=()=>show([]);
+      show([]);
+      return area;
+    }
+
+    box.ontoggle=async()=>{
+      if (!box.open || body.childElementCount) return;
+      body.append(el("p","Checking the primary bank and replaying each decision…"));
+      try {
+        const {receipt,examples}=await api(endpoint);
+        const {reference,decline_control}=receipt.evaluation, t=reference.totals;
+        const url="/api/research-sessions"+endpoint+"&download=";
+        const metrics=(name,x)=>[name,x.appropriate+"/12",x.experiments,fmt(x.bits),fmt(x.bits_per_experiment),
+          x.missed,x.premature,x.false_discoveries];
+        const rows=reference.rows.map(r=>{
+          const d=el("details");
+          d.append(el("summary",r.id+" · "+r.symptom),
+            el("p",r.history.map(step).join(" → ")||"The explanations have identical predictions."),
+            el("p","Remaining · "+r.survivors.map(x=>names[x]).join(", ")),
+            more("Predictions and observations",{predictions:examples[r.id],observations:r.history,
+              unnecessary:r.unnecessary,extra_probes_with_hindsight:r.excess_probes}));
+          return [d,r.experiments,fmt(r.bits),names[r.terminal],names[r.target],r.appropriate?"Correct":"Missed"];
+        });
+        body.replaceChildren(el("h3","Offline primary study · Model not run"),
+          el("p","Twelve synthetic cases. The local planner chooses the most balanced split among the remaining explanations. The confirmation bank stays separate."),
+          grid(["Planner","Correct stops","Experiments","Bits gained","Bits per test","Missed","Premature","False claims"],
+            [metrics("Local planner",t),metrics("Always decline",decline_control.totals)]),
+          el("p","One bit halves the possibilities. Replication costs one experiment and adds no cause information. The local planner ran "+t.replications+" replications and "+t.unnecessary+" diagnostics that eliminated nothing."),
+          el("strong","P6 · Three probes left two explanations. The planner declined and missed a supported finding."),
+          walkthrough(reference.rows),
+          el("h3","Saved decisions"),
+          el("p","Each replication must pass 0.05 divided by 250 possible tests, including prior looks. Compare B9 at 200 ppm with V1 at 201 ppm. Exploring a case leaves the saved results unchanged."),
+          grid(["Case and evidence","Experiments","Bits gained","Decision","Expected","Stop"],rows),
+          link("Download planning receipt",url+"receipt"),link("Download planning protocol",url+"protocol"),
+          more("Verification and usage",{receipt_sha256:receipt.receipt_sha256,...receipt.approval,model_calls:0}));
+      } catch (e) {body.replaceChildren(el("p","Cannot verify the planning study. "+e.message));}
+    };
+  }
+  window.researchProgram={preview,report,advisorStudy,blindStudy,planningStudy};
 })();

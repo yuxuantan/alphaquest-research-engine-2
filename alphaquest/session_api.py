@@ -98,16 +98,23 @@ def merge_inventory(request: Request,body: program_registry.Inventory):
 
 @router.get('/advisor-study')
 def advisor_study_report(download: Literal['receipt', 'protocol'] | None = None,
-                         study: Literal['original', 'blind'] = 'original'):
-    from . import advisor_study, advisor_blind
-    source = advisor_blind if study == 'blind' else advisor_study
-    prefix = 'advisor-blind' if study == 'blind' else 'advisor'
+                         study: Literal['original', 'blind', 'planning'] = 'original'):
+    from . import advisor_study, advisor_blind, planning_study
+    source, prefix = {'original': (advisor_study, 'advisor'), 'blind': (advisor_blind, 'advisor-blind'),
+                      'planning': (planning_study, 'research-planning')}[study]
     receipt = checked(source.installed)
     if download:
         data = receipt if download == 'receipt' else checked(source.frozen)
         return Response(json.dumps(data, sort_keys=True, indent=2)+'\n', media_type='application/json',
                         headers={'Content-Disposition': f'attachment; filename="{prefix}-{download}.json"'})
     return dict(receipt=receipt, examples=checked(source.examples))
+
+
+@router.get('/advisor-study/experiment')
+def planning_experiment(case: str = Query(min_length=2, max_length=2),
+                        actions: str = Query('', max_length=48)):
+    from . import planning_study
+    return checked(planning_study.explore, case, actions.split(',') if actions else [])
 
 
 @router.get('/{sid}/final')

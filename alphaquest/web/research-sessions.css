@@ -149,11 +149,20 @@
 #program-report .advisor-highlight { padding:4px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); }
 #program-report .qualification-advisor details + button { margin-top:14px; }
 #program-report .qualification-advisor .program-scroll { margin-block:14px; }
-#fixed-sessions :is(.advisor-study,.blind-study) > summary { color:var(--accent); font-weight:600; font-size:1.1rem; }
-#fixed-sessions :is(.advisor-study,.blind-study) .program-scroll { overflow:auto; margin-block:16px; }
-#fixed-sessions :is(.advisor-study,.blind-study) :is(th,td) { padding:10px; text-align:left; vertical-align:top; font-size:.9rem; min-width:135px; }
-#fixed-sessions :is(.advisor-study,.blind-study) td:first-child { min-width:210px; }
-#fixed-sessions :is(.advisor-study,.blind-study) td details { margin:0; color:var(--accent); }
-#fixed-sessions :is(.advisor-study,.blind-study) details[open] pre { max-height:290px; max-width:400px; overflow:auto; color:var(--text); }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) > summary { color:var(--accent); font-weight:600; font-size:1.1rem; }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) .program-scroll { overflow:auto; margin-block:16px; }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) :is(th,td) { padding:10px; text-align:left; vertical-align:top; font-size:.9rem; min-width:135px; }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) td:first-child { min-width:210px; }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) td details { margin:0; color:var(--accent); }
+#fixed-sessions :is(.advisor-study,.blind-study,.planning-study) details[open] pre { max-height:290px; max-width:400px; overflow:auto; color:var(--text); }
 #fixed-sessions .blind-study > div > .program-scroll:first-of-type :is(th,td) { min-width:94px; }
 #fixed-sessions .blind-study > div > .program-scroll:first-of-type td:first-child { min-width:136px; }
+#fixed-sessions .planning-study :is(th,td) { min-width:78px; }
+#fixed-sessions .planning-study td:first-child { min-width:155px; }
+#fixed-sessions .planning-study .planning-path { margin-block:18px; padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--raised); }
+#fixed-sessions .planning-path h3 { margin:0 0 12px; }
+#fixed-sessions .planning-path select { max-width:100%; }
+#fixed-sessions .planning-path .program-scroll { margin-block:8px; }
+#fixed-sessions .planning-path :is(th,td) { padding-block:5px; }
+#fixed-sessions .planning-actions { display:flex; flex-wrap:wrap; gap:8px; margin-block:12px; }
+#fixed-sessions .planning-path .button { padding:7px 11px; font-size:.86rem; }
