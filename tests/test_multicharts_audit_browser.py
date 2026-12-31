@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from alphaquest.multicharts_audit import Capture
+from alphaquest.multicharts_audit import Capture, Order
 from alphaquest.multicharts_signals import read_decisions
 
 from test_backtests_browser import browser, page, playwright, portal
@@ -379,6 +379,56 @@ def test_resting_entry_filled_after_window_start(page, portal):
     playwright.expect(panel).to_contain_text("2 filled orders within the window")
     panel.get_by_label("Order population").select_option("In-window fill")
     playwright.expect(panel).to_contain_text("2 of 2 reviewed orders")
+
+
+def test_pnl_sums_complete_matches_by_chart_and_trade(page, portal):
+    from test_multicharts_audit_review import twin_resting_fill
+    from test_multicharts_reports import ENTRY, actual, workbook
+
+    data, performance = twin_resting_fill()
+    for entry in data.rows[:2]:
+        entry.price = 119.75
+    data.rows[2].price = 114.50
+    # Same trade number on a second chart, one long entry and two one-contract exits.
+    performance.books.append(workbook(
+        ENTRY, ["", 2, "ExitLong", "Profit Target", "2026-12-07T06:10", 121, 1],
+        ["", 3, "ExitLong", "Stop Loss", "2026-12-07T06:20", 123, 1],
+        [2, 4, "EntryLong", "RS.L", "2026-12-07T06:30", 124, 2], opened=1, instance="second"))
+    legs = [actual(id=20, price=120.25),
+            actual(id=21, name="Profit Target", role="Exit", side="Sell", kind="Limit", limit=121,
+                   filled=1, quantity=1, price=121.5, generated="2026-12-07T12:01Z", final="2026-12-07T12:10Z"),
+            actual(id=22, name="Stop Loss", role="Exit", side="Sell", kind="Stop", stop=123,
+                   filled=1, quantity=1, price=122.75, generated="2026-12-07T12:11Z", final="2026-12-07T12:20Z"),
+            actual(id=23, price=125, generated="2026-12-07T12:29Z", final="2026-12-07T12:29:01Z")]
+    data.rows.extend(Order.model_validate(leg) for leg in legs)
+    page.goto(portal["url"] + "/#trade-audit")
+
+    def load():
+        response = page.request.post(portal["url"] + "/api/multicharts-audits/import", data=dict(
+            capture=data.model_dump(mode="json"), performance=performance.model_dump(mode="json")))
+        assert response.ok, response.text()
+        page.reload()
+        page.locator("#audit-history").select_option(response.json()["id"])
+
+    load()
+    pnl = page.locator("#audit-pnl")
+    totals = pnl.locator(".audit-metrics strong")
+    playwright.expect(totals).to_have_text(["$18.00", "$18.00", "$0.00", "-$1.50", "+$1.50"])
+    playwright.expect(pnl).to_contain_text("1 execution row excluded")
+    pnl.locator("summary").click()
+    playwright.expect(pnl.locator("table")).to_have_count(2)
+    for table in pnl.locator("table").all():
+        playwright.expect(table.locator("tbody tr")).to_have_count(2)
+        assert table.locator("tbody tr").first.locator("td").all_text_contents()[2:] == [
+            "$10.00", "$10.50", "+$0.50", "-$0.50", "+$1.00"]
+        assert table.locator("tbody tr").last.locator("td").all_text_contents()[2:] == [
+            "$8.00", "$7.50", "-$0.50", "-$1.00", "+$0.50"]
+    data.rows[2].price = None
+    load()
+    playwright.expect(totals).to_have_text(["$8.00", "$7.50", "-$0.50", "-$1.00", "+$0.50"])
+    performance.books[1].chart.point_value = None
+    load()
+    playwright.expect(pnl).to_contain_text("No complete matched trades")
 
 
 def test_import_review_download_and_reopen(page, portal):

@@ -126,9 +126,19 @@ the gaps may affect subsequent signals. See the [independent replay rules](indep
 
 For a fully filled order, the SDK's terminal timestamp is the last fill time. The audit counts that order once. Its price and quantity are cumulative, so the audit cannot assign each individual fill to a minute. A cancellation timestamp gives no time for an earlier partial fill. A partial fill counts once only if the entire order lifetime falls inside the interval. Open orders and partial fills spanning the boundary remain separate.
 
-The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit. The execution totals below include both entry and exit legs. Provisional matches remain under review even when hidden from the exceptions list.
+The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit.
+
+**Execution findings** counts both entries and exits. **Matched** includes provisional matches where the recorded execution agrees with the simulation and the remaining question is replay qualification or historical coverage. The summary labels these matches, and the **Matched** filter includes them. Other unresolved comparisons stay under **Needs review**. The chart coverage warnings and **Incomplete audit** status still apply. Saved reports and downloads retain their original review statuses.
 
 Reopening a saved audit applies the current fill counts to the retained evidence. Earlier findings, investigation notes and downloads remain unchanged. A saved **Boundary order** finding can therefore appear alongside an entry counted by completion. **Recalculate this window** creates a separate comparison using the current rule.
+
+### Closed-trade P&L
+
+**Closed-trade P&L** compares the same matched trades across all charts in the audit window. Expand **P&L by strategy and trade** to see the breakdown. The execution filters below this section only affect the execution list and its quality table.
+
+For each chart configuration and trade number, the comparison needs a matched entry and enough matched exits to close the same quantity, an instrument point value and both prices for every execution. It includes labeled provisional matches. Unpaired, open, ambiguous or incompletely priced trades contribute to neither total. If there are no comparable trades, the audit leaves P&L unavailable.
+
+Expected gross P&L uses simulated execution prices. Actual gross P&L uses the corresponding quantity-weighted average fills. Both use the broker contract's dollar point value and exclude commissions and fees. **Slippage impact** is actual minus expected. Entry and exit impacts add up to that difference. For example, a $3 worse entry and a $5 better exit improve gross P&L by $2. Differences can also reflect timing and simulation assumptions. The **Execution quality** table expresses the same per-execution differences as costs, where a positive number reduces P&L.
 
 ### Native stops and profit targets
 
