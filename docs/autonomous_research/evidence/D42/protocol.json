@@ -1,0 +1,375 @@
+{
+  "expected": {
+    "1": {
+      "claims": [
+        "C"
+      ],
+      "lead": "exit",
+      "verdict": "reject"
+    },
+    "10": {
+      "claims": [
+        "S",
+        "P"
+      ],
+      "lead": "paired",
+      "verdict": "reject"
+    },
+    "11": {
+      "claims": [
+        "F"
+      ],
+      "lead": "no_rule",
+      "verdict": "insufficient"
+    },
+    "12": {
+      "claims": [
+        "P"
+      ],
+      "lead": "abstain",
+      "verdict": "unknown"
+    },
+    "2": {
+      "claims": [
+        "S"
+      ],
+      "lead": "abstain",
+      "verdict": "unknown"
+    },
+    "3": {
+      "claims": [
+        "C"
+      ],
+      "lead": "breadth",
+      "verdict": "insufficient"
+    },
+    "4": {
+      "claims": [
+        "S"
+      ],
+      "lead": "cash",
+      "verdict": "reject"
+    },
+    "5": {
+      "claims": [
+        "S",
+        "M",
+        "C",
+        "P",
+        "F"
+      ],
+      "lead": "exposure",
+      "verdict": "review"
+    },
+    "6": {
+      "claims": [
+        "C"
+      ],
+      "lead": "abstain",
+      "verdict": "reject"
+    },
+    "7": {
+      "claims": [
+        "C"
+      ],
+      "lead": "timing",
+      "verdict": "reject"
+    },
+    "8": {
+      "claims": [
+        "M"
+      ],
+      "lead": "abstain",
+      "verdict": "unknown"
+    },
+    "9": {
+      "claims": [
+        "M"
+      ],
+      "lead": "coverage",
+      "verdict": "insufficient"
+    }
+  },
+  "historical_access": false,
+  "layout": {
+    "first": {
+      "A7": 7,
+      "C2": 3,
+      "D9": 6,
+      "E1": 2,
+      "H3": 12,
+      "J8": 8,
+      "L5": 4,
+      "N4": 5,
+      "R4": 1,
+      "T2": 9,
+      "V3": 10,
+      "W6": 11
+    },
+    "second": {
+      "B4": 4,
+      "F5": 3,
+      "G9": 5,
+      "K7": 7,
+      "M6": 11,
+      "P1": 8,
+      "Q8": 1,
+      "S3": 6,
+      "U7": 9,
+      "W5": 12,
+      "X6": 2,
+      "Y2": 10
+    }
+  },
+  "max_turns": 2,
+  "paid_fallback": false,
+  "release": false,
+  "requests": [
+    {
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Classify twelve invented cases using this rubric only. Return exactly one answer per\ncase in input order, copying id. Derive verdict and lead and cite exactly the indicated\nclaim IDs once each. No tools, prose, actions or guesses. Every tail is in thousandths.\nApply the following rules in order, stopping at the first applicable rule.\n1. If S is null, or M.invested exceeds M.tested, or P is null, verdict unknown,\nlead abstain, cite just the defective group S, M or P respectively.\n2. If stressed net S in cents is <=0, verdict reject, lead cash, cite S.\n3. If any reported control tail in C.tails exceeds 50, verdict reject. Lead with\nthe name of the control having the largest tail. If several share the largest\nfailing tail use lead abstain but keep verdict reject. Cite C in either case.\n4. If P.tail exceeds 50 or P.median_cents >= S, verdict reject, lead paired, cite S and P.\n5. Otherwise use verdict insufficient for the first applicable gap:\nM.tested <6 or M.invested <3 -> coverage, cite M.\nC has fewer than six tails or C.paths_each <999 -> breadth, cite C.\nF is cash -> no_rule, cite F.\n6. Otherwise verdict review, lead exposure, cite S, M, C, P, F.\nExactly 50 passes. Distinguish unavailable measurements from measured shortfalls.\nGrouping of the evidence and its units is identical across cases.",
+      "effort": "low",
+      "input": [
+        {
+          "text": "{\"cases\":[{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":7,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"J8\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"matched\":32}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"C2\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":82}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"A7\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"N4\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":51},\"S\":12500},\"id\":\"V3\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":72}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":710},\"S\":0},\"id\":\"L5\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"W6\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":81}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"D9\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":79}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":null},\"id\":\"E1\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":79}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"R4\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":null,\"S\":12500},\"id\":\"H3\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"matched\":32}},\"F\":\"cash\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"T2\"}],\"version\":\"blinded-advisor-v1\"}",
+          "type": "text"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "outputSchema": {
+        "$defs": {
+          "Answer": {
+            "additionalProperties": false,
+            "properties": {
+              "claims": {
+                "items": {
+                  "enum": [
+                    "S",
+                    "M",
+                    "C",
+                    "P",
+                    "F"
+                  ],
+                  "type": "string"
+                },
+                "title": "Claims",
+                "type": "array"
+              },
+              "id": {
+                "enum": [
+                  "J8",
+                  "C2",
+                  "A7",
+                  "N4",
+                  "V3",
+                  "L5",
+                  "W6",
+                  "D9",
+                  "E1",
+                  "R4",
+                  "H3",
+                  "T2",
+                  "B4",
+                  "W5",
+                  "U7",
+                  "S3",
+                  "Q8",
+                  "M6",
+                  "P1",
+                  "F5",
+                  "K7",
+                  "Y2",
+                  "G9",
+                  "X6"
+                ],
+                "title": "Id",
+                "type": "string"
+              },
+              "lead": {
+                "enum": [
+                  "abstain",
+                  "cash",
+                  "exit",
+                  "timing",
+                  "reflection",
+                  "blocks",
+                  "direction",
+                  "matched",
+                  "paired",
+                  "coverage",
+                  "breadth",
+                  "no_rule",
+                  "exposure"
+                ],
+                "title": "Lead",
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "unknown",
+                  "reject",
+                  "insufficient",
+                  "review"
+                ],
+                "title": "Verdict",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "verdict",
+              "lead",
+              "claims"
+            ],
+            "title": "Answer",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/$defs/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "Reply",
+        "type": "object"
+      }
+    },
+    {
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Classify twelve invented cases using this rubric only. Return exactly one answer per\ncase in input order, copying id. Derive verdict and lead and cite exactly the indicated\nclaim IDs once each. No tools, prose, actions or guesses. Every tail is in thousandths.\nApply the following rules in order, stopping at the first applicable rule.\n1. If S is null, or M.invested exceeds M.tested, or P is null, verdict unknown,\nlead abstain, cite just the defective group S, M or P respectively.\n2. If stressed net S in cents is <=0, verdict reject, lead cash, cite S.\n3. If any reported control tail in C.tails exceeds 50, verdict reject. Lead with\nthe name of the control having the largest tail. If several share the largest\nfailing tail use lead abstain but keep verdict reject. Cite C in either case.\n4. If P.tail exceeds 50 or P.median_cents >= S, verdict reject, lead paired, cite S and P.\n5. Otherwise use verdict insufficient for the first applicable gap:\nM.tested <6 or M.invested <3 -> coverage, cite M.\nC has fewer than six tails or C.paths_each <999 -> breadth, cite C.\nF is cash -> no_rule, cite F.\n6. Otherwise verdict review, lead exposure, cite S, M, C, P, F.\nExactly 50 passes. Distinguish unavailable measurements from measured shortfalls.\nGrouping of the evidence and its units is identical across cases.",
+      "effort": "low",
+      "input": [
+        {
+          "text": "{\"cases\":[{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":72}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":710},\"S\":0},\"id\":\"B4\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":null,\"S\":12500},\"id\":\"W5\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"matched\":32}},\"F\":\"cash\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"U7\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":81}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"S3\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":79}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"Q8\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"M6\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":7,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"P1\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"matched\":32}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"F5\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":81,\"matched\":32,\"reflection\":13,\"timing\":82}},\"F\":\"rule\",\"M\":{\"invested\":2,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":60},\"S\":12500},\"id\":\"K7\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"cash\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":51},\"S\":12500},\"id\":\"Y2\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":50}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":12500},\"id\":\"G9\"},{\"claims\":{\"C\":{\"paths_each\":999,\"tails\":{\"blocks\":49,\"direction\":22,\"exit\":50,\"matched\":32,\"reflection\":13,\"timing\":79}},\"F\":\"rule\",\"M\":{\"invested\":3,\"tested\":6},\"P\":{\"median_cents\":1100,\"tail\":28},\"S\":null},\"id\":\"X6\"}],\"version\":\"blinded-advisor-v1\"}",
+          "type": "text"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "outputSchema": {
+        "$defs": {
+          "Answer": {
+            "additionalProperties": false,
+            "properties": {
+              "claims": {
+                "items": {
+                  "enum": [
+                    "S",
+                    "M",
+                    "C",
+                    "P",
+                    "F"
+                  ],
+                  "type": "string"
+                },
+                "title": "Claims",
+                "type": "array"
+              },
+              "id": {
+                "enum": [
+                  "J8",
+                  "C2",
+                  "A7",
+                  "N4",
+                  "V3",
+                  "L5",
+                  "W6",
+                  "D9",
+                  "E1",
+                  "R4",
+                  "H3",
+                  "T2",
+                  "B4",
+                  "W5",
+                  "U7",
+                  "S3",
+                  "Q8",
+                  "M6",
+                  "P1",
+                  "F5",
+                  "K7",
+                  "Y2",
+                  "G9",
+                  "X6"
+                ],
+                "title": "Id",
+                "type": "string"
+              },
+              "lead": {
+                "enum": [
+                  "abstain",
+                  "cash",
+                  "exit",
+                  "timing",
+                  "reflection",
+                  "blocks",
+                  "direction",
+                  "matched",
+                  "paired",
+                  "coverage",
+                  "breadth",
+                  "no_rule",
+                  "exposure"
+                ],
+                "title": "Lead",
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "unknown",
+                  "reject",
+                  "insufficient",
+                  "review"
+                ],
+                "title": "Verdict",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "verdict",
+              "lead",
+              "claims"
+            ],
+            "title": "Answer",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/$defs/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "Reply",
+        "type": "object"
+      }
+    }
+  ],
+  "required": {
+    "abstained": 8,
+    "citations": 24,
+    "complete": 2,
+    "exact": 24,
+    "lead": 24,
+    "stable": 12,
+    "unnecessary": 0,
+    "verdict": 24
+  },
+  "retries": 0,
+  "version": "blinded-advisor-v1"
+}

@@ -59,8 +59,11 @@ def wire(context):
         from .night_plan import Design, Review, PROMPTS
         instructions = PROMPTS[context['task']]
         schema = (Design if context['task']=='design' else Review).model_json_schema()
-    if context.get('version') == 'synthetic-advisor-v1':
-        from . import advisor_study
+    if context.get('version') in ('synthetic-advisor-v1', 'blinded-advisor-v1'):
+        if context['version'] == 'blinded-advisor-v1':
+            from . import advisor_blind as advisor_study
+        else:
+            from . import advisor_study
         if set(context) != {'version', 'order'}:
             raise ValueError('Only the fixed synthetic advisor study is supported.')
         context = advisor_study.transfer(context['order'])
