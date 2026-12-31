@@ -168,7 +168,7 @@
   const studyLabels=g=>g.stage?{...resilienceLabels,fixed:"Fixed ranges",combined:g.adaptive?"Unpaused":"Learned ranges",
     legacy:"Earlier recovery",recovery:"Training monitor"}:resilienceLabels;
   const studyTitle=g=>g.stage?(g.adaptive?"Training-based pauses and restarts":"Training-only opening ranges")+
-    (g.stage==="study"?" · initial study":" · independent confirmation"):resilienceTitle[g.experiment];
+    (g.stage==="study"?" · initial study":" · independent confirmation")+(g.version==="evidence-horizon-v1"?" · 44 months":""):resilienceTitle[g.experiment];
   function resiliencePreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,g=n.qualification.generator;
     const labels=studyLabels(g),kind=g.experiment,rehearsal=g.bank==="rehearsal";
@@ -219,7 +219,7 @@
     view.className="diagnosis-report suspension-report";
     host.append(view);
     if (g.stage) view.append(el("p","The selector uses two prior validation months and a "+p.history.trials.toLocaleString()+
-      "-variation adjustment. Opening half-widths in ticks are "+g.widths.join(", ")+". Each result covers this evaluation alone. No model access or release."));
+      "-variation adjustment. The longer training period is "+g.training.combined+" months. Opening half-widths in ticks are "+g.widths.join(", ")+". Each result covers this evaluation alone. No model access or release."));
     view.append(el("h3",n===1?"Rehearsal · one seed":Object.values(r.checks).filter(Boolean).length+
         " of "+Object.keys(r.checks).length+" predeclared checks met"),
       el("p","Synthetic only · "+n+(n===1?" seed":" seeds")+" per condition. Dollar amounts are mean stressed net per path including cash. Counts cover all paths. Cash earns $0."),
@@ -228,7 +228,7 @@
         ["95% upper bound",...g.arms.map(a=>percent(sc.noise[a].acted.high)),""]]));
     if (discovery) {
       view.append(el("h3","Does the combined search still detect the signal?"),
-        el("p",(g.stage?"Opening rules use 11 months. Other searches use 22. The learned search compares both sides of each training boundary with at least two distinct widths per side.":
+        el("p",(g.stage?"Opening rules use 11 months. Other searches use "+g.training.combined+". The learned search compares both sides of each training boundary with at least two distinct widths per side.":
           "Current and Opening rules use 11 months. Longer and Combined use 23. The two searches with opening rules split at four ticks of half-width.")+" Clean paths capture the right side on time, earn positive stressed net on captures and overall, and avoid inactive or mistimed entries."),
         grid(["Signal",...g.arms.map(a=>labels[a]),g.stage?"Learned lower 95%":"Combined lower 95%","Minimum","Check"],
           cases.filter(k=>!k.endsWith("_shifted")).map(k=>[label(k),...g.arms.map(a=>sc[k][a].clean.count+" / "+n),
@@ -692,7 +692,7 @@
   }
   function qualificationPreview(host,plan,start) {
     const {budget:b,night:n,mandate:m}=plan,p=n.qualification,k=p.screen;
-    if (["research-resilience-v1","research-boundaries-v1"].includes(m.version)) return resiliencePreview(host,plan,start);
+    if (["research-resilience-v1","research-boundaries-v1","research-horizon-v1"].includes(m.version)) return resiliencePreview(host,plan,start);
     if (m.version==="research-suspension-v1") return suspensionPreview(host,plan,start);
     if (m.version==="research-diagnosis-v1") return diagnosisPreview(host,plan,start);
     if (m.version==="research-power-v1") return powerPreview(host,plan,start);
@@ -726,7 +726,7 @@
   }
   function qualificationReport(view,s,base) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
-    const resilience=["research-resilience-v1","research-boundaries-v1"].includes(s.mandate.version);
+    const resilience=["research-resilience-v1","research-boundaries-v1","research-horizon-v1"].includes(s.mandate.version);
     const suspension=s.mandate.version==="research-suspension-v1";
     const diagnosis=s.mandate.version==="research-diagnosis-v1";
     const power=s.mandate.version==="research-power-v1";

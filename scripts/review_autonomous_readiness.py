@@ -68,7 +68,7 @@ def verify_files(folder):
         require(sha256((folder/name).read_bytes()).hexdigest()==checksum,'Evidence checksum mismatch.')
 
 
-def review(private):
+def review(private,extended=False):
     require(__debug__,'The independent readers require Python assertions.')
     for folder in ('D35','D36','D37'):
         verify_files(EVIDENCE/folder)
@@ -80,14 +80,32 @@ def review(private):
             for stage,folder in [('study','D36'),('confirmation','D37')]:
                 results[stage+'/'+kind] = evaluations.check(EVIDENCE/folder,kind,stage)
         history = historical.check(private)
-    return disposition(launches,results,history)
+    original = disposition(launches,results,history)
+    if not extended:
+        return original
+    require(original==json.loads((EVIDENCE/'D37/review.json').read_bytes()) and
+            not original['ready_for_priority_6_development'],'Earlier negative review mismatch.')
+    current = json.loads((EVIDENCE/'D38/launches.json').read_bytes())
+    require({r['session'] for r in launches.values()}.isdisjoint(r['session'] for r in current.values()),
+            'The extended comparison must use fresh sessions.')
+    verified = {}
+    with redirect_stdout(StringIO()):
+        for stage,folder in [('study','D38'),('confirmation','D39')]:
+            verify_files(EVIDENCE/folder)
+            for kind in ('discovery','recovery'):
+                verified[stage+'/'+kind] = evaluations.check(EVIDENCE/folder,kind,stage,extended=True)
+    decision = disposition(current,verified,history)
+    decision.update(previous_review_preserved=True,training_months=44)
+    return decision
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('d31',type=Path,help='Local verified D31 evidence folder alongside D29.')
+    parser.add_argument('--extended',action='store_true',help='Also verify D38 and D39 and assess the 44-month policy.')
+    args = parser.parse_args()
     try:
-        result = review(parser.parse_args().d31)
+        result = review(args.d31,args.extended)
     except Exception as error:
         # Never relay exception payloads, local paths or report contents from private evidence.
         print(json.dumps(dict(ready_for_priority_6_development=False,priority_6_enabled=False,

@@ -76,7 +76,14 @@
       stage.add(new Option("Initial study","study"));
       stage.add(new Option("Independent confirmation","confirmation"));
       label.append(stage);
-      form.querySelector("fieldset").prepend(label);
+      const horizon=el("label","Long training period ");
+      const months=el("select");
+      months.name="months";
+      months.add(new Option("44 months · extended","44"));
+      months.add(new Option("22 months · earlier study","22"));
+      horizon.append(months);
+      form.querySelector("fieldset").prepend(horizon,label);
+      form.elements.duration.value="7200";
     }
     if (kind!=="calibration") {
       form.elements.repeats.replaceChildren(new Option("Rehearsal · one seed","1"),new Option("Full study · 99 seeds","99"));
@@ -91,7 +98,7 @@
       output.textContent="Checking the synthetic protocol…";
       try {
         const study=kind==="discovery"||kind==="recovery";
-        const data=await api("/preview",{version:experiment?"research-boundaries-v1":study?"research-resilience-v1":"research-"+kind+"-v1",
+        const data=await api("/preview",{version:experiment?(fields.months.value==="44"?"research-horizon-v1":"research-boundaries-v1"):study?"research-resilience-v1":"research-"+kind+"-v1",
           ...(experiment?{experiment,stage:fields.stage.value}:study?{experiment:kind}:{}),
           purpose,
           repeats:+fields.repeats.value,duration_seconds:+fields.duration.value});

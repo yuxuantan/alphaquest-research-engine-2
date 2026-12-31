@@ -5,7 +5,8 @@ from test_market_research_browser import API, browser, server, wait
 
 @pytest.mark.parametrize('kind,count,title',[('discovery',44,'Training-only opening ranges'),
                                              ('recovery',60,'Training-based pauses and restarts')])
-def test_boundaries(browser,tmp_path,monkeypatch,kind,count,title):
+@pytest.mark.parametrize('months',['22','44'])
+def test_boundaries(browser,tmp_path,monkeypatch,kind,count,title,months):
     monkeypatch.setenv('ALPHAQUEST_RESEARCH_SESSION_ROOT',str(tmp_path))
     errors = []
     with server(tmp_path) as (url,c):
@@ -20,6 +21,9 @@ def test_boundaries(browser,tmp_path,monkeypatch,kind,count,title):
         panel.locator('summary').first.click()
         option=panel.locator('[name=repeats]')
         option.select_option('99')
+        horizon=panel.locator('[name=months]')
+        assert horizon.input_value()=='44'
+        horizon.select_option(months)
         stage=panel.locator('[name=stage]')
         stage.select_option('confirmation')
         with page.expect_response(lambda r:r.url.endswith(API+'/preview')) as response:
@@ -27,9 +31,13 @@ def test_boundaries(browser,tmp_path,monkeypatch,kind,count,title):
         preview=response.value.json()
         assert preview['budget']['paths']==count*99 and not preview['budget']['calls']
         assert preview['mandate']['stage']=='confirmation'
+        assert preview['night']['qualification']['generator']['training']['combined']==int(months)
         full=panel.get_by_text('Start 99-seed confirmation · '+kind)
         full.wait_for()
         panel.screenshot(path=tmp_path/'study-preview.png')
+        horizon.select_option('44' if months=='22' else '22')
+        assert not full.count()
+        horizon.select_option(months)
         stage.select_option('study')
         assert not full.count()
         option.select_option('1')
@@ -53,7 +61,7 @@ def test_boundaries(browser,tmp_path,monkeypatch,kind,count,title):
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(url+'/#research/'+sid)
         view=page.locator('#program-report')
-        view.get_by_text(title+' · initial study · results',exact=True).wait_for()
+        view.get_by_text(title+' · initial study'+(' · 44 months' if months=='44' else '')+' · results',exact=True).wait_for()
         assert 'Rehearsal' in view.inner_text() and 'INCONCLUSIVE' in view.inner_text()
         choice=view.get_by_label('Inspect '+kind+' decisions')
         if kind=='discovery':

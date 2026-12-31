@@ -10,17 +10,18 @@ from review_qualification_boundaries import read, reconstruct
 EVIDENCE=Path(__file__).resolve().parents[1]/'docs/autonomous_research/evidence'
 
 
-@pytest.mark.parametrize('stage,folder',[('study','D36'),('confirmation','D37')])
+@pytest.mark.parametrize('stage,folder',[('study','D36'),('confirmation','D37'),('study','D38'),('confirmation','D39')])
 @pytest.mark.parametrize('kind,size',[('discovery',44),('recovery',60)])
 def test_reject_changed_records(stage,folder,kind,size):
-    _,(days,a,lines)=read(EVIDENCE/folder,kind,stage)
+    extended=folder in ('D38','D39')
+    _,(days,a,lines)=read(EVIDENCE/folder,kind,stage,extended)
     seed=next(r['seed'] for r in a['calibration'] if (r['arm']=='recovery' and r['restarts'] if kind=='recovery'
               else r['arm']=='combined' and any((d['selected'] or '').startswith('low') for d in r['decisions'])))
     offset=(seed-1)*size
     records=deepcopy(a['calibration'][offset:offset+size])
     subset=deepcopy(lines[offset:offset+size])
     def verify():
-        return reconstruct(days,dict(calibration=records),subset,kind,stage,'full',[seed])
+        return reconstruct(days,dict(calibration=records),subset,kind,stage,'full',[seed],extended)
     assert len(verify())==size
     changes=[(subset[0],'net_usd','100000'),(records[-1],'executions',0)]
     if kind=='discovery':

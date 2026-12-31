@@ -27,30 +27,38 @@ def design(kind,stage):
     return proposals,cases,widths
 
 
-def read(root,kind,stage):
+def read(root,kind,stage,extended=False):
+    prefix='evidence-horizon-v1' if extended else 'training-boundaries-v1'
     s,checks,table=d35.sealed(root,kind)
     n,b=s['night'],s['budget']
     p,scope=n['qualification'],n['scope']
     g=p['generator']
     m=s['mandate']
-    assert m['version']=='research-boundaries-v1' and m['planner']=='offline'
+    assert m['version']==('research-horizon-v1' if extended else 'research-boundaries-v1') and m['planner']=='offline'
     assert m['experiment']==g['experiment']==kind and m['stage']==g['stage']==stage
     assert s['plan']['role']=='synthetic_calibration' and not s['plan']['oos_start'] and not n['final']
-    assert g['bank']=='full' and g['version']=='training-boundaries-v1' and g['seeds']==list(range(1,100))
-    assert g['seed_schedule']==p['seed_schedule']==f'training-boundaries-v1/{stage}/{kind}/{{bank}}/{{seed}}'
+    assert g['bank']=='full' and g['version']==prefix and g['seeds']==list(range(1,100))
+    assert g['seed_schedule']==p['seed_schedule']==f'{prefix}/{stage}/{kind}/{{bank}}/{{seed}}'
     proposals,cases,widths=design(kind,stage)
     assert g['arms']==list(proposals) and g['proposals']==proposals and g['widths']==widths
     assert g['case_order']==list(cases) and g['scenarios']==cases
-    assert g['training']=={a:11 if a=='within' else 22 for a in proposals} and g['validation_months']==2
+    length=44 if extended else 22
+    assert g['training']=={a:11 if a=='within' else length for a in proposals} and g['validation_months']==2
     h=p['history']
     assert h['planned_by_arm']=={a:15*v for a,v in proposals.items()}
-    assert h['trials']==2160+sum(h['planned_by_arm'].values()) and h['fits']==5 and h['reference_trials']==2160
+    assert h['previous']==(2*sum(h['planned_by_arm'].values()) if extended else 0)
+    assert h['trials']==2160+h['previous']+sum(h['planned_by_arm'].values()) and h['fits']==5 and h['reference_trials']==2160
     assert p['calibration'] and not p['control_methods'] and p['repetitions']==m['repeats']==99
-    assert scope['walk_forward']=='rolling' and scope['training_months']==24
+    assert scope['walk_forward']=='rolling' and scope['training_months']==length+2
     assert digest([g,scope['sessions']])==scope['sha256']==s['plan']['source_sha256']
     old=Path(__file__).resolve().parents[1]/'docs/autonomous_research/evidence/D35'
     prior=json.loads((old/f'{kind}-preview.json').read_bytes())['night']
-    assert scope['sessions']==prior['scope']['sessions'] and scope['months']==prior['scope']['months']
+    days=scope['sessions']
+    assert days==sorted(set(days)) and scope['months']==sorted({d[:7] for d in days})
+    assert len(days)==(1074 if extended else 599) and len(scope['months'])==length+6
+    assert days[-599:]==prior['scope']['sessions'] and scope['months'][-28:]==prior['scope']['months']
+    if extended:
+        assert scope['months'][0]=='2019-03' and days[474]<'2021-01'
     ref=prior['qualification']
     assert set(p)==set(ref) and {k for k in ref if p[k]!=ref[k]}=={'history','generator','seed_schedule'}
     assert g['targets']==ref['generator']['targets']
@@ -152,7 +160,7 @@ def examine(row,line,months,windows,case,active,delay,move,proposals,reference):
         if i==4:
             assert row['selected']==d['selected'] and set(d)=={'selected','month','freeze'}
             continue
-        days=months[i+24][1:]
+        days=months[i-4][1:]
         counts['opportunities']+=len(active.intersection(days))
         original=schedule(rule,days,delay,move)
         if reference:
@@ -199,7 +207,9 @@ def examine(row,line,months,windows,case,active,delay,move,proposals,reference):
     return d35.check_row(row,line,decisions,base,stress,counts,30*proposals[arm]+8)
 
 
-def reconstruct(days,a,lines,kind,stage,bank,seeds):
+def reconstruct(days,a,lines,kind,stage,bank,seeds,extended=False):
+    prefix='evidence-horizon-v1' if extended else 'training-boundaries-v1'
+    length=44 if extended else 22
     proposals,cases,widths=design(kind,stage)
     calendar=defaultdict(list)
     for day in days:
@@ -208,9 +218,9 @@ def reconstruct(days,a,lines,kind,stage,bank,seeds):
     assert len(lines)==len(a['calibration'])==len(proposals)*len(cases)*len(seeds)
     records=iter(zip(a['calibration'],lines,strict=True))
     groups=defaultdict(list)
-    trials=2160+15*sum(proposals.values())
+    trials=2160+(45 if extended else 15)*sum(proposals.values())
     for seed in seeds:
-        rng=Random(f'training-boundaries-v1/{stage}/{kind}/{bank}/{seed}')
+        rng=Random(f'{prefix}/{stage}/{kind}/{bank}/{seed}')
         width,delay,shock={},{},{}
         for day in days:
             width[day]=rng.choice(widths)
@@ -229,8 +239,9 @@ def reconstruct(days,a,lines,kind,stage,bank,seeds):
                 if not reference:
                     windows=[]
                     for i,d in enumerate(row['decisions']):
-                        train=[day for month in months[i+(11 if arm=='within' else 0):i+22] for day in month]
-                        valid=months[i+22][1:]+months[i+23][1:]
+                        stop=i+length
+                        train=[day for month in months[stop-(11 if arm=='within' else length):stop] for day in month]
+                        valid=months[stop][1:]+months[stop+1][1:]
                         windows.append(selected_rule(d['selected'],arm,train,valid,width,move,trials))
                 groups[name,arm].append(examine(row,line,months,windows,case,active,delay,move,proposals,reference))
                 if arm=='combined':
@@ -238,10 +249,10 @@ def reconstruct(days,a,lines,kind,stage,bank,seeds):
     return groups
 
 
-def check(root,kind,stage):
-    s,(days,a,lines)=read(root,kind,stage)
+def check(root,kind,stage,extended=False):
+    s,(days,a,lines)=read(root,kind,stage,extended)
     proposals,cases,_=design(kind,stage)
-    groups=reconstruct(days,a,lines,kind,stage,'full',range(1,100))
+    groups=reconstruct(days,a,lines,kind,stage,'full',range(1,100),extended)
     totals=d35.verify_totals(a,kind,list(proposals),cases,groups)
     if kind=='recovery':
         for name in cases:
@@ -252,6 +263,7 @@ def check(root,kind,stage):
 
 
 if __name__=='__main__':
-    for stage,folder in [('study','D36'),('confirmation','D37')]:
+    extended='--extended' in sys.argv[2:]
+    for stage,folder in [('study','D38'),('confirmation','D39')] if extended else [('study','D36'),('confirmation','D37')]:
         for kind in ('discovery','recovery'):
-            check(Path(sys.argv[1])/folder,kind,stage)
+            check(Path(sys.argv[1])/folder,kind,stage,extended)
