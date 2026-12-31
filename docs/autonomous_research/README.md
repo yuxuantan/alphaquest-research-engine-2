@@ -8,7 +8,7 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
-**D49 · [Cross-machine rehearsal](evidence/D49/README.md)** · Live synthetic generation 1 recovered on Windows. Mac receipt, history reconciliation and private activation pending.
+**D49 · [Cross-machine rehearsal](evidence/D49/README.md)** · Windows → Mac → Windows recovery verified with a synthetic study. Original history review and private activation pending.
 
 **D48 · [Google Drive setup and recovery](evidence/D48/README.md)** · The opt-in launcher passed synthetic Windows handoff checks. The VPS connected to Google and verified one encrypted test file. Private sync is off. A Mac drill remains pending.
 

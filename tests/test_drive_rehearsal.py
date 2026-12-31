@@ -59,6 +59,27 @@ def test_offline_comparison(tmp_path,monkeypatch):
     receive(archive,pin,dest,synthetic=True)
     before = reconcile.backup.scan_library(original)
     vps = reconcile.windows(dest,synthetic=True)
+    from scripts.aq_drive import find_d31
+    from shutil import copytree
+    kit = tmp_path/'kit'
+    work = tmp_path/'work'
+    kit.mkdir()
+    work.mkdir()
+    duplicate = copytree(original, tmp_path/'duplicate')
+    ref = reconcile.reference(archive,synthetic=True)
+    with pytest.raises(Blocked,match='Multiple'):
+        find_d31.discover(tmp_path,work,kit,ref)
+    (duplicate/'research_sessions'/ref['session']/'report.json').write_bytes(b'changed')
+    with pytest.raises(Blocked,match='No exact'):
+        find_d31.discover(tmp_path,work,kit,ref,duplicate)
+    find_d31.run(tmp_path,work,kit,archive,synthetic=True)
+    receipt = (kit/'history.json').read_bytes()
+    assert str(original) == json.loads((work/'d31-review.json').read_bytes())['library']
+    assert b'isolated' not in receipt and b'library' not in receipt
+    assert reconcile.review(vps,json.loads(receipt))['reviewed']==30
+    assert find_d31.discover(tmp_path,work,kit,ref)==original
+    find_d31.run(tmp_path,work,kit,archive,synthetic=True)
+    assert receipt==(kit/'history.json').read_bytes()
     stage = tmp_path/'staged'
     mac = reconcile.stage(original,archive,stage,synthetic=True)
     assert before==reconcile.backup.scan_library(original)

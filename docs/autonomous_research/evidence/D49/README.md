@@ -2,7 +2,21 @@
 
 31 December 2026 UTC · AAR-M23-005 / AT58 · [Scope](../../milestones/D49_machine_drill.md) · [Managed portal](../D48/README.md) · [Live synthetic recovery receipt](windows.json)
 
-**Windows leg verified. Mac leg pending. Historical synchronization remains off.** The VPS can reach Mac Downloads through Remote Desktop. This grants file access only. Interactive execution and Google consent must take place on the actual Mac.
+**Windows → Mac → Windows verified with synthetic data. Historical synchronization remains off.** The operator ran the helper on macOS. Windows verified the Mac receipt against the encrypted Drive history. The [round-trip receipt](roundtrip.json) records 57.33 seconds for the Mac leg and 32.11 seconds for the Windows return. These timings exclude environment setup, operator time and sign-in. They do not predict recovery times for a full historical library.
+
+Generation 2 came from a different enrolled device with a macOS runtime manifest. Its encrypted return record bound generation 1 to the original proof. A second client saw ownership and refused a claim. The Mac released its publication and restored it. Windows reopened both downloads, published and released generation 3, then restored it with a separate pairing from a fresh local folder. The 11,760 bars, one REJECT verdict, 30 attempted grids and the source, access, registry, ZIP and report hashes matched. This exercises refusal after an observed claim. A simultaneous live contention race remains untested.
+
+## Find the original development library
+
+The optional history prompt was skipped. The stand-alone [finder](../../../../scripts/aq_drive/find_d31.py) was delivered to Mac Downloads/AQ-D49 and verified against the local script. Close the original development portal. Run in Mac Terminal with the existing D49 environment.
+
+```sh
+"$HOME/Library/Application Support/AlphaQuest/D49/venv/bin/python" -I "$HOME/Downloads/AQ-D49/find_d31.py"
+```
+
+The helper searches accessible folders under the user's home and AQ's application data folders, skipping symlinks, common private and dependency folders and the rehearsal. It matches the archived session ID and report SHA-256 before opening any catalogue. An optional `--search "/absolute/path/to/project"` narrows the search. Multiple matches stop for review. The operator must still account for inaccessible libraries, other machines and later work. The helper stages the closed eligible library on the Mac. The path stays in `d31-review.json` under the private D49 work folder. Only the comparison receipt with counts and digests goes into the shared folder. No network call or historical launch.
+
+Two focused checks in `tests/test_drive_rehearsal.py` passed in 9.11 seconds with the existing Starlette warning. They include duplicate matches, altered reports, staging, repeat use and a changed copy. Use the comparison in step 5 after receiving history.json. The synthetic return has already completed.
 
 ## Observed evidence
 
@@ -19,6 +33,8 @@ Implementation `a37f626`. Run from the [D48 environment](../D48/README.md#verifi
 40 passed in 64.34 seconds with one Starlette test-client deprecation warning. The two rehearsal tests passed again after adding a final source and staged copy check. Bash syntax passed on Windows. The simulated round trip used separate credential stores and a Drive double. It checked occupied-owner refusal, recovery, return to generation 3, stable repeat verification and rejection of missing proof and wrong platform. The generated library comparison preserved the source, ignored unrelated siblings and rejected missing grids, altered receipts, additional attempts and new Windows notes. The Mac shell and Keychain still require a real run.
 
 ## Resume the existing rehearsal
+
+These instructions document the completed synthetic transfer. Keep its profiles separate from any historical workspace.
 
 **Transfer update.** All eight files were copied over the dedicated `\\tsclient\AQ-D49` mapping. The VPS compared seven files to the local kit. The received Git bundle had the expected 269,032,512 bytes. Its independent readback was interrupted by the Remote Desktop disconnect. On a fresh Mac checkout the recovery helper verifies the bundle SHA-256 against the pinned manifest before cloning. No need to run prepare, generate another ticket or extract the fallback ZIP. Run the following command in Mac Terminal from the account that owns Downloads.
 

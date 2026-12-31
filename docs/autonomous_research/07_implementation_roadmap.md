@@ -30,7 +30,7 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | Practical preparation | [Mac to Windows VPS](evidence/D46/README.md) · AAR-M23-002 | D26 import and D31 reconciliation verified on Windows. Review subsequent attempts before merging inventory. Next proposed work is [closed-library backup and recovery](research_continuity.md). |
 | Continuity | [Closed backup and restore](evidence/D47/README.md) · AAR-M23-003/004 | Local Windows drill passed. Next verify another machine and plan independent storage under AAR-M23-005. |
 | Continuity | [Managed Google Drive handoff](evidence/D48/README.md) · AAR-M23-005 | Encrypted synthetic provider transfer and simulated two-client ownership passed. Next qualify both machines on disposable data and measure recovery. |
-| Continuity | [Mac and VPS rehearsal](evidence/D49/README.md) · AAR-M23-005 | Live synthetic return to Windows passed for generation 1. Next verify Mac generation 2 and its closed history before adoption. |
+| Continuity | [Mac and VPS rehearsal](evidence/D49/README.md) · AAR-M23-005 | Live synthetic Mac generation 2 and independent Windows generation 3 recovery passed. Reconcile D31 before private activation. |
 
 ## Delivery sequence
 

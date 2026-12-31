@@ -35,7 +35,7 @@
 | M23 · D46 | [Mac to VPS](D46/README.md) · [Synthetic checksums](D46/SHA256SUMS.txt) | AT55 synthetic checks and private D26 import verified. D31 inventory checked only. [Recovery plan](../research_continuity.md) proposed. |
 | M23 · D47 | [Closed development backup](D47/README.md) · [Synthetic seals](D47/synthetic.json) | AT56 verified locally on Windows. A separate host, automatic replication and Mac recovery remain pending. |
 | M23 · D48 | [Managed Drive handoff](D48/README.md) · [Chrome](D48/storage.png) · [Status](D48/status.json) | AT57 verified on Windows with a provider double plus separate live Google synthetic transfer. Private activation and physical Mac drill pending. |
-| M23 · D49 | [Mac/VPS rehearsal](D49/README.md) · [Windows receipt](D49/windows.json) | AT58 live synthetic Google generation 1 verified on Windows. Mac and private activation pending. |
+| M23 · D49 | [Mac/VPS rehearsal](D49/README.md) · [Windows receipt](D49/windows.json) · [Round trip](D49/roundtrip.json) | AT58 synthetic round trip verified through generation 3. Historical review and activation pending. |
 
 ## Template for future evidence
 
