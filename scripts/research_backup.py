@@ -54,11 +54,23 @@ def plain(path):
 
 
 def scan(workspace, *, hashes=True):
+    return _scan(workspace, hashes, library_only=False)
+
+
+def scan_library(root, *, hashes=True):
+    """List only the selected library, irrespective of its original parent folder."""
+    return _scan(root, hashes, library_only=True)
+
+
+def _scan(workspace, hashes, *, library_only):
     names, directories, files = set(), [], {}
+    prefix = 'library/' if library_only else ''
+    if library_only:
+        directories.append('library')
     def visit(folder):
         for item in sorted(folder.iterdir(), key=lambda p:p.name):
             plain(item)
-            name = item.relative_to(workspace).as_posix()
+            name = prefix + item.relative_to(workspace).as_posix()
             key = safe(name)
             require(key not in names, 'Duplicate or ambiguous filename.')
             names.add(key)
@@ -69,7 +81,7 @@ def scan(workspace, *, hashes=True):
                 files[name] = dict(size=item.stat().st_size, sha256=checksum(item) if hashes else None)
     plain(workspace)
     visit(workspace)
-    require((workspace/MARKER).is_file(), 'Expected an isolated research root with its lease marker.')
+    require((workspace/(MARKER.removeprefix(prefix))).is_file(), 'Expected an isolated research root with its lease marker.')
     return dict(directories=directories, files=files)
 
 
@@ -88,13 +100,14 @@ def closed_databases(root):
         yield
 
 
-def capture(source, target, listing):
+def capture(source, target, listing, *, library_only=False):
     target.mkdir()
     for name in listing['directories']:
         (target/name).mkdir()
     (target/MARKER).touch()
     for name in listing['files']:
-        src, dst = source/name, target/name
+        src = source/name.removeprefix('library/') if library_only else source/name
+        dst = target/name
         if name.startswith('library/') and name.endswith('.sqlite3'):
             with readonly(src) as db, closing(sqlite3.connect(dst)) as copy:
                 db.backup(copy)
