@@ -1,0 +1,37 @@
+{
+  "ready_for_priority_6_development": false,
+  "scope": "Read-only evidence reasoning design and implementation review only.",
+  "evaluations": {
+    "confirmation/discovery": {
+      "passed": 12,
+      "total": 13,
+      "failed": [
+        "short_shifted"
+      ]
+    },
+    "confirmation/recovery": {
+      "passed": 17,
+      "total": 17,
+      "failed": []
+    },
+    "study/discovery": {
+      "passed": 12,
+      "total": 13,
+      "failed": [
+        "long_shifted"
+      ]
+    },
+    "study/recovery": {
+      "passed": 17,
+      "total": 17,
+      "failed": []
+    }
+  },
+  "historical_verdict": "REJECT",
+  "cash_preserved": true,
+  "priority_6_enabled": false,
+  "model_calls_authorized": false,
+  "private_transfer_authorized": false,
+  "historical_policy_change": false,
+  "release": false
+}

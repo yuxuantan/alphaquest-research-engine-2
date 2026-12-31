@@ -190,3 +190,5 @@ The operator requested the two experiments proposed after D34. [Prospective prot
 ## 31 December 2026 · D36–37 · Priority 5.11 and automatic follow-up
 
 The operator requested automatic follow-up until ready for priority 6. Freeze the [training and readiness plan](milestones/D36_training_boundaries.md) before drawing any seeds. Require separate replication and a local readiness review. No historical tuning, priority 6 enablement, model requests or external transfer.
+
+**D36–37 disposition.** Each discovery evaluation met 12 of 13 checks. Both recovery evaluations met 17 of 17. The [joint review](evidence/D37/README.md) withheld readiness. On the two missed shifted conditions, the independently reconstructed matching proposal failed the adjusted sign test on 205 of 208 and 212 of 215 cash decisions. Keep all four outcomes and investigate the evidence horizon.
