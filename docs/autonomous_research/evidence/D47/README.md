@@ -18,6 +18,12 @@ $parent = Read-Host 'Last accepted workspace SHA-256'
 & $p -m scripts.research_backup backup "$base\NQ-D31" $vault --development-only --parent $parent
 ```
 
+## Separate checkout drill · 31 December 2026 UTC
+
+The `Code-D47-v2` package captured commit `2e0fba1` and the full local branch. The packaged helper verified the bundle and recovered a clean checkout in a new directory. A fresh Python 3.12.16 virtual environment used 32 cached packages plus the existing matching psutil 7.2.2 installation, which was absent from the cache. AQ project metadata was regenerated using cached build dependencies. All 33 installed dependencies passed the environment check. No dependency binaries are bundled.
+
+That checkout reported an exact engine match for generation one. Restoring to another temporary directory reproduced the first drill's entire file inventory and catalogue summaries. The private receipt is `%LOCALAPPDATA%\AlphaQuest\Research\Backups\D47-recovery.json`. It names the current code and data packages and their pins. Keep an independently trusted copy of those pins. Use the v2 kit for recovery. The earlier `Code-D47` and the two test checkouts are test artifacts. Only the original NQ-D31 workspace is the working library. This drill reused the Windows host and base interpreter.
+
 Omit `--parent` only for the first generation in an empty, separate vault. Record the new generation number and SHA-256 after success. The previous generation remains available. A new generation is a complete ZIP with a manifest and a sibling checksum. Budget room for two expanded copies plus the ZIP while saving. Verification unpacks one copy into temporary storage. Operate only on a trusted machine with private local temporary storage.
 
 4. Save the branch and exact runtime files again when the code or environment changes. Use a fresh output directory outside the checkout. The command requires Git, the project environment, a local branch and a clean working tree. Record the printed SHA-256 of `code.json` separately. Retain this entire directory together with the data generations that use it.
