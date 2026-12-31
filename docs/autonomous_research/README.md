@@ -8,6 +8,8 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D48 · [Google Drive setup and recovery](evidence/D48/README.md)** · The opt-in launcher passed synthetic Windows handoff checks. The VPS connected to Google and verified one encrypted test file. Private sync is off. A Mac drill remains pending.
+
 **D47 · [Backup and restore](evidence/D47/README.md)** · Closed development recovery passed in a fresh Windows folder. Backups are manual and local. Keep the Mac originals. [Continuity plan](research_continuity.md)
 
 **D46 · [NQ transfer from the Mac to the VPS](evidence/D46/README.md)** · The private development dataset passed import and cold reopen. The 720 prior grids await a separate merge.

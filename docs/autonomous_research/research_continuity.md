@@ -1,6 +1,6 @@
 # Moving AlphaQuest between machines
 
-31 December 2026 UTC · [D46 transfer instructions](evidence/D46/README.md) · [D47 working backup and restore commands](evidence/D47/README.md). Manual local recovery of closed development workspaces passed on Windows. Automated backups, remote storage, distributed ownership and cross-OS qualification remain proposed.
+31 December 2026 UTC · [D46 transfer](evidence/D46/README.md) · [D47 closed recovery](evidence/D47/README.md) · [D48 Google Drive setup](evidence/D48/README.md). The managed launcher now supports automatic post-session backups and single-writer synchronization. The Windows VPS passed a synthetic Google transfer. Private synchronization remains off. Use the D48 guide for current behavior. Daily scheduling, retention pruning and full machine-loss recovery below remain proposals.
 
 ## Practical decision
 

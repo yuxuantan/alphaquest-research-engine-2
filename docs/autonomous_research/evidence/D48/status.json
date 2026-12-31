@@ -1,0 +1,34 @@
+{
+  "phase": "Research open",
+  "active": true,
+  "working": false,
+  "owner": "This machine",
+  "pending": false,
+  "history": [
+    {
+      "generation": 1,
+      "created": "2026-12-31T07:44:24.599818+00:00",
+      "size": 61557
+    },
+    {
+      "generation": 2,
+      "created": "2026-12-31T07:44:28.532479+00:00",
+      "size": 61605
+    },
+    {
+      "generation": 3,
+      "created": "2026-12-31T07:44:31.417072+00:00",
+      "size": 61603
+    }
+  ],
+  "error": "",
+  "online": true,
+  "quota": {
+    "used": 11600000000,
+    "limit": 12000000000,
+    "total": 15000000000
+  },
+  "recovered": "recovery-1-9341d2f0",
+  "last_verified": "2026-12-31T07:44:34.390772+00:00",
+  "retry": 0
+}
