@@ -27,7 +27,7 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 6.3 | [Blinded synthetic comparison](evidence/D42/README.md) · AAR-M22-003 complete | Both readers matched the same rubric on all twelve pairs. Leave fixed decision rules local. Both requests spent. |
 | 6.4 | [Research planning](evidence/D45/README.md) · AAR-M22-004 complete | Efficiency improved below the threshold in both sets. No planner change. Ten requests spent. |
 | Practical preparation | [Windows library transfer](evidence/D44/README.md) · AAR-M23-001 | Synthetic workflow verified. Reconcile real development inputs and obtain separate approval before an operator-assigned historical pilot. |
-| Practical preparation | [Mac to Windows VPS](evidence/D46/README.md) · AAR-M23-002 | Verified on Windows with synthetic inputs. Private handoff pending. Next proposed work is [closed-library backup and recovery](research_continuity.md). |
+| Practical preparation | [Mac to Windows VPS](evidence/D46/README.md) · AAR-M23-002 | D26 import and D31 reconciliation verified on Windows. Review subsequent attempts before merging inventory. Next proposed work is [closed-library backup and recovery](research_continuity.md). |
 
 ## Delivery sequence
 

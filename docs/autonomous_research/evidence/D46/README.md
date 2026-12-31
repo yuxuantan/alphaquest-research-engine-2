@@ -2,7 +2,15 @@
 
 31 December 2026 UTC · AAR-M23-002 · AT55 · [Scope](../../milestones/D46_portable_development.md) · [Full recovery plan](../../research_continuity.md) · [Chrome](review.png) · [Portal receipt](download.json) · [Checksums](SHA256SUMS.txt)
 
-**Windows synthetic transfer verified. Private transfer pending.** The VPS had no visible Mac directory, original D31 handoff or incoming ZIP. This procedure moves the approved NQ development file plus the exact D31 report, readiness and inventory. The original Mac library remains the archive for old jobs, reports and access records. The ZIP contains private unencrypted data. Keep it within your authorized devices.
+**Private transfer verified on 31 December 2026 UTC.** After the synthetic rehearsal, the operator made the ZIP available via redirected Mac Downloads. The original Mac library remains the archive for old jobs, reports and access records. The ZIP contains private unencrypted data. Keep it within your authorized devices.
+
+## Completed operator transfer
+
+The VPS calculated SHA-256 directly from the redirected Mac ZIP during the copy and independently checked the Windows download. Both matched. An export-time digest was not separately supplied. The receiver at commit `84484b5` ran from `9616f79` and verified the sealed D31 reference and whole D26 file. The private receipt is in `%LOCALAPPDATA%\AlphaQuest\Research\NQ-D31\review.json`. The active data directory is its sibling folder `library`. Keep the ZIP and originals. Skip steps 1–3 for this completed import.
+
+* The 2,281,650 bars covered 1,680 Chicago sessions from 2017-06-01 through 2023-11-29. The review confirmed 60 earlier grids and 660 D31 grids, or 2,160 prior variations. The D31 verdict remains REJECT.
+* All three SQLite databases passed quick and foreign-key checks. The ordinary application reopened with launches disabled and returned one metadata-only source with an empty price preview. Reading stored chunks in order reproduced the archived CSV digest and receipt. The three JSON exports matched the archive byte for byte.
+* The recipient had zero sessions and zero merged attempts. Check for later attempts and reservations before step 4. No historical execution, model call, release, persistent server or full library restore. The linked screenshot and download above remain synthetic. Private evidence stays outside Git.
 
 ## 1 · Send one helper to the Mac
 
