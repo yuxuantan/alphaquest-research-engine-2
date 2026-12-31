@@ -147,3 +147,56 @@ def test_two_source_review_refuses_unrelated_history():
     inv['sessions']['M9']=session('changed')
     with pytest.raises(Blocked,match='report'):
         reconcile.compare(inv,ref)
+
+def test_reviewed_backup_and_passive_pairing(tmp_path,monkeypatch):
+    import json
+    from scripts.aq_drive import activate_d31 as activation, reconcile
+    from scripts.aq_drive.rehearsal import generate
+    from scripts.aq_drive.workspace import save, profile
+
+    monkeypatch.setattr('scripts.aq_drive.workspace.REPO',tmp_path/'unrelated')
+    monkeypatch.setenv('ALPHAQUEST_PROP_BACKEND','python')
+    work = tmp_path/'mac'/'D49'
+    kit = tmp_path/'kit'
+    kit.mkdir()
+    generate(tmp_path)
+    original = tmp_path/'synthetic'/'library'
+    work.mkdir(parents=True)
+    stage = work/'staged'
+    reconcile.backup.capture(original,stage,reconcile.backup.scan_library(original),library_only=True)
+    inv = reconcile.inventory(stage)
+    decision = dict(candidate='Mac development copy',history=reconcile.digest(inv),
+                    original=reconcile.digest(reconcile.backup.scan_library(original)),
+                    staged=reconcile.digest(reconcile.backup.scan(stage)))
+    receipt = dict(history=decision['history'])
+    save(work/'d31-review.json',dict(library=str(original),receipt=receipt))
+    save(kit/'decision.json',decision)
+    a = FakeDrive()
+    b = FakeDrive(a)
+    ticket = activation.request(b,dict(receipt=receipt,decision=decision,account=activation.digest(a.account)))
+    with pytest.raises(Blocked,match='account'):
+        activation.publish(work,kit,a,dict(ticket,account='other'))
+    (stage/'notes').mkdir()
+    with pytest.raises(Blocked,match='History changed'):
+        activation.publish(work,kit,a,ticket)
+    (stage/'notes').rmdir()
+    assert not a.files
+    a.lose = 'archive'
+    with pytest.raises(OSError,match='lost response'):
+        activation.publish(work,kit,a,ticket)
+    assert not (kit/'pairing.enc').exists()
+    pin = activation.publish(work,kit,a,ticket)
+    assert pin==activation.publish(work,kit,a,ticket)
+    response = (kit/'pairing.enc').read_bytes()
+    ws = profile(work.parent/'NQ-Drive',a)
+    assert ws.pairing().encode() not in response and ws.chain.key.hex() not in json.dumps(ws.state)
+    target = tmp_path/'win'
+    with activation.dependencies():
+        from nacl.exceptions import CryptoError
+    with pytest.raises(CryptoError):
+        activation.restore(target,b,ticket,response[:-1])
+    assert not target.exists()
+    restored = activation.restore(target,b,ticket,response)
+    assert restored['history']==decision['history'] and restored['grids']==30 and restored['unclaimed']
+    assert activation.restore(target,b,ticket,response)==restored
+    assert len(a.files)==4 and profile(target,b).state['active'] is None

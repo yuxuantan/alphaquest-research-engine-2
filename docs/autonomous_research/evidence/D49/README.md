@@ -86,6 +86,12 @@ if ($LASTEXITCODE) { throw 'Rehearsal incomplete' }
 if ($LASTEXITCODE) { throw 'Keep both originals separate' }
 ```
 
+## Closed library decision
+
+31 December 2026 UTC. The Mac v2 receipt matched the fresh Windows handoff reference. The longer source has 2,281,650 bars. Both development sources were verified. The Mac copy accounts for 23 sessions, 48 saved backtest runs, 67 access events and all 720 reviewed grids, with zero additional grids. Windows checked the original package, the earlier extract and the empty recipient history. Windows also verified the returned decision file by SHA-256 in the redirected folder. The private receipts and source paths stay outside Git.
+
+Select the complete staged Mac copy. Keep both originals and the D47 independent backup. There is no reason to merge the 720 attempts into an empty Windows database. The comparison covers these two libraries only. Windows compared the Mac evidence by receipt. A separate cold restore must still verify the full backup on Windows.
+
 ## Before private activation
 
 Review additional work, external attempts, original and staged file contents, reservations and access events. A hash comparison cannot account for unseen libraries. Preserve independent backups. Do not upload a mixed library or any protected final history. A successful rehearsal cannot grant a historical research run. Keep originals closed and recheck the staged copy immediately before approved publication. In the Mac shell set `original` to the same absolute library path.
@@ -99,3 +105,28 @@ p="$work/venv/bin/python"
 ```
 
 Only after a successful recheck and approval of the actual contents, use the [one-time D48 initialization](../D48/README.md#activate-once-only-after-a-separate-data-decision) with the Mac staged workspace as the source and a **new** private profile. Store its recovery code independently and pair a new Windows profile privately. Verify the first cold restore before retiring any originals. Keep the rehearsal and private profiles separate. A failed check leaves private activation pending.
+
+## Approved activation
+
+The operator separately authorized encrypted backup of the reconciled development copy, future managed backups and pairing for VPS decryption. Use the private D49 directory with the completed three-generation drill. Keep credentials, private receipts, paths, bundles and recovery codes out of Git. The redirected directory is only a file exchange.
+
+1. On the VPS use the D49 environment with the Python backend. Run `& $p -m scripts.aq_drive.activate_d31 $drill` where `$drill` contains the local rehearsal and review receipts. It rechecks the original closed Windows workspace, rehearsal and account. It saves a new recipient private key in Credential Manager and packs the public key, review and helper in `activate_d31.pyz`. Copy only this bundle to the redirected kit and compare its SHA-256 against the independent VPS value before running it on the Mac.
+2. Close the original Mac portal. Use the D49 interpreter with the trusted digest supplied separately. The new Mac profile is beside D49 in the local AlphaQuest application support directory.
+
+```sh
+kit="$HOME/Downloads/AQ-D49/activate_d31.pyz"
+[ "$(shasum -a 256 "$kit" | cut -d' ' -f1)" = "$expected" ] &&
+  "$HOME/Library/Application Support/AlphaQuest/D49/venv/bin/python" -I "$kit" --publish-development-only
+```
+
+3. Expect a released generation 1 and a public pairing receipt SHA-256. Keep the local Keychain and independent recovery code private. The helper seals the D48 pairing material to the VPS recipient using PyNaCl SealedBox. Only the ciphertext crosses the share. After an interruption, preserve the profile and reuse the same verified bundle. Stop on a changed source or profile. Never start another independent generation.
+4. On Windows copy `pairing.enc` into the private drill folder without replacing an existing different file. Supply the printed Mac digest as `$responseSha`. Run `& $p -m scripts.aq_drive.activate_d31 $drill --restore $responseSha`. Expect the verified local generation and a private `private-restore.json` with two datasets, 23 sessions, 48 saved runs, 720 grids and 67 events. The temporary restore must match the bytes and inventory of the reviewed Mac stage. The unclaimed profile retains the verified local ZIP. No portal starts. Local working copies and vault ZIPs need local disk protection. Encryption on Drive cannot protect against a compromised enrolled device.
+5. Store a separate offline recovery code using the [D48 interactive recovery command](../D48/README.md#activate-once-only-after-a-separate-data-decision) on a trusted machine. Use only the managed `NQ-Drive` profiles with the platform handoff flag for future work. After an idle session wait for **Ready for handoff** and an unclaimed owner before moving machines. A still-running session has local progress until it settles. Preserve the computer holding unpublished work.
+
+### Verification and remaining work
+
+The five focused cases in `tests/test_drive_rehearsal.py` passed on Windows. The new generated control used the same SQLite capture as the Mac stage. A direct filesystem copy in the initial fixture had different SQLite headers. Using the actual capture path preserved strict file checks. A changed stage and wrong account blocked publication. A lost archive response followed by retries produced exactly one archive with claim, publish and release records. A damaged pairing response failed before enrollment. Two passive restores matched all 30 synthetic attempts and left the workspace unclaimed.
+
+The private VPS preparation checked the dedicated account and Windows history again. The transferred activation bundle matched on readback. The Mac publication and VPS restore still require live evidence.
+
+**Proposed next pilot.** After storage verification, exercise one bounded development session with an advisory planner on generated inputs. Persist the proposals, accepted and rejected choices, budget and stop reason. Verify recovery after interruption and cross-host readback without repeating completed work or restoring consumed allowances. Keep deterministic selection and rejection authoritative. Recurring schedules are blocked by the managed launcher. Historical execution and model calls each require separate authorization. D45 did not qualify autonomous AI selection.
