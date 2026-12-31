@@ -48,6 +48,11 @@ def grant():
 
 def wire(context):
     """The exact request content, excluding transport IDs."""
+    if context.get('version') == 'research-planning-v1':
+        from . import planning_study
+        if set(context) != {'version', 'rounds'}:
+            raise ValueError('Only fixed planning histories are supported.')
+        return planning_study.next_request(context['rounds'])
     discovery = context.get('version') == discovery_planner.VERSION
     schema = (discovery_planner.Proposal if discovery else Proposal).model_json_schema()
     instructions = discovery_planner.TEMPLATE if discovery else INSTRUCTIONS
@@ -69,6 +74,11 @@ def wire(context):
         context = advisor_study.transfer(context['order'])
         instructions = advisor_study.PROMPT
         schema = advisor_study.Reply.model_json_schema()
+    return structured_request(context, instructions, schema)
+
+
+def structured_request(context, instructions, schema):
+    """Format a closed request without opening a connection or reading account state."""
     # Use singleton enums for providers supporting the strict structured-output subset.
     for field in schema['properties'].values():
         if 'const' in field:

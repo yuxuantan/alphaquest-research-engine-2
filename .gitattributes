@@ -1,2 +1,5 @@
 # Frozen unified diffs contain a single space on blank context lines.
 scripts/multicharts_router_release_changes.patch -whitespace
+# Preserve byte comparisons with the portal's verified JSON downloads on Windows.
+alphaquest/planning_*_v1.json text eol=lf
+docs/autonomous_research/evidence/D43/*.json text eol=lf

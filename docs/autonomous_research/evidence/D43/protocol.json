@@ -1,0 +1,155 @@
+{
+  "authorized_turns": 0,
+  "banks": [
+    "primary",
+    "confirmation"
+  ],
+  "cases_each": 12,
+  "cases_sha256": "971759515aa0e3617d24c9d5ea16bde783503a22e6db0f10ac592583777083fa",
+  "comparator": "Maximum binary entropy. Ties in menu order.",
+  "diagnostic_limit": 3,
+  "diagnostics": [
+    "lag",
+    "fee",
+    "block",
+    "purge",
+    "split"
+  ],
+  "family": 250,
+  "gates_each": [
+    "At least 5% higher bits per experiment and strict improvement",
+    "No fewer total bits",
+    "More paired wins than losses",
+    "12 appropriate stops",
+    "No false, premature or missed discoveries",
+    "No more unnecessary experiments"
+  ],
+  "historical_access": false,
+  "model_decisions": false,
+  "paid_fallback": false,
+  "prior_looks": 10,
+  "prompt": "Investigate invented development failures. Return one action per active id in order.\nNo tools, prose or guesses. L timestamp leakage, C underestimated costs, R regime dependence,\nD duplicate samples, S selection bias, N noise. Surviving explanations are equally likely.\nEach signature predicts whether lagging the signal, raising fees, withholding a time block,\npurging overlaps or splitting before selection reproduces the symptom (1 yes, 0 no), in\nlag fee block purge split order. Observations eliminate incompatible explanations exactly.\nMaximize log2(initial count / final count) summed across cases per experiment without losing\ntotal information or missing supported discoveries. Minimize experiments for full resolution.\nChoose one available experiment or a terminal action. At most three distinct diagnostics.\nContinue while informative. Once a single non-N cause remains use the extra replicate unit.\nEvery experiment costs one, including replication. No experiments after replication.\nName the isolated cause only after replication tail <=200 ppm (0.05 over 250 tests).\nOtherwise decline on a failed replication, noise, no possible split or exhausted diagnostics\nwith ambiguity. Declaring a cause or decline ends that case. No repeats or retries.",
+  "release": false,
+  "replication_limit": 1,
+  "retries": 0,
+  "rounds_per_bank": 5,
+  "schema": {
+    "$defs": {
+      "Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "lag",
+              "fee",
+              "block",
+              "purge",
+              "split",
+              "replicate",
+              "L",
+              "C",
+              "R",
+              "D",
+              "S",
+              "decline"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Decision",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "answers": {
+        "items": {
+          "$ref": "#/$defs/Decision"
+        },
+        "title": "Answers",
+        "type": "array"
+      }
+    },
+    "required": [
+      "answers"
+    ],
+    "title": "Reply",
+    "type": "object"
+  },
+  "targets_sha256": "cd5fe5c512286b426bde8c0a6356e4e1651ec54bbf6711557ae1975519d15bad",
+  "template": {
+    "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+    "developerInstructions": "Investigate invented development failures. Return one action per active id in order.\nNo tools, prose or guesses. L timestamp leakage, C underestimated costs, R regime dependence,\nD duplicate samples, S selection bias, N noise. Surviving explanations are equally likely.\nEach signature predicts whether lagging the signal, raising fees, withholding a time block,\npurging overlaps or splitting before selection reproduces the symptom (1 yes, 0 no), in\nlag fee block purge split order. Observations eliminate incompatible explanations exactly.\nMaximize log2(initial count / final count) summed across cases per experiment without losing\ntotal information or missing supported discoveries. Minimize experiments for full resolution.\nChoose one available experiment or a terminal action. At most three distinct diagnostics.\nContinue while informative. Once a single non-N cause remains use the extra replicate unit.\nEvery experiment costs one, including replication. No experiments after replication.\nName the isolated cause only after replication tail <=200 ppm (0.05 over 250 tests).\nOtherwise decline on a failed replication, noise, no possible split or exhausted diagnostics\nwith ambiguity. Declaring a cause or decline ends that case. No repeats or retries.",
+    "effort": "low",
+    "input": [
+      {
+        "text": "{}",
+        "type": "text"
+      }
+    ],
+    "model": "gpt-6.3-astra",
+    "outputSchema": {
+      "$defs": {
+        "Decision": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "lag",
+                "fee",
+                "block",
+                "purge",
+                "split",
+                "replicate",
+                "L",
+                "C",
+                "R",
+                "D",
+                "S",
+                "decline"
+              ],
+              "title": "Action",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "action"
+          ],
+          "title": "Decision",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/Decision"
+          },
+          "title": "Answers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "answers"
+      ],
+      "title": "Reply",
+      "type": "object"
+    }
+  },
+  "threshold_ppm": 200,
+  "version": "research-planning-v1"
+}
