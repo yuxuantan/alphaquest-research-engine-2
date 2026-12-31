@@ -246,3 +246,5 @@ The operator requests the historical development dataset on Windows and a durabl
 ## D47 · 31 December 2026 UTC · Closed-library continuity
 
 Implement the recommended [backup and restoration](milestones/D47_closed_backup.md) for isolated development workspaces. Use the local D46 workspace for a private recovery drill after synthetic checks. Keep the Mac originals, access history and prior limits intact. Historical work, inventory merge, provider use and remote replication remain outside this grant.
+
+**D47 disposition.** [AT56](evidence/D47/README.md) verified a local closed snapshot and cold restore. The D46 dataset and unmerged prior history were preserved. Require direct runtime compatibility before publishing a restored workspace. The code archive preserves original working file bytes alongside Git. The original VPS remains the only working copy. No off-host replication or ongoing backup job was enabled.

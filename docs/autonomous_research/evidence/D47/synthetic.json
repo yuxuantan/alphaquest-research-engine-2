@@ -1,0 +1,145 @@
+{
+  "source": "SYNTHETIC",
+  "summary": {
+    "generation": 1,
+    "created": "2026-12-31T05:27:46.188178+00:00",
+    "sha256": "2472faed3f8aec115cfedbb12feee3390fd4eedf6fee1910020fed2a16994cde",
+    "parent": null,
+    "runtime_matches": true,
+    "revision": "b83c6b108889b9ab363236b4ccdaef1170266458",
+    "dirty": true,
+    "files": 216,
+    "datasets": 3,
+    "bars": 20325,
+    "sessions": 7,
+    "grids": 32,
+    "imported": 0,
+    "reviewed": 0,
+    "access_events": 5,
+    "analyses": 0,
+    "runs": 12
+  },
+  "session_seals": {
+    "122a91eab6e84d19b0901cef95b05477": {
+      "status": "complete",
+      "action": "market_research",
+      "checks": {
+        "analysis.zip": {
+          "archived": "fc509ab97ef7edb34cdb1c796efcb84dad748f816c8adbc9c3127f805ec77eff",
+          "restored": "fc509ab97ef7edb34cdb1c796efcb84dad748f816c8adbc9c3127f805ec77eff"
+        },
+        "report.json": {
+          "archived": "ff19d97ab3c9b730368c847d6872d0632f128f927d407cc462a88f59d880cb5a",
+          "restored": "ff19d97ab3c9b730368c847d6872d0632f128f927d407cc462a88f59d880cb5a"
+        }
+      },
+      "verified": 12,
+      "released": 0,
+      "verdict": null
+    },
+    "ac56a444723b4df189b739c944b4b77b": {
+      "status": "complete",
+      "action": "grid",
+      "checks": {
+        "analysis.zip": {
+          "archived": "af9eb28bdd4415c7c0a801ca3ddeb05c7f3fc9e31713fc9673fe8f7c4745d9c9",
+          "restored": "af9eb28bdd4415c7c0a801ca3ddeb05c7f3fc9e31713fc9673fe8f7c4745d9c9"
+        },
+        "report.json": {
+          "archived": "ffa6ce8362836d0aefe6c6953a6a94dbd7e48100bcdd9e54d35860fc7c754399",
+          "restored": "ffa6ce8362836d0aefe6c6953a6a94dbd7e48100bcdd9e54d35860fc7c754399"
+        }
+      },
+      "verified": 3,
+      "released": 0,
+      "verdict": null
+    },
+    "b331a64a9a904322bc2e3f35c57e4618": {
+      "status": "cancelled",
+      "action": "research_program",
+      "checks": {
+        "analysis.zip": {
+          "archived": "466d48bcef183306d5c62001bf465c9fdc68e6b0cdabb6fc7a6d01b2fe631d59",
+          "restored": "466d48bcef183306d5c62001bf465c9fdc68e6b0cdabb6fc7a6d01b2fe631d59"
+        },
+        "report.json": {
+          "archived": "2dc4f92cd02c3031ca77768460c32aed26980f3a483b9c10ab5307e8497acedf",
+          "restored": "2dc4f92cd02c3031ca77768460c32aed26980f3a483b9c10ab5307e8497acedf"
+        }
+      },
+      "verified": 0,
+      "released": 1103080,
+      "verdict": null
+    },
+    "dd8f180d19c848fca49cd973de0b02a2": {
+      "status": "complete",
+      "action": "grid",
+      "checks": {
+        "analysis.zip": {
+          "archived": "6305e7eede16f55d25c4ab8bf33d5d98bc8452c67207cdebc2b44d21d8976476",
+          "restored": "6305e7eede16f55d25c4ab8bf33d5d98bc8452c67207cdebc2b44d21d8976476"
+        },
+        "report.json": {
+          "archived": "f4d6ee65649f27487196f9846b6ab6bac34de646f83d9aa1ef8ec40d39db5001",
+          "restored": "f4d6ee65649f27487196f9846b6ab6bac34de646f83d9aa1ef8ec40d39db5001"
+        }
+      },
+      "verified": 3,
+      "released": 0,
+      "verdict": null
+    },
+    "e19520591b3a46dcb6176637e9256dab": {
+      "status": "complete",
+      "action": "grid",
+      "checks": {
+        "analysis.zip": {
+          "archived": "3b323b652728b8825ca7d283497a94d52b198651d707450cd83316efb804a997",
+          "restored": "3b323b652728b8825ca7d283497a94d52b198651d707450cd83316efb804a997"
+        },
+        "report.json": {
+          "archived": "5fca8b51835ac71098aa36dd9bbdaeb5ac9db7b6d44419cf909c1f72e185f8f9",
+          "restored": "5fca8b51835ac71098aa36dd9bbdaeb5ac9db7b6d44419cf909c1f72e185f8f9"
+        }
+      },
+      "verified": 3,
+      "released": 0,
+      "verdict": null
+    },
+    "e3175ab501104fcab80466f7871cd55a": {
+      "status": "complete",
+      "action": "grid",
+      "checks": {
+        "analysis.zip": {
+          "archived": "865e85376bdee679aa3ae12965a929804e01fa7e0dea979f6614d2f67a772ef2",
+          "restored": "865e85376bdee679aa3ae12965a929804e01fa7e0dea979f6614d2f67a772ef2"
+        },
+        "report.json": {
+          "archived": "76501e86019206fa3e3ff17a7f932af2d9e109899e0901e53b177a5cf9c2684e",
+          "restored": "76501e86019206fa3e3ff17a7f932af2d9e109899e0901e53b177a5cf9c2684e"
+        }
+      },
+      "verified": 3,
+      "released": 0,
+      "verdict": null
+    },
+    "e411f470a1264119a23b198c380b8684": {
+      "status": "complete",
+      "action": "research_program",
+      "checks": {
+        "analysis.zip": {
+          "archived": "20e89808b38cf12d1c222b2404875db760f1686fbc9e2fc957bdeb3d70fb92c0",
+          "restored": "20e89808b38cf12d1c222b2404875db760f1686fbc9e2fc957bdeb3d70fb92c0"
+        },
+        "report.json": {
+          "archived": "5dc2d5e5f8a0406d2075acbee7b1ef0d934a9934e6d9478fd626766fa5f871ed",
+          "restored": "5dc2d5e5f8a0406d2075acbee7b1ef0d934a9934e6d9478fd626766fa5f871ed"
+        }
+      },
+      "verified": 3600,
+      "released": 80,
+      "verdict": "REJECT"
+    }
+  },
+  "registry": "a0f062197e0573f83e004e69853be04f21e01f7fadad8a45d94b426681fa34ab",
+  "access_events": "d58c2d1262baa6389d0f4b7c488964bb305637bd6c028553ce11f5c8c14dfc57"
+}

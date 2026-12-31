@@ -8,7 +8,9 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
-**D46 · [NQ transfer from the Mac to the VPS](evidence/D46/README.md) · [Cross-machine continuity plan](research_continuity.md)** · The private development dataset passed import and cold reopen. The 720 prior grids await a separate merge. Full restore remains proposed.
+**D47 · [Backup and restore](evidence/D47/README.md)** · Closed development recovery passed in a fresh Windows folder. Backups are manual and local. Keep the Mac originals. [Continuity plan](research_continuity.md)
+
+**D46 · [NQ transfer from the Mac to the VPS](evidence/D46/README.md)** · The private development dataset passed import and cold reopen. The 720 prior grids await a separate merge.
 
 **D45 · [Priority 6.4 results](evidence/D45/README.md)** · Open **Research → Research planning results**. The model made 24/24 appropriate stops. Efficiency improved 4.29% on the primary set and 3.03% on confirmation. Both fell short of the prespecified 5% threshold. All ten requests are spent. Keep deterministic authority.
 

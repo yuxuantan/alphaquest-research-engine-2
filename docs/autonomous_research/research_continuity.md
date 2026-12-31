@@ -1,6 +1,6 @@
 # Moving AlphaQuest between machines
 
-31 December 2026 UTC · [D46 transfer instructions](evidence/D46/README.md) · **Proposed recovery design**. No automatic backups, remote storage, distributed lock or cross-OS restore have been enabled.
+31 December 2026 UTC · [D46 transfer instructions](evidence/D46/README.md) · [D47 working backup and restore commands](evidence/D47/README.md). Manual local recovery of closed development workspaces passed on Windows. Automated backups, remote storage, distributed ownership and cross-OS qualification remain proposed.
 
 ## Practical decision
 
@@ -38,11 +38,11 @@ Exclude credentials, browser profiles, live account state and virtual environmen
 
 Proposed default backup times are after each settled research session, before upgrades and handoffs, and at least daily when changed. Retain 14 daily, eight weekly and 12 monthly generations as a starting point. Preserve decision evidence and every source referenced by retained reports. Estimate storage from measured growth before enabling retention. Never prune the only recoverable generation. The initial loss window extends back to the last verified off-machine copy. A crash mid-study can lose work after that point. Later add verified safe-point snapshots for long jobs. Target a two-hour recovery for the first development library and measure it in a restore drill.
 
-| Proposed item | Deliverable and proof required |
+| Item | Deliverable and proof required |
 |---|---|
 | AAR-M23-003 | Offline inventory and closed-library snapshot. Use a populated synthetic root with successes, rejection, cancellation and linked reports. Verify completeness and fail on active writers, corrupted files, missing dependencies and interrupted publication. |
 | AAR-M23-004 | Offline restore and passive inspection. Restore on Windows, then on the Mac with new paths. Compare every saved seal, historical verdict, access record, registry count and downloaded ZIP. Demonstrate zero new sessions, provider requests or orders. Test stale generation, incompatible engine, clock rollback and missing sidecars. |
 | AAR-M23-005 | Add encrypted off-machine replication, verified retention and writer ownership checks. Simulate loss of the VPS, a stale second writer, unavailable backup storage and a failed key recovery. Measure recovery time and actual loss window. |
 | AAR-M23-006 | Extend safe continuation to eligible long-running jobs and publish a handoff report. Interrupt between reservation, dispatch and settlement. Prove no duplicate trial, no extra spend, preserved uncertainty and identical sealed results where replay is supported. Repeat recovery drills after schema changes and quarterly. |
 
-**Ready for machine-independent use** means a clean target can recover the latest accepted state, explain every outstanding item, display the same results and safely refuse unrecoverable work. The D46 synthetic transfer proves only the narrower development import.
+**Ready for machine-independent use** means a clean target can recover the latest accepted state, explain every outstanding item, display the same results and safely refuse unrecoverable work. D47 covered AAR-M23-003 and the local Windows part of AAR-M23-004. The private Windows copy contains the D46 evidence and dataset. The original Mac library still owns its older sessions. A separately provisioned machine and an off-machine copy remain unverified.
