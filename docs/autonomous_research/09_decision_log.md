@@ -242,3 +242,7 @@ The operator requests the historical development dataset on Windows and a durabl
 **D46 disposition.** [AT55](evidence/D46/README.md) verified the synthetic Windows path only. The requested Mac data has not arrived. The [continuity plan](research_continuity.md) recommends one Windows writer, closed generations and offline verification before recovery. No authority to start a historical job or configure external replication follows from this plan.
 
 **D46 operator receipt · 31 December 2026 UTC.** The redirected Mac Downloads folder became accessible. [The private D26 import and D31 reconciliation](evidence/D46/README.md) passed using the digest computed directly from the original Mac ZIP and checked against the VPS copy. Preserve the existing REJECT verdict. Inventory merge, historical execution and full library recovery remain separate.
+
+## D47 · 31 December 2026 UTC · Closed-library continuity
+
+Implement the recommended [backup and restoration](milestones/D47_closed_backup.md) for isolated development workspaces. Use the local D46 workspace for a private recovery drill after synthetic checks. Keep the Mac originals, access history and prior limits intact. Historical work, inventory merge, provider use and remote replication remain outside this grant.
