@@ -28,6 +28,7 @@
 | M21 · D35–39 | [Discovery](D35/README.md) · [Boundaries](D36/README.md) · [Replication](D37/README.md) · [Longer history](D38/README.md) · [Readiness](D39/README.md) | AT45–49 complete. Read-only engineering scope. |
 | M22 · D40 | [Local advisor and verification](D40/README.md) · [Checksums](D40/SHA256SUMS.txt) | AT50 complete. No external model or decision authority. |
 | M22 · D41 | [Synthetic advisor evaluation](D41/README.md) · [Checksums](D41/SHA256SUMS.txt) | AT51 passed on two signed-in orders. No historical model access. |
+| M22 · D42 | [Blinded advisor comparison](D42/README.md) · [Checksums](D42/SHA256SUMS.txt) | AT52 passed. Local rules and model matched all twelve pairs. |
 
 ## Template for future evidence
 

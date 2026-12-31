@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D42 · [Priority 6.3 · Blinded advisor comparison](evidence/D42/README.md)**
+
+Open **Research → Blinded advisor comparison · Priority 6.3**. The model and the deterministic comparator both resolved all twelve invented cases in two orders, including four cases requiring abstention. Neither reader had an accuracy advantage. [Portal view](evidence/D42/comparison.png) · [Protocol](milestones/D42_blinded_advisor.md). The two requests are spent. No historical model decisions are enabled.
+
 **D41 · [Priority 6.2 · Synthetic advisor evaluation](evidence/D41/README.md)**
 
 Open **Research → Synthetic advisor evaluation · Priority 6.2** to inspect eight invented cases in two orders. The signed-in model preserved all 16 decisions and matched the requested priorities and citations. [Portal view](evidence/D41/study.png) · [Frozen rubric](milestones/D41_synthetic_advisor.md). This is read-only playback. The two-turn authorization is spent and historical AI decisions remain disabled.
