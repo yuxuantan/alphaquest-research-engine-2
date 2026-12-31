@@ -218,12 +218,18 @@ RECEIPT_SHA256 = '5271be3f9ce32119bbfabba2cdaa8b1895d085f4dfa14b81170e5f2a07b46f
 
 
 def installed():
+    return read_installed('advisor_study_v1.json', verify_receipt, RECEIPT_SHA256)
+
+
+def read_installed(filename, verify, pin):
     import json
     from pathlib import Path
     from .research import ResearchConflict
     try:
-        raw = Path(__file__).with_name('advisor_study_v1.json').read_bytes()
-        return verify_receipt(json.loads(raw), pinned=RECEIPT_SHA256)
+        if not pin:
+            raise ValueError('No published evidence.')
+        raw = Path(__file__).with_name(filename).read_bytes()
+        return verify(json.loads(raw), pinned=pin)
     except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
         raise ResearchConflict('The installed synthetic evidence is missing or changed.') from exc
 

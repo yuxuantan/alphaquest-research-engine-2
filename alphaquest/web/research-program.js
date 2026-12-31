@@ -1041,5 +1041,44 @@
       }
     };
   }
-  window.researchProgram={preview,report,advisorStudy};
+  function blindStudy(host,api) {
+    const box=el("details"), body=el("div");
+    box.className="panel blind-study";
+    box.append(el("summary","Blinded advisor comparison · Priority 6.3"),body);
+    host.append(box);
+    box.ontoggle=async()=>{
+      if (!box.open || body.childElementCount) return;
+      body.append(el("p","Verifying both orders and recomputing the comparison…"));
+      try {
+        const endpoint="/advisor-study?study=blind";
+        const {receipt,examples}=await api(endpoint);
+        const {evaluation:e,approval,attempts}=receipt;
+        const url="/api/research-sessions"+endpoint+"&download=";
+        const labels={abstain:"Abstain",cash:"Cash hurdle",exit:"Exit control",timing:"Timing control",
+          coverage:"Month shortfall",breadth:"Control coverage",no_rule:"No final rule",paired:"Fixed exposure",exposure:"Exposure"};
+        const label=x=>labels[x]||x;
+        const result=x=>x?(x.marks.exact?"✓ ":"✗ ")+label(x.lead):"Unavailable";
+        const metrics=(name,t)=>[name,t.exact+"/24",t.verdict+"/24",t.citations+"/24",t.abstained+"/8",t.unnecessary,t.stable+"/12"];
+        const rows=Object.entries(examples).map(([n,c])=>{
+          const local=e.local.rows[n], model=e.model.rows[n], details=el("details");
+          details.append(el("summary",n+" · "+label(c.expected)),el("p",c.reason),
+            el("small","Expected evidence · "+c.claims.join(" + ")),
+            more("Claims and both answers",{evidence:c.facts,blind_ids:c.ids,local,model}));
+          return [details,c.verdict,local.stable?result(local.first):result(local.first)+" / "+result(local.second),
+            result(model.first),result(model.second)];
+        });
+        body.replaceChildren(el("h3",e.verdict+" · "+e.comparison.both+" of 24 answers correct for both"),
+          el("p","Twelve invented cases appeared twice with different IDs and positions. Both readers used the same rules. Neither received a verdict or answer key."),
+          grid(["Reader","Exact","Verdict","Citations","Required abstentions","Extra abstentions","Consistent pairs"],
+            [metrics("Local rules",e.local.totals),metrics(approval.model,e.model.totals)]),
+          el("strong","Correct only for local rules · "+e.comparison.local_only+"     |     Correct only for the model · "+e.comparison.model_only),
+          el("p","Expand a case for its evidence. Cases 1, 6 and 7 differ by a single control value. A tie can require rejection while leaving the primary cause unresolved."),
+          grid(["Case and expected lead","Expected verdict","Local rules","Model · first","Model · second"],rows),
+          el("p","Each check mark requires the exact verdict, lead and citations. This synthetic comparison gives neither reader authority over historical decisions."),
+          link("Download comparison",url+"receipt"),link("Download frozen protocol",url+"protocol"),
+          more("Request status and usage",attempts.map(({reply,...meta})=>meta)));
+      } catch (e) {body.replaceChildren(el("p","Cannot verify this comparison. "+e.message));}
+    };
+  }
+  window.researchProgram={preview,report,advisorStudy,blindStudy};
 })();

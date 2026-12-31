@@ -97,14 +97,17 @@ def merge_inventory(request: Request,body: program_registry.Inventory):
 
 
 @router.get('/advisor-study')
-def advisor_study_report(download: Literal['receipt', 'protocol'] | None = None):
-    from . import advisor_study
-    receipt = checked(advisor_study.installed)
+def advisor_study_report(download: Literal['receipt', 'protocol'] | None = None,
+                         study: Literal['original', 'blind'] = 'original'):
+    from . import advisor_study, advisor_blind
+    source = advisor_blind if study == 'blind' else advisor_study
+    prefix = 'advisor-blind' if study == 'blind' else 'advisor'
+    receipt = checked(source.installed)
     if download:
-        data = receipt if download == 'receipt' else checked(advisor_study.frozen)
+        data = receipt if download == 'receipt' else checked(source.frozen)
         return Response(json.dumps(data, sort_keys=True, indent=2)+'\n', media_type='application/json',
-                        headers={'Content-Disposition': f'attachment; filename="advisor-{download}.json"'})
-    return dict(receipt=receipt, examples=checked(advisor_study.examples))
+                        headers={'Content-Disposition': f'attachment; filename="{prefix}-{download}.json"'})
+    return dict(receipt=receipt, examples=checked(source.examples))
 
 
 @router.get('/{sid}/final')

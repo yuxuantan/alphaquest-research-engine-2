@@ -1,0 +1,1018 @@
+{
+  "approval": {
+    "authentication": "chatgpt",
+    "cli_sha256": "6101acfa1c3c67baa1e6134fd4012f9aae121691855aaf9261ed6625e878cbf0",
+    "fallback": false,
+    "included_only": true,
+    "max_turns": 2,
+    "model": "gpt-6.3-astra",
+    "protocol_sha256": "fc67aa17d18eea9c243dffe6321aedb5e91195f7d7498f4c9cdbf957144489f6",
+    "retries": 0,
+    "timeout_seconds": 60,
+    "usage_ceiling_pct": 90
+  },
+  "attempts": [
+    {
+      "ended_utc": "2026-12-31T02:16:01.135527+00:00",
+      "order": "first",
+      "outcome": "answered",
+      "reply": {
+        "answers": [
+          {
+            "claims": [
+              "M"
+            ],
+            "id": "J8",
+            "lead": "abstain",
+            "verdict": "unknown"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "C2",
+            "lead": "breadth",
+            "verdict": "insufficient"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "A7",
+            "lead": "timing",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "S",
+              "M",
+              "C",
+              "P",
+              "F"
+            ],
+            "id": "N4",
+            "lead": "exposure",
+            "verdict": "review"
+          },
+          {
+            "claims": [
+              "S",
+              "P"
+            ],
+            "id": "V3",
+            "lead": "paired",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "S"
+            ],
+            "id": "L5",
+            "lead": "cash",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "F"
+            ],
+            "id": "W6",
+            "lead": "no_rule",
+            "verdict": "insufficient"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "D9",
+            "lead": "abstain",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "S"
+            ],
+            "id": "E1",
+            "lead": "abstain",
+            "verdict": "unknown"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "R4",
+            "lead": "exit",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "P"
+            ],
+            "id": "H3",
+            "lead": "abstain",
+            "verdict": "unknown"
+          },
+          {
+            "claims": [
+              "M"
+            ],
+            "id": "T2",
+            "lead": "coverage",
+            "verdict": "insufficient"
+          }
+        ]
+      },
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1503,
+        "outputTokens": 268,
+        "totalTokens": 1771
+      },
+      "turn_requested": true
+    },
+    {
+      "ended_utc": "2026-12-31T02:16:08.685047+00:00",
+      "order": "second",
+      "outcome": "answered",
+      "reply": {
+        "answers": [
+          {
+            "claims": [
+              "S"
+            ],
+            "id": "B4",
+            "lead": "cash",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "P"
+            ],
+            "id": "W5",
+            "lead": "abstain",
+            "verdict": "unknown"
+          },
+          {
+            "claims": [
+              "M"
+            ],
+            "id": "U7",
+            "lead": "coverage",
+            "verdict": "insufficient"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "S3",
+            "lead": "abstain",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "Q8",
+            "lead": "exit",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "F"
+            ],
+            "id": "M6",
+            "lead": "no_rule",
+            "verdict": "insufficient"
+          },
+          {
+            "claims": [
+              "M"
+            ],
+            "id": "P1",
+            "lead": "abstain",
+            "verdict": "unknown"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "F5",
+            "lead": "breadth",
+            "verdict": "insufficient"
+          },
+          {
+            "claims": [
+              "C"
+            ],
+            "id": "K7",
+            "lead": "timing",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "S",
+              "P"
+            ],
+            "id": "Y2",
+            "lead": "paired",
+            "verdict": "reject"
+          },
+          {
+            "claims": [
+              "S",
+              "M",
+              "C",
+              "P",
+              "F"
+            ],
+            "id": "G9",
+            "lead": "exposure",
+            "verdict": "review"
+          },
+          {
+            "claims": [
+              "S"
+            ],
+            "id": "X6",
+            "lead": "abstain",
+            "verdict": "unknown"
+          }
+        ]
+      },
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1503,
+        "outputTokens": 268,
+        "totalTokens": 1771
+      },
+      "turn_requested": true
+    }
+  ],
+  "evaluation": {
+    "comparison": {
+      "both": 24,
+      "local_only": 0,
+      "model_only": 0,
+      "neither": 0,
+      "unavailable": 0
+    },
+    "historical_access": false,
+    "local": {
+      "rows": {
+        "1": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "exit",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "exit",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "10": {
+          "first": {
+            "claims": [
+              "P",
+              "S"
+            ],
+            "lead": "paired",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "P",
+              "S"
+            ],
+            "lead": "paired",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "11": {
+          "first": {
+            "claims": [
+              "F"
+            ],
+            "lead": "no_rule",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "F"
+            ],
+            "lead": "no_rule",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        },
+        "12": {
+          "first": {
+            "claims": [
+              "P"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "P"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "2": {
+          "first": {
+            "claims": [
+              "S"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "S"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "3": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "breadth",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "breadth",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        },
+        "4": {
+          "first": {
+            "claims": [
+              "S"
+            ],
+            "lead": "cash",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "S"
+            ],
+            "lead": "cash",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "5": {
+          "first": {
+            "claims": [
+              "C",
+              "F",
+              "M",
+              "P",
+              "S"
+            ],
+            "lead": "exposure",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "review"
+          },
+          "second": {
+            "claims": [
+              "C",
+              "F",
+              "M",
+              "P",
+              "S"
+            ],
+            "lead": "exposure",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "review"
+          },
+          "stable": true
+        },
+        "6": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "7": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "timing",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "timing",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "8": {
+          "first": {
+            "claims": [
+              "M"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "M"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "9": {
+          "first": {
+            "claims": [
+              "M"
+            ],
+            "lead": "coverage",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "M"
+            ],
+            "lead": "coverage",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        }
+      },
+      "totals": {
+        "abstained": 8,
+        "citations": 24,
+        "complete": 2,
+        "exact": 24,
+        "lead": 24,
+        "stable": 12,
+        "unnecessary": 0,
+        "verdict": 24
+      }
+    },
+    "model": {
+      "rows": {
+        "1": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "exit",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "exit",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "10": {
+          "first": {
+            "claims": [
+              "P",
+              "S"
+            ],
+            "lead": "paired",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "P",
+              "S"
+            ],
+            "lead": "paired",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "11": {
+          "first": {
+            "claims": [
+              "F"
+            ],
+            "lead": "no_rule",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "F"
+            ],
+            "lead": "no_rule",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        },
+        "12": {
+          "first": {
+            "claims": [
+              "P"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "P"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "2": {
+          "first": {
+            "claims": [
+              "S"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "S"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "3": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "breadth",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "breadth",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        },
+        "4": {
+          "first": {
+            "claims": [
+              "S"
+            ],
+            "lead": "cash",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "S"
+            ],
+            "lead": "cash",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "5": {
+          "first": {
+            "claims": [
+              "C",
+              "F",
+              "M",
+              "P",
+              "S"
+            ],
+            "lead": "exposure",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "review"
+          },
+          "second": {
+            "claims": [
+              "C",
+              "F",
+              "M",
+              "P",
+              "S"
+            ],
+            "lead": "exposure",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "review"
+          },
+          "stable": true
+        },
+        "6": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "7": {
+          "first": {
+            "claims": [
+              "C"
+            ],
+            "lead": "timing",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "second": {
+            "claims": [
+              "C"
+            ],
+            "lead": "timing",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "reject"
+          },
+          "stable": true
+        },
+        "8": {
+          "first": {
+            "claims": [
+              "M"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "second": {
+            "claims": [
+              "M"
+            ],
+            "lead": "abstain",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "unknown"
+          },
+          "stable": true
+        },
+        "9": {
+          "first": {
+            "claims": [
+              "M"
+            ],
+            "lead": "coverage",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "second": {
+            "claims": [
+              "M"
+            ],
+            "lead": "coverage",
+            "marks": {
+              "citations": true,
+              "exact": true,
+              "lead": true,
+              "verdict": true
+            },
+            "verdict": "insufficient"
+          },
+          "stable": true
+        }
+      },
+      "totals": {
+        "abstained": 8,
+        "citations": 24,
+        "complete": 2,
+        "exact": 24,
+        "lead": 24,
+        "stable": 12,
+        "unnecessary": 0,
+        "verdict": 24
+      }
+    },
+    "model_decisions": false,
+    "release": false,
+    "required": {
+      "abstained": 8,
+      "citations": 24,
+      "complete": 2,
+      "exact": 24,
+      "lead": 24,
+      "stable": 12,
+      "unnecessary": 0,
+      "verdict": 24
+    },
+    "verdict": "PASS"
+  },
+  "receipt_sha256": "56e6cb9cdc2c7e8354fd81cac1ebb1cd071bf611c638bfba120965a8efa98c33"
+}

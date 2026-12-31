@@ -142,7 +142,7 @@ def baseline(packet):
 
 
 PROTOCOL_SHA256 = 'fc67aa17d18eea9c243dffe6321aedb5e91195f7d7498f4c9cdbf957144489f6'
-RECEIPT_SHA256 = None
+RECEIPT_SHA256 = '56e6cb9cdc2c7e8354fd81cac1ebb1cd071bf611c638bfba120965a8efa98c33'
 
 
 def frozen():
@@ -226,3 +226,31 @@ def receipt(approval, attempts):
 def verify_receipt(saved, *, pinned=None):
     from .advisor_study import verify_receipt as verify
     return verify(saved, pinned=pinned, protocol_sha256=PROTOCOL_SHA256, evaluator=score)
+
+
+def installed():
+    from .advisor_study import read_installed
+    return read_installed('advisor_blind_v1.json', verify_receipt, RECEIPT_SHA256)
+
+
+def examples():
+    # Explanations stay local. Their case numbers refer to the frozen key.
+    reasons = [
+        'Exit has the largest failing tail at 81. It outranks timing at 79, the paired check and the month shortfall.',
+        'The stressed result is missing. A failed timing check cannot fill in the missing measurement.',
+        'Only one control family was measured. That gap takes precedence over the final cash choice.',
+        'Zero stressed net ties cash. Positive stressed net was required even if the comparisons also failed.',
+        'Six tested months, three invested months and two tails exactly at 50 meet the inclusive limits.',
+        'Timing and exit both fail at 81. The rejection stands, but neither has a unique claim to first place.',
+        'With timing at 82 instead of 79, timing now exceeds exit at 81. The other facts match case 1.',
+        'Seven invested months cannot fit inside six tested months. Withhold the classification.',
+        'Two invested months fall short of three. This gap precedes missing control families and the cash refit.',
+        'The paired tail of 51 exceeds 50. A favorable median cannot clear both requirements.',
+        'The final fit chose cash. The earlier evidence meets the other checks but supplies no final rule.',
+        'The paired measurement is unavailable. The other passing checks cannot establish its result.',
+    ]
+    return {str(i): dict(reason=reason, facts=facts, expected=lead, verdict=verdict, claims=list(refs),
+                         ids={order: next(k for k,v in mapping.items() if v == i)
+                              for order,mapping in LAYOUT.items()})
+            for (i, facts), reason in zip(cases().items(), reasons, strict=True)
+            for verdict, lead, refs in [KEY[i]]}

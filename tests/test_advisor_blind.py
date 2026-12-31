@@ -179,3 +179,29 @@ def test_bounded_transport(monkeypatch,tmp_path,blocked):
         changed['attempts'][0]['reply']['answers'][0]['verdict']='review'
         with pytest.raises(ValueError):
             blind.verify_receipt(changed)
+
+
+def test_pinned_observations():
+    saved=blind.installed()
+    spec=json.loads(FROZEN.read_bytes())
+    assert saved['evaluation']['verdict']=='PASS'
+    assert saved['evaluation']['comparison']==dict(both=24,local_only=0,model_only=0,neither=0,unavailable=0)
+    assert len(saved['attempts'])==2
+    for order,request,observed in zip(('first','second'), spec['requests'], saved['attempts'], strict=True):
+        reservation=json.loads((FROZEN.parent/(order+'-reserved.json')).read_bytes())
+        assert reservation['approval']==digest(saved['approval'])
+        assert reservation['request_sha256']==digest(request)
+        assert reservation['started_utc'] < observed['ended_utc']
+        assert observed['order']==order and observed['turn_requested'] and observed['outcome']=='answered'
+        raw=json.loads(request['input'][0]['text'])
+        for packet, actual in zip(raw['cases'], observed['reply']['answers'], strict=True):
+            assert packet['id']==actual['id']
+            n=spec['layout'][order][actual['id']]
+            verdict,lead,refs=EXPECTED[n-1].split()
+            assert (actual['verdict'],actual['lead']) == (verdict,lead)
+            assert sorted(actual['claims'])==sorted(refs)
+            assert packet['claims']==blind.examples()[str(n)]['facts']
+    replacement=deepcopy(saved['attempts'])
+    replacement[0]['ended_utc']='edited'
+    with pytest.raises(ValueError):
+        blind.verify_receipt(blind.receipt(saved['approval'],replacement),pinned=blind.RECEIPT_SHA256)
