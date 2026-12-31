@@ -1,0 +1,313 @@
+{
+  "primary": [
+    {
+      "id": "H7",
+      "symptom": "Open profit disappears after timestamp repair",
+      "predictions": {
+        "L": "10100",
+        "C": "01000",
+        "R": "00100",
+        "D": "10010",
+        "S": "00101",
+        "N": "00000"
+      },
+      "truth": "L",
+      "ppm": 70
+    },
+    {
+      "id": "Q2",
+      "symptom": "Randomized entries match the first sample",
+      "predictions": {
+        "L": "10010",
+        "C": "01100",
+        "R": "00101",
+        "N": "00010"
+      },
+      "truth": "N",
+      "ppm": null
+    },
+    {
+      "id": "B9",
+      "symptom": "Gross gain barely covers one more tick",
+      "predictions": {
+        "L": "10000",
+        "C": "01000",
+        "R": "00110",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "C",
+      "ppm": 200
+    },
+    {
+      "id": "T4",
+      "symptom": "Only the most profitable search survived",
+      "predictions": {
+        "S": "00001",
+        "N": "00001"
+      },
+      "truth": "S",
+      "ppm": null
+    },
+    {
+      "id": "V1",
+      "symptom": "Repeated fills cluster at session boundaries",
+      "predictions": {
+        "L": "10010",
+        "C": "01000",
+        "R": "00100",
+        "D": "00010",
+        "S": "01001"
+      },
+      "truth": "D",
+      "ppm": 201
+    },
+    {
+      "id": "K8",
+      "symptom": "One quarter supplies most of the gain",
+      "predictions": {
+        "L": "10000",
+        "C": "01010",
+        "R": "00100",
+        "D": "00010",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "R",
+      "ppm": 90
+    },
+    {
+      "id": "M3",
+      "symptom": "A large grid beats its first control only",
+      "predictions": {
+        "L": "10000",
+        "S": "00001",
+        "N": "00001",
+        "C": "01010"
+      },
+      "truth": "N",
+      "ppm": null
+    },
+    {
+      "id": "P6",
+      "symptom": "Ranking reverses in the next window",
+      "predictions": {
+        "L": "10000",
+        "C": "01000",
+        "R": "00101",
+        "D": "00010",
+        "S": "00001",
+        "N": "00100"
+      },
+      "truth": "S",
+      "ppm": 34
+    },
+    {
+      "id": "U5",
+      "symptom": "An apparent edge vanishes after feed alignment",
+      "predictions": {
+        "L": "10001",
+        "C": "01000",
+        "D": "00010",
+        "N": "00100"
+      },
+      "truth": "L",
+      "ppm": 810
+    },
+    {
+      "id": "C7",
+      "symptom": "Signal groups share overlapping bars",
+      "predictions": {
+        "L": "10001",
+        "C": "01000",
+        "D": "00010",
+        "S": "00001",
+        "R": "00100"
+      },
+      "truth": "D",
+      "ppm": 110
+    },
+    {
+      "id": "N2",
+      "symptom": "High turnover and gains confined to one month",
+      "predictions": {
+        "C": "01100",
+        "R": "00110",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "R",
+      "ppm": 45
+    },
+    {
+      "id": "S9",
+      "symptom": "The best parameter is sensitive to spread",
+      "predictions": {
+        "L": "10000",
+        "C": "01010",
+        "R": "00100",
+        "S": "01001",
+        "D": "00010",
+        "N": "00000"
+      },
+      "truth": "C",
+      "ppm": 270
+    }
+  ],
+  "confirmation": [
+    {
+      "id": "X8",
+      "symptom": "A high-volume subsample loses after execution",
+      "predictions": {
+        "C": "01001",
+        "R": "01100",
+        "D": "00010",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "C",
+      "ppm": 140
+    },
+    {
+      "id": "J4",
+      "symptom": "Calendar roll and signal revision coincide",
+      "predictions": {
+        "L": "10101",
+        "R": "00101",
+        "S": "01000",
+        "D": "00010",
+        "N": "00000"
+      },
+      "truth": "R",
+      "ppm": 201
+    },
+    {
+      "id": "W6",
+      "symptom": "Control portfolios tie after deduplication",
+      "predictions": {
+        "C": "01010",
+        "R": "00110",
+        "D": "00011",
+        "N": "00000"
+      },
+      "truth": "N",
+      "ppm": null
+    },
+    {
+      "id": "A3",
+      "symptom": "Opening print and chosen sample both change",
+      "predictions": {
+        "L": "10000",
+        "C": "01010",
+        "R": "00100",
+        "D": "10011",
+        "S": "00001"
+      },
+      "truth": "L",
+      "ppm": 80
+    },
+    {
+      "id": "Z7",
+      "symptom": "Winner rotates across independent partitions",
+      "predictions": {
+        "L": "10010",
+        "C": "01000",
+        "R": "00100",
+        "S": "00101",
+        "D": "00010",
+        "N": "00000"
+      },
+      "truth": "S",
+      "ppm": 200
+    },
+    {
+      "id": "E2",
+      "symptom": "A data vendor both shifts and repeats prints",
+      "predictions": {
+        "D": "10010",
+        "L": "10010"
+      },
+      "truth": "D",
+      "ppm": null
+    },
+    {
+      "id": "F9",
+      "symptom": "A volatility shock changes transaction costs",
+      "predictions": {
+        "L": "10000",
+        "C": "01100",
+        "R": "00100",
+        "S": "00001",
+        "D": "01010"
+      },
+      "truth": "R",
+      "ppm": 10
+    },
+    {
+      "id": "Y5",
+      "symptom": "Revised fills differ after removing overlaps",
+      "predictions": {
+        "L": "10010",
+        "C": "01000",
+        "R": "00100",
+        "D": "01010",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "L",
+      "ppm": 560
+    },
+    {
+      "id": "G1",
+      "symptom": "Many weak leads share a single validation dip",
+      "predictions": {
+        "R": "00101",
+        "S": "00000",
+        "N": "00000",
+        "D": "00010"
+      },
+      "truth": "N",
+      "ppm": null
+    },
+    {
+      "id": "R8",
+      "symptom": "Rolling labels cross a quarter boundary",
+      "predictions": {
+        "L": "10100",
+        "C": "01000",
+        "R": "00110",
+        "D": "00010",
+        "S": "00001",
+        "N": "00000"
+      },
+      "truth": "D",
+      "ppm": 90
+    },
+    {
+      "id": "I6",
+      "symptom": "A new commission schedule changes the ranking",
+      "predictions": {
+        "L": "10000",
+        "C": "01001",
+        "R": "00100",
+        "S": "00001"
+      },
+      "truth": "C",
+      "ppm": 320
+    },
+    {
+      "id": "O3",
+      "symptom": "Only selected overlapping folds hold up",
+      "predictions": {
+        "C": "01000",
+        "R": "00100",
+        "D": "00011",
+        "S": "01001",
+        "L": "10000",
+        "N": "00000"
+      },
+      "truth": "S",
+      "ppm": 130
+    }
+  ]
+}

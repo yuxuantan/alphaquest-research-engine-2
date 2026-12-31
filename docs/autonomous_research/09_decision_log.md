@@ -216,3 +216,7 @@ Priority 6.2 implementation and a separate two-turn included-usage grant for [AT
 The operator requested [priority 6.3](milestones/D42_blinded_advisor.md) and separately approved up to two signed-in, included-usage gpt-6.3-astra turns. Only fixed instructions, schema and twelve invented aggregate cases with opaque identifiers in two orders may be sent. No tools, fallback, private data, retries or follow-ups. Preserve previous gates and historical decisions.
 
 **D42 disposition.** [AT52 passed](evidence/D42/README.md) for both readers. Both were exact on all twelve blinded pairs. Leave decision authority local. The model showed no accuracy advantage on this task. A future synthetic comparison of research planning could measure added value beyond explicit rules. No remaining model grant.
+
+## D43 · 31 December 2026 UTC · Priority 6.4
+
+The operator requested a prospective blinded comparison of sequential follow-up research. [AT53 design and independent key](milestones/D43_research_planning.md). Offline synthetic implementation and local commits only. D41 and D42 remain spent. No paid fallback, private transfer, historical research, final access, trading, release or push. Obtain a separate explicit model and usage grant before any real request. Preserve D31 REJECT and all 65 cash decisions.

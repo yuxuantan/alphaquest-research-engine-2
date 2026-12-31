@@ -74,6 +74,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT50 | Explain a [sealed development decision](milestones/D40_read_only_advisor.md) after exact local summary approval. | Preserve D31 cash and rejection, cite each finding, separate failures from gaps and reject changed evidence, invented claims or instructions. No outbound calls or writes to the research record. |
 | AT51 | [Synthetic advisor evaluation](milestones/D41_synthetic_advisor.md) in two orders. | Freeze both transfers and expected findings before launch. Check every decision, citation, priority and paired answer locally. Preserve missing and adverse outcomes and prohibit retries. [Evidence](evidence/D41/README.md) |
 | AT52 | [Blinded advisor comparison](milestones/D42_blinded_advisor.md) with two remapped orders. | Withhold decisions and key. Require correct classification, priority, abstention and citations against one common rubric. Compare with an independent deterministic reader. [Evidence](evidence/D42/README.md) |
+| AT53 | [Sequential research planning](milestones/D43_research_planning.md) | Verify blind adaptive budgets, adjusted replication, appropriate stops, paired efficiency and independent confirmation. Offline demonstrations cannot establish incremental model value. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 
