@@ -91,6 +91,19 @@ class Order(Record):
     broker_event: BrokerEvent | None = Field(default=None, exclude_if=lambda value: value is None)
     oco: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
+    @property
+    def filled_at(self):
+        """SDK completion marks the last fill only for a fully filled order."""
+        return self.final if self.state == "Filled" and self.filled == self.quantity > 0 else None
+
+    def crosses_window(self, start, end):
+        # Partial/cancelled quantities have no execution clock. Require the
+        # whole lifetime in the window before counting those orders.
+        return (self.filled_at or self.generated) < start or (self.final is not None and self.final >= end)
+
+    def in_window(self, start, end):
+        return self.final is not None and not self.crosses_window(start, end)
+
 
 class Profile(Record):
     name: Text
@@ -155,6 +168,14 @@ def stamp(t):
     return t.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if t else None
 
 
+def physical(profile, account, number, generated):
+    return (profile, account if (account or "").strip() else "", number, generated)
+
+
+def row_identity(row):
+    return physical(row["profile"], row["account"], row["order_id"], row["generated"])
+
+
 def review_order(o, start, end):
     problems, gaps = [], []
     if not (o.account or "").strip():
@@ -212,14 +233,15 @@ def review_order(o, start, end):
             gaps.append("Missing submitted limit")
         elif o.price is not None and (o.side == "Buy" and o.price > o.limit or o.side == "Sell" and o.price < o.limit):
             problems.append("Average execution price violates the submitted limit")
-    inside = o.generated >= start and o.final is not None and o.final < end
+    inside = o.in_window(start, end)
     if not inside:
-        gaps.append("Order lifetime crosses the window or is open; cumulative quantity has no per-fill clock")
+        gaps.append("Fill completed outside the window" if o.filled_at else
+                    "Order lifetime crosses the window or is open; cumulative quantity has no per-fill clock")
     return dict(order_id=o.id, broker_id=o.broker_id, profile=o.profile, account=o.account,
                 strategy=strategy, signal=signal, workspace=o.workspace, basis=basis, symbol=o.symbol,
                 side=o.side, quantity=o.quantity, filled=o.filled, price=o.price, state=o.state,
                 role=o.bindings[0].order_role if basis == "Router follower" and o.bindings[0].order_role else o.role,
-                generated=stamp(o.generated), final=stamp(o.final), in_window=inside,
+                generated=stamp(o.generated), final=stamp(o.final), filled_at=stamp(o.filled_at), in_window=inside,
                 discrepancies=problems, evidence_gaps=gaps)
 
 
@@ -248,17 +270,31 @@ def compare_plan(rows, source, start, end, associations=None):
         except ValueError:
             raise ValueError(f"Invalid expected window, side or quantity on CSV line {n}") from None
         key = tuple(line[k] for k in ("profile", "account", "strategy", "signal"))
-        candidates = [i for i in grouped[key] if lo <= datetime.fromisoformat(rows[i]["generated"]) < hi]
+        candidates = []
+        uncertain = False
+        for i in grouped[key]:
+            row = rows[i]
+            # Historical reports and zero-fill failures keep their submission associations.
+            if "filled_at" not in row or not row["filled"] or row["filled_at"]:
+                if lo <= datetime.fromisoformat(row.get("filled_at") or row["generated"]) < hi:
+                    candidates.append(i)
+                continue
+            # A partial fill may belong to any overlapping plan interval.
+            opened = datetime.fromisoformat(row["generated"])
+            closed = datetime.fromisoformat(row["final"]) if row["final"] else None
+            if opened < hi and (closed is None or closed >= lo):
+                candidates.append(i)
+                uncertain |= opened < lo or closed is None or closed >= hi
         uses.update(candidates)
-        expected.append((line, candidates, qty))
+        expected.append((line, candidates, qty, uncertain))
     findings = []
-    for line, candidates, qty in expected:
+    for line, candidates, qty, uncertain in expected:
+        ambiguous = uncertain or len(candidates) > 1 or any(uses[i] > 1 for i in candidates)
         if associations is not None:
-            ambiguous = len(candidates) > 1 or any(uses[i] > 1 for i in candidates)
             associations.append((line, None if ambiguous else candidates[0] if candidates else None, ambiguous))
         if not candidates:
             findings.append({**line, "finding": "Missing expected order for this account and signal"})
-        elif len(candidates) > 1 or uses[candidates[0]] > 1:
+        elif ambiguous:
             findings.append({**line, "finding": "Ambiguous expected execution"})
             for i in candidates:
                 rows[i]["evidence_gaps"].append("Ambiguous expected execution")
@@ -270,7 +306,7 @@ def compare_plan(rows, source, start, end, associations=None):
                 if row[field] != wanted:
                     row["discrepancies"].append(f"Expected {field} {wanted}, recorded {row[field]}")
     for i, row in enumerate(rows):
-        if i not in uses and row["filled"]:
+        if i not in uses and row["filled"] and ("filled_at" not in row or row["in_window"]):
             row["discrepancies"].append("Execution absent from supplied account/signal plan")
     return findings
 
@@ -302,7 +338,7 @@ def annotate_manual_closes(capture, seen, conflicts, rows):
         completions = Counter(o.final for o in fills)
         for o in sorted(fills, key=lambda item: item.final or item.generated):
             row = by_order.get((profile, account, o.id, stamp(o.generated)))
-            trusted = (trusted and row is not None and row["in_window"] and o.state == "Filled"
+            trusted = (trusted and row is not None and row["in_window"] and o.generated >= capture.start and o.state == "Filled"
                        and o.filled == o.quantity and o.side in {"Buy", "Sell"} and bool(o.broker_id)
                        and not o.broker_event and not any(b.role != "leader" or b.intervention for b in o.bindings))
             if is_close(o) and row:
@@ -373,6 +409,13 @@ def reconcile(capture: Capture, expected_csv="", performance=None, *, progress=N
     rows.sort(key=lambda r: (r["final"] or r["generated"], r["profile"], r["account"] or "", r["order_id"]))
     findings = compare_plan(rows, expected_csv, start, end) if expected_csv else []
     annotate_manual_closes(capture, seen, conflicts, rows)
+    performance_report = None
+    if performance is not None:
+        from .multicharts_native_review import review_native_exits
+        from .multicharts_performance import compare_reports
+        orders = {k: o for k, o in seen.items() if k not in conflicts}
+        performance_report = compare_reports(performance, capture, orders, conflicts, progress)
+        review_native_exits(capture, orders, conflicts, rows, performance, performance_report)
     for row in rows:
         for name in ("evidence_gaps", "discrepancies"):
             row[name] = list(dict.fromkeys(row[name]))
@@ -386,9 +429,8 @@ def reconcile(capture: Capture, expected_csv="", performance=None, *, progress=N
                     dict(profile=p, account=a, order_id=i, generated=stamp(t)) for p,a,i,t in sorted(conflicts)],
                 matched=totals["Matched"], review=totals["Needs review"], discrepancies=totals["Discrepancy"],
                 filled_orders=sum(bool(r["filled"] and r["in_window"]) for r in rows))
-    if performance is not None:
-        from .multicharts_performance import compare_reports
-        report["performance"] = compare_reports(performance, capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts, progress)
+    if performance_report is not None:
+        report["performance"] = performance_report
     if capture.signal_log is not None:
         from .multicharts_signals import compare_signals
         report["automatic"] = compare_signals(capture, {k:o for k,o in seen.items() if k not in conflicts}, conflicts)

@@ -61,6 +61,11 @@ def qualify(archive, chart, mapping, ranges, identity, market, result):
     """An entry in the trusted local archive authorizes comparison, never a verdict."""
     evidence = dict(state="unqualified strategy", issues=list(mapping["warnings"]),
                     limitation="Historical equivalence only. Installed files cannot attest to a loaded binary.")
+    if market.get("omitted_closes"):
+        evidence["state"] = "provisional"
+        evidence["issues"].append("Missing 4:00 PM Central session closes were skipped. "
+                                  "Indicators and later executions may differ. Historical parity is unverified.")
+        return evidence
     code = identity["scope"]["code"]
     if not all((code["repository"], code["installed"], code["installed_wrapper"])):
         evidence["state"] = "source identity unavailable"

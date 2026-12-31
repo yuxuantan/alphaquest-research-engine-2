@@ -89,7 +89,7 @@
       hypothesis: "This strategy tests whether a breakout in the direction suggested by the regular-session open will continue intraday.",
       overview: {
         steps: [
-          "Choose a side for the day. Measure the overnight high and low from midnight through 09:30 ET. If the regular-session open is at least 67% of the way from the overnight low to the high, only longs are allowed. At 33% or lower, only shorts are allowed. In between, the strategy sits out.",
+          "Choose a side for the day. Measure the overnight high and low from midnight Central through 08:30 CT (09:30 ET). If the regular-session open is at least 67% of the way from the overnight low to the high, only longs are allowed. At 33% or lower, only shorts are allowed. In between, the strategy sits out.",
           "Wait for a breakout. Mark the high and low from 09:30 to 09:45 ET. From the 10:00 through the 13:00 ET close, look for a 15-minute close strictly above that high for a long or strictly below that low for a short. The signal must pass the trend-strength and range filters. The default is one contract, one position at a time and up to four entry submissions per day.",
           "Enter at the next open. The initial stop is 30% of the 15-day regular-session average true range (ATR). The target is three times that distance. Both levels are measured from the breakout close and are active on the entry bar. They stay at those prices if the market gaps at entry.",
           "Exit on the stop or target. If a position is still open at the first 15-minute close at or after 15:30 ET, send a market exit for the next open. The scheduled Globex close is the backup exit, including on early-close days.",
@@ -102,11 +102,11 @@
         "The opening range can be at most twice its 20-period exponential moving average through the previous session. This filter starts at opening range 20 once the reference is positive. The ATR gate requires 15 completed regular sessions and a positive stop distance.",
       ],
       dataNotes: [
-        "Use full-session, close-labelled one-minute NQ or MNQ Globex OHLC in AlphaQuest. The strategy groups those minutes into 15-minute candles for decisions. The overnight high and low come from the post-midnight portion of the session.",
+        "Use full-session, close-labelled one-minute NQ or MNQ Globex OHLC in AlphaQuest. The range includes the 15-minute candle stamped 00:00 CT. Time inputs remain Eastern. Historical v1 results used midnight Eastern.",
         "Allow about two months of data inside each calculation window. The first 250 completed 15-minute candles supply MaxBarsBack, then the strategy builds its daily ATR and opening-range history.",
       ],
       interpretationNotes: [
-        "For MultiCharts comparison, use a single 15-minute Globex series, one-minute Bar Magnifier and the same dates, time settings and costs. With showValidation enabled, check the breakout bar’s gates and submitted stop and target against the fills in the trade export.",
+        "For MultiCharts comparison, use a single 15-minute Globex series on the Chicago exchange clock with Central time inputs, one-minute Bar Magnifier and the same dates and costs. With showValidation enabled, check the breakout bar’s gates and submitted stop and target against the fills in the trade export.",
       ],
       broad: ["Examples of searchable inputs include the overnight bias thresholds, ADX, breakout-candle and opening-range filters, ATR stop multiplier and target multiple."],
       narrow: ["Narrow locks the selected Broad values by default. Eligible numeric axes can be explicitly refined on a finer grid."],

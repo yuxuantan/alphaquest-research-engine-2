@@ -2,16 +2,8 @@
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from .multicharts_audit import Capture, compare_plan, stamp
+from .multicharts_audit import Capture, compare_plan, physical, row_identity, stamp
 from .multicharts_signals import history_covers
-
-
-def physical(profile, account, number, generated):
-    return (profile, account if (account or "").strip() else "", number, generated)
-
-
-def row_identity(row):
-    return physical(row["profile"], row["account"], row["order_id"], row["generated"])
 
 
 def consensus(values):
@@ -64,7 +56,7 @@ def route_coverage(orders):
     return result
 
 
-def strategy_overview(report, capture):
+def strategy_overview(report, capture, orders):
     """Summarize saved findings, including old reports, without rerunning attribution."""
     performance = report.get("performance")
     if not performance:
@@ -76,13 +68,15 @@ def strategy_overview(report, capture):
     for index, info in enumerate(performance["coverage"]):
         chart = info["chart"]
         start, end = capture.start, capture.end
+        effective = None
         if chart.get("effective") and not chart.get("provisional_before_effective"):
-            start = max(start, datetime.fromisoformat(chart["effective"]))
+            effective = datetime.fromisoformat(chart["effective"])
+            start = max(start, effective)
         if chart.get("until"):
             end = min(end, datetime.fromisoformat(chart["until"]))
         available = (info.get("sha256") and start < end and datetime.fromisoformat(info["start"]) < end
                      and datetime.fromisoformat(info["end"]) >= start)
-        partial = available and (info.get("freshness", {}).get("state") == "partial"
+        partial = available and (info.get("freshness", {}).get("state") in ("partial", "gaps")
                                  or "Report ends early or data is stale" in info["issues"]
                                  or "Report begins after the interval started" in info["issues"])
         rows = grouped[index]
@@ -93,16 +87,25 @@ def strategy_overview(report, capture):
                          and r.get("provisional") != "Matched")
         provisional = sum(r.get("provisional") == "Matched" for r in rows)
         # A physical order may appear under several ambiguous candidates. Count once.
-        filled, other = set(), set()
+        filled, other, earlier = set(), set(), set()
         for r in rows:
             for order in r["orders"]:
                 if (order.get("role") != "Entry" or not order.get("filled") or not order.get("final")
-                        or order.get("account") != chart["account"] or not order.get("symbol")
-                        or not start <= datetime.fromisoformat(order["generated"]) <=
-                        datetime.fromisoformat(order["final"]) < end):
+                        or order.get("account") != chart["account"] or not order.get("symbol")):
                     continue
-                target = filled if order["symbol"] == chart["contract"] else other
-                target.add((order["id"], order["generated"]))
+                key = physical(chart["profile"], order["account"], order["id"], order["generated"])
+                retained = orders.get(key)
+                if not retained or not retained.in_window(start, end):
+                    continue
+                # Count by completion without transferring an older configuration's order.
+                if effective and retained.generated < effective:
+                    continue
+                if order["symbol"] != chart["contract"]:
+                    other.add(key)
+                    continue
+                filled.add(key)
+                if retained.generated < capture.start:
+                    earlier.add(key)
         unlinked = "No chart-linked automation session in retained traces"
         linked = any(s.get("book") == index and s.get("order_id") is not None for s in
                      (performance.get("desktop") or {}).get("sessions", []))
@@ -145,7 +148,7 @@ def strategy_overview(report, capture):
             expected_entries=entries if available and (entries or not partial and chart.get("effective")
                                                          and not chart.get("provisional_before_effective")) else None,
             actual_entries=len(filled) if filled or actual_known else None,
-            other_contract_entries=len(other), partial=bool(partial),
+            earlier_submissions=len(earlier), other_contract_entries=len(other), partial=bool(partial),
             missing=counts.get("Missing execution", None if uncertain else 0),
             unexpected=counts.get("Unexpected execution", None if uncertain else 0),
             discrepancies=sum(discrepancy.values()), reviews=sum(review.values())))
@@ -165,10 +168,13 @@ def investigation(report, evidence):
     filled = Counter()
     failures = defaultdict(list)
     boundary = 0
+    revised = 0
     for row in report["rows"]:
         key = row_identity(row)
         if row["filled"]:
-            if row["in_window"]:
+            inside = orders[key].in_window(capture.start, capture.end)
+            revised += inside != row["in_window"]
+            if inside:
                 filled[row["status"]] += 1
             else:
                 boundary += 1
@@ -210,12 +216,14 @@ def investigation(report, evidence):
     for key, order in orders.items():
         record = order.model_dump(mode="json", exclude={"chart_symbol", "generated", "final"})
         record.update(generated=stamp(order.generated), final=stamp(order.final), row=indices.get(key),
+                      in_window=order.in_window(capture.start, capture.end),
                       plan=plan_links.get(key), decision=live.get(key))
         native.append(record)
     unknown = sum(not orders[row_identity(r)].bindings and row_identity(r) not in plan_links
                   and row_identity(r) not in live for r in report["rows"])
-    return dict(filled=filled, boundary=boundary, failures=groups, coverage=coverage, orders=native,
-                strategies=strategy_overview(report, capture),
+    return dict(filled=filled, filled_orders=sum(filled.values()), revised_fill_counts=revised,
+                boundary=boundary, failures=groups, coverage=coverage, orders=native,
+                strategies=strategy_overview(report, capture, orders),
                 unknown_coverage=unknown, captured=stamp(capture.captured),
                 missing=sum(r["finding"].startswith("Missing") for r in report["expected_findings"]),
                 ambiguous=sum(r["finding"].startswith("Ambiguous") for r in report["expected_findings"]),

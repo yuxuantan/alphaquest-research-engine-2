@@ -2,7 +2,7 @@
 import json
 from contextlib import nullcontext
 from dataclasses import asdict, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal as D
 from itertools import groupby
 
@@ -27,7 +27,8 @@ def cached_simulation(archive, binding, market, chart, mapping, bars, calendar, 
         expected, encoded = cache[key]
         if digest(encoded) == expected:
             return json.loads(encoded)
-    result = simulate(chart, mapping, bars, calendar, warm_before=begin)
+    omitted = {datetime.fromisoformat(t) for t in market.get("omitted_closes", {})}
+    result = simulate(chart, mapping, bars, calendar, warm_before=begin, omitted_closes=omitted)
     encoded = json.dumps(result).encode()
     if len(encoded) <= 4 * 1024 * 1024:
         if len(cache) >= 16:
@@ -40,16 +41,22 @@ class _Cutoff(Exception):
     """Stop after consuming the entire stream, before research EOF liquidation."""
 
 
-def completed_candles(minutes):
+def completed_candles(minutes, omitted_closes=()):
     """Unmagnified quarter hours. A partial final candle never contributes an execution."""
     def close(bar):
         at = bar.timestamp_utc
         return at + MINUTE * ((-at.minute) % 15)
 
     pending = None
-    for n, (end, group) in enumerate(groupby(minutes, close), 1):
+    n = 0
+    for end, group in groupby(minutes, close):
         if pending is not None:
             yield pending
+            pending = None
+        # The next session must not finalize a candle at an omitted close.
+        if end in omitted_closes:
+            continue
+        n += 1
         rows = list(group)
         # The last observed minute can precede a closed, sparse historical boundary.
         # Only the independently pinned warmup can have such missing price records.
@@ -127,7 +134,7 @@ def exit_signal(style, trade, minutes, first_stop):
     return "Stop Loss" if stop else "Profit Target"
 
 
-def simulate(chart, mapping, bars, calendar, *, warm_before=None):
+def simulate(chart, mapping, bars, calendar, *, warm_before=None, omitted_closes=()):
     spec = AUDITS[chart.strategy]
     definition = get_strategy(spec.strategy_id)
     params = definition.parameters(mapping["values"])
@@ -167,7 +174,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
             yield from observed()
             return
         close = None
-        for candle in completed_candles(observed()):
+        for candle in completed_candles(observed(), omitted_closes):
             close = candle.timestamp_utc
             if warm_before and close <= warm_before:
                 completed += 1

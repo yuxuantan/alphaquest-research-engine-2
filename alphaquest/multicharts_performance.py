@@ -126,7 +126,7 @@ def compare_fill(row, chart, event, orders, capture):
     row.update(submitted=submitted, filled=filled)
     if any(not o.account or not o.symbol for o in orders):
         return "Ambiguous attribution"
-    if any(o.final and o.final >= capture.end or o.generated < capture.start for o in orders):
+    if any(o.crosses_window(capture.start, capture.end) for o in orders):
         return "Boundary order"
     if any(o.state in {"Rejected", "Ignored"} for o in orders):
         return "Rejected order"
@@ -161,6 +161,7 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     opening_claims = set()
     carry = {}
     partial_ends = {}
+    omitted_bars = {}
     candidates = []
     if not source.books:
         issues.append("No historical strategy reports available.")
@@ -221,13 +222,20 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         if lo > start:
             gaps.append("Report begins after the interval started")
         info["freshness"] = freshness(chart, hi, end)
-        tail = info.get("replay", {}).get("market", {}).get("missing_tail")
+        market = info.get("replay", {}).get("market", {})
+        tail = market.get("missing_tail")
+        if independent and market.get("omitted_closes"):
+            width = timedelta(minutes=report["settings"]["bar_minutes"])
+            closes = map(datetime.fromisoformat, market["omitted_closes"])
+            omitted_bars[index] = [(t - width, t) for t in closes if start < t <= hi]
         if independent and tail:
             partial_ends[index] = hi
             info["freshness"].update(state="partial", required=tail["last_required"], through=report["end"])
             gaps.append(f"Partial replay through {report['end']}. First missing minute {tail['first_missing']}.")
             if report.get("pending"):
                 gaps.append("Pending simulated order at the last completed bar. Subsequent execution unknown.")
+        elif index in omitted_bars:
+            info["freshness"].update(state="gaps", required=report["end"])
         elif independent:
             # The acquisition calendar already checked every required close,
             # including scheduled early closes and maintenance breaks.
@@ -297,7 +305,10 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
     def within_replay(i, order):
         # Do not extend a bar's matching tolerance into an unreplayed interval.
         end = partial_ends.get(i)
-        return end is None or (order.generated < end and order.final is not None and order.final < end)
+        if end is not None and (order.generated >= end or order.final is None or order.final >= end):
+            return False
+        return not any(order.generated < hi and (order.final is None or order.final >= lo)
+                       for lo, hi in omitted_bars.get(i, ()))
 
     withheld = set()
     for index, event, due, when in candidates:
@@ -456,14 +467,15 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
         if (not within_replay(i, o) or info.get("replay", {}).get("state") not in (None, "qualified") and info.get("replay", {}).get("market")
-                or c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+                or c.legacy_history or not info.get("sha256") or not c.effective or not o.account
+                or not o.in_window(*intervals[i]) or o.generated < c.effective
                 or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
                     and not pinned_leader(c, o, o.name))
                 or uncertain(i, o.final)
                 or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
-        elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
+        elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.filled_at or o.generated)
               or not datetime.fromisoformat(info["start"]) <= o.final <= datetime.fromisoformat(info["end"])
               or info.get("source") and o.final + timedelta(minutes=c.minutes) > datetime.fromisoformat(info["end"])
               or any(key[:2] == k[:2] for key in conflicts) or o.symbol != c.contract

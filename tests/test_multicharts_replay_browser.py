@@ -35,7 +35,7 @@ def run(page, retry=False):
 
 
 def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
-    from test_multicharts_quotemanager import binding as bind_export
+    from test_multicharts_quotemanager import binding as bind_export, without_minute
     _, data, calls, _ = bind_export(tmp_path, monkeypatch)
     page.goto(portal["url"] + "/#trade-audit")
     playwright.expect(page.locator("#audit-desktop")).to_contain_text("QuoteManager configured")
@@ -49,7 +49,27 @@ def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
     playwright.expect(panel).to_contain_text("Minute data covers each replay interval")
     playwright.expect(panel).to_contain_text("independently reviewed historical comparison")
     assert report["performance"]["expected"] == 2 and calls == [1]
-    data["MESZ6"] = data["MESZ6"].rsplit(b"\n", 2)[0] + b"\n"
+    original = data["MESZ6"]
+    data["MESZ6"] = without_minute(original, b"12/7/2026,22:00:00")
+    skipped = run(page, True)
+    assert not skipped["performance"]["complete"] and skipped["performance"]["expected"] == 2
+    assert skipped["performance"]["totals"] == {"Needs review": 2}
+    metrics = panel.locator(".audit-metrics")
+    playwright.expect(metrics.locator('[data-finding="Matched"] strong')).to_have_text("2")
+    playwright.expect(metrics.locator('[data-finding="Matched"]')).to_contain_text("Matched (provisional)")
+    playwright.expect(metrics.locator('[data-finding="Needs review"] strong')).to_have_text("0")
+    pnl = panel.locator("#audit-pnl")
+    playwright.expect(pnl).to_contain_text("1 matched trade · 1 provisional")
+    playwright.expect(pnl.locator(".audit-metrics strong")).to_have_text(
+        ["$80.00", "$80.00", "$0.00", "$0.00", "$0.00"])
+    playwright.expect(panel).to_contain_text("Incomplete audit")
+    playwright.expect(panel.locator("#audit-executions summary")).to_have_text(
+        ["Matched (provisional) · Replay unqualified"] * 2)
+    playwright.expect(panel).to_contain_text("Provisional replay skips missing 4:00 PM Central closes")
+    playwright.expect(panel).to_contain_text("MESZ6 · 2026-12-07")
+    playwright.expect(panel).not_to_contain_text("Minute data covers each replay interval")
+    playwright.expect(page.locator("#audit-overview")).to_contain_text("Replay · provisional")
+    data["MESZ6"] = original.rsplit(b"\n", 2)[0] + b"\n"
     partial = run(page, True)
     assert not partial["performance"]["complete"] and partial["performance"]["expected"] == 2
     playwright.expect(panel).to_contain_text("Partial replay")
@@ -69,30 +89,73 @@ def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
     playwright.expect(expected).to_have_text("0")
     data.pop("MESZ6")
     retry = run(page, True)
-    assert retry["id"] != report["id"] and calls == [1, 2, 3, 4]
+    assert retry["id"] != report["id"] and calls == [1, 2, 3, 4, 5]
     playwright.expect(panel).to_contain_text("QuoteManager · failed")
     playwright.expect(panel).not_to_contain_text("Minute data covers each replay interval")
     playwright.expect(entries).to_have_text("Unknown")
     playwright.expect(expected).to_have_text("Unknown")
     page.locator("#audit-history").select_option(empty["id"])
     playwright.expect(entries).to_have_text("0 (partial)")
+    page.locator("#audit-history").select_option(skipped["id"])
+    playwright.expect(panel).to_contain_text("MESZ6 · 2026-12-07")
+    playwright.expect(entries).to_have_text("1 (partial)")
+    playwright.expect(metrics.locator('[data-finding="Matched"] strong')).to_have_text("2")
     page.locator("#audit-history").select_option(report["id"])
     playwright.expect(panel).to_contain_text("QuoteManager · exported")
     playwright.expect(entries).to_have_text("1")
-    assert calls == [1, 2, 3, 4]
+    playwright.expect(panel).not_to_contain_text("Provisional replay skips")
+    assert calls == [1, 2, 3, 4, 5]
+
+
+def test_provisional_match_and_unresolved_quantity_have_separate_filters(page, portal, tmp_path, monkeypatch):
+    data = capture()
+    data.rows[1].filled = data.rows[1].quantity = 1
+    monkeypatch.setattr(api, "read_local", lambda: data)
+    monkeypatch.setattr(api, "desktop_history", linked)
+    launch(page, portal, tmp_path, monkeypatch)
+    result = run(page)["performance"]
+    assert [r["provisional"] for r in result["rows"]] == ["Matched", "Wrong quantity"]
+    panel = page.locator("#audit-performance")
+    playwright.expect(panel.locator("#audit-pnl")).to_contain_text("No complete matched trades")
+    for status in ("Matched", "Needs review"):
+        playwright.expect(panel.locator(f'.audit-metrics [data-finding="{status}"] strong')).to_have_text("1")
+    rows = panel.locator("#audit-executions tbody tr")
+    playwright.expect(rows).to_have_count(1)
+    playwright.expect(rows).to_contain_text("Profit Target")
+    field = panel.get_by_label("Comparison status")
+    field.select_option("Matched")
+    playwright.expect(rows).to_have_count(1)
+    playwright.expect(rows).to_contain_text("Matched (provisional)")
+    field.select_option("Needs review")
+    playwright.expect(rows).to_have_count(1)
+    rows.locator("summary").click()
+    playwright.expect(rows).to_contain_text("Wrong quantity")
 
 
 def test_independent_daily(page, portal, tmp_path, monkeypatch):
     data = capture()
+    data.rows[0].price = 20100.25
+    data.rows[1].price = data.rows[1].limit = 20120.25
+    data.rows[1].declaration = None
     monkeypatch.setattr(api, "read_local", lambda: data)
     monkeypatch.setattr(api, "desktop_history", linked)
     launch(page, portal, tmp_path, monkeypatch)
     panel = page.locator("#audit-performance")
     first = run(page)
+    assert "native_protection" not in first["rows"][1]
     playwright.expect(panel).to_contain_text("Replay · unqualified strategy")
     bind(tmp_path, first["performance"]["coverage"][0])
     good = run(page, True)
     assert good["performance"]["complete"]
+    playwright.expect(panel.locator('.audit-metrics [data-finding="Matched"]')).not_to_contain_text("provisional")
+    assert good["rows"][1]["native_protection"]["limit"] == 20120.25
+    playwright.expect(panel.locator("#audit-pnl .audit-metrics strong")).to_have_text(
+        ["$80.00", "$80.00", "$0.00", "-$1.00", "+$1.00"])
+    orders = page.locator("#audit-report")
+    playwright.expect(orders).to_contain_text("Native protection checks · 1 of 1 matched")
+    target = orders.locator("tr").filter(has_text="Native protection").filter(has_text="Profit Target")
+    target.get_by_text("Order evidence", exact=True).click()
+    playwright.expect(target).to_contain_text("Qualified replay distance · entry #17")
     playwright.expect(panel).to_contain_text("Replay · qualified")
     playwright.expect(panel).not_to_contain_text("independently reviewed historical comparison")
     playwright.expect(page.locator("#audit-overview")).to_contain_text("Matched")

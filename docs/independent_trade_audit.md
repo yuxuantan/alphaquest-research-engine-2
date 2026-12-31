@@ -223,7 +223,7 @@ prefix by **through** (UTC close in ISO format ending in Z) and **sha256**
 only with independently checked chart history. The local check used the
 December 11 22:00 UTC boundary. Any change to the prefix blocks import.
 Unexplained gaps in warmup, the preceding bar or between observations in
-the audit block replay. The exception for missing final minutes is below.
+the audit block replay except for the specific close and tail rules below.
 This pin establishes repeatability only. Estimates using sparse warmup
 remain unqualified even if the execution comparison matches. No absent
 minute is classified as a no-trade minute or replaced with a synthetic bar.
@@ -236,6 +236,32 @@ Overdue warmup exits are diagnostic. The chart model uses the ordinary
 strategy callbacks and execution engine. With magnification off, ORB and
 Noise use completed 15-minute OHLC buckets. A partial final candle cannot
 generate a fill. Check the report cutoff before interpreting a pending order.
+
+**Regular session closes, 30 December 2026.** A provisional QuoteManager
+audit can skip an isolated missing 4:00 PM Central close on a regular session
+when every required series has the 3:59 PM observation. The audit calendar
+handles daylight saving time. Early closes, other minutes, pinned history
+checks, minimum warmup and independent reference requirements are unchanged.
+An available 4:00 PM close is used normally. If either leg of a paired chart
+is missing, the calculation skips that timestamp for both. Unmagnified
+15-minute charts skip the incomplete quarter hour even after trading resumes.
+No replacement price is generated. Orders spanning the skipped interval
+remain unverified. Later signals can change even when a strategy exited early.
+
+The portal lists affected symbols and dates. The download maps UTC close
+labels to the missing symbols in `replay.market.omitted_closes`. Such a replay
+stays provisional and cannot qualify a strategy. A missing final close also
+retains the partial cutoff below. Use **Recalculate this window** to compare
+the same retained orders again if the source is later corrected.
+
+**Overnight Bias ORB, 30 December 2026.** New independent replays and
+backtests use the Chicago date of the completed candle to reset the daily
+state, matching the exchange-time chart. The 00:00 CT candle begins the
+overnight range. Converting the chart's daytime inputs to Eastern preserves
+their wall-clock instants. Both magnified and unmagnified replay use the
+same [strategy calculation](strategies/overnight_bias_orb.md). Older replays
+used Eastern midnight. Recalculate a saved window for a separate comparison
+under the new source hash. Historical qualification does not transfer.
 
 **Partial replay.** If only the end of the requested history is missing,
 Trade audit stops at the last complete chart bar supported by every required

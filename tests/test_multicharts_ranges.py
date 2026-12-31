@@ -55,7 +55,7 @@ def test_range_saved_downloaded_recalculated_and_reimported(tmp_path, monkeypatc
         assert not calls
         result = client.post(URL + "/capture", json=options).json()
         assert calls == [("2026-12-06T05:00:00Z", "2026-12-09T05:00:00Z")]
-        assert result["filled_orders"] == 2
+        assert result["filled_orders"] == 3
         assert {r["order_id"] for r in result["rows"]} == {17, 19, 20}
         assert client.get(URL).json() == [{k: result[k] for k in ("id", "start", "end")}]
         previous = dict(recalculate=result["id"])

@@ -83,6 +83,31 @@ def test_orb_gap_protection():
     assert [(e["signal"], e["price"]) for e in legs] == [("ORB_L", 120), ("L-TP-FB", 129)]
 
 
+@pytest.mark.parametrize("magnified", [False, True])
+def test_orb_december_30_chicago_reset_selects_short(magnified):
+    """Synthetic analogue of Dec 30. Same chart closes as the C# host-double case."""
+    from alphaquest.multicharts_market import audit_calendar
+    from test_overnight_bias_orb import session_bars, candle
+    chart, model = example(AUDITS["OFB_OvernightBiasORB_Signal"])
+    model.update(InitCapital="100000", BarReference="1", LIBEnabled=str(int(magnified)),
+                 LIBSize="1", LIBType="1")
+    chart.inputs.update(ADXLen="1", ADXMin="0", BarAvgLen="1", ATR_Days="1")
+    # Eastern input labels. Including the 23:00 CT low would give 8/22 > 33%.
+    # The 00:00 CT candle sets the correct low, so the opening rank is 6/20.
+    prior = [(930, candle(100, 110, 90, 100)), (945, candle(100, 110, 90, 100))]
+    today = [(0, candle(100, 103, 88, 100)), (100, candle(100, 105, 90, 100)),
+             (930, candle(100, 110, 94, 100)), (945, candle(96, 99, 95, 98)),
+             (1000, candle(98, 98, 93, 94)), (1001, candle(94, 95, 93, 94)),
+             (1015, candle(94, 95, 93, 94)), (1530, candle(94, 95, 91, 92)),
+             (1531, candle(92, 93, 91, 92)), (1545, candle(92, 93, 91, 92))]
+    rows = [*session_bars(date(2026, 12, 29), prior), *session_bars(date(2026, 12, 30), today)]
+    bars = [replace(bar, bar_number=i) for i, bar in enumerate(rows, 1)]
+    mapping = translate(chart, model, chart_bars=True)
+    result = simulate(chart, mapping, bars, audit_calendar(chart.symbol))
+    assert [(e["signal"], e["open_at"], e["price"]) for e in result["events"]] == [
+        ("ORB_S", "2026-12-30T15:00:00Z", 94), ("XS", "2026-12-30T20:30:00Z", 92)]
+
+
 def test_twin_oco_and_native_cap():
     from test_twin_continuation import breakout_rows
     legs = simulate_rows("OFB_TwinContinuation_Signal", breakout_rows(False), back=0,

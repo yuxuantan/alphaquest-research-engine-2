@@ -2432,6 +2432,11 @@ dialog::backdrop {
 .audit-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); margin-block: 1rem; border-radius: 8px; overflow: hidden; }
 .audit-metrics > div { background: var(--raised); padding: .9rem; color: var(--muted); }
 .audit-metrics strong { color: var(--ink); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+#audit-pnl .audit-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+#audit-pnl .positive strong { color: var(--success); }
+#audit-pnl .negative strong { color: var(--danger); }
+#audit-pnl :is(th,td):nth-last-child(-n+5) { text-align: right; }
+#audit-pnl td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 12rem; }
 #audit-performance [data-finding="Discrepancy"] :is(strong,summary) { color: var(--danger); }
 #audit-performance [data-finding="Needs review"] :is(strong,summary), #audit-performance .coverage-gap { color: var(--warning); }
 #audit-performance .coverage-ok, #audit-performance [data-finding="Matched"] summary { color: var(--success); }

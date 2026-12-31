@@ -49,12 +49,42 @@ def test_all_accounts_exact_dedup_boundary_and_unknowns():
                    order(id=19, final=None, filled=1, state="PartiallyFilled"),
                    order(id=20, generated="2026-12-08T00:00:00Z", final=None),
                    order(id=21, generated="2026-12-06T12:00:00Z", final="2026-12-06T13:00:00Z"))
-    assert (result["filled_orders"], result["matched"], result["review"], result["duplicates"]) == (2, 1, 3, 1)
+    assert (result["filled_orders"], result["matched"], result["review"], result["duplicates"]) == (3, 2, 2, 1)
     assert len(result["accounts"]) == 3
     assert {r["order_id"] for r in result["rows"]} == {17, 18, 19}
     assert audit(normal, order(chart_symbol="MNQZ6"))["duplicates"] == 1
     conflicted = audit(normal, order(filled=1))
     assert conflicted["filled_orders"] == 0 and conflicted["conflicts"][0]["order_id"] == 17
+
+
+def test_fill_completion_window_and_partial_execution_clocks():
+    before = "2026-12-06T23:15:00Z"
+    start, end = "2026-12-07T00:00:00Z", "2026-12-08T00:00:00Z"
+    result = audit(order(id=1, generated=before, final=start),
+                   order(id=2, generated=before, final="2026-12-07T23:59:59.999999Z"),
+                   order(id=3, generated=start, final=end),
+                   order(id=4, generated=before, state="Cancelled", filled=1),
+                   order(id=5, generated=start, state="Cancelled", filled=1),
+                   order(id=6, generated=before, state="PartiallyFilled", filled=1, final=None))
+    assert {r["order_id"] for r in result["rows"] if r["in_window"]} == {1, 2, 5}
+    assert {r["order_id"] for r in result["rows"] if r["filled_at"]} == {1, 2, 3}
+    assert result["filled_orders"] == 3
+    resting = order(generated=before, kind="Stop", declaration=None)
+    assert audit(resting, csv=plan(EXPECTED))["matched"] == 1
+    after = audit(order(final=end), csv=plan(EXPECTED))
+    assert after["filled_orders"] == 0 and after["expected_findings"][0]["finding"].startswith("Missing")
+    assert not after["discrepancies"]
+
+
+def test_partial_fill_across_csv_boundary_has_no_known_execution_time():
+    partial = order(state="Cancelled", filled=1)
+    expected = EXPECTED.replace("Buy,2", "Buy,1")
+    assert not audit(partial, csv=plan(expected))["expected_findings"]
+    for edge in ("11:00:00", "13:00:00"):
+        result = audit(partial, csv=plan(expected.replace(edge, "12:00:02")))
+        assert result["filled_orders"] == 1
+        assert result["expected_findings"][0]["finding"] == "Ambiguous expected execution"
+        assert "Ambiguous expected execution" in result["rows"][0]["evidence_gaps"]
 
 
 def test_declared_side_role_type_partial_rejection_and_price():

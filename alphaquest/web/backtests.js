@@ -423,6 +423,10 @@
       if (flatten.mode === "overnight_bias_orb_chart_close_v1") {
         const time = value => String(value).padStart(4, "0").replace(/(..)(..)$/, "$1:$2");
         const chartClose = flatten.calendar ? `Scheduled Globex close via ${flatten.calendar.file}. Reviewed coverage ${flatten.calendar.coverage_start} through ${flatten.calendar.coverage_end}.` : `Fixed ${time(flatten.chart_session_close)} ET chart close.`;
+        const resetZone = flatten.overnight_reset_timezone ||
+          (record.execution_assumption === "overnight_bias_orb_15m_close_1m_magnifier_v1" ? "America/New_York" : null);
+        if (resetZone) pair.append(element("dt", "", "Overnight range reset"),
+          element("dd", "", `Midnight in ${resetZone}, including the candle stamped 00:00.`));
         pair.append(element("dt", "", "Overnight Bias ORB exits"), element("dd", "",
           `At the first held 15-minute close at or after ${time(flatten.flat_time)} ET, submit a market exit for the next open. ${chartClose} At the chart close, active bracket orders retain priority before the session-close exit.`));
       } else if (flatten.mode === "noise_exact_chart_time_v1") {

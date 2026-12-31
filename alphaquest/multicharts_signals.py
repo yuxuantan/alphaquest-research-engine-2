@@ -163,7 +163,7 @@ def follower_rows(orders, capture, preview_tickets):
                 or any(len({(x.instance, x.logical_order, x.role) for x in o.bindings}) != 1 for o in linked)):
             finding = "Ambiguous attribution"
             expected = actual = None
-        elif any(o.generated < capture.start or o.final and o.final >= capture.end for o in linked):
+        elif any(o.crosses_window(capture.start, capture.end) for o in linked):
             finding = "Boundary order"
             expected = actual = None
         elif expected is None or actual is None or b.leader_filled != sum(o.filled for o in leaders.values()):

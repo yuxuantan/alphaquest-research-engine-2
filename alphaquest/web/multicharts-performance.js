@@ -51,11 +51,26 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   const available = result.coverage.filter(overlaps).length;
   const independent = result.coverage.filter(s => s.replay);
   const shortened = independent.filter(s => s.freshness?.state === 'partial');
-  const partial = shortened.length > 0 || available < result.coverage.length || strategies?.some(s => s.partial);
+  const partial = independent.some(s => ['partial', 'gaps'].includes(s.freshness?.state)) ||
+    available < result.coverage.length || strategies?.some(s => s.partial);
   const expected = available ? result.expected : 'Unknown';
+  // Count agreement separately from the saved review of replay coverage.
+  const provisionalMatch = r => r.status === 'Needs review' && r.provisional === 'Matched' &&
+    (r.finding === 'Replay unqualified' || r.finding === 'Coverage unknown');
+  const comparisonStatus = r => provisionalMatch(r) ? 'Matched' : r.status;
+  const totals = new Map();
+  let provisional = 0;
+  for (const row of result.rows) {
+    const key = comparisonStatus(row);
+    totals.set(key, (totals.get(key) || 0) + 1);
+    if (provisionalMatch(row)) provisional++;
+  }
   for (const name of ['Expected', 'Matched', 'Discrepancy', 'Needs review', 'Pending']) {
-    const item = pair(name === 'Expected' ? expected : result.totals[name] || 0,
-      name === 'Expected' && partial && available ? 'Expected (partial)' : name);
+    let label = name;
+    if (name === 'Expected' && partial && available) label = 'Expected (partial)';
+    if (name === 'Matched' && provisional) label = provisional === totals.get(name)
+      ? 'Matched (provisional)' : 'Matched · ' + provisional + ' provisional';
+    const item = pair(name === 'Expected' ? expected : totals.get(name) || 0, label);
     item.dataset.finding = name;
     summary.append(item);
   }
@@ -97,6 +112,22 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
       box.append(el('p', receipt ? 'QuoteManager · exported ' + time(receipt.started) + ' · ' +
         Object.keys(receipt.files).join(', ') : 'QuoteManager · ' + qm[0].quotemanager.status + ' · ' +
         (qm[0].issues[0] || 'Check the export task.')));
+      const omitted = new Map();
+      for (const replay of qm) {
+        for (const [at, symbols] of Object.entries(replay.market.omitted_closes || {})) {
+          for (const symbol of symbols) {
+            if (!omitted.has(symbol)) omitted.set(symbol, new Set());
+            omitted.get(symbol).add(at.slice(0, 10));
+          }
+        }
+      }
+      if (omitted.size) {
+        box.append(el('p', 'Provisional replay skips missing 4:00 PM Central closes and any affected 15-minute candles. ' +
+          'No prices were substituted. Later signals can change.'));
+        for (const [symbol, days] of omitted) {
+          box.append(el('p', symbol + ' · ' + [...days].sort().join(', ')));
+        }
+      }
       if (qm.some(r => r.market.observed_warmup)) box.append(el('p',
         'Historical warmup contains gaps. Expected executions are provisional. Review the missing minutes and Data2 timing in source evidence.'));
     }
@@ -146,6 +177,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
         if (c.until) title.append(el('div', 'Until ' + time(c.until)));
         const extra = [s.discrepancies && s.discrepancies + (s.discrepancies === 1 ? ' discrepancy' : ' discrepancies'),
           s.reviews && s.reviews + ' for review', s.provisional && s.provisional + ' provisional',
+          s.earlier_submissions && s.earlier_submissions + ' submitted before the window and filled within it',
           s.other_contract_entries && s.other_contract_entries + ' on other contracts'].filter(Boolean);
         const label = s.status === 'Discrepancy' ? s.reason :
           s.status === 'Needs review' ? 'Review · ' + s.reason : s.reason;
@@ -172,13 +204,94 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
           s.actual_entries, s.missing, s.unexpected, verdict, review]};
       }));
     overview.id = 'audit-overview';
-    box.append(overview, el('p', 'Filled entries count distinct filled entry orders on this contract. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
+    box.append(overview, el('p', 'Filled entries count distinct entry orders on this contract by fill completion time, including orders submitted earlier. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
   }
   box.append(el('h3', 'Execution findings'), summary);
   for (const msg of result.issues) box.append(el('p', msg));
-  const provisional = result.rows.filter(r => r.provisional === 'Matched').length;
-  if (provisional) box.append(el('p', 'Provisional matches under Needs review · ' + provisional +
-    '. The orders agree with the simulation, but historical chart settings remain unverified.'));
+  if (provisional) box.append(el('p', 'Provisional matches agree with the simulation. ' +
+    'Review the gaps in Report coverage and source evidence before relying on the replay.'));
+  box.append(pnlSummary());
+
+  function pnlSummary() {
+    // Use the audit's existing trade links and quantity-weighted fill prices.
+    // Never pair orders by time or combine trade numbers across chart versions.
+    const groups = new Map();
+    for (const r of result.rows) {
+      if (r.trade == null) continue;
+      const key = r.book + '/' + r.trade;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    }
+    const trades = [];
+    let included = 0;
+    for (const legs of groups.values()) {
+      const [entry, ...exits] = legs;
+      const multiplier = chart(entry).point_value;
+      if (!(multiplier > 0) || entry.role !== 'Entry' || !['Buy', 'Sell'].includes(entry.side) ||
+          exits.some(r => r.role !== 'Exit' || r.side !== (entry.side === 'Buy' ? 'Sell' : 'Buy')) ||
+          legs.some(r => comparisonStatus(r) !== 'Matched' || !Number.isFinite(r.price) ||
+            !Number.isFinite(r.actual_price) || !(r.expected > 0) || r.filled !== r.expected) ||
+          exits.reduce((sum, r) => sum + r.filled, 0) !== entry.filled) continue;
+      // Signed cash flows in cents. Positive impact always increases gross P&L.
+      const cash = (r, price) => (r.side === 'Buy' ? -1 : 1) * Math.round(price * r.filled * multiplier * 100);
+      const total = field => legs.reduce((sum, r) => sum + cash(r, r[field]), 0);
+      const expected = total('price'), actual = total('actual_price');
+      const open = cash(entry, entry.actual_price) - cash(entry, entry.price);
+      trades.push({book:entry.book, entry, exits, provisional:legs.some(provisionalMatch),
+        expected, actual, impact:actual - expected, open, close:actual - expected - open});
+      included += legs.length;
+    }
+    const section = el('section');
+    section.id = 'audit-pnl';
+    section.append(el('h3', 'Closed-trade P&L'));
+    if (!trades.length) {
+      section.append(el('p', 'No complete matched trades with both prices and a contract point value in this window.'));
+      return section;
+    }
+    const usd = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
+    const fields = ['expected', 'actual', 'impact', 'open', 'close'];
+    const labels = ['Expected gross P&L', 'Actual gross P&L', 'Slippage impact', 'Entry impact', 'Exit impact'];
+    const amounts = items => fields.map((field, i) => {
+      const cents = items.reduce((sum, t) => sum + t[field], 0);
+      return (i >= 2 && cents > 0 ? '+' : '') + usd.format(cents / 100);
+    });
+    const metrics = el('div');
+    metrics.className = 'audit-metrics';
+    amounts(trades).forEach((value, i) => {
+      const item = pair(value, labels[i]);
+      if (i >= 2 && value !== '$0.00') item.className = value.startsWith('+') ? 'positive' : 'negative';
+      metrics.append(item);
+    });
+    const unverified = trades.filter(t => t.provisional).length;
+    const excluded = result.rows.length - included;
+    section.append(metrics, el('p', 'All charts · ' + trades.length + (trades.length === 1 ? ' matched trade' : ' matched trades') +
+      (unverified ? ' · ' + unverified + ' provisional' : '') +
+      (excluded ? ' · ' + excluded + (excluded === 1 ? ' execution row' : ' execution rows') + ' excluded from both totals' : '') +
+      '. Gross USD before fees and commissions. Impact is actual minus expected. Positive values improve P&L. ' +
+      'Price differences can also reflect timing or simulation assumptions.'));
+    const details = el('details');
+    details.append(el('summary', 'P&L by strategy and trade'));
+    const byChart = new Map();
+    for (const trade of trades) {
+      if (!byChart.has(trade.book)) byChart.set(trade.book, []);
+      byChart.get(trade.book).push(trade);
+    }
+    const strategy = t => chart(t).strategy.replace(/^OFB_|_Signal$/g, '');
+    details.append(table(['Strategy / account', 'Trades', ...labels], [...byChart.values()].map(items => {
+      const first = items[0], c = chart(first);
+      return {cells:[pair(strategy(first) + ' · ' + c.contract, account(c) + ' · ' + c.instance),
+        items.length, ...amounts(items)]};
+    })));
+    details.append(el('h4', 'Matched trades'), table(['Strategy / trade', 'Entry → exit', ...labels],
+      trades.map(t => ({cells:[pair(strategy(t) + ' #' + t.entry.trade + (t.provisional ? ' (provisional)' : ''),
+        account(chart(t)) + ' · ' + chart(t).contract),
+        pair(t.entry.signal + ' → ' + t.exits.map(r => r.signal).join(', '),
+          (t.entry.side === 'Buy' ? 'Long' : 'Short') + ' × ' + t.entry.filled + ' · ' + time(t.entry.due_at || t.entry.at)),
+        ...amounts([t])]}))));
+    section.append(details);
+    return section;
+  }
+
   const desktop = result.desktop;
   if (desktop) {
     const timeline = el('details');
@@ -284,11 +397,11 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
     filters.append(field);
     choices.push([input, read]);
   }
-  select('Comparison status', r => r.status, ['Matched','Discrepancy','Needs review','Pending']);
+  select('Comparison status', comparisonStatus, ['Matched','Discrepancy','Needs review','Pending']);
   select('Comparison account', r => account(chart(r)));
   select('Comparison strategy', r => chart(r).strategy);
   select('Finding', r => r.finding);
-  const priority = r => r.status === 'Discrepancy' ? 0 : r.provisional === 'Matched' ? 3 :
+  const priority = r => r.status === 'Discrepancy' ? 0 : provisionalMatch(r) ? 3 :
     r.status === 'Needs review' ? 1 : r.status === 'Pending' ? 2 : 4;
   const ranked = [...result.rows].sort((a,b) => priority(a) - priority(b));
   const focus = el('div'), toggle = el('button');
@@ -318,7 +431,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
   const quality = el('details');
   function evidence(r) {
     const detail = el('details');
-    detail.append(el('summary', r.finding));
+    detail.append(el('summary', provisionalMatch(r) ? 'Matched (provisional) · ' + r.finding : r.finding));
     if (r.submission) detail.append(el('p', r.submission + ' · ' + r.kind +
       (r.level ? ' at ' + r.level : '') + ' · ' + r.qualification));
     if (r.other_accounts) detail.append(el('pre', JSON.stringify(r.other_accounts, null, 2)));
@@ -364,13 +477,13 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
       if (issues.length) focus.append(el('p', issues.join(' · ')));
     }
     body.replaceChildren(rows.length ? table(['Expected time (Eastern)', 'Account / strategy', 'Signal', 'Expected',
-      'Submitted', 'Filled', 'Finding and evidence'], rows.map(r => ({status:r.status, cells:[
+      'Submitted', 'Filled', 'Finding and evidence'], rows.map(r => ({status:comparisonStatus(r), cells:[
       time(r.due_at || r.at), pair(chart(r).account, chart(r).profile + ' · ' + chart(r).strategy),
       pair(r.signal || 'Unknown', [r.role, r.side, chart(r).contract].join(' · ')),
       r.expected, r.submitted, r.filled, evidence(r)]}))) : el('p', 'No comparisons in this view.'));
     quality.replaceChildren(el('summary', 'Execution quality for filtered comparisons'),
-      el('p', 'Positive values mean worse prices. Dollars use filled contracts. Seconds measure completion relative to the displayed expected time.'),
-      table(['Account', 'Signal', 'Expected price', 'Actual price', 'Points', 'Ticks', 'USD', 'Seconds'],
+      el('p', 'Positive costs mean worse prices and reduce P&L. Dollars use filled contracts. Seconds measure completion relative to the displayed expected time.'),
+      table(['Account', 'Signal', 'Expected price', 'Actual price', 'Points', 'Ticks', 'Cost (USD)', 'Seconds'],
         rows.filter(r => r.actual_price != null).map(r => ({cells:[chart(r).account, r.signal, r.price, r.actual_price,
           r.difference, r.ticks, r.dollars, r.seconds_from_due ?? r.seconds]}))));
   }

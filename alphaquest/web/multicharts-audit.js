@@ -67,15 +67,17 @@
   }
   async function render(report) {
     const view = await request('/' + report.id + '/investigation');
+    const filledOrders = view.filled_orders ?? report.filled_orders;
     const evidence = window.auditEvidence(el, eastern, view);
     const sources = new Map(view.orders.filter(o => o.row != null).map(o => [report.rows[o.row], o]));
     const panel = get('report');
     panel.hidden = false;
     panel.replaceChildren(el('h2', 'Execution review'), el('p', savedRange(report)),
-      el('p', report.filled_orders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
+      el('p', filledOrders + ' filled orders within the window · ' + (view.filled.Matched || 0) + ' matched · ' +
         (view.filled['Discrepancy'] || 0) + ' with discrepancies · ' + (view.filled['Needs review'] || 0) + ' need review'));
     if (report.performance) {
-      panel.prepend(window.auditPerformance(el, eastern, api, report, view.strategies, () => importAudit(true, report.id),
+      panel.prepend(window.auditPerformance(el, eastern, api, {...report, filled_orders: filledOrders},
+        view.strategies, () => importAudit(true, report.id),
         async (index, file) => request('/' + report.id + '/positions/' + index + '/check', {xlsx:await readWorkbook(file)})));
     } else {
       const recalc = el('button', 'Recalculate this window');
@@ -83,6 +85,14 @@
       recalc.onclick = () => importAudit(true, report.id);
       panel.append(recalc);
     }
+    if (view.revised_fill_counts) panel.append(el('p',
+      'Counts use fill completion times. This saved audit used submission times as well. ' +
+      'Its original findings and download are unchanged. Recalculate this window to update the comparison.'));
+    const native = report.rows.filter(r => r.native_protection);
+    if (native.length) panel.append(el('p',
+      'Native protection checks · ' + native.filter(r => r.status === 'Matched').length + ' of ' +
+      native.length + ' matched. Order evidence shows the actual entry fill and expected stop or target. ' +
+      'Replay qualification is assessed separately.'));
     const failed = view.failures.reduce((count, group) => count + group.count, 0);
     const manual = report.rows.filter(r => r.basis === 'Manual position close');
     if (manual.length) {
@@ -106,7 +116,7 @@
     const routeSummary = view.orders.some(o => o.bindings.length)
       ? view.routes + ' follower route findings' : 'Follower coverage unknown (no linked route)';
     panel.append(el('p', [failed + ' failed submissions with zero fills', expectedSummary, routeSummary].filter(Boolean).join(' · ')));
-    panel.append(el('p', view.boundary + ' open or boundary-crossing filled orders · ' + view.conflicts +
+    panel.append(el('p', view.boundary + ' filled orders outside the window or with uncertain timing · ' + view.conflicts +
       ' conflicting orders excluded · ' + view.evidence_only + ' additional orders retained as evidence'));
     if (report.automatic && (!report.performance || report.automatic.rows.length || report.automatic.coverage.length))
       panel.append(evidence.automatic(report.automatic));
@@ -179,7 +189,8 @@
       select.onchange = draw;
     }
     addFilter('Show orders', r => r.status, ['Discrepancy', 'Needs review', 'Matched']);
-    addFilter('Order population', r => !r.filled ? 'Failed submission' : r.in_window ? 'In-window fill' : 'Open or boundary fill');
+    addFilter('Order population', r => !r.filled ? 'Failed submission' :
+      (sources.get(r).in_window ?? r.in_window) ? 'In-window fill' : 'Open or boundary fill');
     addFilter('Profile / account', r => r.profile + ' / ' + (r.account?.trim() || 'Account unknown'));
     addFilter('Strategy', r => r.strategy || 'Unattributed');
     addFilter('Signal', r => r.signal || 'Unattributed');
@@ -265,7 +276,7 @@
         cell(r.status, [...r.discrepancies, ...r.evidence_gaps].join('. '));
         const o = sources.get(r);
         if (o.broker_event) tr.cells[4].append(el('div', o.broker_event.detail));
-        tr.cells[4].append(evidence.detail(o), annotation(r, o));
+        tr.cells[4].append(evidence.detail(o, r.native_protection), annotation(r, o));
       }
       if (!rows.length) {
         const td = body.insertRow().insertCell();
