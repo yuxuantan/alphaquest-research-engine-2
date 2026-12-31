@@ -220,3 +220,5 @@ The operator requested [priority 6.3](milestones/D42_blinded_advisor.md) and sep
 ## D43 · 31 December 2026 UTC · Priority 6.4
 
 The operator requested a prospective blinded comparison of sequential follow-up research. [AT53 design and independent key](milestones/D43_research_planning.md). Offline synthetic implementation and local commits only. D41 and D42 remain spent. No paid fallback, private transfer, historical research, final access, trading, release or push. Obtain a separate explicit model and usage grant before any real request. Preserve D31 REJECT and all 65 cash decisions.
+
+**D43 offline disposition.** [Primary results](evidence/D43/README.md) record one missed opportunity and no premature or false claim. The proposed signed comparison remains unapproved. No conclusion on model value. Keep the primary and confirmation gates frozen. No real calls, historical change or new data access.

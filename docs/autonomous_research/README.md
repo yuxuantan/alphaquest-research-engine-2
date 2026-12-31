@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D43 · [Priority 6.4 · Choosing the next experiment](evidence/D43/README.md)**
+
+Open **Research → Choosing the next experiment · Priority 6.4** in an enabled isolated portal. The deterministic planner made 11 of 12 appropriate stops. [Try another sequence on P6](evidence/D43/alternative.png) and inspect the saved miss. The [prospective design](milestones/D43_research_planning.md) reserves a separate confirmation bank. The model comparison awaits authorization.
+
 **D42 · [Priority 6.3 · Blinded advisor comparison](evidence/D42/README.md)**
 
 Open **Research → Blinded advisor comparison · Priority 6.3**. The model and the deterministic comparator both resolved all twelve invented cases in two orders, including four cases requiring abstention. Neither reader had an accuracy advantage. [Portal view](evidence/D42/comparison.png) · [Protocol](milestones/D42_blinded_advisor.md). The two requests are spent. No historical model decisions are enabled.

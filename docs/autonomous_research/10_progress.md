@@ -1,5 +1,7 @@
 # 10 · Program progress
 
+**D43 · 31 December 2026 UTC · AAR-M22-004** · [Planning study](evidence/D43/README.md) ready for offline review. The real comparison is blocked pending separate authorization.
+
 **D27 · 30 December 2026 · AAR-M17-001** · [Compose new rules](evidence/D27/README.md) is available as a separate offline option. The [next development priority](07_implementation_roadmap.md) is research memory across datasets, years and sessions.
 
 **D26 · 30 December 2026 · AAR-M16-001** · [Multi-year development](evidence/D26/README.md) and [next priorities](07_implementation_roadmap.md). The Mac library contains the approved June 2017–November 29, 2023 NQ IS copy. Preview only.
@@ -31,6 +33,7 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 | M15 | Ready for review | AAR-M15-001 · [D25](evidence/D25/README.md) records a partial AT29 result. Remaining idle observation waived. No release. |
 | M16 | Ready for review | AAR-M16-001 · [AT30](evidence/D26/README.md) · Two synthetic years, private 78-month preview only. |
 | M17 | Ready for review | AAR-M17-001 · [AT31](evidence/D27/README.md) · Generated rules on synthetic MNQ. Private NQ preview only. |
+| M22 · Priority 6.4 | Ready for offline review | AAR-M22-004 · [AT53](evidence/D43/README.md) · Two-bank protocol frozen. Model comparison pending. |
 
 ## Continuity between work sessions
 
@@ -152,3 +155,5 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 * 31 December 2026 · D42 · AAR-M22-003 / AT52 complete. [Results and reproduction](evidence/D42/README.md). Frozen 371f8bd, scorer ac71b18, installed comparison 8b0790f. Both readers were exact on 24/24 presentations with 8/8 required abstentions, zero unnecessary and 12/12 stable pairs. Two included-usage turns spent. Fifty focused checks passed. D41–42 checksums and both portal views verified. Temporary servers stopped. Isolated Mac portal refreshed and running with all 23 sessions preserved. No historical launch, private data transfer, protected access, retries, paid fallback, trading, release or push. Next proposal is a budget-matched comparison of follow-up experiment selection on fresh synthetic cases. No new calls authorized.
 
 * 31 December 2026 UTC · D43 · AAR-M22-004 / AT53 in progress. Windows checkout fast-forwarded to 7a0340c. Both offline receipts and ten hashes matched. All 50 D42 checks passed with UTF-8 enabled. Freeze the [planning study](milestones/D43_research_planning.md) before implementation. Next demonstrate the primary bank locally, including failed replication. No model grant.
+
+* 31 December 2026 UTC · D43 · AAR-M22-004 / AT53 ready for offline review. 27e95e8 locked the [design and key](milestones/D43_research_planning.md), a1dfbad implemented the scorer and locked runner, e98a4d1 added the [Research walkthrough and downloads](evidence/D43/README.md). The Windows primary result was 11/12 appropriate stops, 32 experiments, 0.728301 bits per experiment and a P6 miss. All 70 focused tests passed including four Chrome journeys. D41–42 receipts and checksums verified. Temporary servers closed. No model request, paid usage, private transfer, historical run, final access, trading, release or push. Next item AAR-M22-004 / AT53 model comparison requires a separate explicit operator grant. Incremental value remains unmeasured.
