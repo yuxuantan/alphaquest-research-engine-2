@@ -14,17 +14,20 @@ def mandate(experiment,repeats=1):
 
 
 @pytest.mark.parametrize('experiment,limit,n',[('discovery',20152,44),('recovery',40080,60)])
-def test_session(portal,experiment,limit,n):
+@pytest.mark.parametrize('version',['research-boundaries-v1','research-horizon-v1'])
+def test_session(portal,experiment,limit,n,version):
     c,_=portal
-    m=mandate(experiment)
+    m=dict(mandate(experiment),version=version)
     for change in [dict(repeats=19),dict(repeats=True),dict(repeats=1.0),dict(dataset_id='real'),
                    dict(threshold_ticks=-1),dict(experiment='both'),dict(stage='other'),dict(planner='codex'),dict(reservation_id='final')]:
         assert c.post(API+'/preview',json=dict(m,**change)).status_code==422
     body=prepare(c,m)
     assert body['confirmed_executions']==limit
-    assert prepare(c,mandate(experiment,99))['confirmed_executions']==limit*99
+    assert prepare(c,dict(m,repeats=99))['confirmed_executions']==limit*99
+    other_version='research-horizon-v1' if version=='research-boundaries-v1' else 'research-boundaries-v1'
+    assert c.post(API,json=dict(body,mandate=dict(m,version=other_version))).status_code==409
     other='discovery' if experiment=='recovery' else 'recovery'
-    assert c.post(API,json=dict(body,mandate=mandate(other))).status_code==409
+    assert c.post(API,json=dict(body,mandate=dict(m,experiment=other))).status_code==409
     assert c.post(API,json=dict(body,mandate=dict(m,stage='confirmation'))).status_code==409
     s=start(c,body)
     assert start(c,body)['id']==s['id']
@@ -157,3 +160,17 @@ def test_restarted_trade_can_trigger_again_and_is_never_rewritten():
     for suffix in [[0,0,0,0],[9000,9000,9000,-7000]]:
         more,alerts=study.monitor(schedule(values+suffix),days,params,cfg)
         assert more[:2]==kept and alerts[0]==events[0]
+
+
+@pytest.mark.parametrize('kind,charge',[('discovery',4860),('recovery',6120)])
+def test_horizon(kind,charge):
+    s,p=study.protocol(99,kind,'confirmation','research-horizon-v1')
+    prior,old=study.protocol(99,kind,'confirmation')
+    assert len(s['sessions'])==1074 and s['sessions'][-599:]==prior['sessions']
+    assert p['screen']==old['screen'] and p['generator']['targets']==old['generator']['targets']
+    assert p['history']['trials']==charge==2160+3*sum(p['history']['planned_by_arm'].values())
+    assert p['seed_schedule']!=old['seed_schedule']
+    for (_,train,valid,test),(_,short,validation,outer) in zip(study.folds(s),study.folds(prior),strict=True):
+        assert len({d[:7] for d in train})==44
+        assert train[-len(short):]==short and valid==validation and test==outer
+        assert train[-1]<valid[0] and (not test or valid[-1]<test[0])

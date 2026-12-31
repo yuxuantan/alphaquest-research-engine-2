@@ -1,5 +1,6 @@
 """D36 and D37. Training-only opening ranges and loss monitoring on generated prices."""
 from collections import Counter, deque
+from datetime import date, datetime, timedelta
 from math import isqrt
 from random import Random
 from statistics import median
@@ -9,6 +10,7 @@ from . import qualification_resilience as previous, qualification_rules as rules
 from . import qualification_search as search, qualification_suspension as suspension
 from .optimization_cache import digest
 from .program_nested import measure, windows
+from .session_calendar import CT, load_calendar
 
 VERSION = 'training-boundaries-v1'
 DISCOVERY = dict(longer=10, within=14, fixed=14, combined=22)
@@ -17,7 +19,25 @@ DIAGNOSTICS = ('alerts_after', 'delay_sum', 'months_exposed', 'months_alerted',
                'restarts_after', 'extra_post_trades', 'extra_post_net', 'extra_net')
 
 
-def protocol(repeats,experiment,stage):
+def extend_calendar(scope):
+    calendar = load_calendar(symbol='NQ')
+    day = date(2019,3,1)
+    prior = []
+    while day<date(2021,1,1):
+        cutoff = calendar.plan(day).cutoff
+        if cutoff and cutoff>=datetime(day.year,day.month,day.day,9,5,tzinfo=CT):
+            prior.append(day.isoformat())
+        day += timedelta(days=1)
+    days = prior+scope['sessions']
+    scope.update(sessions=days,months=sorted({d[:7] for d in days}),training_months=46,
+                 selected_bars=len(days)*previous.power.BARS)
+    if len(scope['months'])!=50:
+        raise ValueError('Incomplete synthetic training calendar.')
+
+
+def protocol(repeats,experiment,stage,version='research-boundaries-v1'):
+    if version not in ('research-boundaries-v1','research-horizon-v1'):
+        raise ValueError('Unknown opening range study.')
     if stage not in ('study','confirmation'):
         raise ValueError('Unknown evaluation stage.')
     scope,spec = previous.protocol(repeats,experiment)
@@ -42,11 +62,21 @@ def protocol(repeats,experiment,stage):
         g['adaptive'] = dict(loss_multiple=7, floor_round_trips=2, paper=3, wins=2,
             pause='Pause at a drawdown of seven training loss RMS, at least two stressed round trips.',
             restart='After three paper trades average at least the stressed training mean with two winners, resume next entry.')
+    extended = version=='research-horizon-v1'
+    if extended:
+        extend_calendar(scope)
+        g.update(version='evidence-horizon-v1', training={a:11 if a=='within' else 44 for a in proposals},
+                 seed_schedule=f'evidence-horizon-v1/{stage}/{experiment}/{{bank}}/{{seed}}')
     spec['seed_schedule'] = g['seed_schedule']
     planned = {a:15*n for a,n in proposals.items()}
     spec['history'].update(reference='D31 reference plus every planned variation in this comparison.',
                            reference_trials=2160,planned_by_arm=planned,trials=2160+sum(planned.values()))
-    scope.update(sha256=digest([g,scope['sessions']]),label=f'Synthetic {experiment} · {stage}')
+    if extended:
+        prior = 2*sum(planned.values())
+        spec['history'].update(previous=prior,trials=2160+prior+sum(planned.values()),
+                               reference='D31 reference plus D36 and D37 and every new variation in this comparison.')
+    label = 'Synthetic extended' if extended else 'Synthetic'
+    scope.update(sha256=digest([g,scope['sessions']]),label=f'{label} {experiment} · {stage}')
     return scope,spec
 
 
@@ -101,7 +131,7 @@ def learned(replay,train,valid,base,spec):
     for cutoff,band,local in partitions(replay.spans,train):
         for family,design in [('impulse',0),('reversion',1)]:
             source = rules.rule(family,design)
-            rule = dict(source,band=band,cutoff=cutoff,rule=digest([VERSION,source['rule'],band,cutoff]))
+            rule = dict(source,band=band,cutoff=cutoff,rule=digest([spec['generator']['version'],source['rule'],band,cutoff]))
             for hold in spec['holds']:
                 path = replay.path(rule,hold,stress,train)
                 rows.append(dict(rule,id=f'{band}{cutoff}-{family}-{hold}',hold=hold,purpose='opening',
@@ -115,7 +145,7 @@ def learned(replay,train,valid,base,spec):
         if 'cutoff' in row:
             row['validation'] = measure(replay.path(row,row['hold'],stress,valid[1:]))
     winner = policy.select(rows,spec)
-    seal = digest([VERSION,base['freeze'],rows,winner and winner['id']])
+    seal = digest([spec['generator']['version'],base['freeze'],rows,winner and winner['id']])
     return seal,winner
 
 

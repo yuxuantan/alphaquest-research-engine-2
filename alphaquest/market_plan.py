@@ -90,6 +90,10 @@ class BoundaryStudy(ResilienceStudy):
     stage: Literal['study','confirmation']
 
 
+class HorizonStudy(BoundaryStudy):
+    version: Literal['research-horizon-v1']
+
+
 class Program(Market):
     version: Literal['research-program-v1']
     discovery: Literal['catalogue','compose','nested','qualified'] = 'catalogue'
