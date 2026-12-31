@@ -222,3 +222,11 @@ The operator requested [priority 6.3](milestones/D42_blinded_advisor.md) and sep
 The operator requested a prospective blinded comparison of sequential follow-up research. [AT53 design and independent key](milestones/D43_research_planning.md). Offline synthetic implementation and local commits only. D41 and D42 remain spent. No paid fallback, private transfer, historical research, final access, trading, release or push. Obtain a separate explicit model and usage grant before any real request. Preserve D31 REJECT and all 65 cash decisions.
 
 **D43 offline disposition.** [Primary results](evidence/D43/README.md) record one missed opportunity and no premature or false claim. The proposed signed comparison remains unapproved. No conclusion on model value. Keep the primary and confirmation gates frozen. No real calls, historical change or new data access.
+
+## D44 · 31 December 2026 UTC · Practical research preparation
+
+Implement the recommended Windows preparation alongside the D43 evaluation track. [AT54 scope](milestones/D44_library_transfer.md) covers source and memory reconciliation, an editable research mandate and synthetic portal verification. No extension of spent model grants or previous historical permissions. No protected data, historical launch, trading or push.
+
+## D45 · 31 December 2026 UTC · One D43 comparison
+
+The operator separately authorized up to ten gpt-6.3-astra turns on the frozen D43 protocol via ChatGPT sign-in, included Codex usage only. Limit outbound content to fixed instructions, response schema, invented case IDs, symptoms, predicted results, available tests and that reader's observed steps. The reference trajectory was about 52,500 request and 3,100 response characters. Actual tokens vary. Stop on uncertain allowance, 90% usage, failure or invalid output. No retries, tools, private material or paid fallback. No model-driven historical decisions. Pin approval `2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e` only for this process. Keep the committed command closed.
