@@ -138,3 +138,14 @@
 #program-report .suspension-report .suspension-trace summary { color:var(--accent); }
 #program-report .suspension-report .suspension-trace .program-scroll { max-height:230px; max-width:min(540px,64vw); }
 #program-report .suspension-report .suspension-trace :is(th,td) { padding:6px; font-size:.8rem; }
+#program-report .qualification-advisor { margin:18px 0; padding:18px; border:1px solid var(--border); border-radius:10px; background:var(--raised); }
+#program-report .qualification-advisor h3 { margin:0; }
+#program-report .qualification-advisor button + button { margin-left:12px; }
+#program-report .qualification-advisor [aria-live]:not(:empty) { margin-top:14px; }
+#program-report .advisor-groups { display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); margin:20px 0; }
+#program-report .advisor-groups > div { min-width:0; }
+#program-report .advisor-groups details { font-size:.85rem; color:var(--accent); margin:6px 0 16px; }
+#program-report .advisor-groups pre { color:var(--text); }
+#program-report .advisor-highlight { padding:4px 12px; border-left:3px solid var(--accent); background:var(--accent-soft); }
+#program-report .qualification-advisor details + button { margin-top:14px; }
+#program-report .qualification-advisor .program-scroll { margin-block:14px; }

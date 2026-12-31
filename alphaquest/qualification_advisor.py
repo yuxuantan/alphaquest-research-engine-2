@@ -91,8 +91,7 @@ def check_controls(a, spec):
     require(Counter(saved['reasons']) == Counter(expected['reasons']))
 
 
-def evidence(owner, sid):
-    s = owner.get(sid)
+def check_scope(s):
     m, night = s.get('mandate', {}), s.get('night', {})
     spec = night.get('qualification', {})
     if not (s['action'] == 'research_program' and s['status'] == 'complete'
@@ -102,20 +101,31 @@ def evidence(owner, sid):
             and night.get('final') is None and spec.get('version') == 'offline-qualification-v1'
             and spec.get('calibration') is False):
         raise ResearchConflict('Choose a completed offline development qualification without a final reservation.')
+    require('audit' in night and s['budget']['calls'] == 0)
+
+
+def checked_summary(s, seal):
+    m, night = s['mandate'], s['night']
+    spec = night['qualification']
+    a = s['records']['assessment']
+    require(a['result'] == 'complete' and not s['usage']['uncertain'] and not s['usage']['calls']
+            and s['usage']['verified'] == a['executions'])
+    methods = list(policy.METHODS) if m['controls'] == 'all' else [m['controls']]
+    require(spec == policy.snapshot(symbol=spec['symbol'], paired=spec['paired'],
+            fits=s['budget']['fits'], previous=night['registry']['variations'],
+            limit=m['drawdown_limit_usd'], controls=methods, repetitions=m['null_runs']))
+    check_fits(a['observed'], spec)
+    check_controls(a, spec)
+    return summary(a, spec, seal, night['policy_sha256'])
+
+
+def evidence(owner, sid):
+    s = owner.get(sid)
     try:
-        require('audit' in night and s['budget']['calls'] == 0)
+        check_scope(s)
         ready = program_readiness.inspect_session(owner, sid, s)
-        a = s['records']['assessment']
-        require(ready['operational'] and ready['reconciled'] and a['result'] == 'complete'
-                and not s['usage']['uncertain'] and not s['usage']['calls']
-                and ready['verified'] == a['executions'])
-        methods = list(policy.METHODS) if m['controls'] == 'all' else [m['controls']]
-        require(spec == policy.snapshot(symbol=spec['symbol'], paired=spec['paired'],
-                fits=s['budget']['fits'], previous=night['registry']['variations'],
-                limit=m['drawdown_limit_usd'], controls=methods, repetitions=m['null_runs']))
-        check_fits(a['observed'], spec)
-        check_controls(a, spec)
-        return summary(a, spec, ready['seal'], night['policy_sha256'])
+        require(ready['operational'] and ready['reconciled'])
+        return checked_summary(s, ready['seal'])
     except (KeyError, TypeError, ValueError, IndexError, ArithmeticError) as exc:
         raise ResearchConflict('Incomplete or unsupported qualification evidence.') from exc
 
@@ -258,9 +268,13 @@ def explain(owner, sid, body):
     preview = evidence(owner, sid)
     if body.summary_sha256 != preview['summary_sha256']:
         raise ResearchConflict('Evidence changed. Preview the summary again.')
-    proposal = body.proposal or local_proposal(deepcopy(preview))
+    return receipt_for(preview, body.proposal)
+
+
+def receipt_for(preview, submitted):
+    proposal = submitted or local_proposal(deepcopy(preview))
     statements = verify(preview, proposal)
-    receipt = dict(**preview, source='submitted' if body.proposal else 'offline',
+    receipt = dict(**preview, source='submitted' if submitted else 'offline',
                    proposal=proposal.model_dump(), statements=statements,
                    highlight=proposal.highlight.finding,
                    model_calls=0, external_transfer=False, release=False)

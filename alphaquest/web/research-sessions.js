@@ -9,10 +9,11 @@
   let version = 0, timer, pendingStudy;
   const events = window.researchEvents;
 
-  async function api(path, body) {
+  async function api(path, body, raw=false) {
     const response = await fetch(base + path, body ? {
       method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
     } : {cache: "no-store"});
+    if (raw && response.ok) return response.text();
     const data = await response.json();
     if (!response.ok) throw Error(Array.isArray(data.detail)
       ? data.detail.map(x => x.loc.slice(1).join(" ") + " — " + x.msg).join(". ") : data.detail);
@@ -294,7 +295,7 @@
     const report = await api(path+"/report");
     if (current !== version) return;
     if (s.night) {
-      if (s.action==="research_program") return window.researchProgram.report(panel,{...report,session:s},base+path);
+      if (s.action==="research_program") return window.researchProgram.report(panel,{...report,session:s},base+path,(body,raw)=>api(path+"/advisor",body,raw));
       const settings=await api("/settings");
       const viewer=s.action==="market_research" ? window.researchMarket : window.researchNight;
       if (current===version) viewer.report(panel,report,base+path,settings.enabled);

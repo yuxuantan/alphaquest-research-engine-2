@@ -724,7 +724,104 @@
     start.textContent=p.calibration?"Start synthetic calibration":"Authorize up to "+b.executions+" qualification evaluations";
     host.append(start);
   }
-  function qualificationReport(view,s,base) {
+  function advisor(view,s,request) {
+    const box=el("article"), content=el("div"), preview=el("button","Preview local evidence");
+    box.className="qualification-advisor";
+    content.setAttribute("aria-live","polite");
+    preview.className="button";
+    box.append(el("h3","Read-only advisor"),
+      el("p","Explain the saved decision using verified totals. Runs locally without a model request. No new search, rule changes or final access."),
+      preview,content);
+    view.append(box);
+    function show(receipt,rawReceipt) {
+      const claims=receipt.summary.claims;
+      const explanation=el("div");
+      explanation.append(el("strong","Verified locally · "+claims.review.verdict+" · Final fit in "+
+        (claims.choice.final==="cash"?"cash":"a development rule")));
+      function item(statement) {
+        const row=el("div"), refs=Object.fromEntries(statement.claims.map(id=>[id,claims[id]]));
+        row.append(el("p",statement.text),more("Evidence · "+statement.claims.join(" + "),refs));
+        return row;
+      }
+      const groups=el("div");
+      groups.className="advisor-groups";
+      for (const [kind,title] of [["decision","Why this decision"],["failure","Failed checks"],["gap","Missing evidence"]]) {
+        const part=el("div");
+        part.append(el("h4",title));
+        const rows=receipt.statements.filter(x=>x.kind===kind);
+        if (!rows.length) part.append(el("p","None recorded."));
+        for (const row of rows) {
+          const card=item(row);
+          if (row.finding===receipt.highlight) card.className="advisor-highlight";
+          part.append(card);
+        }
+        groups.append(part);
+      }
+      const save=el("button","Download verified explanation");
+      save.className="button";
+      save.onclick=()=>{
+        const url=URL.createObjectURL(new Blob([rawReceipt],{type:"application/json"}));
+        const a=link("",url);
+        a.download="advisor-"+receipt.summary_sha256.slice(0,12)+".json";
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
+      };
+      explanation.append(groups,el("p","These findings describe development evidence only. The saved decision stands."),
+        save,more("Approved claims and verification record",receipt));
+      content.replaceChildren(explanation);
+    }
+    function reset(message) {
+      content.replaceChildren(el("p",message));
+      preview.disabled=false;
+      preview.hidden=false;
+    }
+    preview.onclick=async()=>{
+      preview.disabled=true;
+      content.replaceChildren(el("p","Checking the report and frozen decisions…"));
+      try {
+        const {summary,summary_sha256}=await request();
+        if (summary.report_sha256!==s.checks["report.json"]) throw Error("The report changed. Reopen this session.");
+        const c=summary.claims, approve=el("button","Approve and explain locally"), cancel=el("button","Cancel");
+        approve.className="button primary";
+        cancel.className="button";
+        cancel.onclick=()=>reset("Summary closed without approval.");
+        const raw=more("Exact local summary · "+summary_sha256.slice(0,16),summary);
+        const limits=c.limits, screen=c.screen, controls=c.controls;
+        const facts=grid(["Evidence","Saved totals"],[
+          ["Final fit",c.choice.final==="cash"?"Cash":"Development rule"],
+          ["Final variations",screen.qualified+" qualified · "+screen.rejected+" rejected · "+
+            screen.inconclusive+" inconclusive · "+screen.further+" for further research"],
+          ["Repeated tests",c.robustness.trials.toLocaleString("en-US")+" trials counted · "+
+            c.robustness.weak+" weak after adjustment · "+c.robustness.slippage+" nonpositive with extra slippage"],
+          ["Stressed net",money(c.stress.net_cents/100)],
+          ["Monthly coverage",c.months.invested+" invested · minimum "+limits.minimum_invested+
+            " invested and "+limits.minimum_outer_months+" tested"],
+          ["Controls",Object.keys(controls.tails).length+" of "+limits.required_controls.length+
+            " families · "+controls.paths_each+" paths each · minimum "+limits.minimum_controls],
+          ["Upper tails",Object.entries(controls.tails).map(([k,v])=>k+" "+v.toFixed(3)).join(" · ")+
+            " · limit "+limits.upper_tail.toFixed(3)],
+          ...(c.paired?[["Matched comparison",c.ties.equal+" search ties · fixed-exposure median "+
+            money(c.paired.median_cents/100)+" · tail "+c.paired.tail.toFixed(3)]]:[])
+        ]);
+        preview.hidden=true;
+        content.replaceChildren(el("strong",c.review.verdict+" · "+c.months.cash+" of "+c.months.tested+
+          " test months in cash · "+c.stress.trades+" trades"),
+          el("p","Review the aggregate claims below. Approval covers only this summary and sends nothing outside AlphaQuest."),
+          facts,raw,approve,cancel);
+        approve.onclick=async()=>{
+          content.replaceChildren(el("p","Rechecking the seal and citations…"));
+          try {
+            // Preserve the server's exact JSON numbers for checksum verification.
+            const rawReceipt=await request({approve_local:true,summary_sha256},true);
+            const receipt=JSON.parse(rawReceipt);
+            if (receipt.summary_sha256!==summary_sha256) throw Error("Evidence changed. Preview it again.");
+            show(receipt,rawReceipt);
+          } catch (e) { reset(e.message); }
+        };
+      } catch (e) { reset(e.message); }
+    };
+  }
+  function qualificationReport(view,s,base,requestAdvisor) {
     const n=s.night,p=n.qualification,a=s.records.assessment;
     const resilience=["research-resilience-v1","research-boundaries-v1","research-horizon-v1"].includes(s.mandate.version);
     const suspension=s.mandate.version==="research-suspension-v1";
@@ -767,6 +864,10 @@
         el("p","The final fit follows the last test month. A shift to cash can still come after losses in that month. Weak and conditional results are diagnostic."),
         more("Per-seed outcomes and decision evidence · cents",a.calibration));
       return;
+    }
+    if (s.status==="complete" && p.version==="offline-qualification-v1" && !n.final &&
+        s.plan.role==="development_only" && s.mandate.development_only && !s.mandate.reservation_id) {
+      advisor(view,s,requestAdvisor);
     }
     const o=a.observed,latest=o.fits.at(-1);
     view.append(el("p",r.reasons.join(" · ")),el("h3","Frozen monthly decisions"),
@@ -818,11 +919,11 @@
     };
   }
   const weights=w=>Object.entries(w).map(([k,n])=>n+" × "+k).join(" + ")||"Cash";
-  function report(panel,r,base) {
+  function report(panel,r,base,requestAdvisor) {
     const view=el("div"),s=r.session,n=s.night,a=s.records.assessment;
     view.id="program-report";
     panel.append(view);
-    if (n.qualification) return qualificationReport(view,s,base);
+    if (n.qualification) return qualificationReport(view,s,base,requestAdvisor);
     if (n.audit) return auditReport(view,s,base);
     view.append(el("h2",r.review.headline),el("strong",r.funnel.rounds+" of "+n.rounds+" rounds complete · "+n.prior.length+" prior grids · "+s.usage.economic_units_reserved+" account work units reserved"),
       el("p",windowText(n.scope)),el("p",n.limitations),link("Program ZIP",base+"/downloads/zip"),link("Decision CSV",base+"/downloads/csv"),link("Full report",base+"/downloads/json"));
