@@ -20,6 +20,14 @@ Implementation `a37f626`. Run from the [D48 environment](../D48/README.md#verifi
 
 ## Resume the existing rehearsal
 
+**Transfer update.** All eight files were copied over the dedicated `\\tsclient\AQ-D49` mapping. The VPS compared seven files to the local kit. The received Git bundle had the expected 269,032,512 bytes. Its independent readback was interrupted by the Remote Desktop disconnect. On a fresh Mac checkout the recovery helper verifies the bundle SHA-256 against the pinned manifest before cloning. No need to run prepare, generate another ticket or extract the fallback ZIP. Run the following command in Mac Terminal from the account that owns Downloads.
+
+```sh
+bash "$HOME/Downloads/AQ-D49/mac_rehearsal.sh" 31480e86e8afc55c21d44d961a38a67b3cc00c5863628635b3b729d9f1e6ee5f
+```
+
+Follow steps 3 and 4 below. Reconnect the same Remote Desktop session to make the receipts visible to Windows. Use the dedicated kit path in step 5.
+
 **Do not run prepare again.** On Windows start in the feature checkout. The sender profile and synthetic proof already exist. Do not paste any ticket, credential, key, or private receipt in chat.
 
 The approved kit is already prepared under `%LOCALAPPDATA%\AlphaQuest\Research\D49\AQ-D49` on the VPS. Its sibling `AQ-D49.zip` contains the same eight verified files under one AQ-D49 folder. Keep it private. Skip invitation generation for this kit. The trusted SHA-256 of Code-D49/code.json for the packaged `9b2901c` checkout is `31480e86e8afc55c21d44d961a38a67b3cc00c5863628635b3b729d9f1e6ee5f`. Further documentation commits do not change the kit.
@@ -31,7 +39,7 @@ $p = (Resolve-Path 'build/aar43/venv/Scripts/python.exe').Path
 $env:ALPHAQUEST_PROP_BACKEND = 'python'
 $base = "$env:LOCALAPPDATA\AlphaQuest\Research"
 $drill = "$base\D49"
-$kit = '\\tsclient\Downloads\AQ-D49'
+$kit = '\\tsclient\AQ-D49'
 ```
 
 1. After transfer approval, use a new private Mac Downloads/AQ-D49 folder containing the verified Code-D49 directory, the [Mac helper](../../../../scripts/aq_drive/mac_rehearsal.sh), the dedicated desktop OAuth **client configuration only** as desktop.json and an invitation generated with the following command. The invitation contains a disposable synthetic key. Never reuse this procedure for a private recovery key. Do not copy the Windows refresh token, vault, or profiles. The code kit is private and includes local branch history. Transfer directly over the authorized Remote Desktop path.
