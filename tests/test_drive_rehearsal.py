@@ -104,3 +104,46 @@ def test_offline_comparison(tmp_path,monkeypatch):
     (dest/'notes').mkdir()
     with pytest.raises(Blocked,match='Independent'):
         reconcile.windows(dest,synthetic=True)
+
+
+def test_h1_digest_and_exact_grid_binding(tmp_path):
+    from hashlib import sha256
+    from scripts.aq_drive import reconcile
+    header = b'Date,Time,Open,High,Low,Close,Volume,UpVol,DownVol\r\n'
+    bar = b',100,101,99,100,1,0,1\r\n'
+    # Synthetic bytes for selection and digest tests only. No research runs.
+    inside = (b'01/01/2023,18:00'+bar)*176549 + b'06/30/2023,17:59'+bar
+    path = tmp_path/'data.csv'
+    path.write_bytes(header+b'01/01/2023,17:59'+bar+inside+b'06/30/2023,18:00'+bar+b'01/02/2024,18:00'+bar)
+    expected = dict(sha256=sha256(header+inside).hexdigest(),bars=176550)
+    assert reconcile.h1_digest(path)==expected
+    scope = dict(sha256='full',timezone='America/New_York')
+    rows = [dict(source='full')]*712 + [
+        dict(source=expected['sha256'],session=str(i//2),seal='seal'+str(i//2),
+             first='2023-01-03',last='2023-06-30',symbol='NQ') for i in range(8)]
+    earlier = reconcile.earlier_source(path,scope,rows)
+    assert earlier['source']==expected and len(earlier['seals'])==4
+    rows[-1]['source']='foreign'
+    with pytest.raises(Blocked,match='extract'):
+        reconcile.earlier_source(path,scope,rows)
+
+
+def test_two_source_review_refuses_unrelated_history():
+    from scripts.aq_drive import reconcile
+    prior = dict(sha256='extract',bars=176550)
+    ref = dict(dataset='original',source='full',session='D31',report='main',attempts={},
+               earlier=dict(source=prior,seals={'M9':'previous'}))
+    full = dict(sha256='full',bars=2281650)
+    def session(seal):
+        return dict(status='complete',usage={},checks={'report.json':seal})
+    inv = dict(sources=dict(original=full,first=prior),sessions=dict(D31=session('main'),M9=session('previous')),
+               reports={},access_events=1,attempts={})
+    assert reconcile.compare(inv,ref)['sources']==2
+    for sources,reason in [(dict(original=full,extra=prior,first=prior),'additional'),
+                           (dict(original=full,first=dict(prior,sha256='other')),'additional'),
+                           (dict(reassigned=full),'ID missing'),(dict(original=prior),'checksum')]:
+        with pytest.raises(Blocked,match=reason):
+            reconcile.compare(dict(inv,sources=sources),ref)
+    inv['sessions']['M9']=session('changed')
+    with pytest.raises(Blocked,match='report'):
+        reconcile.compare(inv,ref)

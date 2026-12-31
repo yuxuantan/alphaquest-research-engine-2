@@ -8,15 +8,19 @@ Generation 2 came from a different enrolled device with a macOS runtime manifest
 
 ## Find the original development library
 
-The optional history prompt was skipped. The stand-alone [finder](../../../../scripts/aq_drive/find_d31.py) was delivered to Mac Downloads/AQ-D49 and verified against the local script. Close the original development portal. Run in Mac Terminal with the existing D49 environment.
+The first [finder](../../../../scripts/aq_drive/find_d31.py) found the original report. After the ownership check cleared, its single-dataset rule stopped the inspection. The [updated comparator](../../../../scripts/aq_drive/reconcile.py) handles the earlier [M9 development extract](../M9/README.md). Use the new two-file Python archive alongside the original kit. Close the original development portal. Run in Mac Terminal with the existing D49 environment.
 
 ```sh
-"$HOME/Library/Application Support/AlphaQuest/D49/venv/bin/python" -I "$HOME/Downloads/AQ-D49/find_d31.py"
+"$HOME/Library/Application Support/AlphaQuest/D49/venv/bin/python" -I "$HOME/Downloads/AQ-D49/find_d31_v2.pyz" --search "$HOME/alphaquest-research-engine-2/build/nq-h1-2023/library"
 ```
 
 The helper searches accessible folders under the user's home and AQ's application data folders, skipping symlinks, common private and dependency folders and the rehearsal. It matches the archived session ID and report SHA-256 before opening any catalogue. An optional `--search "/absolute/path/to/project"` narrows the search. Multiple matches stop for review. The operator must still account for inaccessible libraries, other machines and later work. The helper stages the closed eligible library on the Mac. The path stays in `d31-review.json` under the private D49 work folder. Only the comparison receipt with counts and digests goes into the shared folder. No network call or historical launch.
 
-Two focused checks in `tests/test_drive_rehearsal.py` passed in 9.11 seconds with the existing Starlette warning. They include duplicate matches, altered reports, staging, repeat use and a changed copy. Use the comparison in step 5 after receiving history.json. The synthetic return has already completed.
+**Source review v2.** The original verified D31 inventory contains 712 grids on the longer NQ development file and eight on the earlier extract across four saved reports. Windows reproduced the earlier SHA-256 from D26 using the original header, line endings and New York timestamps from January 1, 2023 at 18:00 inclusive through June 30 at 18:00 exclusive. All 176,550 rows of that subset are already within the longer development period. The two counts must never be added together as independent evidence.
+
+Require D31's original dataset ID and source hash. The only permitted companion is the exact M9 digest and row count with the saved instrument and timezone. Verify its four original report seals when present, every prior grid and the full inventory. Reject unrelated datasets before copying. Keep the originals intact. Refresh the Windows comparison from the closed library for the v2 receipt. Do not substitute the old review digest.
+
+The archive contains `find_d31.py` as `__main__.py` and `reconcile.py` as `aq_d31_reconcile.py`. Its SHA-256 on the Mac matched `4b6f9900996a1200bbdbfbe363bf34f36d2bb159348d20fba8635afe432a40d2`. Four focused checks in `tests/test_drive_rehearsal.py` passed in 11.27 seconds with one existing Starlette warning. They cover interval endpoints, unexpected sources, mismatched IDs, changed seals, duplicate matches, staging and repeat checks. Use the comparison in step 5 after receiving history.json. The synthetic return has already completed.
 
 ## Observed evidence
 

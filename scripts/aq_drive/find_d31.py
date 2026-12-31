@@ -7,6 +7,7 @@ import sys
 
 # This helper also runs from the redirected kit, outside the pinned D49 checkout.
 WORK = Path.home()/'Library/Application Support/AlphaQuest/D49'
+KIT = Path(sys.argv[0]).resolve().parent
 if __name__ == '__main__':
     if sys.platform != 'darwin' or not sys.flags.isolated:
         sys.exit('Run on macOS with the D49 interpreter and -I.')
@@ -15,8 +16,14 @@ if __name__ == '__main__':
     os.chdir(WORK/'checkout')
     sys.path.insert(0, str(WORK/'checkout'))
 
-from scripts.aq_drive import Blocked, check, reconcile
+from scripts.aq_drive import Blocked, check
 from scripts.research_inventory import CATALOGUES, checksum
+
+if __name__=='__main__' and Path(sys.argv[0]).suffix=='.pyz':
+    # Bundle the corrected comparator with the finder for an existing pinned D49 install.
+    import aq_d31_reconcile as reconcile
+else:
+    from scripts.aq_drive import reconcile
 
 SKIP = {'Library', 'Pictures', 'Movies', 'Music', 'Applications', 'node_modules',
         '__pycache__', 'site-packages', 'venv', 'Pods', 'Trash'}
@@ -84,7 +91,7 @@ def run(home, work, kit, package, *, extra=None, synthetic=False):
     else:
         with output.open('x',encoding='utf8') as f:
             json.dump(result,f,indent=2)
-    print('Receipt ready.',result['reviewed'],'reviewed grids,',result['additional_grids'],
+    print('Receipt ready.',result.get('sources',1),'verified dataset(s),',result['reviewed'],'reviewed grids,',result['additional_grids'],
           'additional grids.',result['sessions'],'saved sessions. No upload or new research.')
 
 
@@ -93,7 +100,7 @@ def main():
     parser.add_argument('--search',type=Path,help='Optional original project directory')
     args = parser.parse_args()
     home = Path.home()
-    kit = Path(__file__).resolve().parent
+    kit = KIT
     package = home/'Downloads/AQ-development-transfer.zip'
     if not package.is_file():
         package = home/'AQ-development-transfer.zip'
