@@ -101,6 +101,21 @@ def test_main_navigation_and_campaign_details(page, portal, tmp_path):
     (tmp_path/'navigation.json').write_text(json.dumps({'destinations':destinations, 'campaigns':3, 'datasets_unchanged':True, 'mutation_requests':mutations}, indent=2))
 
 
+def test_event_stack_setup(page, portal):
+    page.goto(portal['url'] + '/#campaigns/event_stack')
+    detail = page.locator('#workflow-campaign-detail')
+    playwright.expect(detail.locator('h2')).to_have_text('Event Stack')
+    playwright.expect(detail).to_contain_text('The entry bar is unprotected')
+    detail.locator('.campaign-strategy-notes > summary').click()
+    detail.get_by_text('Source code', exact=True).click()
+    playwright.expect(detail.locator('.workflow-source code')).to_have_text([
+        'alphaquest/strategies/event_stack.py', 'multicharts/signals/event_stack/OFB_EventStack_Signal.cs'])
+    page.locator('#campaign-new-backtest').click()
+    playwright.expect(page.locator('#backtest-strategy')).to_have_value('event_stack')
+    playwright.expect(page.locator('#backtest-fill-assumption')).to_contain_text('first target closes half')
+    playwright.expect(page.locator('#backtest-session-calendar')).to_contain_text('one-minute instrument')
+
+
 def test_overnight_bias_orb_explains_strategy_before_dataset_selection(page, portal):
     page.goto(portal['url'] + '/#campaigns/overnight_bias_orb')
     detail = page.locator('#workflow-campaign-detail')

@@ -69,7 +69,7 @@ def generate_report(
     *, metadata: dict | None = None, expected_bar_count: int | None = None,
     on_saving: Callable[[], None] | None = None,
     execution_assumption: str = "same_close_full_fill",
-    detail: str = "full", compress: bool = False, capture_risk: bool = False,
+    detail: str = "full", compress: bool = False, capture_risk: bool = False, partial_exits: bool = False,
     market_benchmark=None, capture_decisions=False, capture_entry_protection=False, entry_protection_sensitivity=None, runs_root=None,
 ) -> dict:
     """Exhaust engine outputs once and publish report.json, trades.csv, equity.csv.
@@ -85,7 +85,8 @@ def generate_report(
     No strategy is called here, and no fill, commission, or unrealized-P&L formula
     is repeated. Equity values and all trade details are preserved from events.
     equity.csv contains starting equity and one row per completed trade, using
-    the corresponding flat engine equity point after all exit costs. The JSON
+    the corresponding flat engine equity point after all exit costs. With
+    partial exits each row uses cumulative closed-leg net, excluding open lots. The JSON
     retains the full bar-close equity series for reconciliation.
     """
     if type(config) is not ExecutionConfig:
@@ -101,6 +102,8 @@ def generate_report(
     total_gross = total_commissions = total_net = total_slippage = ZERO
     trade_count = winning = losing = breakeven = 0
     previous_trade = pending_trade = initial = last = None
+    runner = None
+    exited = 0
     saw_exposure = False
     risk_count = ambiguous_risk = cross_session_risk = 0
     drawdown = None
@@ -183,7 +186,8 @@ def generate_report(
                 record = _record(event, serialize=detail == "full" or type(event) is Trade)
                 if type(event) is Trade:
                     _check(last is not None, "Initial equity must precede trades.")
-                    _check(pending_trade is None, "Missing equity point after completed trade.")
+                    _check(pending_trade is None or (partial_exits and runner is not None),
+                           "Missing equity point after completed trade.")
                     _check(event.trade_number == trade_count + 1, "Trade numbers must be contiguous from 1.")
                     _check(event.side in ("long", "short") and event.contracts > 0, "Unsupported trade side or quantity.")
                     _check(1 <= event.entry_bar_number <= event.exit_bar_number == last.bar_number + 1,
@@ -192,7 +196,12 @@ def generate_report(
                            and event.entry_time_utc <= event.exit_time_utc, "Trade timestamps must be chronological UTC.")
                     _check(event.exit_deadline_utc is None or (_utc(event.exit_deadline_utc)
                            and event.exit_deadline_utc >= event.entry_time_utc), "Invalid trade deadline.")
-                    if previous_trade is not None:
+                    if runner is not None:
+                        _check(all(getattr(event, k) == getattr(runner, k) for k in
+                                   ('side', 'entry_time_utc', 'entry_bar_number', 'entry_fill_price',
+                                    'entry_reference_price', 'entry_reason', 'exit_deadline_utc')),
+                               "Remaining exit must belong to the same entry.")
+                    elif previous_trade is not None:
                         _check(event.entry_bar_number > previous_trade.exit_bar_number
                                and event.entry_time_utc > previous_trade.exit_time_utc, "Trades overlap or re-enter on an exit bar.")
                     _check(subtract(event.gross_pnl, event.total_commissions) == event.net_pnl,
@@ -212,6 +221,14 @@ def generate_report(
                         json.dump(record, trade_array, default=json_value, allow_nan=False)
                     trade_writer.writerow(_csv_record(record))
                     trade_count += 1
+                    if partial_exits:
+                        exited += event.contracts
+                        if event.entry_bar_number < event.exit_bar_number:
+                            _check(exited <= last.position_contracts, "Exits exceed preceding quantity.")
+                            runner = event if exited < last.position_contracts else None
+                        equity_writer.writerow(_csv_record(dict(trade_number=trade_count,
+                            exit_time_utc=event.exit_time_utc, net_pnl=event.net_pnl,
+                            equity=add(initial.equity, total_net))))
                     previous_trade = pending_trade = event
                 else:
                     _check(event.position_contracts >= 0, "Position quantity must be non-negative.")
@@ -238,18 +255,21 @@ def generate_report(
                             equity_array.write(",\n")
                     if pending_trade is not None:
                         _check(event.bar_number == pending_trade.exit_bar_number
-                               and ((metadata and metadata.get('dataset',{}).get('tick_data') and (last.timestamp_utc is None or last.timestamp_utc <= pending_trade.exit_time_utc) and pending_trade.exit_time_utc <= event.timestamp_utc) or event.timestamp_utc == pending_trade.exit_time_utc) and event.position_contracts == 0,
-                               "Exit equity must match the trade's exit bar/time and finish flat.")
-                        _check(last.position_contracts == (pending_trade.contracts if pending_trade.entry_bar_number < pending_trade.exit_bar_number else 0),
+                               and ((metadata and metadata.get('dataset',{}).get('tick_data') and (last.timestamp_utc is None or last.timestamp_utc <= pending_trade.exit_time_utc) and pending_trade.exit_time_utc <= event.timestamp_utc) or event.timestamp_utc == pending_trade.exit_time_utc) and (runner is not None or event.position_contracts == 0),
+                               "Exit equity must match the trade's exit bar/time and remaining position.")
+                        closed = exited if partial_exits else pending_trade.contracts
+                        _check(last.position_contracts == (closed + event.position_contracts if pending_trade.entry_bar_number < pending_trade.exit_bar_number else 0),
                                "Closing trade quantity does not match the preceding position.")
+                        exited = 0
                         if drawdown is None:
                             drawdown = Drawdown(initial.equity, event.timestamp_utc)
                         drawdown.observe(event.timestamp_utc, event.equity)
-                        equity_writer.writerow(_csv_record({
-                            "trade_number": pending_trade.trade_number,
-                            "exit_time_utc": pending_trade.exit_time_utc,
-                            "net_pnl": pending_trade.net_pnl, "equity": event.equity,
-                        }))
+                        if not partial_exits:
+                            equity_writer.writerow(_csv_record({
+                                "trade_number": pending_trade.trade_number,
+                                "exit_time_utc": pending_trade.exit_time_utc,
+                                "net_pnl": pending_trade.net_pnl, "equity": event.equity,
+                            }))
                         pending_trade = None
                     elif last is not None and last.position_contracts:
                         _check(event.position_contracts == last.position_contracts,
@@ -312,6 +332,8 @@ def generate_report(
             "artifacts": {"report": report_name, "trades_csv": "trades.csv", "equity_csv": "equity.csv"},
         }
         from .ohlc_path import VERSION as OHLC_VERSION
+        if partial_exits:
+            manifest['partial_exits'] = 'Each exit is a trade. Equity CSV accumulates closed legs. Bar equity marks all open lots.'
         manifest['price_path'] = dict(version=OHLC_VERSION,
             mode='observed_trades' if metadata and metadata.get('dataset', {}).get('tick_data') else 'modeled_ohlc',
             policy=((metadata or {}).get('entry_protection_sensitivity') or {}).get('role', 'nearest_extreme_first_low_on_tie'), magnifier=False,

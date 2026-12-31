@@ -13,7 +13,8 @@ def gross(legs, multiplier):
         if leg["role"] == "Entry":
             positions[key] = leg
         else:
-            entry = positions.pop(key)
+            # The same entry can fund multiple exit legs. Compare each quantity separately.
+            entry = positions[key]
             movement = Decimal(str(leg["price"])) - Decimal(str(entry["price"]))
             total += movement * leg["quantity"] * multiplier * (1 if entry["side"] == "Buy" else -1)
     return str(total)

@@ -9,6 +9,9 @@ namespace PowerLanguage.Function
     using PowerLanguage.TradeManager;
     using ATCenterProxy.interop;
 
+    // Opt in only for single-account signals that support the chart's native economics.
+    public interface IExactInstrumentPrimary { }
+
     public partial class AQMultiAccountRouting
     {
         private static readonly ExecutionBook primaryBook = new ExecutionBook();
@@ -56,16 +59,27 @@ namespace PowerLanguage.Function
             var info = owner.Bars.Info;
             var symbol = new MCSymbolInfo { symbol = info.ASymbolInfo2, data_feed = info.DataFeed };
             var raw = symbol.symbol;
-            if (raw.SymbolName != info.Name || raw.SymbolCategory != MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE ||
+            bool future = raw.SymbolCategory == MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE;
+            if (raw.SymbolName != info.Name || (!future && !(owner is IExactInstrumentPrimary)) ||
                 (!string.IsNullOrEmpty(info.RTSymbolName) && info.RTSymbolName != info.Name) ||
                 (!string.IsNullOrEmpty(info.RTDataFeed) && info.RTDataFeed != info.DataFeed) ||
                 (!string.IsNullOrEmpty(info.RTExchange) && info.RTExchange != info.Exchange))
-                throw new InvalidOperationException("Use one explicit dated chart contract for history and real time.");
-            var chart = MirrorContractIdentity.Future(raw.SymbolName, raw.SymbolRoot, raw.SymbolExchange,
-                raw.SymbolCurrency.ToString(), raw.SymbolExpiry, raw.MinMove, raw.PriceScale, raw.BigPointValue);
-            var mapped = MirrorSdkContracts.Resolve(owner.TradeManager, primaryProfile, symbol,
-                name => owner.SymbolStorage.GetSymbols(symbol.data_feed, name));
-            ExecutionGuard.RequirePair(chart, mapped.Identity, TimeZoneInfo.ConvertTimeFromUtc(now, chicagoZone));
+                throw new InvalidOperationException("Use the same explicit supported instrument for history and real time.");
+            var today = TimeZoneInfo.ConvertTimeFromUtc(now, chicagoZone);
+            MirrorContractBinding mapped;
+            if (future)
+            {
+                var chart = MirrorContractIdentity.Future(raw.SymbolName, raw.SymbolRoot, raw.SymbolExchange,
+                    raw.SymbolCurrency.ToString(), raw.SymbolExpiry, raw.MinMove, raw.PriceScale, raw.BigPointValue);
+                mapped = MirrorSdkContracts.Resolve(owner.TradeManager, primaryProfile, symbol,
+                    name => owner.SymbolStorage.GetSymbols(symbol.data_feed, name));
+                ExecutionGuard.RequirePair(chart, mapped.Identity, today);
+            }
+            else
+            {
+                mapped = MirrorSdkContracts.ResolveExact(owner.TradeManager, primaryProfile, symbol,
+                    owner.SymbolStorage.GetSymbols(symbol.data_feed, raw.SymbolName), today);
+            }
             if (binding != null && (!binding.Identity.SameContract(mapped.Identity) ||
                 binding.Identity.Symbol != mapped.Identity.Symbol || binding.NativeBrokerSymbol != mapped.NativeBrokerSymbol))
                 throw new InvalidOperationException("Broker mapping changed during automation. Stop and reconcile.");

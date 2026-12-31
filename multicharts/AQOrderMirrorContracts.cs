@@ -102,6 +102,65 @@ namespace PowerLanguage.Function
                 wanted.MinMove * wanted.PriceScale == actual.MinMove * actual.PriceScale;
         }
 
+        // For primary-only execution with no symbol substitution. Other studies
+        // and all follower paths continue to use the dated-futures resolver.
+        internal static bool ExactInstrument(MTPA_MCSymbolInfo2 a, MTPA_MCSymbolInfo2 b)
+        {
+            return a.SymbolName == b.SymbolName && a.SymbolExchange == b.SymbolExchange &&
+                a.SymbolCategory == b.SymbolCategory && a.SymbolRoot == b.SymbolRoot &&
+                a.SymbolCurrency == b.SymbolCurrency && a.SymbolExpiry == b.SymbolExpiry &&
+                a.StrikePrice == b.StrikePrice && a.PutOrCall == b.PutOrCall &&
+                a.MinMove == b.MinMove && a.PriceScale == b.PriceScale && a.BigPointValue == b.BigPointValue;
+        }
+
+        internal static MirrorContractIdentity PrimaryIdentity(MTPA_MCSymbolInfo2 raw, DateTime today)
+        {
+            var category = raw.SymbolCategory;
+            double tick = raw.MinMove * raw.PriceScale;
+            bool option = category == MTPA_MCSymbolCategories.eMTPA_MCSC_STOCKOPTION ||
+                category == MTPA_MCSymbolCategories.eMTPA_MCSC_FUTUREOPTION ||
+                category == MTPA_MCSymbolCategories.eMTPA_MCSC_INDEXOPTION ||
+                category == MTPA_MCSymbolCategories.eMTPA_MCSC_CURROPTION;
+            if (!Enum.IsDefined(typeof(MTPA_MCSymbolCategories), category) ||
+                category == MTPA_MCSymbolCategories.eMTPA_MCSC_FUTURE ||
+                category == MTPA_MCSymbolCategories.eMTPA_MCSC_CUSTOM_FUTURES ||
+                String.IsNullOrWhiteSpace(raw.SymbolName) || String.IsNullOrWhiteSpace(raw.SymbolExchange) ||
+                raw.MinMove <= 0 || !(tick > 0) || Double.IsInfinity(tick) ||
+                !(raw.BigPointValue > 0) || Double.IsInfinity(raw.BigPointValue) ||
+                ((option || raw.SymbolExpiry.Year >= 1970) && raw.SymbolExpiry.Date <= today.Date) ||
+                (option && (String.IsNullOrWhiteSpace(raw.SymbolRoot) || Double.IsNaN(raw.StrikePrice) || Double.IsInfinity(raw.StrikePrice))))
+                throw new InvalidOperationException("Require an unexpired, explicit instrument with valid price metadata.");
+            string key = ((int)category).ToString(CultureInfo.InvariantCulture) + "|" + raw.SymbolName +
+                "|" + raw.SymbolRoot + "|" + raw.PutOrCall + "|" + raw.StrikePrice.ToString("R", CultureInfo.InvariantCulture);
+            return new MirrorContractIdentity { Symbol = raw.SymbolName, Root = key, Exchange = raw.SymbolExchange,
+                Currency = raw.SymbolCurrency.ToString(), Expiry = raw.SymbolExpiry.Date, Tick = tick, PointValue = raw.BigPointValue };
+        }
+
+        internal static MirrorContractBinding ResolveExact(ITradeManager manager, string profile, MCSymbolInfo symbol,
+            MTPA_MCSymbolInfo2[] catalogue, DateTime today)
+        {
+            var raw = symbol.symbol;
+            var identity = PrimaryIdentity(raw, today);
+            var nativeManager = manager as PowerLanguage.TradeManager.TradeManager;
+            if (nativeManager == null || String.IsNullOrWhiteSpace(symbol.data_feed) ||
+                catalogue == null || catalogue.Length > 2048 ||
+                catalogue.Count(x => x.SymbolName == raw.SymbolName && x.SymbolExchange == raw.SymbolExchange &&
+                    x.SymbolCategory == raw.SymbolCategory) != 1 || !catalogue.Any(x => ExactInstrument(raw, x)))
+                throw new InvalidOperationException("Need one matching native symbol and quote catalogue entry.");
+            var saved = SavedTarget(ReadMapping(profile), symbol);
+            if (saved != null && (saved.Name != raw.SymbolName || saved.Exchange != raw.SymbolExchange ||
+                saved.Feed != symbol.data_feed || saved.Category != ((int)raw.SymbolCategory).ToString(CultureInfo.InvariantCulture)))
+                throw new InvalidOperationException("Cross-instrument mappings are unsupported for this product.");
+            var native = ((ITC_TradingProfileS)nativeManager.Com_Profiles).Profiles[0].Cast<ITC_TradingProfile>()
+                .Single(p => p.Name == profile);
+            MTPA_MCSymbolInfo2 direct;
+            string broker;
+            native.AutoFitBrokerSymbol(raw, out direct, out broker);
+            if (!ExactInstrument(raw, direct) || String.IsNullOrWhiteSpace(broker))
+                throw new InvalidOperationException("The broker identity differs from the chart instrument.");
+            return new MirrorContractBinding(identity, symbol, native.OuterID, broker);
+        }
+
         // The chart snapshots its quote-manager catalogue on its supported
         // callback. The coordinator resolves each profile on its SDK owner.
         public static MirrorContractBinding Resolve(ITradeManager manager, string profileName, MCSymbolInfo chart,

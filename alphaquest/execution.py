@@ -261,6 +261,22 @@ class _Account:
             self.observe_exit(trade)
         return trade
 
+    def take_partial(self, quantity, bar, reference, phase):
+        """Book one limit fill using ordinary close arithmetic, keeping the runner."""
+        position, entry, risk = self.position, self.entry_intent, self.risk
+        remaining = replace(position, contracts=position.contracts - quantity)
+        self.position = replace(position, contracts=quantity)
+        self.entry_commission = _mul(Decimal(quantity), self.config.commission_per_contract_per_side)
+        if risk:
+            self.risk = risk.portion(self.position, self.entry_commission)
+        trade = self.apply(CloseIntent('take_profit'), bar, reference=reference, limit=True,
+                           phase=phase, entry_fill_exit=True)
+        self.position, self.entry_intent = remaining, entry
+        self.entry_commission = _mul(Decimal(remaining.contracts), self.config.commission_per_contract_per_side)
+        if risk:
+            self.risk = risk.portion(remaining, self.entry_commission)
+        return trade
+
     def mark(self, bar: Bar | None) -> EquityPoint:
         unrealized = ZERO
         if bar is not None and self.position is not None:
@@ -478,6 +494,8 @@ def _fill_bracket(account: _Account, bracket: BracketIntent, bar: Bar) -> Trade 
     if position is None:
         raise ExecutionError("Pending bracket has no position.")
     if bar.tick_window is not None:
+        if bracket.target_contracts is not None:
+            raise ExecutionError("Partial targets require ordinary OHLC execution.")
         return _tick_exit(account, bracket, bar)[0]
     return _ohlc_exit(account, bracket, bar)[0]
 
@@ -514,6 +532,9 @@ def _ohlc_exit(account, bracket, bar, *, stop_reason='stop_loss', opening_only=F
     if not is_stop and hit.segment == 0 and not account.fill_assumptions.limit_price_improvement:
         reference = bracket.target_price
     phase = 'open' if hit.segment == 0 and path[0] == bar.open else 'stop' if is_stop else 'target'
+    if not is_stop and bracket.target_contracts and bracket.target_contracts < account.position.contracts:
+        account._held_ohlc = hit.suffix(path)
+        return account.take_partial(bracket.target_contracts, bar, reference, phase), reason
     return account.apply(CloseIntent(reason), bar, reference=reference, limit=not is_stop,
         phase=phase, stop_exit=is_stop, entry_fill_exit=True), reason
 
@@ -785,6 +806,11 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
         account.cash=continuation.trading_cash
     control=_ControlledExecution(account_control,account) if account_control is not None else None
     gap_replay = getattr(strategy, "replay_source_gap", None)
+    settle_session = getattr(strategy, "historical_exit_on_session_close", False) is True
+    if settle_session:
+        from .session_calendar import session_date
+        if control is not None or gap_replay is not None or capture_decisions:
+            raise ExecutionError("Historical session settlement requires ordinary replay without decision capture.")
     if gap_replay is not None and control is not None:
         raise ExecutionError("Observed-price gap replay requires ordinary execution.")
     previous = None
@@ -792,9 +818,25 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
     next_order = None
     yield account.mark(None)
     for bar in bars:
+        if settle_session:
+            _validate_bar(bar, previous)
+        # Historical MC GenerateExitOnClose uses the last observed close even
+        # when a sparse session has no bar at the scheduled close. Only settle
+        # after the previous callback. Never infer a session boundary at EOF.
+        if (settle_session and previous is not None and account.position is not None
+                and bar.timestamp_utc - previous.timestamp_utc > ONE_MINUTE
+                and session_date(previous.timestamp_utc) != session_date(bar.timestamp_utc)):
+            if type(next_order) is not BracketIntent or previous.tick_window is not None:
+                raise ExecutionError("Historical session settlement requires an OHLC bracket.")
+            next_order = None
+            yield account.apply(CloseIntent("session_close"), previous)
+            if capture_risk:
+                yield account.closed_risk
+            pending = account.mark(previous)
         if pending is not None:
             yield pending
-        _validate_bar(bar, previous)
+        if not settle_session:
+            _validate_bar(bar, previous)
         if control is not None:
             if prepared_path is not None:control.session_bars+=prepared_path.skipped
             control.begin_bar(bar,previous,next_order)
@@ -868,6 +910,13 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
                 yield trade
                 if capture_risk:
                     yield account.closed_risk
+                # After a scale-out, only the suffix of this bar can stop the runner.
+                if type(next_order) is BracketIntent and account.position and next_order.stop_price is not None:
+                    stopped = _fill_bracket(account, BracketIntent(next_order.stop_price), bar)
+                    if stopped is not None:
+                        yield stopped
+                        if capture_risk:
+                            yield account.closed_risk
         if control is not None and account.position is not None and not risk_checked:
             trade,trigger=_controlled_fill(account,None,bar,control)
             if trade is not None:
@@ -906,6 +955,11 @@ def _execute(bars: Iterable[Bar], strategy: Strategy, config: ExecutionConfig, *
         elif type(intent) is BracketIntent:
             if account.position is None:
                 raise ExecutionError("BracketIntent while flat is inconsistent.")
+            if intent.target_contracts is not None:
+                if intent.target_contracts > account.position.contracts:
+                    raise ExecutionError("Target quantity exceeds the position.")
+                if control or capture_decisions or gap_replay or bar.tick_window is not None:
+                    raise ExecutionError("Partial targets require ordinary OHLC execution without decision capture.")
             if intent.stop_price is not None and intent.target_price is not None and ((account.position.side == "long" and intent.stop_price >= intent.target_price)
                     or (account.position.side == "short" and intent.stop_price <= intent.target_price)):
                 raise ExecutionError("Bracket stop and target order is inconsistent with position side.")

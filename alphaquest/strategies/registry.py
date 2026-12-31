@@ -7,6 +7,7 @@ from types import ModuleType
 from decimal import Decimal, InvalidOperation
 
 from ..strategy_ids import canonical_strategy_id
+from . import event_stack
 from . import consecutive_green_hold, noise, overnight_bias_orb, relative_strength, vwap_pullback_adx, vwap_features, twin_continuation
 
 
@@ -109,6 +110,7 @@ STRATEGIES = {
                                                      accepts_execution_config=True, accepts_instrument=True),
     noise.STRATEGY_ID: StrategyDefinition(noise, noise.Noise, accepts_execution_config=True),
     relative_strength.STRATEGY_ID: StrategyDefinition(relative_strength, relative_strength.RelativeStrength, accepts_execution_config=True),
+    event_stack.STRATEGY_ID: StrategyDefinition(event_stack, event_stack.EventStack, accepts_instrument=True),
 }
 
 

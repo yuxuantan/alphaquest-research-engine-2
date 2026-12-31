@@ -8,6 +8,7 @@ import sys
 
 from .multicharts_alerts import REASONS, STANDARD, STRATEGIES, message
 from .multicharts_audit import Capture
+from .multicharts_audit_contract import AUDITS
 
 DECLARATION = re.compile(
     r'(?:multiAccount\s*\.\s*Mirror(MarketNextBar|MarketThisBar|Limit|StopLimit|Stop)\s*\(\s*Contracts\.UserSpecified\s*,'
@@ -49,7 +50,10 @@ def inspect_signal(path):
             if (expected and expected != side) or purpose != role:
                 raise ValueError(f"{path.name} wrong action for {name}")
         elif name not in REASONS.get(STRATEGIES.get(path.stem), {}):
-            raise ValueError(f"{path.name} use a standard order name instead of {name}")
+            # A port may retain source order labels needed for exact historical replay.
+            spec = AUDITS.get(path.stem)
+            if not spec or name not in (spec.entries if role == "Entry" else spec.exits - set(spec.native)):
+                raise ValueError(f"{path.name} use a standard order name instead of {name}")
         orders[name] = dict(side=side, role=role, kind=kind)
     if {o["role"] for o in orders.values()} != {"Entry", "Exit"}:
         raise ValueError(f"{path.name} needs named entry and exit declarations")

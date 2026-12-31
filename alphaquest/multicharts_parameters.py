@@ -99,6 +99,10 @@ def translate(chart, model, *, historical_only=False, chart_bars=False):
     elif back != 1:
         raise ValueError("Relative Strength requires one leading bar")
     inputs = chart.inputs
+    if not spec.mirroring and (chart.mirroring or inputs.get("MultiAccountFollowers", "").strip()
+                               or any(inputs.get(key, "False") != "False" for key in
+                                      ("MultiAccountOrderMirroring", "MultiAccountMirrorPreview"))):
+        raise ValueError("This signal requires single-account execution without mirroring or preview.")
     required = set(rules.inputs.split())
     extras = {"ExecutionMaxGapTicks"}
     if rules.protection == "vwap":

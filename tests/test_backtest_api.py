@@ -58,7 +58,9 @@ def test_strategy_registry_lists_script_owned_definitions_and_defaults(client):
     response = client.get("/api/strategies")
     assert response.status_code == 200
     strategies = response.json()
-    assert {item["id"] for item in strategies} == {sample.STRATEGY_ID, "vwap_pullback_adx", "twin_continuation"}
+    assert {item["id"] for item in strategies} == {
+        sample.STRATEGY_ID, "vwap_pullback_adx", "twin_continuation", "overnight_bias_orb",
+        "noise", "relative_strength", "event_stack"}
     strategy = strategies[0]
     assert strategy["id"] == sample.STRATEGY_ID
     assert strategy["description"] == sample.DESCRIPTION

@@ -8,6 +8,7 @@ intentional security boundary: users cannot import arbitrary strategy scripts.
 
 | Current strategy | Saved fixed-contract path scaling | Native fixed / percentage-risk account execution |
 | --- | --- | --- |
+| [Event Stack](strategies/event_stack.md) | Unsupported. A single entry can produce two partial trade rows. | Unsupported. The entry bar has no working stop and partial targets need account-aware handling. |
 | VWAP pullback | Local volume/risk sizing off; verified intraday source | EOD flatten on and local volume/risk sizing off. Uses the existing event accelerator when its one-entry/reset restrictions hold; otherwise the shared bar replay. |
 | Twin Continuation | Fixed `qty`; verified intraday source | Immediate protection, reviewed session calendar, unshifted Chicago clock, 17:00–16:00 session. Both market momentum entries and breakout OCO stop entries are supported. |
 | Consecutive Green Hold | Fixed contracts; only intraday source trades qualify for dated prop models | Unsupported. This strategy has no initial protective stop or guaranteed session exit. Adding either would change its trading rules; neither is fabricated. |
