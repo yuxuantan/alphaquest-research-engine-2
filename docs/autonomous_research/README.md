@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D40 · [Priority 6.1 · Read-only research advisor](evidence/D40/README.md)**
+
+Open a completed offline development qualification without a final reservation. Choose **Preview local evidence**, then **Approve and explain locally**. [Synthetic walkthrough](evidence/D40/preview.png) · [Explanation and citations](evidence/D40/advisor.png). The local explanation preserved D31's rejection and all 65 cash decisions. Model requests and AI decisions remain disabled.
+
 **D38–39 · [Extended training and readiness for priority 6 development](evidence/D39/README.md)**
 
 Open **Research → Market research** and choose **Training-only opening ranges** or **Training-based pauses and restarts**. The 44-month synthetic procedure passed all 30 checks twice, including independent confirmation. [Study and walkthrough](evidence/D38/README.md) · [Discovery results](evidence/D39/discovery-report.png) · [Monitor results](evidence/D39/recovery-report.png) · [Readiness decision](evidence/D39/review.json). The next scope is a read-only research advisor. Priority 6 remains disabled. The historical procedure remains rejected and cash is preserved.

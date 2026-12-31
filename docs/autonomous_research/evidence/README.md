@@ -25,6 +25,8 @@
 | M21 · D32 | [Detection power](D32/README.md) · [Checksums](D32/SHA256SUMS.txt) | AT42 complete. 1,287 generated markets. RESEARCH FURTHER. No change to historical qualification. |
 | M21 · D33 | [Missed signals](D33/README.md) · [Checksums](D33/SHA256SUMS.txt) | AT43 complete. Seven of eleven checks met. RESEARCH FURTHER. Priority 6 remains deferred. |
 | M21 · D34 | [Combined training and suspension](D34/README.md) · [Checksums](D34/SHA256SUMS.txt) | AT44 complete. Fifteen of nineteen checks met. RESEARCH FURTHER. No historical adoption. |
+| M21 · D35–39 | [Discovery](D35/README.md) · [Boundaries](D36/README.md) · [Replication](D37/README.md) · [Longer history](D38/README.md) · [Readiness](D39/README.md) | AT45–49 complete. Read-only engineering scope. |
+| M22 · D40 | [Local advisor and verification](D40/README.md) · [Checksums](D40/SHA256SUMS.txt) | AT50 complete. No external model or decision authority. |
 
 ## Template for future evidence
 

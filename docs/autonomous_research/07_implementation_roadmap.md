@@ -21,7 +21,9 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 5.12 | [Independent replication and readiness review](evidence/D37/README.md) · AAR-M21-012 complete | Withhold readiness on the two shifted capture failures. Reconstruct the matching proposal on cash months. |
 | 5.13 | [Longer evidence horizon](evidence/D38/README.md) · AAR-M21-013 complete | Add earlier generated history, preserve tests and gates, and count the previous searches. |
 | 5.14 | [Extended replication and local decision](evidence/D39/README.md) · AAR-M21-014 complete | All four extended evaluations qualified for engineering review. Preserve the original historical rejection. |
-| 6 | AI-driven decisions from historical results · ready to start read-only development, disabled | Begin with explanations grounded in approved evidence. Require local claim verification. No model or transfer grant, historical reselection, execution or promotion. |
+| 6 | AI-driven decisions from historical results · development started | Read-only evidence review only. Historical reselection, execution and promotion remain disabled. |
+| 6.1 | [Offline advisor and citation checks](evidence/D40/README.md) · AAR-M22-001 complete | Explain a sealed decision after local approval. Preserve negative results and check downloaded evidence. |
+| 6.2 | Proposed synthetic model evaluation | Freeze known-answer cases and criteria before measuring model prioritization. Obtain separate authorization before model calls or transfers. |
 
 ## Delivery sequence
 
