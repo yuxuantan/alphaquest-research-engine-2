@@ -23,7 +23,8 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 5.14 | [Extended replication and local decision](evidence/D39/README.md) · AAR-M21-014 complete | All four extended evaluations qualified for engineering review. Preserve the original historical rejection. |
 | 6 | AI-driven decisions from historical results · development started | Read-only evidence review only. Historical reselection, execution and promotion remain disabled. |
 | 6.1 | [Offline advisor and citation checks](evidence/D40/README.md) · AAR-M22-001 complete | Explain a sealed decision after local approval. Preserve negative results and check downloaded evidence. |
-| 6.2 | Proposed synthetic model evaluation | Freeze known-answer cases and criteria before measuring model prioritization. Obtain separate authorization before model calls or transfers. |
+| 6.2 | [Synthetic model evaluation](evidence/D41/README.md) · AAR-M22-002 complete | Two signed-in turns passed the frozen eight-case prioritization and citation checks. Authorization spent. |
+| 6.3 | Proposed blinded synthetic comparison | Include competing findings and abstention. Compare with a local implementation given the same rubric. Separate authorization for any new model requests. |
 
 ## Delivery sequence
 

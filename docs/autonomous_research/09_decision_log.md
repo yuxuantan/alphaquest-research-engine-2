@@ -208,3 +208,5 @@ The operator requested integration of remote main followed by implementation whe
 ## D41 · 31 December 2026 · Synthetic advisor evaluation
 
 Priority 6.2 implementation and a separate two-turn included-usage grant for [AT51](milestones/D41_synthetic_advisor.md). Only the fixed synthetic cases in two orders, instructions and schema may leave the machine. No paid fallback, repair, retries, historical data, tools or model-driven decisions. Keep the portal read-only. A saved report cannot grant another request.
+
+**D41 disposition.** [AT51 passed](evidence/D41/README.md) for prioritization under explicit rules. The two responses agree on every case. The authority to request those turns is exhausted. Leave the existing local advisor and historical selector unchanged. A stronger blinded synthetic comparison is proposed before considering any historical model access.

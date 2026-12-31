@@ -8,6 +8,10 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D41 · [Priority 6.2 · Synthetic advisor evaluation](evidence/D41/README.md)**
+
+Open **Research → Synthetic advisor evaluation · Priority 6.2** to inspect eight invented cases in two orders. The signed-in model preserved all 16 decisions and matched the requested priorities and citations. [Portal view](evidence/D41/study.png) · [Frozen rubric](milestones/D41_synthetic_advisor.md). This is read-only playback. The two-turn authorization is spent and historical AI decisions remain disabled.
+
 **D40 · [Priority 6.1 · Read-only research advisor](evidence/D40/README.md)**
 
 Open a completed offline development qualification without a final reservation. Choose **Preview local evidence**, then **Approve and explain locally**. [Synthetic walkthrough](evidence/D40/preview.png) · [Explanation and citations](evidence/D40/advisor.png). The local explanation preserved D31's rejection and all 65 cash decisions. Model requests and AI decisions remain disabled.
