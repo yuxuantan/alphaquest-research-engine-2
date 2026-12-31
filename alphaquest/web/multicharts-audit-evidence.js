@@ -38,8 +38,9 @@ window.auditEvidence = function (el, eastern, view) {
       return box;
     });
   }
-  function comparisons(order) {
+  function comparisons(order, protection) {
     const sources = [];
+    if (protection) sources.push([protection.source + ' · entry #' + protection.entry_id, protection]);
     if (order.decision) {
       const d = order.decision;
       sources.push(['Live decision · ' + d.signal + ' · ' + eastern(d.decision),
@@ -92,7 +93,7 @@ window.auditEvidence = function (el, eastern, view) {
     box.append(table(['Eastern time', 'Order', 'Signal / leg', 'Event', 'Detail'], events.map(e => [eastern(e[0]), ...e.slice(1)])));
     return box;
   }
-  function detail(o) {
+  function detail(o, protection) {
     return disclosure('Order evidence', () => {
       const box = el('div');
       box.append(el('p', 'MultiCharts #' + o.id + ' · Broker ID ' + value(o.broker_id) + ' · OCO ' + value(o.oco)));
@@ -103,7 +104,13 @@ window.auditEvidence = function (el, eastern, view) {
         const e = o.broker_event;
         box.append(el('p', [e.detail, eastern(e.time), 'Broker order ' + e.order_number, e.file + ' line ' + e.line].join(' · ')));
       }
-      box.append(comparisons(o), disclosure('Trade timeline', () => timeline(o)));
+      if (protection) {
+        box.append(el('p', 'Native protection · entry #' + protection.entry_id + ' filled at ' +
+          protection.entry_price + ' · distance ' + protection.distance + ' points · tick ' + protection.tick));
+        if (protection.rounded_entry) box.append(el('p', 'Cancelled sibling #' + protection.cancelled_sibling_id +
+          ' confirms the half-tick entry rounded to ' + protection.rounded_entry + '.'));
+      }
+      box.append(comparisons(o, protection), disclosure('Trade timeline', () => timeline(o)));
       return box;
     });
   }

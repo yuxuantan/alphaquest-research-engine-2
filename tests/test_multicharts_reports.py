@@ -116,7 +116,8 @@ def test_next_bar_window_uses_the_open_and_preserves_close_evidence():
     (dict(state="Cancelled", filled=1), "Partial fill"),
     (dict(quantity=1, filled=1), "Wrong quantity"), (dict(side="Sell"), "Wrong direction"),
     (dict(symbol="MNQH7"), "Wrong terms"), (dict(final=None, filled=0), "Pending"),
-    (dict(generated="2026-12-06T23:00:00Z"), "Boundary order")])
+    (dict(generated="2026-12-06T23:00:00Z"), "Matched"),
+    (dict(generated="2026-12-06T23:00:00Z", state="Cancelled", filled=1), "Boundary order")])
 def test_reconciliation(updates, finding):
     rows = check(actual(**updates))["rows"]
     assert rows[0]["finding"] == finding

@@ -96,15 +96,25 @@ def test_quotemanager_import_and_retry(page, portal, tmp_path, monkeypatch):
 
 def test_independent_daily(page, portal, tmp_path, monkeypatch):
     data = capture()
+    data.rows[0].price = 20100.25
+    data.rows[1].price = data.rows[1].limit = 20120.25
+    data.rows[1].declaration = None
     monkeypatch.setattr(api, "read_local", lambda: data)
     monkeypatch.setattr(api, "desktop_history", linked)
     launch(page, portal, tmp_path, monkeypatch)
     panel = page.locator("#audit-performance")
     first = run(page)
+    assert "native_protection" not in first["rows"][1]
     playwright.expect(panel).to_contain_text("Replay · unqualified strategy")
     bind(tmp_path, first["performance"]["coverage"][0])
     good = run(page, True)
     assert good["performance"]["complete"]
+    assert good["rows"][1]["native_protection"]["limit"] == 20120.25
+    orders = page.locator("#audit-report")
+    playwright.expect(orders).to_contain_text("Native protection checks · 1 of 1 matched")
+    target = orders.locator("tr").filter(has_text="Native protection").filter(has_text="Profit Target")
+    target.get_by_text("Order evidence", exact=True).click()
+    playwright.expect(target).to_contain_text("Qualified replay distance · entry #17")
     playwright.expect(panel).to_contain_text("Replay · qualified")
     playwright.expect(panel).not_to_contain_text("independently reviewed historical comparison")
     playwright.expect(page.locator("#audit-overview")).to_contain_text("Matched")

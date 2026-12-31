@@ -186,6 +186,10 @@ def save(store, capture, expected_csv, performance=None, *, local_history=False,
                 evidence["recalculated_from"] = prior["id"]
                 report["comparison"] = dict(previous=prior["id"], before=replay_summary(prior),
                                             after=replay_summary(report))
+    # The same retained capture can have a different count under fill-time membership.
+    version += "-fill-time-v1"
+    if performance and any(b.replay for b in performance.books):
+        version += "-native-terms-v1"
     key = hashlib.sha256(encode([version, evidence]).encode("utf-8")).hexdigest()
     report.update(id=key, version=version, has_plan=bool(expected_csv))
     with store.connect() as db:

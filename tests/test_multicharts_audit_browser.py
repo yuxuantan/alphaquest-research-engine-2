@@ -361,6 +361,26 @@ def test_automatic_findings_and_coverage_through_portal(page, portal, monkeypatc
     playwright.expect(panel).to_contain_text("Chart offline or unobserved")
 
 
+def test_resting_entry_filled_after_window_start(page, portal):
+    from test_multicharts_audit_review import twin_resting_fill
+    data, performance = twin_resting_fill()
+    response = page.request.post(portal["url"] + "/api/multicharts-audits/import", data=dict(
+        capture=data.model_dump(mode="json"), performance=performance.model_dump(mode="json")))
+    assert response.ok, response.text()
+    report = response.json()
+    assert report["filled_orders"] == 2 and report["version"].endswith("-fill-time-v1")
+    page.goto(portal["url"] + "/#trade-audit")
+    page.locator("#audit-history").select_option(report["id"])
+    overview = page.locator("#audit-overview")
+    for column in ("Expected entries", "Filled entries"):
+        playwright.expect(overview.locator(f'td[data-label="{column}"]')).to_have_text("1")
+    playwright.expect(overview).to_contain_text("1 submitted before the window and filled within it")
+    panel = page.locator("#audit-report")
+    playwright.expect(panel).to_contain_text("2 filled orders within the window")
+    panel.get_by_label("Order population").select_option("In-window fill")
+    playwright.expect(panel).to_contain_text("2 of 2 reviewed orders")
+
+
 def test_import_review_download_and_reopen(page, portal):
     page.goto(portal["url"])
     page.get_by_role("link", name="Trade audit", exact=True).click()

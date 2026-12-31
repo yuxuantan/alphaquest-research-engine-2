@@ -126,7 +126,7 @@ def compare_fill(row, chart, event, orders, capture):
     row.update(submitted=submitted, filled=filled)
     if any(not o.account or not o.symbol for o in orders):
         return "Ambiguous attribution"
-    if any(o.final and o.final >= capture.end or o.generated < capture.start for o in orders):
+    if any(o.crosses_window(capture.start, capture.end) for o in orders):
         return "Boundary order"
     if any(o.state in {"Rejected", "Ignored"} for o in orders):
         return "Rejected order"
@@ -467,14 +467,15 @@ def compare_reports(source, capture, orders, conflicts, progress=None):
         i = indices[0]
         c, info = source.books[i].chart, coverage[i]
         if (not within_replay(i, o) or info.get("replay", {}).get("state") not in (None, "qualified") and info.get("replay", {}).get("market")
-                or c.legacy_history or not info.get("sha256") or not c.effective or not o.account or not o.final or o.generated < max(intervals[i][0], c.effective)
+                or c.legacy_history or not info.get("sha256") or not c.effective or not o.account
+                or not o.in_window(*intervals[i]) or o.generated < c.effective
                 or (any(intervals[j][0] <= o.final < intervals[j][1] for j in peers[i])
                     and not pinned_leader(c, o, o.name))
                 or uncertain(i, o.final)
                 or any("position opened before" in gap for gap in info["issues"])
                 or "Overlapping chart attribution" in info["issues"]):
             finding = "Coverage unknown"
-        elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.generated)
+        elif (capture.warnings or not history_covers(capture, c.profile, c.account, o.filled_at or o.generated)
               or not datetime.fromisoformat(info["start"]) <= o.final <= datetime.fromisoformat(info["end"])
               or info.get("source") and o.final + timedelta(minutes=c.minutes) > datetime.fromisoformat(info["end"])
               or any(key[:2] == k[:2] for key in conflicts) or o.symbol != c.contract

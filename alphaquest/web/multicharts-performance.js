@@ -163,6 +163,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
         if (c.until) title.append(el('div', 'Until ' + time(c.until)));
         const extra = [s.discrepancies && s.discrepancies + (s.discrepancies === 1 ? ' discrepancy' : ' discrepancies'),
           s.reviews && s.reviews + ' for review', s.provisional && s.provisional + ' provisional',
+          s.earlier_submissions && s.earlier_submissions + ' submitted before the window and filled within it',
           s.other_contract_entries && s.other_contract_entries + ' on other contracts'].filter(Boolean);
         const label = s.status === 'Discrepancy' ? s.reason :
           s.status === 'Needs review' ? 'Review · ' + s.reason : s.reason;
@@ -189,7 +190,7 @@ window.auditPerformance = function (el, eastern, api, report, strategies, retry,
           s.actual_entries, s.missing, s.unexpected, verdict, review]};
       }));
     overview.id = 'audit-overview';
-    box.append(overview, el('p', 'Filled entries count distinct filled entry orders on this contract. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
+    box.append(overview, el('p', 'Filled entries count distinct entry orders on this contract by fill completion time, including orders submitted earlier. Missing and unexpected counts include exits. A dash means the count is uncertain.'));
   }
   box.append(el('h3', 'Execution findings'), summary);
   for (const msg of result.issues) box.append(el('p', msg));

@@ -122,7 +122,23 @@ the gaps may affect subsequent signals. See the [independent replay rules](indep
 
 **Incomplete audit** can appear with all chart histories up to date and every execution matched. Chart freshness checks the simulated bars. Verifying historical Auto Trading separately requires an accepted order ID that links the controller session to one specific chart. Two strategies on the same contract and interval cannot be distinguished by those fields alone. A session with no link leaves automation unverified even if the strategy simulated zero trades. Reopening the workspace cannot rebuild missing order links.
 
-**Expected entries** counts simulated entries, including entries into still-open trades. **Filled entries** counts unique physical entry orders with a fill on that account and contract, wholly inside the interval. A partial fill counts as one order. A split submission can have multiple order IDs. Entries on other contracts appear separately. Manual orders and follower routes have their own reviews. The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit. The execution totals below include both entry and exit legs. Provisional matches remain under review even when hidden from the exceptions list.
+**Expected entries** counts simulated entries, including entries into still-open trades. **Filled entries** counts distinct physical entry orders on that account and contract by fill completion time. The start is inclusive and the end is exclusive. A resting stop submitted yesterday and filled today counts in today's audit. Orders placed before a configuration change still require separate attribution. A split submission can have multiple order IDs. Entries on other contracts appear separately. Manual orders and follower routes have their own reviews.
+
+For a fully filled order, the SDK's terminal timestamp is the last fill time. The audit counts that order once. Its price and quantity are cumulative, so the audit cannot assign each individual fill to a minute. A cancellation timestamp gives no time for an earlier partial fill. A partial fill counts once only if the entire order lifetime falls inside the interval. Open orders and partial fills spanning the boundary remain separate.
+
+The missing and unexpected columns count explicit execution findings, including exits. Never subtract the entry counts to infer missing trades. A dash indicates uncertainty. Unknown or partial expected history cannot certify a clean audit. The execution totals below include both entry and exit legs. Provisional matches remain under review even when hidden from the exceptions list.
+
+Reopening a saved audit applies the current fill counts to the retained evidence. Earlier findings, investigation notes and downloads remain unchanged. A saved **Boundary order** finding can therefore appear alongside an entry counted by completion. **Recalculate this window** creates a separate comparison using the current rule.
+
+### Native stops and profit targets
+
+New independent audits check MultiCharts **Stop Loss** and **Profit Target** orders even when there is no named signal declaration. Open **Execution review**, filter **Order source** to **Native protection**, and expand **Order evidence** to compare the submitted terms with the expected terms. For an older audit, use **Recalculate this window** to create a new report. The original report keeps its verdicts.
+
+The check requires a single fully filled entry and exit linked to the same replay trade, chart configuration, workspace, profile, account and contract. It checks direction, exit role, order type, quantity and the submitted stop or limit. The actual average entry fill anchors the calculation. A stop can execute past its trigger and a limit can receive a better price. The submitted price and average execution price are separate evidence.
+
+Noise uses the chart's fixed stop distance and reward/risk multiplier. Relative Strength and Twin Continuation require a qualified replay to establish a market-dependent native distance. Named exits still use the ordinary declaration check. The order check never changes replay qualification or resolves missing market data.
+
+The standard protection calculation rounds outward on the instrument tick grid. When the average fill is exactly between ticks and both Noise distances are whole ticks, the other equally near tick requires a unique cancelled opposite leg that confirms the same rounded entry. An unused sibling never counts as a fill. Missing levels, uncertain ownership and unsupported partial or combined fills cannot earn a native match. Conflicting submitted terms produce a discrepancy.
 
 The [legacy SDK guide](multicharts_positions.md) describes the historical snapshot
 format. The portal never requires COM control. Old Excel downloads, workbook uploads
@@ -319,13 +335,13 @@ profile,account,strategy,signal,symbol,side,quantity,from_utc,until_utc
 Paper Trader,SIM 001,OFB_RelStrength_Signal,RS.L,MNQZ6,Buy,2,2026-12-07T14:00:00Z,2026-12-07T14:05:00Z
 ```
 
-A two-contract buy under the named signal on that account and inside the submission interval satisfies this expectation. A one-contract fill gives a quantity discrepancy. The same trade on another account produces an unplanned execution and a missing expected order on SIM 001. Multiple candidates remain ambiguous. With no CSV, the audit uses the issued orders and available journal evidence.
+A two-contract buy under the named signal on that account completed inside the CSV interval satisfies this expectation. A one-contract fill gives a quantity discrepancy. The same trade on another account produces an unplanned execution and a missing expected order on SIM 001. Multiple candidates remain ambiguous. With no CSV, the audit uses the issued orders and available journal evidence.
 
 ## Verification
 
 ### Investigating a report in the portal
 
-Open **Trade audit**, select a saved audit, and read the filled-order counts first. They count physical orders with a fill whose entire lifetime falls inside the audit window. The next line counts zero-fill failed submissions, missing and ambiguous CSV expectations, and follower episode findings. A separate line counts open or boundary-crossing fills, conflicting physical identities and orders retained only as evidence. One failed submission can also explain a follower shortfall.
+Open **Trade audit**, select a saved audit, and read the filled-order counts first. These include orders submitted before the window and fully filled within it. The next line counts zero-fill failed submissions, missing and ambiguous CSV expectations, and follower episode findings. A separate line counts fills outside the window or with uncertain timing, conflicting physical identities and orders retained only as evidence. One failed submission can also explain a follower shortfall.
 
 Expand a failed account to see consecutive runs of the same terminal state and broker reason, their first and last Eastern times, and the strategy/signal counts. The full profile and account distinguish a broker account from an unassigned submission. During a local portal capture AlphaQuest reads the current Rithmic proxy traces available to the portal's Windows user. A rejection requires a matching native order ID in UserMsg, contract and terminal time within two seconds. External liquidation requires a matching native order number, terminal fill, contract, time, side, manual marker and the explicit broker actor LucidTradingLiq. Conflicting or missing links leave the reason unavailable. The download retains the normalized finding, source line reference and line digest. A saved capture can carry its own broker evidence.
 

@@ -4,6 +4,46 @@ from alphaquest.multicharts_audit_trace import attach_broker_events
 from test_multicharts_audit import EXPECTED, binding, capture, order, plan
 
 
+def twin_resting_fill():
+    """Synthetic overnight stop placed before the rolling window, filled during it."""
+    from test_multicharts_reports import source, actual, workbook
+    from alphaquest.multicharts_workbook import PerformanceSource
+    signal = "OFB_TwinContinuation_Signal"
+    book = workbook([1, 1, "EntryShort", "BO-S", "2026-12-07T10:25", 120, 1],
+                    ["", 2, "ExitShort", "BO-ST", "2026-12-07T12:14", 115, 1], strategy=signal)
+    entry = actual(strategy=signal, name="BO-S", kind="Stop", stop=120, side="Sell", quantity=1,
+                   filled=1, price=120, generated="2026-12-06T23:15:00Z", final="2026-12-07T16:24:13Z",
+                   declaration=dict(side="Sell", role="Entry", kind="Stop", source_sha256="a"*64))
+    target = actual(id=18, strategy=signal, name="BO-ST", kind="Limit", limit=115, role="Exit",
+                    quantity=1, filled=1, price=115, generated="2026-12-07T16:25:00Z", final="2026-12-07T18:13:21Z",
+                    declaration=dict(side="Buy", role="Exit", kind="Limit", source_sha256="a"*64))
+    return source(entry, entry, target), PerformanceSource(books=[book])
+
+
+def test_overnight_entry_counts_by_fill_on_saved_and_new_reports():
+    from copy import deepcopy
+    data, performance = twin_resting_fill()
+    report = reconcile(data, performance=performance)
+    assert report["filled_orders"] == 2 and report["duplicates"] == 1
+    assert report["performance"]["totals"] == {"Matched": 2}
+    evidence = dict(capture=data.model_dump(mode="json"), expected_csv="")
+    view = investigation(report, evidence)
+    strategy, = view["strategies"]
+    assert strategy["actual_entries"] == strategy["expected_entries"] == strategy["earlier_submissions"] == 1
+    assert view["boundary"] == view["revised_fill_counts"] == 0
+
+    # Historical row and verdict stay intact. Only the derived counts change.
+    report["filled_orders"] = 1
+    report["rows"][0].update(in_window=False, status="Needs review")
+    report["performance"]["rows"][0].update(finding="Boundary order", status="Needs review")
+    saved = deepcopy(report)
+    old_view = investigation(report, evidence)
+    assert old_view["filled_orders"] == 2 and old_view["revised_fill_counts"] == 1
+    assert old_view["strategies"][0]["actual_entries"] == 1
+    assert old_view["strategies"][0]["status"] == "Needs review"
+    assert report == saved
+
+
 def test_strategy_overview_counts_entries_and_ranks_exceptions():
     from alphaquest.multicharts_workbook import PerformanceSource
     from test_multicharts_reports import actual, source, workbook
