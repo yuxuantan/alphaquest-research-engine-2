@@ -25,7 +25,8 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 6.1 | [Offline advisor and citation checks](evidence/D40/README.md) · AAR-M22-001 complete | Explain a sealed decision after local approval. Preserve negative results and check downloaded evidence. |
 | 6.2 | [Synthetic model evaluation](evidence/D41/README.md) · AAR-M22-002 complete | Two signed-in turns passed the frozen eight-case prioritization and citation checks. Authorization spent. |
 | 6.3 | [Blinded synthetic comparison](evidence/D42/README.md) · AAR-M22-003 complete | Both readers matched the same rubric on all twelve pairs. Leave fixed decision rules local. Both requests spent. |
-| 6.4 | [Research planning](milestones/D43_research_planning.md) · AAR-M22-004 | Compare sequential information gain, replication and stopping against a deterministic planner in two synthetic banks. Require a separate grant for any model calls. |
+| 6.4 | [Research planning](evidence/D45/README.md) · AAR-M22-004 complete | Efficiency improved below the threshold in both sets. No planner change. Ten requests spent. |
+| Practical preparation | [Windows library transfer](evidence/D44/README.md) · AAR-M23-001 | Synthetic workflow verified. Reconcile real development inputs and obtain separate approval before an operator-assigned historical pilot. |
 
 ## Delivery sequence
 

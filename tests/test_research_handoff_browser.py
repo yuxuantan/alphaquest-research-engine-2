@@ -117,3 +117,19 @@ def test_transfer(browser, tmp_path, monkeypatch):
         assert json.loads((tmp_path/'checks.json').read_bytes())['reconciled']
         assert not errors
         page.close()
+    # The next qualification has nonempty prior memory, as in the original D31 library.
+    third=tmp_path/'third'
+    third.mkdir()
+    monkeypatch.setenv('ALPHAQUEST_RESEARCH_SESSION_ROOT', str(third))
+    with server(third) as (_,c):
+        copied=upload(c,(package/'development.csv').read_bytes())
+        with ZipFile(tmp_path/'program.zip') as z:
+            payload=dict(dataset_id=copied['id'], development_only=True, inventory=inv,
+                         report=z.read('report.json').decode(),
+                         readiness=json.loads((tmp_path/'checks.json').read_bytes()))
+        check=c.post(PATH,json=payload)
+        assert check.status_code==200,check.text[:300]
+        review=check.json()['review']
+        assert (review['earlier'],review['reference_grids'],review['added'])==(30,130,160)
+        assert c.post(PATH,json=dict(payload,merge_review_sha256=check.json()['review_sha256'])).json()['merged']['total']==160
+        assert c.get(API).json()['total']==0

@@ -1,5 +1,7 @@
 # 10 · Program progress
 
+**D44–45 · 31 December 2026 UTC** · [Library preparation](evidence/D44/README.md) verified on synthetic sources. [Planning comparison](evidence/D45/README.md) complete. Both efficiency gates missed. No remaining model permission or historical launch approval.
+
 **D43 · 31 December 2026 UTC · AAR-M22-004** · [Planning study](evidence/D43/README.md) ready for offline review. The real comparison is blocked pending separate authorization.
 
 **D27 · 30 December 2026 · AAR-M17-001** · [Compose new rules](evidence/D27/README.md) is available as a separate offline option. The [next development priority](07_implementation_roadmap.md) is research memory across datasets, years and sessions.
@@ -33,7 +35,8 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 | M15 | Ready for review | AAR-M15-001 · [D25](evidence/D25/README.md) records a partial AT29 result. Remaining idle observation waived. No release. |
 | M16 | Ready for review | AAR-M16-001 · [AT30](evidence/D26/README.md) · Two synthetic years, private 78-month preview only. |
 | M17 | Ready for review | AAR-M17-001 · [AT31](evidence/D27/README.md) · Generated rules on synthetic MNQ. Private NQ preview only. |
-| M22 · Priority 6.4 | Ready for offline review | AAR-M22-004 · [AT53](evidence/D43/README.md) · Two-bank protocol frozen. Model comparison pending. |
+| M22 · Priority 6.4 | Verified comparison | AAR-M22-004 · [AT53](evidence/D45/README.md) · No advantage under the frozen rule. |
+| M23 · Pilot preparation | Verified synthetic transfer | AAR-M23-001 · [AT54](evidence/D44/README.md) · Private migration and pilot pending. |
 
 ## Continuity between work sessions
 
@@ -161,3 +164,6 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 * 31 December 2026 UTC · D44 · AAR-M23-001 / AT54 in progress against 0e79a83. [Windows library preparation](milestones/D44_library_transfer.md). The new isolated library lacks the D26/D31 private handoff. Verify a two-library synthetic transfer through the existing Research workflow. AAR-M22-004 signed comparison still requires an explicit grant.
 
 * 31 December 2026 UTC · D45 · AAR-M22-004 / AT53 signed comparison in progress. Separate one-time grant for the unchanged D43 protocol. Record the original outcome even on refusal. D44 proceeds independently.
+
+* 31 December 2026 UTC · D45 · AAR-M22-004 / AT53 complete. ef9ab6d recorded the separate grant. e422247 pinned [ten answers and the verified portal replay](evidence/D45/README.md). Both efficiency gates missed under the frozen design. Model 24/24 appropriate stops against local 23/24. 13,497 reported tokens, zero remaining turns. All 72 focused advisor and planning checks passed. Keep historical decisions local.
+* 31 December 2026 UTC · D44 · AAR-M23-001 / AT54 verified within the Windows synthetic scope. b2236cf implemented [export, transfer review and editable settings](evidence/D44/README.md). Eighteen focused checks passed. The extended browser check also verified carrying forward earlier imported history to a third library. The diagnostic rejected 12 cash months with 15,600 verified and 480 released. The larger six-control proposal was previewed only. All temporary servers stopped. Next proposed item AAR-M23-002 requires access to the original development library or its verified handoff and separate historical authorization. No real history, private transfer, holdout access, standing schedule, trading, release or push.

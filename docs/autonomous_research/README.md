@@ -8,9 +8,13 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D45 · [Priority 6.4 results](evidence/D45/README.md)** · Open **Research → Research planning results**. The model made 24/24 appropriate stops. Efficiency improved 4.29% on the primary set and 3.03% on confirmation. Both fell short of the prespecified 5% threshold. All ten requests are spent. Keep deterministic authority.
+
+**D44 · [Use the Mac library or prepare Windows](evidence/D44/README.md)** · Research → Market research → Check a transferred research library. Verify a private development CSV and prior memory before merging. A synthetic transfer passed. The historical launch remains unapproved.
+
 **D43 · [Priority 6.4 · Choosing the next experiment](evidence/D43/README.md)**
 
-Open **Research → Choosing the next experiment · Priority 6.4** in an enabled isolated portal. The deterministic planner made 11 of 12 appropriate stops. [Try another sequence on P6](evidence/D43/alternative.png) and inspect the saved miss. The [prospective design](milestones/D43_research_planning.md) reserves a separate confirmation bank. The model comparison awaits authorization.
+Open **Research → Choosing the next experiment · Priority 6.4** in an enabled isolated portal. The deterministic planner made 11 of 12 appropriate stops. [Try another sequence on P6](evidence/D43/alternative.png) and inspect the saved miss. The [prospective design](milestones/D43_research_planning.md) reserved a separate confirmation bank, subsequently evaluated under D45.
 
 **D42 · [Priority 6.3 · Blinded advisor comparison](evidence/D42/README.md)**
 

@@ -1,0 +1,51 @@
+{
+  "review": {
+    "version": "development-handoff-v1",
+    "dataset_id": "698d070f4b2d46af84dfa451d439051f",
+    "source": {
+      "sha256": "cc1d975a94faa74771cfc0a7ea41efd0fb962f1877a2f5c9fda3e2cf34f4827c",
+      "symbol": "NQ",
+      "bars": 11760,
+      "timezone": "America/Chicago",
+      "label": "synthetic",
+      "instrument": {
+        "point_value": "20",
+        "tick_size": "0.25"
+      },
+      "first": "2021-12-01",
+      "last": "2024-01-31",
+      "sessions": 560,
+      "first_utc": "2021-12-01T05:01:00Z",
+      "last_utc": "2024-01-31T14:44:00Z",
+      "original_inventory_sha256": "3c9a342c662a1b34625b3eb39863e372dc9b5b1a70bcd0e639cfe83d87d9a7c3",
+      "local_inventory_sha256": "5e17c57b852ab5ce4e3767c6436f150a65c85c4778dbc632e6cc76d73a3384ff"
+    },
+    "session": "580123db40a54f779050395ea5af0a5c",
+    "report_sha256": "44b285eb16c9544ad377949e917648abea968e83932fa27965074f0704342bb8",
+    "readiness_sha256": "fd058fd1f218baa53a1baff2e29f76d9093ecc3cf6279c50d5692ceab4c9dac1",
+    "preview_sha256": "083671930a55975018a27df93e4650fb0dd487f30a1a50cc11599cf797022c41",
+    "inventory_sha256": "c27175efaad0cd8549b9ab00f95e02c5044d878e295ca3e7cc151aac8f69630b",
+    "local_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "earlier": 0,
+    "reference_grids": 30,
+    "added": 30,
+    "total": 30,
+    "variations": 90,
+    "proposal": {
+      "first_month": "2022-01",
+      "training_end_month": "2022-12",
+      "last_month": "2023-12",
+      "walk_forward": "rolling",
+      "controls": "all",
+      "null_runs": 999,
+      "drawdown_limit_usd": 15000,
+      "duration_seconds": 7200,
+      "purpose": "Test intraday mechanisms against cash and all six controls on previously used development history"
+    },
+    "execution_authorized": false,
+    "model_calls": 0,
+    "release": false
+  },
+  "review_sha256": "fb4215ebab60a173d779784d3564420ba77a8eb9b30a47d93e97a90a056b998b",
+  "merged": null
+}

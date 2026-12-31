@@ -230,3 +230,7 @@ Implement the recommended Windows preparation alongside the D43 evaluation track
 ## D45 · 31 December 2026 UTC · One D43 comparison
 
 The operator separately authorized up to ten gpt-6.3-astra turns on the frozen D43 protocol via ChatGPT sign-in, included Codex usage only. Limit outbound content to fixed instructions, response schema, invented case IDs, symptoms, predicted results, available tests and that reader's observed steps. The reference trajectory was about 52,500 request and 3,100 response characters. Actual tokens vary. Stop on uncertain allowance, 90% usage, failure or invalid output. No retries, tools, private material or paid fallback. No model-driven historical decisions. Pin approval `2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e` only for this process. Keep the committed command closed.
+
+**D45 disposition.** [The ten signed-in turns](evidence/D45/README.md) exhausted the grant. The model gained one bit on P6 and saved one experiment on W6. The frozen verdict is NO ADVANTAGE. Neither 4.29% nor 3.03% reached 5%. Preserve deterministic authority. No retries, new requests or historical decisions.
+
+**D44 disposition.** [Synthetic reconciliation](evidence/D44/README.md) passed across three isolated Windows roots. The Mac library remains the simplest option if available. No private file transfer, new historical run, protected access, trading or release occurred.

@@ -30,6 +30,8 @@
 | M22 · D41 | [Synthetic advisor evaluation](D41/README.md) · [Checksums](D41/SHA256SUMS.txt) | AT51 passed on two signed-in orders. No historical model access. |
 | M22 · D42 | [Blinded advisor comparison](D42/README.md) · [Checksums](D42/SHA256SUMS.txt) | AT52 passed. Local rules and model matched all twelve pairs. |
 | M22 · D43 | [Choosing the next experiment](D43/README.md) · [Checksums](D43/SHA256SUMS.txt) | AT53 offline demonstration. 11/12 appropriate local stops, one missed opportunity. No model result. |
+| M23 · D44 | [Library transfer](D44/README.md) · [Checksums](D44/SHA256SUMS.txt) | AT54 synthetic three-library reconciliation, full preview, bounded diagnostic and cold readback. |
+| M22 · D45 | [Planning results](D45/README.md) · [Checksums](D45/SHA256SUMS.txt) | AT53 complete. The model gained 4.29% and 3.03%, below 5%. Grant exhausted. |
 
 ## Template for future evidence
 
