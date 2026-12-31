@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from . import session_evidence as evidence, program_registry, program_final
+from . import session_evidence as evidence, program_registry, program_final, qualification_advisor
 from .session_errors import checked
 from . import economic_api, night_plan, night_schedule, market_plan
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
@@ -127,6 +127,17 @@ def stop(request: Request, sid: UUID, body: Revision):
 def readiness(request: Request, sid: UUID):
     from .program_readiness import inspect
     return checked(inspect,request.app.state.sessions,sid.hex)
+
+
+@router.get('/{sid}/advisor')
+def advisor_preview(request: Request, sid: UUID, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    return checked(qualification_advisor.evidence, request.app.state.sessions, sid.hex)
+
+
+@router.post('/{sid}/advisor')
+def advisor_explanation(request: Request, sid: UUID, body: qualification_advisor.Approval):
+    return checked(qualification_advisor.explain, request.app.state.sessions, sid.hex, body)
 
 
 @router.get('/{sid}/report')

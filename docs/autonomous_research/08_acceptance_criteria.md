@@ -71,6 +71,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT47 | Independently repeat and reconcile the earlier horizon in [D37](evidence/D37/README.md). | Reject a missing or replaced launch, changed engine, inconsistent evidence or a failed check. Retain both negative discovery verdicts. |
 | AT48 | Double the longer history under the [D38 protocol](milestones/D38_evidence_horizon.md). | Check 1,074 generated sessions, unchanged dates and thresholds, previous charges, independent arithmetic and prior readback. [Results](evidence/D38/README.md) |
 | AT49 | Reconcile [D39](evidence/D39/README.md) against the four pinned extended launches. | Require both experiments in both banks, preserve earlier failures and verify historical cash and no release. The engineering decision confers no operational authority. |
+| AT50 | Explain a [sealed development decision](milestones/D40_read_only_advisor.md) after exact local summary approval. | Preserve D31 cash and rejection, cite each finding, separate failures from gaps and reject changed evidence, invented claims or instructions. No outbound calls or writes to the research record. |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 

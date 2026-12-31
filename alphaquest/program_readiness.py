@@ -91,7 +91,13 @@ def history(db,sid,observation):
 
 
 def inspect(owner,sid):
-    s=owner.get(sid)
+    return inspect_session(owner, sid, owner.get(sid))
+
+
+def inspect_session(owner, sid, s):
+    """Verify the same catalogue snapshot used by the caller."""
+    if s['id'] != sid:
+        raise ResearchConflict('Wrong program identity.')
     if s['action']!='research_program':
         raise ValueError('Expected a research program.')
     with owner.runs.connect() as db:
