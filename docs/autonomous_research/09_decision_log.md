@@ -260,3 +260,5 @@ Implement [AT57](milestones/D48_drive_sync.md) as a separate opt-in launcher on 
 ## D49 · 31 December 2026 UTC · Mac and Windows rehearsal
 
 The operator requested implementation of the [D48 follow-up](milestones/D49_machine_drill.md). Use the dedicated Drive account for a generated research handoff first. Keep the synthetic pairing key distinct from any historical key. Reconcile the original library before private activation. A redirected folder allows file exchange only. Do not infer execution on macOS from that connection.
+
+**D49 transfer authorization.** The operator approved moving the rehearsal kit to Mac Downloads over Remote Desktop. It contains the D49 code package, Mac helper, desktop OAuth client configuration and a disposable synthetic invitation. Leave Windows sign-in tokens, credential stores, historical keys and private libraries on their respective hosts. The grant does not bypass the physical Mac rehearsal or original history checks.

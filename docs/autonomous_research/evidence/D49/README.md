@@ -22,6 +22,10 @@ Implementation `a37f626`. Run from the [D48 environment](../D48/README.md#verifi
 
 **Do not run prepare again.** On Windows start in the feature checkout. The sender profile and synthetic proof already exist. Do not paste any ticket, credential, key, or private receipt in chat.
 
+The approved kit is already prepared under `%LOCALAPPDATA%\AlphaQuest\Research\D49\AQ-D49` on the VPS. Its sibling `AQ-D49.zip` contains the same eight verified files under one AQ-D49 folder. Keep it private. Skip invitation generation for this kit. The trusted SHA-256 of Code-D49/code.json for the packaged `9b2901c` checkout is `31480e86e8afc55c21d44d961a38a67b3cc00c5863628635b3b729d9f1e6ee5f`. Further documentation commits do not change the kit.
+
+If the Mac Downloads mapping is read-only, create `~/Downloads/AQ-D49` on the Mac and redirect only that empty folder with write access. In that case use `\\tsclient\AQ-D49` for the Windows kit path. Alternatively, transfer the ZIP via Windows App file copy and paste if enabled, extract it in Mac Downloads and check the script digest before running it. The Mac can write its own receipts into the extracted directory even when Windows only has read access. Never place a private research recovery code there.
+
 ```powershell
 $p = (Resolve-Path 'build/aar43/venv/Scripts/python.exe').Path
 $env:ALPHAQUEST_PROP_BACKEND = 'python'
