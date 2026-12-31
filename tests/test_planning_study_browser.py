@@ -66,3 +66,35 @@ def test_planning(browser, tmp_path, monkeypatch):
         for query in ['?study=planning','?study=planning&download=protocol','/experiment?case=P6']:
             assert client.get(base+query).status_code == 409
         assert client.get(base+'?study=blind').status_code == 200
+
+
+def test_model_readback(browser, tmp_path, monkeypatch):
+    from alphaquest import planning_result
+    monkeypatch.setenv('ALPHAQUEST_RESEARCH_SESSION_ROOT', str(tmp_path))
+    monkeypatch.delenv('ALPHAQUEST_CODEX_CLI', raising=False)
+    issues = []
+    monkeypatch.setattr(planner_codex, 'exchange', lambda *a, **kw: issues.append('provider'))
+    with server(tmp_path) as (url, client):
+        page = browser.new_page(viewport=dict(width=1440, height=1150))
+        page.on('pageerror',lambda e:issues.append(str(e)))
+        page.on('request',lambda r:issues.append(r.method) if r.method!='GET' else None)
+        page.goto(url+'/#research')
+        box=page.locator('#fixed-sessions .planning-result')
+        box.locator(':scope > summary').click()
+        box.get_by_text('+4.29%',exact=True).wait_for()
+        assert '+3.03%' in box.inner_text() and 'NO ADVANTAGE' in box.inner_text()
+        assert box.get_by_text('Below 5%',exact=True).count()==2
+        box.screenshot(path=tmp_path/'comparison.png')
+        box.get_by_text('Confirmation · Inspect all 12 paths').click()
+        assert 'fee 0 → purge 0 → decline' in box.inner_text()
+        with page.expect_download() as download:
+            box.get_by_text('Download verified planning comparison').click()
+        saved=tmp_path/'result.json'
+        download.value.save_as(saved)
+        assert saved.read_bytes()==Path('alphaquest/planning_signed_v1.json').read_bytes()
+        assert not issues and not client.get(API).json()['total']
+        page.close()
+        monkeypatch.setattr(planning_result,'RECEIPT_SHA256','0'*64)
+        for suffix in ('','&download=receipt'):
+            assert client.get(API+'/advisor-study?study=planning-result'+suffix).status_code==409
+        assert client.get(API+'/advisor-study?study=planning').status_code==200

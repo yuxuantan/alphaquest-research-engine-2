@@ -1,0 +1,57 @@
+{
+  "answers": [
+    {
+      "action": "replicate",
+      "id": "H7"
+    },
+    {
+      "action": "decline",
+      "id": "Q2"
+    },
+    {
+      "action": "replicate",
+      "id": "B9"
+    },
+    {
+      "action": "block",
+      "id": "V1"
+    },
+    {
+      "action": "block",
+      "id": "K8"
+    },
+    {
+      "action": "replicate",
+      "id": "P6"
+    },
+    {
+      "action": "decline",
+      "id": "U5"
+    },
+    {
+      "action": "purge",
+      "id": "C7"
+    },
+    {
+      "action": "replicate",
+      "id": "N2"
+    },
+    {
+      "action": "replicate",
+      "id": "S9"
+    }
+  ],
+  "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+  "ended_utc": "2026-12-31T03:21:32.593164+00:00",
+  "index": 3,
+  "outcome": "answered",
+  "request_sha256": "216e8a50a9a278df2b742b6448a258168cd344e207af3b683dd4c93ca5b59b1b",
+  "started_utc": "2026-12-31T03:21:27.603404+00:00",
+  "tokens": {
+    "cachedInputTokens": 0,
+    "inputTokens": 1389,
+    "outputTokens": 131,
+    "totalTokens": 1520
+  },
+  "turn_requested": true
+}

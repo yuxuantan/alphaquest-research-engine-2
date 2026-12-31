@@ -1,0 +1,12 @@
+{
+  "authentication": "chatgpt",
+  "cli_sha256": "0b53216fc02efdb798c4fb386ed67521fac391196b29a6e8d2eaef70151de486",
+  "fallback": false,
+  "included_only": true,
+  "max_turns": 10,
+  "model": "gpt-6.3-astra",
+  "protocol_sha256": "5bedb927311ccafbe68b3a5b6244204df20107739c4d5a7b0ec495d1016befd0",
+  "retries": 0,
+  "timeout_seconds": 60,
+  "usage_ceiling_pct": 90
+}

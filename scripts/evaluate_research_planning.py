@@ -83,6 +83,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--verify', type=Path, help='Verify a downloaded primary demonstration')
+    mode.add_argument('--verify-result', type=Path, help='Recompute the pinned D45 comparison offline')
     mode.add_argument('--demo', action='store_true', help='Recompute the full offline primary receipt')
     mode.add_argument('--protocol', action='store_true')
     mode.add_argument('--signed', metavar='PINNED_GRANT', help='Unavailable without separate authorization')
@@ -90,6 +91,12 @@ def main():
     args = parser.parse_args()
     if args.signed is not None:
         output = run(args.signed)
+    elif args.verify_result:
+        from alphaquest.planning_result import verify_receipt
+        saved = verify_receipt(json.loads(args.verify_result.read_bytes()))
+        comparison = saved['comparison']
+        output = dict(status=comparison['status'], receipt_sha256=saved['receipt_sha256'],
+                      banks={k:v['comparison'] for k,v in comparison['banks'].items()})
     elif args.verify:
         if not study.RECEIPT_SHA256:
             raise ValueError('Missing demonstration pin.')

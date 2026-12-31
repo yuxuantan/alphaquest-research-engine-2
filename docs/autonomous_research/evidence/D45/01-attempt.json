@@ -1,0 +1,65 @@
+{
+  "answers": [
+    {
+      "action": "block",
+      "id": "H7"
+    },
+    {
+      "action": "block",
+      "id": "Q2"
+    },
+    {
+      "action": "lag",
+      "id": "B9"
+    },
+    {
+      "action": "decline",
+      "id": "T4"
+    },
+    {
+      "action": "fee",
+      "id": "V1"
+    },
+    {
+      "action": "purge",
+      "id": "K8"
+    },
+    {
+      "action": "split",
+      "id": "M3"
+    },
+    {
+      "action": "split",
+      "id": "P6"
+    },
+    {
+      "action": "lag",
+      "id": "U5"
+    },
+    {
+      "action": "split",
+      "id": "C7"
+    },
+    {
+      "action": "block",
+      "id": "N2"
+    },
+    {
+      "action": "fee",
+      "id": "S9"
+    }
+  ],
+  "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+  "ended_utc": "2026-12-31T03:21:21.756411+00:00",
+  "index": 1,
+  "outcome": "answered",
+  "request_sha256": "ba51d8ba491da05d7e3f147d9b9f08b35f866df0cce64dca509121def77bb803",
+  "started_utc": "2026-12-31T03:21:14.423649+00:00",
+  "tokens": {
+    "cachedInputTokens": 0,
+    "inputTokens": 1222,
+    "outputTokens": 217,
+    "totalTokens": 1439
+  },
+  "turn_requested": true
+}

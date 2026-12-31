@@ -387,6 +387,7 @@
         window.researchValidation.controls(host,settings.banks,api);
       }
       else host.append(element("p","Research sessions are disabled. Saved sessions remain readable."));
+      window.researchProgram.planningResult(host,api);
       window.researchProgram.planningStudy(host,api);
       window.researchProgram.blindStudy(host,api);
       window.researchProgram.advisorStudy(host,api);

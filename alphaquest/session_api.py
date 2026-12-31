@@ -103,10 +103,11 @@ def check_handoff(request: Request, body: research_handoff.Handoff):
 
 @router.get('/advisor-study')
 def advisor_study_report(download: Literal['receipt', 'protocol'] | None = None,
-                         study: Literal['original', 'blind', 'planning'] = 'original'):
-    from . import advisor_study, advisor_blind, planning_study
+                         study: Literal['original', 'blind', 'planning', 'planning-result'] = 'original'):
+    from . import advisor_study, advisor_blind, planning_study, planning_result
     source, prefix = {'original': (advisor_study, 'advisor'), 'blind': (advisor_blind, 'advisor-blind'),
-                      'planning': (planning_study, 'research-planning')}[study]
+                      'planning': (planning_study, 'research-planning'),
+                      'planning-result': (planning_result, 'planning-comparison')}[study]
     receipt = checked(source.installed)
     if download:
         data = receipt if download == 'receipt' else checked(source.frozen)

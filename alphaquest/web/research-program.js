@@ -1083,6 +1083,54 @@
       } catch (e) {body.replaceChildren(el("p","Cannot verify this comparison. "+e.message));}
     };
   }
+  function planningResult(host,api) {
+    const box=el("details"), body=el("div");
+    box.className="panel planning-result";
+    box.append(el("summary","Research planning results · Priority 6.4"),body);
+    host.append(box);
+    box.ontoggle=async()=>{
+      if (!box.open || body.childElementCount) return;
+      body.append(el("p","Verifying ten saved replies and replaying both planners…"));
+      try {
+        const endpoint="/advisor-study?study=planning-result";
+        const {receipt}=await api(endpoint);
+        const {approval,attempts,comparison}=receipt;
+        const tokens=attempts.reduce((n,a)=>n+a.tokens.totalTokens,0);
+        const path=r=>[...r.history.map(h=>h.action+" "+h.result),r.terminal].join(" → ");
+        const summary=[],groups=[],scores=[];
+        for (const [key,label] of [["primary","Primary"],["confirmation","Confirmation"]]) {
+          const {reference,candidate,comparison:c}=comparison.banks[key];
+          const a=reference.totals,b=candidate.totals;
+          const gain=100*(b.bits_per_experiment/a.bits_per_experiment-1);
+          scores.push([label,a.bits_per_experiment.toFixed(3),b.bits_per_experiment.toFixed(3),
+            "+"+gain.toFixed(2)+"%",c.wins+" / "+c.ties+" / "+c.losses,c.passed?"Met":"Below 5%"]);
+          for (const [name,t] of [["Local",a],["Model",b]]) {
+            summary.push([label+" · "+name,t.experiments,t.bits.toFixed(3),t.appropriate+"/12",t.missed,
+              t.premature,t.false_discoveries,t.unnecessary]);
+          }
+          const d=el("details"), rows=candidate.rows.map((r,i)=>{
+            const other=reference.rows[i];
+            return [r.id+" · "+r.symptom,path(other),path(r),r.target];
+          });
+          d.append(el("summary",label+" · Inspect all 12 paths"),
+            el("p","1 means the diagnostic reproduced the failure. Replication tails are in parts per million. L means leakage, C costs, R regime dependence, D duplicates and S selection bias."),
+            grid(["Case","Local sequence","Model sequence","Expected"],rows),more("Acceptance checks",c.gates));
+          groups.push(d);
+        }
+        const url="/api/research-sessions"+endpoint+"&download=";
+        body.replaceChildren(el("h3","The model improved efficiency in both sets and missed the 5% requirement"),
+          el("p","The frozen decision was "+comparison.status+". Both planners had three diagnostics and one replication per case. Each set had to pass independently."),
+          grid(["Set","Local bits/test","Model bits/test","Gain","Wins / ties / losses","Gate"],scores),
+          el("p","P6 · The model split before selection, held out a block and confirmed selection bias at 34 ppm. The local planner ran out of diagnostics with two causes left."),
+          el("p","W6 · Both declined on noise. The model used two tests and the local planner used three. The other 22 cases tied on information and cost."),
+          grid(["Set and planner","Experiments","Bits","Correct stops","Misses","Premature","False claims","No gain"],summary),
+          ...groups,
+          el("p",approval.model+" · "+attempts.length+" signed-in requests used · "+tokens.toLocaleString()+" reported tokens · No requests remaining. Synthetic results only. Historical decisions stay local."),
+          link("Download verified planning comparison",url+"receipt"),
+          more("Request identities and usage",attempts.map(({answers,...a})=>a)));
+      } catch (e) {body.replaceChildren(el("p","Cannot verify the comparison. "+e.message));}
+    };
+  }
   function planningStudy(host,api) {
     const box=el("details"), body=el("div");
     box.className="panel planning-study";
@@ -1166,7 +1214,7 @@
               unnecessary:r.unnecessary,extra_probes_with_hindsight:r.excess_probes}));
           return [d,r.experiments,fmt(r.bits),names[r.terminal],names[r.target],r.appropriate?"Correct":"Missed"];
         });
-        body.replaceChildren(el("h3","Offline primary study · Model not run"),
+        body.replaceChildren(el("h3","Offline primary study · Model not run in this demonstration"),
           el("p","Twelve synthetic cases. The local planner chooses the most balanced split among the remaining explanations. The confirmation bank stays separate."),
           grid(["Planner","Correct stops","Experiments","Bits gained","Bits per test","Missed","Premature","False claims"],
             [metrics("Local planner",t),metrics("Always decline",decline_control.totals)]),
@@ -1181,5 +1229,5 @@
       } catch (e) {body.replaceChildren(el("p","Cannot verify the planning study. "+e.message));}
     };
   }
-  window.researchProgram={preview,report,advisorStudy,blindStudy,planningStudy};
+  window.researchProgram={preview,report,advisorStudy,blindStudy,planningStudy,planningResult};
 })();

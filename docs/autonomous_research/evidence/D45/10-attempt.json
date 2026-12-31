@@ -1,0 +1,25 @@
+{
+  "answers": [
+    {
+      "action": "R",
+      "id": "F9"
+    },
+    {
+      "action": "D",
+      "id": "R8"
+    }
+  ],
+  "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+  "ended_utc": "2026-12-31T03:22:07.723333+00:00",
+  "index": 10,
+  "outcome": "answered",
+  "request_sha256": "8bb8e81804d66d45f6252bbc1038671634270bb20039e298fb74ef279b072b10",
+  "started_utc": "2026-12-31T03:22:04.938076+00:00",
+  "tokens": {
+    "cachedInputTokens": 0,
+    "inputTokens": 710,
+    "outputTokens": 33,
+    "totalTokens": 743
+  },
+  "turn_requested": true
+}

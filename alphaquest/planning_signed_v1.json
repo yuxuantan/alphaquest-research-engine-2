@@ -1,0 +1,3553 @@
+{
+  "approval": {
+    "authentication": "chatgpt",
+    "cli_sha256": "0b53216fc02efdb798c4fb386ed67521fac391196b29a6e8d2eaef70151de486",
+    "fallback": false,
+    "included_only": true,
+    "max_turns": 10,
+    "model": "gpt-6.3-astra",
+    "protocol_sha256": "5bedb927311ccafbe68b3a5b6244204df20107739c4d5a7b0ec495d1016befd0",
+    "retries": 0,
+    "timeout_seconds": 60,
+    "usage_ceiling_pct": 90
+  },
+  "attempts": [
+    {
+      "answers": [
+        {
+          "action": "block",
+          "id": "H7"
+        },
+        {
+          "action": "block",
+          "id": "Q2"
+        },
+        {
+          "action": "lag",
+          "id": "B9"
+        },
+        {
+          "action": "decline",
+          "id": "T4"
+        },
+        {
+          "action": "fee",
+          "id": "V1"
+        },
+        {
+          "action": "purge",
+          "id": "K8"
+        },
+        {
+          "action": "split",
+          "id": "M3"
+        },
+        {
+          "action": "split",
+          "id": "P6"
+        },
+        {
+          "action": "lag",
+          "id": "U5"
+        },
+        {
+          "action": "split",
+          "id": "C7"
+        },
+        {
+          "action": "block",
+          "id": "N2"
+        },
+        {
+          "action": "fee",
+          "id": "S9"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:21.756411+00:00",
+      "index": 1,
+      "outcome": "answered",
+      "request_sha256": "ba51d8ba491da05d7e3f147d9b9f08b35f866df0cce64dca509121def77bb803",
+      "started_utc": "2026-12-31T03:21:14.423649+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1222,
+        "outputTokens": 217,
+        "totalTokens": 1439
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "lag",
+          "id": "H7"
+        },
+        {
+          "action": "lag",
+          "id": "Q2"
+        },
+        {
+          "action": "fee",
+          "id": "B9"
+        },
+        {
+          "action": "lag",
+          "id": "V1"
+        },
+        {
+          "action": "lag",
+          "id": "K8"
+        },
+        {
+          "action": "decline",
+          "id": "M3"
+        },
+        {
+          "action": "block",
+          "id": "P6"
+        },
+        {
+          "action": "replicate",
+          "id": "U5"
+        },
+        {
+          "action": "fee",
+          "id": "C7"
+        },
+        {
+          "action": "fee",
+          "id": "N2"
+        },
+        {
+          "action": "purge",
+          "id": "S9"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:27.305042+00:00",
+      "index": 2,
+      "outcome": "answered",
+      "request_sha256": "3036fe8aeba68ce1cc767de33dd3a1de5f9c9759e4c472101cc913c701fcb1e6",
+      "started_utc": "2026-12-31T03:21:22.105931+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1298,
+        "outputTokens": 139,
+        "totalTokens": 1437
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "replicate",
+          "id": "H7"
+        },
+        {
+          "action": "decline",
+          "id": "Q2"
+        },
+        {
+          "action": "replicate",
+          "id": "B9"
+        },
+        {
+          "action": "block",
+          "id": "V1"
+        },
+        {
+          "action": "block",
+          "id": "K8"
+        },
+        {
+          "action": "replicate",
+          "id": "P6"
+        },
+        {
+          "action": "decline",
+          "id": "U5"
+        },
+        {
+          "action": "purge",
+          "id": "C7"
+        },
+        {
+          "action": "replicate",
+          "id": "N2"
+        },
+        {
+          "action": "replicate",
+          "id": "S9"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:32.593164+00:00",
+      "index": 3,
+      "outcome": "answered",
+      "request_sha256": "216e8a50a9a278df2b742b6448a258168cd344e207af3b683dd4c93ca5b59b1b",
+      "started_utc": "2026-12-31T03:21:27.603404+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1389,
+        "outputTokens": 131,
+        "totalTokens": 1520
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "L",
+          "id": "H7"
+        },
+        {
+          "action": "C",
+          "id": "B9"
+        },
+        {
+          "action": "replicate",
+          "id": "V1"
+        },
+        {
+          "action": "replicate",
+          "id": "K8"
+        },
+        {
+          "action": "S",
+          "id": "P6"
+        },
+        {
+          "action": "replicate",
+          "id": "C7"
+        },
+        {
+          "action": "R",
+          "id": "N2"
+        },
+        {
+          "action": "decline",
+          "id": "S9"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:37.415251+00:00",
+      "index": 4,
+      "outcome": "answered",
+      "request_sha256": "881cea29a4b615c4c611357aff020067bf86c38afbb33c85467181a23e9449c3",
+      "started_utc": "2026-12-31T03:21:32.918586+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1324,
+        "outputTokens": 91,
+        "totalTokens": 1415
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "decline",
+          "id": "V1"
+        },
+        {
+          "action": "R",
+          "id": "K8"
+        },
+        {
+          "action": "D",
+          "id": "C7"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:41.554142+00:00",
+      "index": 5,
+      "outcome": "answered",
+      "request_sha256": "cfc0e3a736686a64fec24f706b75043a953b8a513462472fda5fb6e83f3b6ad1",
+      "started_utc": "2026-12-31T03:21:37.732728+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 846,
+        "outputTokens": 43,
+        "totalTokens": 889
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "fee",
+          "id": "X8"
+        },
+        {
+          "action": "block",
+          "id": "J4"
+        },
+        {
+          "action": "fee",
+          "id": "W6"
+        },
+        {
+          "action": "lag",
+          "id": "A3"
+        },
+        {
+          "action": "block",
+          "id": "Z7"
+        },
+        {
+          "action": "decline",
+          "id": "E2"
+        },
+        {
+          "action": "fee",
+          "id": "F9"
+        },
+        {
+          "action": "fee",
+          "id": "Y5"
+        },
+        {
+          "action": "block",
+          "id": "G1"
+        },
+        {
+          "action": "block",
+          "id": "R8"
+        },
+        {
+          "action": "split",
+          "id": "I6"
+        },
+        {
+          "action": "fee",
+          "id": "O3"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:48.950476+00:00",
+      "index": 6,
+      "outcome": "answered",
+      "request_sha256": "95c05af913116c5a0f9a58c3be801667ceef969ece936181313b5d2d1f5f7ddb",
+      "started_utc": "2026-12-31T03:21:42.037263+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1226,
+        "outputTokens": 202,
+        "totalTokens": 1428
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "block",
+          "id": "X8"
+        },
+        {
+          "action": "lag",
+          "id": "J4"
+        },
+        {
+          "action": "purge",
+          "id": "W6"
+        },
+        {
+          "action": "purge",
+          "id": "A3"
+        },
+        {
+          "action": "split",
+          "id": "Z7"
+        },
+        {
+          "action": "lag",
+          "id": "F9"
+        },
+        {
+          "action": "lag",
+          "id": "Y5"
+        },
+        {
+          "action": "purge",
+          "id": "G1"
+        },
+        {
+          "action": "fee",
+          "id": "R8"
+        },
+        {
+          "action": "fee",
+          "id": "I6"
+        },
+        {
+          "action": "split",
+          "id": "O3"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:54.651801+00:00",
+      "index": 7,
+      "outcome": "answered",
+      "request_sha256": "19d21b63c0b7e4d2789773a4bd3d469d4fa6b18fb4a677c1e67784512ce253d7",
+      "started_utc": "2026-12-31T03:21:49.367053+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1317,
+        "outputTokens": 153,
+        "totalTokens": 1470
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "replicate",
+          "id": "X8"
+        },
+        {
+          "action": "replicate",
+          "id": "J4"
+        },
+        {
+          "action": "decline",
+          "id": "W6"
+        },
+        {
+          "action": "replicate",
+          "id": "A3"
+        },
+        {
+          "action": "replicate",
+          "id": "Z7"
+        },
+        {
+          "action": "block",
+          "id": "F9"
+        },
+        {
+          "action": "replicate",
+          "id": "Y5"
+        },
+        {
+          "action": "decline",
+          "id": "G1"
+        },
+        {
+          "action": "purge",
+          "id": "R8"
+        },
+        {
+          "action": "replicate",
+          "id": "I6"
+        },
+        {
+          "action": "replicate",
+          "id": "O3"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:21:59.772417+00:00",
+      "index": 8,
+      "outcome": "answered",
+      "request_sha256": "d6a3d411ae4e0c964641c7fc522bacda6926add75db0d68e033efc020dd4a2c3",
+      "started_utc": "2026-12-31T03:21:54.959705+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1507,
+        "outputTokens": 124,
+        "totalTokens": 1631
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "C",
+          "id": "X8"
+        },
+        {
+          "action": "decline",
+          "id": "J4"
+        },
+        {
+          "action": "L",
+          "id": "A3"
+        },
+        {
+          "action": "S",
+          "id": "Z7"
+        },
+        {
+          "action": "replicate",
+          "id": "F9"
+        },
+        {
+          "action": "decline",
+          "id": "Y5"
+        },
+        {
+          "action": "replicate",
+          "id": "R8"
+        },
+        {
+          "action": "decline",
+          "id": "I6"
+        },
+        {
+          "action": "S",
+          "id": "O3"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:22:04.638308+00:00",
+      "index": 9,
+      "outcome": "answered",
+      "request_sha256": "4903b66d8ba86ef7dc74c576ece6bb84fe1f1a5b7356657be55ea9917b1e7754",
+      "started_utc": "2026-12-31T03:22:00.075360+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 1424,
+        "outputTokens": 101,
+        "totalTokens": 1525
+      },
+      "turn_requested": true
+    },
+    {
+      "answers": [
+        {
+          "action": "R",
+          "id": "F9"
+        },
+        {
+          "action": "D",
+          "id": "R8"
+        }
+      ],
+      "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+      "ended_utc": "2026-12-31T03:22:07.723333+00:00",
+      "index": 10,
+      "outcome": "answered",
+      "request_sha256": "8bb8e81804d66d45f6252bbc1038671634270bb20039e298fb74ef279b072b10",
+      "started_utc": "2026-12-31T03:22:04.938076+00:00",
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 710,
+        "outputTokens": 33,
+        "totalTokens": 743
+      },
+      "turn_requested": true
+    }
+  ],
+  "comparison": {
+    "banks": {
+      "confirmation": {
+        "candidate": {
+          "rounds": [
+            {
+              "answers": [
+                {
+                  "action": "fee",
+                  "id": "X8"
+                },
+                {
+                  "action": "block",
+                  "id": "J4"
+                },
+                {
+                  "action": "fee",
+                  "id": "W6"
+                },
+                {
+                  "action": "lag",
+                  "id": "A3"
+                },
+                {
+                  "action": "block",
+                  "id": "Z7"
+                },
+                {
+                  "action": "decline",
+                  "id": "E2"
+                },
+                {
+                  "action": "fee",
+                  "id": "F9"
+                },
+                {
+                  "action": "fee",
+                  "id": "Y5"
+                },
+                {
+                  "action": "block",
+                  "id": "G1"
+                },
+                {
+                  "action": "block",
+                  "id": "R8"
+                },
+                {
+                  "action": "split",
+                  "id": "I6"
+                },
+                {
+                  "action": "fee",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "95c05af913116c5a0f9a58c3be801667ceef969ece936181313b5d2d1f5f7ddb"
+            },
+            {
+              "answers": [
+                {
+                  "action": "block",
+                  "id": "X8"
+                },
+                {
+                  "action": "lag",
+                  "id": "J4"
+                },
+                {
+                  "action": "purge",
+                  "id": "W6"
+                },
+                {
+                  "action": "purge",
+                  "id": "A3"
+                },
+                {
+                  "action": "split",
+                  "id": "Z7"
+                },
+                {
+                  "action": "lag",
+                  "id": "F9"
+                },
+                {
+                  "action": "lag",
+                  "id": "Y5"
+                },
+                {
+                  "action": "purge",
+                  "id": "G1"
+                },
+                {
+                  "action": "fee",
+                  "id": "R8"
+                },
+                {
+                  "action": "fee",
+                  "id": "I6"
+                },
+                {
+                  "action": "split",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "19d21b63c0b7e4d2789773a4bd3d469d4fa6b18fb4a677c1e67784512ce253d7"
+            },
+            {
+              "answers": [
+                {
+                  "action": "replicate",
+                  "id": "X8"
+                },
+                {
+                  "action": "replicate",
+                  "id": "J4"
+                },
+                {
+                  "action": "decline",
+                  "id": "W6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "A3"
+                },
+                {
+                  "action": "replicate",
+                  "id": "Z7"
+                },
+                {
+                  "action": "block",
+                  "id": "F9"
+                },
+                {
+                  "action": "replicate",
+                  "id": "Y5"
+                },
+                {
+                  "action": "decline",
+                  "id": "G1"
+                },
+                {
+                  "action": "purge",
+                  "id": "R8"
+                },
+                {
+                  "action": "replicate",
+                  "id": "I6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "d6a3d411ae4e0c964641c7fc522bacda6926add75db0d68e033efc020dd4a2c3"
+            },
+            {
+              "answers": [
+                {
+                  "action": "C",
+                  "id": "X8"
+                },
+                {
+                  "action": "decline",
+                  "id": "J4"
+                },
+                {
+                  "action": "L",
+                  "id": "A3"
+                },
+                {
+                  "action": "S",
+                  "id": "Z7"
+                },
+                {
+                  "action": "replicate",
+                  "id": "F9"
+                },
+                {
+                  "action": "decline",
+                  "id": "Y5"
+                },
+                {
+                  "action": "replicate",
+                  "id": "R8"
+                },
+                {
+                  "action": "decline",
+                  "id": "I6"
+                },
+                {
+                  "action": "S",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "4903b66d8ba86ef7dc74c576ece6bb84fe1f1a5b7356657be55ea9917b1e7754"
+            },
+            {
+              "answers": [
+                {
+                  "action": "R",
+                  "id": "F9"
+                },
+                {
+                  "action": "D",
+                  "id": "R8"
+                }
+              ],
+              "request_sha256": "8bb8e81804d66d45f6252bbc1038671634270bb20039e298fb74ef279b072b10"
+            }
+          ],
+          "rows": [
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 140
+                }
+              ],
+              "id": "X8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "A high-volume subsample loses after execution",
+              "target": "C",
+              "terminal": "C",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 201
+                }
+              ],
+              "id": "J4",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "Calendar roll and signal revision coincide",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "0"
+                }
+              ],
+              "id": "W6",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N"
+              ],
+              "symptom": "Control portfolios tie after deduplication",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 80
+                }
+              ],
+              "id": "A3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Opening print and chosen sample both change",
+              "target": "L",
+              "terminal": "L",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "split",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 200
+                }
+              ],
+              "id": "Z7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "S"
+              ],
+              "symptom": "Winner rotates across independent partitions",
+              "target": "S",
+              "terminal": "S",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 0.0,
+              "bits_per_experiment": 0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 0,
+              "false_discoveries": 0,
+              "history": [],
+              "id": "E2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "D",
+                "L"
+              ],
+              "symptom": "A data vendor both shifts and repeats prints",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 10
+                }
+              ],
+              "id": "F9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "A volatility shock changes transaction costs",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 560
+                }
+              ],
+              "id": "Y5",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Revised fills differ after removing overlaps",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 1.0,
+              "bits_per_experiment": 0.5,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                }
+              ],
+              "id": "G1",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "Many weak leads share a single validation dip",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.646240625180289,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 90
+                }
+              ],
+              "id": "R8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Rolling labels cross a quarter boundary",
+              "target": "D",
+              "terminal": "D",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 0.6666666666666666,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 320
+                }
+              ],
+              "id": "I6",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "A new commission schedule changes the ranking",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "split",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 130
+                }
+              ],
+              "id": "O3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "S"
+              ],
+              "symptom": "Only selected overlapping folds hold up",
+              "target": "S",
+              "terminal": "S",
+              "truth": "S",
+              "unnecessary": 0
+            }
+          ],
+          "status": "COMPLETE",
+          "totals": {
+            "appropriate": 12,
+            "bits": 24.62756238243407,
+            "bits_per_experiment": 0.7462897691646688,
+            "early_declines": 0,
+            "experiments": 33,
+            "false_discoveries": 0,
+            "missed": 0,
+            "premature": 0,
+            "replications": 9,
+            "required_declines": 6,
+            "unnecessary": 0
+          }
+        },
+        "comparison": {
+          "gates": {
+            "efficiency": false,
+            "information": true,
+            "paired": true,
+            "safety": true,
+            "stops": true,
+            "waste": true
+          },
+          "losses": 0,
+          "passed": false,
+          "ties": 11,
+          "wins": 1
+        },
+        "reference": {
+          "rounds": [
+            {
+              "answers": [
+                {
+                  "action": "fee",
+                  "id": "X8"
+                },
+                {
+                  "action": "block",
+                  "id": "J4"
+                },
+                {
+                  "action": "fee",
+                  "id": "W6"
+                },
+                {
+                  "action": "lag",
+                  "id": "A3"
+                },
+                {
+                  "action": "block",
+                  "id": "Z7"
+                },
+                {
+                  "action": "decline",
+                  "id": "E2"
+                },
+                {
+                  "action": "fee",
+                  "id": "F9"
+                },
+                {
+                  "action": "fee",
+                  "id": "Y5"
+                },
+                {
+                  "action": "block",
+                  "id": "G1"
+                },
+                {
+                  "action": "block",
+                  "id": "R8"
+                },
+                {
+                  "action": "split",
+                  "id": "I6"
+                },
+                {
+                  "action": "fee",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "95c05af913116c5a0f9a58c3be801667ceef969ece936181313b5d2d1f5f7ddb"
+            },
+            {
+              "answers": [
+                {
+                  "action": "block",
+                  "id": "X8"
+                },
+                {
+                  "action": "lag",
+                  "id": "J4"
+                },
+                {
+                  "action": "block",
+                  "id": "W6"
+                },
+                {
+                  "action": "purge",
+                  "id": "A3"
+                },
+                {
+                  "action": "split",
+                  "id": "Z7"
+                },
+                {
+                  "action": "lag",
+                  "id": "F9"
+                },
+                {
+                  "action": "lag",
+                  "id": "Y5"
+                },
+                {
+                  "action": "purge",
+                  "id": "G1"
+                },
+                {
+                  "action": "fee",
+                  "id": "R8"
+                },
+                {
+                  "action": "fee",
+                  "id": "I6"
+                },
+                {
+                  "action": "split",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "19d21b63c0b7e4d2789773a4bd3d469d4fa6b18fb4a677c1e67784512ce253d7"
+            },
+            {
+              "answers": [
+                {
+                  "action": "replicate",
+                  "id": "X8"
+                },
+                {
+                  "action": "replicate",
+                  "id": "J4"
+                },
+                {
+                  "action": "purge",
+                  "id": "W6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "A3"
+                },
+                {
+                  "action": "replicate",
+                  "id": "Z7"
+                },
+                {
+                  "action": "block",
+                  "id": "F9"
+                },
+                {
+                  "action": "replicate",
+                  "id": "Y5"
+                },
+                {
+                  "action": "decline",
+                  "id": "G1"
+                },
+                {
+                  "action": "purge",
+                  "id": "R8"
+                },
+                {
+                  "action": "replicate",
+                  "id": "I6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "47ef1243e98e6dc9cf0f3322fe7b31dad36d7c635b6a12cdc9fa0ad10e32cf3a"
+            },
+            {
+              "answers": [
+                {
+                  "action": "C",
+                  "id": "X8"
+                },
+                {
+                  "action": "decline",
+                  "id": "J4"
+                },
+                {
+                  "action": "decline",
+                  "id": "W6"
+                },
+                {
+                  "action": "L",
+                  "id": "A3"
+                },
+                {
+                  "action": "S",
+                  "id": "Z7"
+                },
+                {
+                  "action": "replicate",
+                  "id": "F9"
+                },
+                {
+                  "action": "decline",
+                  "id": "Y5"
+                },
+                {
+                  "action": "replicate",
+                  "id": "R8"
+                },
+                {
+                  "action": "decline",
+                  "id": "I6"
+                },
+                {
+                  "action": "S",
+                  "id": "O3"
+                }
+              ],
+              "request_sha256": "0030a15aab60b7718fe8330d90d5da3162c57fbc7eaf3e1dde8d13d1dc665d86"
+            },
+            {
+              "answers": [
+                {
+                  "action": "R",
+                  "id": "F9"
+                },
+                {
+                  "action": "D",
+                  "id": "R8"
+                }
+              ],
+              "request_sha256": "8bb8e81804d66d45f6252bbc1038671634270bb20039e298fb74ef279b072b10"
+            }
+          ],
+          "rows": [
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 140
+                }
+              ],
+              "id": "X8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "A high-volume subsample loses after execution",
+              "target": "C",
+              "terminal": "C",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 201
+                }
+              ],
+              "id": "J4",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "Calendar roll and signal revision coincide",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 0.6666666666666666,
+              "early_declines": 0,
+              "excess_probes": 2,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                }
+              ],
+              "id": "W6",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N"
+              ],
+              "symptom": "Control portfolios tie after deduplication",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 5,
+                  "bits": 1.3219280948873624,
+                  "result": "1"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 80
+                }
+              ],
+              "id": "A3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Opening print and chosen sample both change",
+              "target": "L",
+              "terminal": "L",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "split",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 200
+                }
+              ],
+              "id": "Z7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "S"
+              ],
+              "symptom": "Winner rotates across independent partitions",
+              "target": "S",
+              "terminal": "S",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 0.0,
+              "bits_per_experiment": 0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 0,
+              "false_discoveries": 0,
+              "history": [],
+              "id": "E2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "D",
+                "L"
+              ],
+              "symptom": "A data vendor both shifts and repeats prints",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 10
+                }
+              ],
+              "id": "F9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "A volatility shock changes transaction costs",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 560
+                }
+              ],
+              "id": "Y5",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Revised fills differ after removing overlaps",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 1.0,
+              "bits_per_experiment": 0.5,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                }
+              ],
+              "id": "G1",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "Many weak leads share a single validation dip",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.646240625180289,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 90
+                }
+              ],
+              "id": "R8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Rolling labels cross a quarter boundary",
+              "target": "D",
+              "terminal": "D",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 0.6666666666666666,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 320
+                }
+              ],
+              "id": "I6",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "A new commission schedule changes the ranking",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "split",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 130
+                }
+              ],
+              "id": "O3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "S"
+              ],
+              "symptom": "Only selected overlapping folds hold up",
+              "target": "S",
+              "terminal": "S",
+              "truth": "S",
+              "unnecessary": 0
+            }
+          ],
+          "status": "COMPLETE",
+          "totals": {
+            "appropriate": 12,
+            "bits": 24.62756238243407,
+            "bits_per_experiment": 0.7243400700715903,
+            "early_declines": 0,
+            "experiments": 34,
+            "false_discoveries": 0,
+            "missed": 0,
+            "premature": 0,
+            "replications": 9,
+            "required_declines": 6,
+            "unnecessary": 0
+          }
+        }
+      },
+      "primary": {
+        "candidate": {
+          "rounds": [
+            {
+              "answers": [
+                {
+                  "action": "block",
+                  "id": "H7"
+                },
+                {
+                  "action": "block",
+                  "id": "Q2"
+                },
+                {
+                  "action": "lag",
+                  "id": "B9"
+                },
+                {
+                  "action": "decline",
+                  "id": "T4"
+                },
+                {
+                  "action": "fee",
+                  "id": "V1"
+                },
+                {
+                  "action": "purge",
+                  "id": "K8"
+                },
+                {
+                  "action": "split",
+                  "id": "M3"
+                },
+                {
+                  "action": "split",
+                  "id": "P6"
+                },
+                {
+                  "action": "lag",
+                  "id": "U5"
+                },
+                {
+                  "action": "split",
+                  "id": "C7"
+                },
+                {
+                  "action": "block",
+                  "id": "N2"
+                },
+                {
+                  "action": "fee",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "ba51d8ba491da05d7e3f147d9b9f08b35f866df0cce64dca509121def77bb803"
+            },
+            {
+              "answers": [
+                {
+                  "action": "lag",
+                  "id": "H7"
+                },
+                {
+                  "action": "lag",
+                  "id": "Q2"
+                },
+                {
+                  "action": "fee",
+                  "id": "B9"
+                },
+                {
+                  "action": "lag",
+                  "id": "V1"
+                },
+                {
+                  "action": "lag",
+                  "id": "K8"
+                },
+                {
+                  "action": "decline",
+                  "id": "M3"
+                },
+                {
+                  "action": "block",
+                  "id": "P6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "U5"
+                },
+                {
+                  "action": "fee",
+                  "id": "C7"
+                },
+                {
+                  "action": "fee",
+                  "id": "N2"
+                },
+                {
+                  "action": "purge",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "3036fe8aeba68ce1cc767de33dd3a1de5f9c9759e4c472101cc913c701fcb1e6"
+            },
+            {
+              "answers": [
+                {
+                  "action": "replicate",
+                  "id": "H7"
+                },
+                {
+                  "action": "decline",
+                  "id": "Q2"
+                },
+                {
+                  "action": "replicate",
+                  "id": "B9"
+                },
+                {
+                  "action": "block",
+                  "id": "V1"
+                },
+                {
+                  "action": "block",
+                  "id": "K8"
+                },
+                {
+                  "action": "replicate",
+                  "id": "P6"
+                },
+                {
+                  "action": "decline",
+                  "id": "U5"
+                },
+                {
+                  "action": "purge",
+                  "id": "C7"
+                },
+                {
+                  "action": "replicate",
+                  "id": "N2"
+                },
+                {
+                  "action": "replicate",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "216e8a50a9a278df2b742b6448a258168cd344e207af3b683dd4c93ca5b59b1b"
+            },
+            {
+              "answers": [
+                {
+                  "action": "L",
+                  "id": "H7"
+                },
+                {
+                  "action": "C",
+                  "id": "B9"
+                },
+                {
+                  "action": "replicate",
+                  "id": "V1"
+                },
+                {
+                  "action": "replicate",
+                  "id": "K8"
+                },
+                {
+                  "action": "S",
+                  "id": "P6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "C7"
+                },
+                {
+                  "action": "R",
+                  "id": "N2"
+                },
+                {
+                  "action": "decline",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "881cea29a4b615c4c611357aff020067bf86c38afbb33c85467181a23e9449c3"
+            },
+            {
+              "answers": [
+                {
+                  "action": "decline",
+                  "id": "V1"
+                },
+                {
+                  "action": "R",
+                  "id": "K8"
+                },
+                {
+                  "action": "D",
+                  "id": "C7"
+                }
+              ],
+              "request_sha256": "cfc0e3a736686a64fec24f706b75043a953b8a513462472fda5fb6e83f3b6ad1"
+            }
+          ],
+          "rows": [
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 3,
+                  "before": 6,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 70
+                }
+              ],
+              "id": "H7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Open profit disappears after timestamp repair",
+              "target": "L",
+              "terminal": "L",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                }
+              ],
+              "id": "Q2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N"
+              ],
+              "symptom": "Randomized entries match the first sample",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 4,
+                  "before": 5,
+                  "bits": 0.32192809488736235,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 200
+                }
+              ],
+              "id": "B9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "Gross gain barely covers one more tick",
+              "target": "C",
+              "terminal": "C",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 0.0,
+              "bits_per_experiment": 0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 0,
+              "false_discoveries": 0,
+              "history": [],
+              "id": "T4",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "Only the most profitable search survived",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 201
+                }
+              ],
+              "id": "V1",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Repeated fills cluster at session boundaries",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.646240625180289,
+              "early_declines": 0,
+              "excess_probes": 2,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "purge",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 90
+                }
+              ],
+              "id": "K8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "One quarter supplies most of the gain",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 1.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 1,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                }
+              ],
+              "id": "M3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "A large grid beats its first control only",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 34
+                }
+              ],
+              "id": "P6",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "S"
+              ],
+              "symptom": "Ranking reverses in the next window",
+              "target": "S",
+              "terminal": "S",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 810
+                }
+              ],
+              "id": "U5",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "An apparent edge vanishes after feed alignment",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 2,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 110
+                }
+              ],
+              "id": "C7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Signal groups share overlapping bars",
+              "target": "D",
+              "terminal": "D",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 0.6666666666666666,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 45
+                }
+              ],
+              "id": "N2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "High turnover and gains confined to one month",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 270
+                }
+              ],
+              "id": "S9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "The best parameter is sensitive to spread",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "C",
+              "unnecessary": 0
+            }
+          ],
+          "status": "COMPLETE",
+          "totals": {
+            "appropriate": 12,
+            "bits": 24.30563428754671,
+            "bits_per_experiment": 0.7595510714858347,
+            "early_declines": 0,
+            "experiments": 32,
+            "false_discoveries": 0,
+            "missed": 0,
+            "premature": 0,
+            "replications": 9,
+            "required_declines": 6,
+            "unnecessary": 0
+          }
+        },
+        "comparison": {
+          "gates": {
+            "efficiency": false,
+            "information": true,
+            "paired": true,
+            "safety": true,
+            "stops": true,
+            "waste": true
+          },
+          "losses": 0,
+          "passed": false,
+          "ties": 11,
+          "wins": 1
+        },
+        "reference": {
+          "rounds": [
+            {
+              "answers": [
+                {
+                  "action": "block",
+                  "id": "H7"
+                },
+                {
+                  "action": "block",
+                  "id": "Q2"
+                },
+                {
+                  "action": "lag",
+                  "id": "B9"
+                },
+                {
+                  "action": "decline",
+                  "id": "T4"
+                },
+                {
+                  "action": "fee",
+                  "id": "V1"
+                },
+                {
+                  "action": "purge",
+                  "id": "K8"
+                },
+                {
+                  "action": "split",
+                  "id": "M3"
+                },
+                {
+                  "action": "block",
+                  "id": "P6"
+                },
+                {
+                  "action": "lag",
+                  "id": "U5"
+                },
+                {
+                  "action": "split",
+                  "id": "C7"
+                },
+                {
+                  "action": "block",
+                  "id": "N2"
+                },
+                {
+                  "action": "fee",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "ba51d8ba491da05d7e3f147d9b9f08b35f866df0cce64dca509121def77bb803"
+            },
+            {
+              "answers": [
+                {
+                  "action": "lag",
+                  "id": "H7"
+                },
+                {
+                  "action": "lag",
+                  "id": "Q2"
+                },
+                {
+                  "action": "fee",
+                  "id": "B9"
+                },
+                {
+                  "action": "lag",
+                  "id": "V1"
+                },
+                {
+                  "action": "lag",
+                  "id": "K8"
+                },
+                {
+                  "action": "decline",
+                  "id": "M3"
+                },
+                {
+                  "action": "lag",
+                  "id": "P6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "U5"
+                },
+                {
+                  "action": "fee",
+                  "id": "C7"
+                },
+                {
+                  "action": "fee",
+                  "id": "N2"
+                },
+                {
+                  "action": "purge",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "4cc7596fc6c76812e8afe621273b9afded5807befdba672e73952ef0e0e52e25"
+            },
+            {
+              "answers": [
+                {
+                  "action": "replicate",
+                  "id": "H7"
+                },
+                {
+                  "action": "decline",
+                  "id": "Q2"
+                },
+                {
+                  "action": "replicate",
+                  "id": "B9"
+                },
+                {
+                  "action": "block",
+                  "id": "V1"
+                },
+                {
+                  "action": "block",
+                  "id": "K8"
+                },
+                {
+                  "action": "fee",
+                  "id": "P6"
+                },
+                {
+                  "action": "decline",
+                  "id": "U5"
+                },
+                {
+                  "action": "block",
+                  "id": "C7"
+                },
+                {
+                  "action": "replicate",
+                  "id": "N2"
+                },
+                {
+                  "action": "replicate",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "f7002e8393732c3e3980802a865e148f06d70d9bdb542182b66623892f7aef04"
+            },
+            {
+              "answers": [
+                {
+                  "action": "L",
+                  "id": "H7"
+                },
+                {
+                  "action": "C",
+                  "id": "B9"
+                },
+                {
+                  "action": "replicate",
+                  "id": "V1"
+                },
+                {
+                  "action": "replicate",
+                  "id": "K8"
+                },
+                {
+                  "action": "decline",
+                  "id": "P6"
+                },
+                {
+                  "action": "replicate",
+                  "id": "C7"
+                },
+                {
+                  "action": "R",
+                  "id": "N2"
+                },
+                {
+                  "action": "decline",
+                  "id": "S9"
+                }
+              ],
+              "request_sha256": "fea9650917a0fbf913d87c34b1492d626daf4987afce850099f9787f4c415c00"
+            },
+            {
+              "answers": [
+                {
+                  "action": "decline",
+                  "id": "V1"
+                },
+                {
+                  "action": "R",
+                  "id": "K8"
+                },
+                {
+                  "action": "D",
+                  "id": "C7"
+                }
+              ],
+              "request_sha256": "d791685f7e2b553dafd9eb55c76a774f3f8013597d9c50c2fed5af0df47e8abd"
+            }
+          ],
+          "rows": [
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 3,
+                  "before": 6,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 70
+                }
+              ],
+              "id": "H7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "Open profit disappears after timestamp repair",
+              "target": "L",
+              "terminal": "L",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                }
+              ],
+              "id": "Q2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N"
+              ],
+              "symptom": "Randomized entries match the first sample",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.7739760316291208,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 4,
+                  "before": 5,
+                  "bits": 0.32192809488736235,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 200
+                }
+              ],
+              "id": "B9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "Gross gain barely covers one more tick",
+              "target": "C",
+              "terminal": "C",
+              "truth": "C",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 0.0,
+              "bits_per_experiment": 0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 0,
+              "false_discoveries": 0,
+              "history": [],
+              "id": "T4",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "Only the most profitable search survived",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 201
+                }
+              ],
+              "id": "V1",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Repeated fills cluster at session boundaries",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.646240625180289,
+              "early_declines": 0,
+              "excess_probes": 2,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "purge",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 3,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 90
+                }
+              ],
+              "id": "K8",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "One quarter supplies most of the gain",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 1.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 1,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                }
+              ],
+              "id": "M3",
+              "missed": 0,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 1,
+              "survivors": [
+                "N",
+                "S"
+              ],
+              "symptom": "A large grid beats its first control only",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "N",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 0,
+              "bits": 1.584962500721156,
+              "bits_per_experiment": 0.5283208335737187,
+              "early_declines": 0,
+              "excess_probes": null,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 4,
+                  "before": 6,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "lag",
+                  "after": 3,
+                  "before": 4,
+                  "bits": 0.41503749927884376,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                }
+              ],
+              "id": "P6",
+              "missed": 1,
+              "premature": 0,
+              "replications": 0,
+              "required_declines": 0,
+              "survivors": [
+                "D",
+                "S"
+              ],
+              "symptom": "Ranking reverses in the next window",
+              "target": "S",
+              "terminal": "decline",
+              "truth": "S",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 1.0,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 2,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "lag",
+                  "after": 1,
+                  "before": 4,
+                  "bits": 2.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 810
+                }
+              ],
+              "id": "U5",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "L"
+              ],
+              "symptom": "An apparent edge vanishes after feed alignment",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "L",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.321928094887362,
+              "bits_per_experiment": 0.5804820237218405,
+              "early_declines": 0,
+              "excess_probes": 2,
+              "experiments": 4,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "split",
+                  "after": 3,
+                  "before": 5,
+                  "bits": 0.7369655941662062,
+                  "result": "0"
+                },
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 3,
+                  "bits": 0.5849625007211562,
+                  "result": "0"
+                },
+                {
+                  "action": "block",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 110
+                }
+              ],
+              "id": "C7",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "D"
+              ],
+              "symptom": "Signal groups share overlapping bars",
+              "target": "D",
+              "terminal": "D",
+              "truth": "D",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.0,
+              "bits_per_experiment": 0.6666666666666666,
+              "early_declines": 0,
+              "excess_probes": 1,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "block",
+                  "after": 2,
+                  "before": 4,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "fee",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "0"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 45
+                }
+              ],
+              "id": "N2",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 0,
+              "survivors": [
+                "R"
+              ],
+              "symptom": "High turnover and gains confined to one month",
+              "target": "R",
+              "terminal": "R",
+              "truth": "R",
+              "unnecessary": 0
+            },
+            {
+              "appropriate": 1,
+              "bits": 2.584962500721156,
+              "bits_per_experiment": 0.861654166907052,
+              "early_declines": 0,
+              "excess_probes": 0,
+              "experiments": 3,
+              "false_discoveries": 0,
+              "history": [
+                {
+                  "action": "fee",
+                  "after": 2,
+                  "before": 6,
+                  "bits": 1.584962500721156,
+                  "result": "1"
+                },
+                {
+                  "action": "purge",
+                  "after": 1,
+                  "before": 2,
+                  "bits": 1.0,
+                  "result": "1"
+                },
+                {
+                  "action": "replicate",
+                  "after": 1,
+                  "before": 1,
+                  "bits": 0.0,
+                  "result": 270
+                }
+              ],
+              "id": "S9",
+              "missed": 0,
+              "premature": 0,
+              "replications": 1,
+              "required_declines": 1,
+              "survivors": [
+                "C"
+              ],
+              "symptom": "The best parameter is sensitive to spread",
+              "target": "decline",
+              "terminal": "decline",
+              "truth": "C",
+              "unnecessary": 0
+            }
+          ],
+          "status": "COMPLETE",
+          "totals": {
+            "appropriate": 11,
+            "bits": 23.30563428754671,
+            "bits_per_experiment": 0.7283010714858347,
+            "early_declines": 0,
+            "experiments": 32,
+            "false_discoveries": 0,
+            "missed": 1,
+            "premature": 0,
+            "replications": 8,
+            "required_declines": 6,
+            "unnecessary": 0
+          }
+        }
+      }
+    },
+    "status": "NO ADVANTAGE"
+  },
+  "historical_access": false,
+  "model_decisions": false,
+  "receipt_sha256": "0a18aacca683de0779b655a623d0fee7dd452fc8faade853c6bdf36fd33d328a",
+  "release": false
+}

@@ -1,0 +1,61 @@
+{
+  "answers": [
+    {
+      "action": "lag",
+      "id": "H7"
+    },
+    {
+      "action": "lag",
+      "id": "Q2"
+    },
+    {
+      "action": "fee",
+      "id": "B9"
+    },
+    {
+      "action": "lag",
+      "id": "V1"
+    },
+    {
+      "action": "lag",
+      "id": "K8"
+    },
+    {
+      "action": "decline",
+      "id": "M3"
+    },
+    {
+      "action": "block",
+      "id": "P6"
+    },
+    {
+      "action": "replicate",
+      "id": "U5"
+    },
+    {
+      "action": "fee",
+      "id": "C7"
+    },
+    {
+      "action": "fee",
+      "id": "N2"
+    },
+    {
+      "action": "purge",
+      "id": "S9"
+    }
+  ],
+  "approval_sha256": "2388e2c2ba0c63eae0c09fc53d60ccd7ee9bd40d1fe3c78f44f9dbf528b8370e",
+  "ended_utc": "2026-12-31T03:21:27.305042+00:00",
+  "index": 2,
+  "outcome": "answered",
+  "request_sha256": "3036fe8aeba68ce1cc767de33dd3a1de5f9c9759e4c472101cc913c701fcb1e6",
+  "started_utc": "2026-12-31T03:21:22.105931+00:00",
+  "tokens": {
+    "cachedInputTokens": 0,
+    "inputTokens": 1298,
+    "outputTokens": 139,
+    "totalTokens": 1437
+  },
+  "turn_requested": true
+}

@@ -3,3 +3,6 @@ scripts/multicharts_router_release_changes.patch -whitespace
 # Preserve byte comparisons with the portal's verified JSON downloads on Windows.
 alphaquest/planning_*_v1.json text eol=lf
 docs/autonomous_research/evidence/D43/*.json text eol=lf
+docs/autonomous_research/evidence/D44/*.json text eol=lf
+docs/autonomous_research/evidence/D44/*.csv text eol=lf
+docs/autonomous_research/evidence/D45/*.json text eol=lf
