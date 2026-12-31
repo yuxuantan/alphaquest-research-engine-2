@@ -134,3 +134,5 @@ Review the [program evidence and reproduction guide](evidence/M11-M15/README.md)
 * 31 December 2026 · D36–37 · AAR-M21-011–012 / AT46–47 in progress. [Prospective study and confirmation](milestones/D36_training_boundaries.md). Verify learned openings and past-only monitors in independent synthetic libraries and review readiness separately.
 
 * 31 December 2026 · D36–37 · AAR-M21-011–012 / AT46–47 complete. [D36](evidence/D36/README.md) and [D37](evidence/D37/README.md). Locked 8d78e4b and launched be92fbb on backend 32c360a. Four sealed sessions, 11,888,108 verified evaluations, 961,501 booked fills across approaches, zero uncertain. Discovery missed one shifted capture check per bank. Monitoring passed all checks. Chrome verified disabled readback and matching ZIP and CSV. Local gate retained the historical rejection and denied readiness. No model calls, historical launch, trading or release. Automatic follow-up investigates the training evidence horizon.
+
+* 31 December 2026 · D38–39 · AAR-M21-013–014 / AT48–49 in progress. [Protocol](milestones/D38_evidence_horizon.md). Double the longer history and account for both previous banks. No threshold relief.
