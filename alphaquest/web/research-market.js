@@ -108,6 +108,79 @@
     panel.append(form,output);
     box.append(panel);
   }
+  function handoff(box,settings,api,apply) {
+    const panel=el("details"), form=el("form"), result=el("div");
+    panel.className="research-handoff";
+    panel.append(el("summary","Check a transferred research library"),
+      el("p","Select the same development CSV imported in Datasets. Use trusted local exports from the original qualification. This checks the file and prior grids before merging. It cannot verify permissions in another library."));
+    form.innerHTML=`
+      <label>Imported development file<select name="dataset" required></select></label>
+      <label>Original report JSON<input type="file" name="reportFile" accept=".json" required></label>
+      <label>Readiness JSON<input type="file" name="readyFile" accept=".json" required></label>
+      <label>Inventory immediately after the run<input type="file" name="previousFile" accept=".json" required></label>
+      <label class="ack"><input type="checkbox" name="consent" required>I authorize local checks of this development-only file and confirm it excludes withheld dates.</label>
+      <button class="button secondary" type="submit">Check transfer</button>`;
+    const fields=form.elements;
+    for (const d of settings.market) fields.dataset.add(new Option(d.symbol+" · "+d.name,d.id));
+    result.setAttribute("aria-live","polite");
+    panel.append(form,result);
+    box.append(panel);
+    let revision=0;
+    form.oninput=()=>{ revision++; result.replaceChildren(); };
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const current=++revision;
+      result.textContent="Checking report, inventory and development source…";
+      try {
+        const [report,ready,inventory]=await Promise.all([fields.reportFile,fields.readyFile,fields.previousFile]
+          .map(field=>field.files[0].text()));
+        if (revision!==current) return;
+        const request={dataset_id:fields.dataset.value,development_only:fields.consent.checked,report,
+          readiness:JSON.parse(ready),inventory:JSON.parse(inventory)};
+        const checked=await api("/inventory/handoff",request);
+        if (revision!==current) return;
+        const r=checked.review, s=r.source;
+        const status=el("p",r.added+" new grids · "+r.total+" total after merge · "+r.variations+" variations. No research started.");
+        const download=el("button","Download transfer check");
+        download.className="button secondary";
+        download.onclick=()=>{
+          const url=URL.createObjectURL(new Blob([JSON.stringify(checked,null,2)],{type:"application/json"}));
+          const a=link("Save",url);
+          a.download="research-transfer.json";
+          a.click();
+          setTimeout(()=>URL.revokeObjectURL(url),1000);
+        };
+        result.replaceChildren(el("h3","Development file and prior grids match"),
+          el("p",s.label+" · "+s.symbol+" · "+s.timezone+" · "+s.first+" to "+s.last+
+            " · "+s.sessions.toLocaleString()+" sessions · "+s.bars.toLocaleString()+" bars"),
+          el("p",r.earlier+" earlier grids and "+r.reference_grids+" from the supplied qualification. Only the inventory persists on merge. Keep the original exports."),
+          details("Source identity and reconciliation",checked),download,status);
+        const merge=el("button","Merge checked inventory");
+        merge.className="button primary";
+        const offer=()=>{
+          if (!r.proposal) return;
+          const use=el("button","Fill rolling research settings");
+          use.className="button secondary";
+          result.append(el("p","Optional development plan · "+r.proposal.first_month+" to "+r.proposal.last_month+
+            ". Twelve training months and twelve reviews. All six controls at 999 paths each. Preview the work separately."),use);
+          use.onclick=()=>apply(r.dataset_id,r.proposal);
+        };
+        if (!r.added) return offer();
+        result.append(merge);
+        merge.onclick=async()=>{
+          merge.disabled=true;
+          try {
+            const receipt=await api("/inventory/handoff",{...request,merge_review_sha256:checked.review_sha256});
+            if (current!==revision) return;
+            merge.remove();
+            status.textContent=receipt.merged.added+" grids merged · "+receipt.merged.total+" total. No research started.";
+            offer();
+          } catch(e) {status.textContent=e.message+" Check the transfer again.";}
+        };
+      } catch(e) {if (revision===current) result.textContent=e.message;}
+    };
+  }
+
   function controls(host,settings,api) {
     const box=el("details");
     box.className="panel";
@@ -178,7 +251,8 @@
     calibration(box,api,"discovery");
     calibration(box,api,"recovery");
     if (!settings.market.length) {
-      box.append(link("Import a development extract","#datasets"));
+      box.append(el("p","Moving an existing qualification here? Import the original development CSV first. Then return to check the report, readiness and inventory before merging research memory."),
+        link("Import a development extract","#datasets"));
       return;
     }
     const form=el("form");
@@ -300,6 +374,27 @@
     dates();
     const output=el("div");
     output.setAttribute("aria-live","polite");
+    handoff(box,settings,api,(id,p)=>{
+      f.source.value=id;
+      dates();
+      f.mode.value="research-program-v1";
+      f.discovery.value="qualified";
+      f.first.value=p.first_month;
+      f.train.value=p.training_end_month;
+      f.last.value=p.last_month;
+      f.purpose.value=p.purpose;
+      f.walk.value=p.walk_forward;
+      f.limit.value=p.drawdown_limit_usd;
+      f.methodSet.value=p.controls;
+      f.nulls.value=p.null_runs;
+      f.seconds.value=p.duration_seconds;
+      f.minimum.value=2000;
+      f.reservation.value="";
+      f.development.checked=false;
+      f.mode.onchange();
+      form.dispatchEvent(new Event("input"));
+      form.scrollIntoView({block:"start"});
+    });
     box.append(form,output);
     let revision=0;
     form.oninput=()=>{revision++;output.replaceChildren();};

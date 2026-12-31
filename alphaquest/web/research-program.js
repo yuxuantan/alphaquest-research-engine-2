@@ -867,6 +867,9 @@
     }
     if (s.status==="complete" && p.version==="offline-qualification-v1" && !n.final &&
         s.plan.role==="development_only" && s.mandate.development_only && !s.mandate.reservation_id) {
+      const ready=link("Download readiness JSON",base+"/readiness");
+      ready.download="readiness.json";
+      view.append(ready);
       advisor(view,s,requestAdvisor);
     }
     const o=a.observed,latest=o.fits.at(-1);

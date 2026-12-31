@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from . import session_evidence as evidence, program_registry, program_final, qualification_advisor
+from . import session_evidence as evidence, program_registry, program_final, qualification_advisor, research_handoff
 from .session_errors import checked
 from . import economic_api, night_plan, night_schedule, market_plan
 from .session_plan import Adaptive, Discovery, Mandate, Revision, Start, eligible, validate
@@ -94,6 +94,11 @@ def inventory(request: Request):
 @router.post('/inventory')
 def merge_inventory(request: Request,body: program_registry.Inventory):
     return checked(program_registry.transfer,request.app.state.sessions,body)
+
+
+@router.post('/inventory/handoff')
+def check_handoff(request: Request, body: research_handoff.Handoff):
+    return checked(research_handoff.review, request.app.state, body)
 
 
 @router.get('/advisor-study')

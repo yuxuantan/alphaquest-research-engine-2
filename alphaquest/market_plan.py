@@ -202,6 +202,11 @@ def training_count(m):
 
 
 def source(state,m):
+    d, scope, _ = source_inventory(state, m)
+    return d, scope
+
+
+def source_inventory(state,m):
     d=state.store.get(m.dataset_id)
     if not m.development_only or not eligible(d):
         raise ValueError('Confirm the entire isolated NQ or MNQ bar extract for development only.')
@@ -242,7 +247,7 @@ def source(state,m):
         selected_bars=sum(inv['counts'][day] for day in days),subset=len(days)!=len(all_days),
         start_utc=inv['bounds'][days[0]]['first_utc'],end_utc=inv['bounds'][days[-1]]['last_utc'],
         instrument=d['instrument_settings'],inventory_sha256=digest(inv),sessions=days,months=expected,
-        label='synthetic' if d['name'].upper().startswith('SYNTHETIC') else 'operator development extract')
+        label='synthetic' if d['name'].upper().startswith('SYNTHETIC') else 'operator development extract'),inv
 
 
 def shared_replay(d):

@@ -28,6 +28,10 @@
 #fixed-sessions .market-discovery details p a { margin:0 10px 0 0; }
 #fixed-sessions .market-discovery details { margin-bottom:16px; }
 #market-search .market-discovery h3 { margin-top:0; }
+#market-search .research-handoff { padding-block:14px; border-block:1px solid var(--border); }
+#market-search .research-handoff > summary { color:var(--accent); font-weight:600; }
+#market-search .research-handoff form { margin-bottom:16px; }
+#market-search .research-handoff .ack { grid-column:1 / -1; }
 #market-search details + p { margin-bottom:16px; }
 #market-search fieldset[hidden] { display:none; }
 #market-search :is(.calibration,.power-study,.diagnosis-study,.suspension-study,.discovery-study,.recovery-study,.boundaries-study,.monitoring-study) { border-block: 1px solid var(--border); padding-block: 14px; }
