@@ -59,6 +59,13 @@ def wire(context):
         from .night_plan import Design, Review, PROMPTS
         instructions = PROMPTS[context['task']]
         schema = (Design if context['task']=='design' else Review).model_json_schema()
+    if context.get('version') == 'synthetic-advisor-v1':
+        from . import advisor_study
+        if set(context) != {'version', 'order'}:
+            raise ValueError('Only the fixed synthetic advisor study is supported.')
+        context = advisor_study.transfer(context['order'])
+        instructions = advisor_study.PROMPT
+        schema = advisor_study.Reply.model_json_schema()
     # Use singleton enums for providers supporting the strict structured-output subset.
     for field in schema['properties'].values():
         if 'const' in field:

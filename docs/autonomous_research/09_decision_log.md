@@ -204,3 +204,7 @@ The operator requested automatic follow-up until ready for priority 6. Freeze th
 The operator requested integration of remote main followed by implementation when ready. A fresh local reconstruction matched the [D39 review](evidence/D39/review.json) exactly. Proceed with the [read-only advisor](milestones/D40_read_only_advisor.md). A local approval covers only the displayed summary for explanation. No request to a model, transfer or operational authority is included.
 
 **D40 disposition.** [Evidence](evidence/D40/README.md) qualifies local explanations and verification of structured proposed findings. No model quality claim is possible from this offline exercise. A separate synthetic study is proposed before any historical model access.
+
+## D41 · 31 December 2026 · Synthetic advisor evaluation
+
+Priority 6.2 implementation and a separate two-turn included-usage grant for [AT51](milestones/D41_synthetic_advisor.md). Only the fixed synthetic cases in two orders, instructions and schema may leave the machine. No paid fallback, repair, retries, historical data, tools or model-driven decisions. Keep the portal read-only. A saved report cannot grant another request.

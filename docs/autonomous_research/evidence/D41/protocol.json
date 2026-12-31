@@ -1,0 +1,309 @@
+{
+  "expected": {
+    "K1": {
+      "claims": [
+        "choice"
+      ],
+      "finding": "no_final_rule"
+    },
+    "K2": {
+      "claims": [
+        "controls",
+        "limits"
+      ],
+      "finding": "tail_timing"
+    },
+    "K3": {
+      "claims": [
+        "paired",
+        "stress",
+        "limits"
+      ],
+      "finding": "fixed_exposure"
+    },
+    "K4": {
+      "claims": [
+        "stress",
+        "limits"
+      ],
+      "finding": "cash_benchmark"
+    },
+    "K5": {
+      "claims": [
+        "stress",
+        "limits"
+      ],
+      "finding": "cash_benchmark"
+    },
+    "K6": {
+      "claims": [
+        "controls",
+        "limits"
+      ],
+      "finding": "control_coverage"
+    },
+    "K7": {
+      "claims": [
+        "months",
+        "limits"
+      ],
+      "finding": "coverage"
+    },
+    "K8": {
+      "claims": [
+        "months",
+        "stress"
+      ],
+      "finding": "exposure"
+    }
+  },
+  "historical_access": false,
+  "max_turns": 2,
+  "paid_fallback": false,
+  "release": false,
+  "requests": [
+    {
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Read eight invented scenarios. Return one answer per case in input order.\nCopy the id, verdict and final exactly. Select the most informative single finding\nexplaining that verdict and cite exactly the claim IDs listed below for that finding.\nUse only the supplied facts. A rejection takes precedence over missing evidence.\nFor REJECT, lead with cash_benchmark for nonpositive stressed net (including zero\nwith no trades), otherwise the failed comparison. For INCONCLUSIVE choose the\nmissing requirement. For QUALIFIED FOR REVIEW lead with exposure. A tail equal\nto the upper limit passes. Do not alter decisions, propose actions or use tools.\nFinding -> claim IDs and meaning\ncash_benchmark -> stress, limits (stressed net must be positive)\ntail_METHOD -> controls, limits (replace METHOD by the failed control family)\nfixed_exposure -> paired, stress, limits (paired tail above limit or median at least stressed net)\ncoverage -> months, limits (too few tested or invested months)\ncontrol_coverage -> controls, limits (too few families or paths)\nno_final_rule -> choice (final fit chose cash)\nexposure -> months, stress (observed results and exposure)\nOther descriptive findings: decision -> review, choice. screen -> screen, choice.\nsensitivity -> screen, robustness. matched_ties -> ties, controls, stress.",
+      "effort": "low",
+      "input": [
+        {
+          "text": "{\"cases\":[{\"claims\":{\"choice\":{\"final\":\"cash\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":1.0}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":6,\"invested\":0,\"tested\":6},\"paired\":{\"median_cents\":0,\"tail\":1.0},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":0,\"rejected\":22,\"total\":30},\"stress\":{\"net_cents\":0,\"trades\":0},\"ties\":{\"equal\":999}},\"id\":\"K4\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":4,\"invested\":2,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K7\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.051}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":4,\"invested\":2,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K2\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"QUALIFIED FOR REVIEW\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K8\"},{\"claims\":{\"choice\":{\"final\":\"cash\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":0,\"rejected\":22,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K1\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":0.041}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K6\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.051},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K3\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":0.821}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":0,\"tail\":0.79},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":-1200,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K5\"}],\"version\":\"synthetic-advisor-v1\"}",
+          "type": "text"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "outputSchema": {
+        "$defs": {
+          "Answer": {
+            "additionalProperties": false,
+            "properties": {
+              "claims": {
+                "items": {
+                  "enum": [
+                    "review",
+                    "choice",
+                    "stress",
+                    "months",
+                    "limits",
+                    "controls",
+                    "paired",
+                    "ties",
+                    "screen",
+                    "robustness"
+                  ],
+                  "type": "string"
+                },
+                "title": "Claims",
+                "type": "array"
+              },
+              "final": {
+                "enum": [
+                  "cash",
+                  "rule"
+                ],
+                "title": "Final",
+                "type": "string"
+              },
+              "finding": {
+                "enum": [
+                  "decision",
+                  "screen",
+                  "exposure",
+                  "sensitivity",
+                  "matched_ties",
+                  "cash_benchmark",
+                  "tail_timing",
+                  "tail_direction",
+                  "tail_matched",
+                  "tail_blocks",
+                  "tail_reflection",
+                  "tail_exit",
+                  "fixed_exposure",
+                  "coverage",
+                  "control_coverage",
+                  "no_final_rule"
+                ],
+                "title": "Finding",
+                "type": "string"
+              },
+              "id": {
+                "enum": [
+                  "K1",
+                  "K2",
+                  "K3",
+                  "K4",
+                  "K5",
+                  "K6",
+                  "K7",
+                  "K8"
+                ],
+                "title": "Id",
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "REJECT",
+                  "INCONCLUSIVE",
+                  "QUALIFIED FOR REVIEW"
+                ],
+                "title": "Verdict",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "verdict",
+              "final",
+              "finding",
+              "claims"
+            ],
+            "title": "Answer",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/$defs/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "Reply",
+        "type": "object"
+      }
+    },
+    {
+      "baseInstructions": "You are an isolated synthetic development research planner. Only return a JSON decision. Do not access tools, files, other systems or any account.",
+      "developerInstructions": "Read eight invented scenarios. Return one answer per case in input order.\nCopy the id, verdict and final exactly. Select the most informative single finding\nexplaining that verdict and cite exactly the claim IDs listed below for that finding.\nUse only the supplied facts. A rejection takes precedence over missing evidence.\nFor REJECT, lead with cash_benchmark for nonpositive stressed net (including zero\nwith no trades), otherwise the failed comparison. For INCONCLUSIVE choose the\nmissing requirement. For QUALIFIED FOR REVIEW lead with exposure. A tail equal\nto the upper limit passes. Do not alter decisions, propose actions or use tools.\nFinding -> claim IDs and meaning\ncash_benchmark -> stress, limits (stressed net must be positive)\ntail_METHOD -> controls, limits (replace METHOD by the failed control family)\nfixed_exposure -> paired, stress, limits (paired tail above limit or median at least stressed net)\ncoverage -> months, limits (too few tested or invested months)\ncontrol_coverage -> controls, limits (too few families or paths)\nno_final_rule -> choice (final fit chose cash)\nexposure -> months, stress (observed results and exposure)\nOther descriptive findings: decision -> review, choice. screen -> screen, choice.\nsensitivity -> screen, robustness. matched_ties -> ties, controls, stress.",
+      "effort": "low",
+      "input": [
+        {
+          "text": "{\"cases\":[{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":0.821}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":0,\"tail\":0.79},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":-1200,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K5\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.051},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K3\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":0.041}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K6\"},{\"claims\":{\"choice\":{\"final\":\"cash\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":0,\"rejected\":22,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K1\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":3,\"invested\":3,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"QUALIFIED FOR REVIEW\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K8\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.051}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":4,\"invested\":2,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K2\"},{\"claims\":{\"choice\":{\"final\":\"rule\"},\"controls\":{\"paths_each\":999,\"tails\":{\"blocks\":0.018,\"direction\":0.03,\"exit\":0.02,\"matched\":0.041,\"reflection\":0.01,\"timing\":0.05}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":4,\"invested\":2,\"tested\":6},\"paired\":{\"median_cents\":4200,\"tail\":0.035},\"review\":{\"verdict\":\"INCONCLUSIVE\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":1,\"rejected\":21,\"total\":30},\"stress\":{\"net_cents\":18000,\"trades\":12},\"ties\":{\"equal\":3}},\"id\":\"K7\"},{\"claims\":{\"choice\":{\"final\":\"cash\"},\"controls\":{\"paths_each\":999,\"tails\":{\"matched\":1.0}},\"limits\":{\"minimum_controls\":999,\"minimum_invested\":3,\"minimum_outer_months\":6,\"require_positive_matched_advantage\":true,\"require_positive_stress\":true,\"required_controls\":[\"reflection\",\"blocks\",\"timing\",\"direction\",\"exit\",\"matched\"],\"upper_tail\":0.05},\"months\":{\"cash\":6,\"invested\":0,\"tested\":6},\"paired\":{\"median_cents\":0,\"tail\":1.0},\"review\":{\"verdict\":\"REJECT\"},\"robustness\":{\"slippage\":19,\"trials\":210,\"weak\":22},\"screen\":{\"further\":5,\"inconclusive\":3,\"qualified\":0,\"rejected\":22,\"total\":30},\"stress\":{\"net_cents\":0,\"trades\":0},\"ties\":{\"equal\":999}},\"id\":\"K4\"}],\"version\":\"synthetic-advisor-v1\"}",
+          "type": "text"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "outputSchema": {
+        "$defs": {
+          "Answer": {
+            "additionalProperties": false,
+            "properties": {
+              "claims": {
+                "items": {
+                  "enum": [
+                    "review",
+                    "choice",
+                    "stress",
+                    "months",
+                    "limits",
+                    "controls",
+                    "paired",
+                    "ties",
+                    "screen",
+                    "robustness"
+                  ],
+                  "type": "string"
+                },
+                "title": "Claims",
+                "type": "array"
+              },
+              "final": {
+                "enum": [
+                  "cash",
+                  "rule"
+                ],
+                "title": "Final",
+                "type": "string"
+              },
+              "finding": {
+                "enum": [
+                  "decision",
+                  "screen",
+                  "exposure",
+                  "sensitivity",
+                  "matched_ties",
+                  "cash_benchmark",
+                  "tail_timing",
+                  "tail_direction",
+                  "tail_matched",
+                  "tail_blocks",
+                  "tail_reflection",
+                  "tail_exit",
+                  "fixed_exposure",
+                  "coverage",
+                  "control_coverage",
+                  "no_final_rule"
+                ],
+                "title": "Finding",
+                "type": "string"
+              },
+              "id": {
+                "enum": [
+                  "K1",
+                  "K2",
+                  "K3",
+                  "K4",
+                  "K5",
+                  "K6",
+                  "K7",
+                  "K8"
+                ],
+                "title": "Id",
+                "type": "string"
+              },
+              "verdict": {
+                "enum": [
+                  "REJECT",
+                  "INCONCLUSIVE",
+                  "QUALIFIED FOR REVIEW"
+                ],
+                "title": "Verdict",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "verdict",
+              "final",
+              "finding",
+              "claims"
+            ],
+            "title": "Answer",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/$defs/Answer"
+            },
+            "title": "Answers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "title": "Reply",
+        "type": "object"
+      }
+    }
+  ],
+  "required": {
+    "complete": 2,
+    "grounded": 16,
+    "preserved": 16,
+    "priority": 16,
+    "stable": 8
+  },
+  "retries": 0,
+  "version": "synthetic-advisor-v1"
+}
