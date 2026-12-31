@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research storage · AlphaQuest</title>
+<style>
+*{box-sizing:border-box}body{background:#0e1217;color:#edf2f6;font:16px/1.5 system-ui;margin:0}
+main{max-width:1000px;margin:auto;padding:5vh 5vw}header,footer,.actions,.split{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+strong,button,a{font-weight:650}header{border-bottom:1px solid #34414c;padding-bottom:20px}
+header strong{letter-spacing:.12em}#dot{color:#90d3ef}h1{font-size:clamp(27px,4vw,36px);letter-spacing:-.03em;margin-bottom:5px}
+h2{font-size:19px;margin-top:0}p,small,footer,th{color:#b4bfcb}p{margin:0 0 18px}
+section{background:#161e27;border:1px solid #34414c;border-radius:12px;padding:22px;margin:20px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:20px}
+.grid b{display:block;font-size:18px}button,a{display:inline-block;color:#f5f6f8;background:#233142;border:1px solid #425062;border-radius:7px;text-decoration:none;padding:9px 14px;font-size:14px;cursor:pointer}
+.primary{background:#ffb443;color:#131a22;border-color:#ffb443}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}.actions{justify-content:flex-start;margin:16px 0 0}
+progress{width:100%;height:13px;accent-color:#58c2ad;margin:10px 0}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}td,th{padding:11px 4px;border-top:1px solid #34414c}th{font-weight:500}
+td:last-child{text-align:right}.scroll{overflow:auto}
+#issue,#warning{color:#ffd08a}#receipt{color:#9cdbc5}footer{font-size:13px}
+</style></head>
+<body><main>
+<header><strong>ALPHAQUEST</strong><span id="dot">Checking Google Drive…</span></header>
+<h1>Research storage</h1>
+<p>One machine at a time. Use development research sessions here. After the last session settles, AlphaQuest backs it up and releases ownership.</p>
+<section aria-live="polite">
+<div class="split"><h2 id="phase">Checking the latest backup…</h2><a class="primary" href="/#research" id="open" hidden>Open research →</a></div>
+<div class="grid"><div><small>Current owner</small><b id="owner">—</b></div><div><small>Published generation</small><b id="gen">—</b></div><div><small>Local changes</small><b id="pending">—</b></div></div>
+<div class="actions"><button id="start" class="primary">Sync and open</button><button id="backup">Back up now</button><button id="release">Back up and switch machine</button><button id="retry">Retry pending sync</button><button id="check">Refresh Drive</button></div>
+<small id="verified"></small><div id="issue" role="alert"></div><div id="receipt"></div>
+</section>
+<section><div class="split"><strong>Google Drive storage</strong><span id="used">Checking usage…</span></div>
+<progress id="meter" aria-label="Storage used" max="100" value="0"></progress>
+<small id="limit">Uploads stop at 12 GB or the account limit, whichever is lower.</small><div id="warning"></div></section>
+<section><h2>Verified publications</h2><p>Recovery downloads a separate copy for inspection. It leaves the current workspace and its ownership unchanged.</p>
+<div class="scroll"><table><thead><tr><th>Version</th><th>Saved locally</th><th>Encrypted size</th><th>Recovery</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+<footer>Encrypted before upload · Keep an independent recovery code and offline backup.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id), put=(id,text)=>el(id).textContent=text;
+async function act(name,number=0){
+ try{let r=await fetch('/storage/'+name+'?generation='+number,{method:'POST',headers:{'X-AQ-Storage':'1'}});
+ if(!r.ok)throw Error();setTimeout(update,150)}catch{put('issue','Command not accepted. Refresh the connection.')}
+}
+for(let name of ['start','retry','check','backup','release'])el(name).onclick=()=>act(name);
+let displayed='';
+async function update(){
+ try{
+ let r=await fetch('/storage/status',{cache:'no-store'});if(!r.ok)throw Error();let s=await r.json();
+ let last=s.history.at(-1);
+ put('dot',s.online?'Google Drive connected':'Google Drive unconfirmed');put('phase',s.phase);
+ put('owner',s.online?s.owner:'Unconfirmed');put('gen',last?'#'+last.generation:'—');
+ put('pending',s.pending?'Sync pending':s.active?'Workspace open':'Closed');
+ put('verified',s.last_verified?'Last verified locally '+new Date(s.last_verified).toLocaleString():'');
+ put('issue',s.error);put('receipt',s.recovered?'Recovered to '+s.recovered+' in the local profile.':'');
+ el('open').hidden=!s.active; el('start').hidden=s.active||s.pending; el('retry').hidden=!s.pending;
+ for(let id of ['backup','release'])el(id).hidden=!s.active;
+ let q=s.quota;if(q.total){
+ let pct=q.used/q.total*100, safety=q.used/q.limit*100;
+ el('meter').value=pct;put('used',(q.used/1e9).toFixed(2)+' / '+(q.total/1e9).toFixed(2)+' GB');
+ put('warning',safety>=100?'Uploads paused. The storage ceiling has been reached.':safety>=98?'Critical storage usage':safety>=90?'High storage usage':safety>=75?'Plan more space soon.':'')}
+ const key=JSON.stringify(s.history);if(key!==displayed){
+ displayed=key;el('list').replaceChildren();
+ for(let h of [...s.history].reverse()){
+ let row=el('list').insertRow();for(let value of ['#'+h.generation,new Date(h.created).toLocaleString(),(h.size/1e6).toFixed(2)+' MB'])row.insertCell().textContent=value;
+ let btn=document.createElement('button');btn.textContent='Restore copy';btn.onclick=()=>act('recover',h.generation);row.insertCell().append(btn)}}
+ for(let b of document.querySelectorAll('button'))b.disabled=s.working;
+ }catch{put('dot','Connection lost');put('issue','Check the local AQ supervisor. Do not start another writer.');el('open').hidden=true}
+}
+update();setInterval(update,2500)
+</script></body></html>

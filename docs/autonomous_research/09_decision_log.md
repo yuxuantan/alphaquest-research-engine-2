@@ -248,3 +248,11 @@ The operator requests the historical development dataset on Windows and a durabl
 Implement the recommended [backup and restoration](milestones/D47_closed_backup.md) for isolated development workspaces. Use the local D46 workspace for a private recovery drill after synthetic checks. Keep the Mac originals, access history and prior limits intact. Historical work, inventory merge, provider use and remote replication remain outside this grant.
 
 **D47 disposition.** [AT56](evidence/D47/README.md) verified a local closed snapshot and cold restore. The D46 dataset and unmerged prior history were preserved. Require direct runtime compatibility before publishing a restored workspace. The code archive preserves original working file bytes alongside Git. The original VPS remains the only working copy. No off-host replication or ongoing backup job was enabled.
+
+## D48 · 31 December 2026 UTC · Google Drive workspace
+
+Implement [AT57](milestones/D48_drive_sync.md) as a separate opt-in launcher on the existing application. The operator chose a dedicated account and a free-only design. Use provider-assigned unique creation IDs as the serialization point. Avoid a mutable latest-file pointer. Keep the offline environment, production windows, private D46 library and old research untouched.
+
+**D48 provider boundary.** The operator approved interactive Google sign-in on the VPS and one encrypted synthetic transfer. The live round trip succeeded. This approval excludes private research, datasets and code. Keep initialization explicit. A managed dashboard is available only through the separate launcher. Scope write operations to development research compatible with D47. No force takeover on a missing machine. Preserve original verdicts, consumed grants and the independent local backup.
+
+**Platform decision.** Default recovery still requires the recorded engine. For a new development working copy only, offer an explicit Windows/macOS handoff check. Require matching Python implementation and patch version, every installed distribution and version, every engine file and calendar digest, lock bytes and both reference Python backend identities. Ignore only file ordering and separator differences and the platform interpreter build suffix. Preserve historical engine identities. Confirm on physical Mac hardware before relying on this path.
