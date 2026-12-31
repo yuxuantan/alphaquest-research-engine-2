@@ -25,6 +25,7 @@ def files(root):
 
 
 def save(target):
+    from alphaquest.optimization_cache import engine_provenance, digest
     if git(ROOT,'status','--porcelain'):
         raise ValueError('Commit or reconcile pending work before capturing the branch.')
     branch = git(ROOT,'symbolic-ref','--short','HEAD')
@@ -43,9 +44,15 @@ def save(target):
             raise ValueError('Checkout changed during capture.')
         helper = folder/'research_code_backup.py'
         helper.write_bytes(Path(__file__).read_bytes())
+        environment = folder/'environment.json'
+        provenance = engine_provenance()
+        environment.write_text(json.dumps(dict(engine=digest(provenance),python=provenance[0],
+            packages=dict(provenance[1]), sources=dict(provenance[2]), backends=provenance[3:]),
+            indent=2),encoding='utf8')
         manifest = folder/'code.json'
         manifest.write_text(json.dumps(dict(branch=branch,revision=head,bundle=sha(bundle),
-                                            runtime=sha(runtime),helper=sha(helper)),indent=2),encoding='utf8')
+                                            runtime=sha(runtime),helper=sha(helper),
+                                            environment=sha(environment)),indent=2),encoding='utf8')
         if target.exists():
             raise FileExistsError(target)
         folder.rename(target)
@@ -57,7 +64,8 @@ def restore(folder, pin, target):
         raise ValueError('Code receipt differs from the trusted digest.')
     m = json.loads((folder/'code.json').read_bytes())
     bundle, runtime = folder/'source.bundle', folder/'runtime.zip'
-    if sha(bundle) != m['bundle'] or sha(runtime) != m['runtime']:
+    if (sha(bundle) != m['bundle'] or sha(runtime) != m['runtime']
+            or ('environment' in m and sha(folder/'environment.json') != m['environment'])):
         raise ValueError('Source archive changed.')
     with TemporaryDirectory(dir=target.parent) as temp:
         root = Path(temp)/'checkout'
@@ -81,6 +89,11 @@ def restore(folder, pin, target):
                     path.write_bytes(original)
                 if path.read_bytes() != original:
                     raise ValueError('Runtime file verification failed.')
+        # Refresh the index only in our disposable clone. Preserve the exact Git tree.
+        git(root,'-c','core.safecrlf=false','-c','core.autocrlf=true','add','-u','--',
+            *(name for name in INPUTS if (root/name).exists()))
+        if git(root,'write-tree') != git(root,'rev-parse','HEAD^{tree}'):
+            raise ValueError('Runtime files changed the tracked Git tree.')
         if target.exists():
             raise FileExistsError(target)
         root.rename(target)
