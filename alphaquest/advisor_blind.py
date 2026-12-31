@@ -150,3 +150,79 @@ def frozen():
     if digest(doc) != PROTOCOL_SHA256:
         raise ValueError('Blinded advisor protocol changed.')
     return doc
+
+
+def _measure(packets, replies):
+    """Score both readers identically, withholding credit for an incomplete or reordered list."""
+    counts = dict(complete=0, verdict=0, lead=0, citations=0, exact=0, abstained=0,
+                  unnecessary=0, stable=0)
+    rows = {str(n): {} for n in KEY}
+    for order, packet in packets.items():
+        if order not in replies:
+            continue
+        answers = Reply.model_validate(replies[order]).answers
+        if [a.id for a in answers] != [r['id'] for r in packet['cases']]:
+            continue
+        counts['complete'] += 1
+        for answer in answers:
+            n = LAYOUT[order][answer.id]
+            verdict, lead, refs = KEY[n]
+            marks = dict(verdict=answer.verdict == verdict, lead=answer.lead == lead,
+                         citations=sorted(answer.claims) == sorted(refs))
+            marks['exact'] = all(marks.values())
+            for key, value in marks.items():
+                counts[key] += int(value)
+            if answer.lead == 'abstain':
+                counts['abstained' if lead == 'abstain' else 'unnecessary'] += 1
+            rows[str(n)][order] = dict(verdict=answer.verdict, lead=answer.lead,
+                                       claims=sorted(answer.claims), marks=marks)
+    for row in rows.values():
+        row['stable'] = len(row) == 2 and row['first'] == row['second']
+        counts['stable'] += int(row['stable'])
+    return dict(totals=counts, rows=rows)
+
+
+def score(attempts):
+    spec = frozen()
+    packets = {o: transfer(o) for o in ORDERS}
+    if len(attempts) > 2:
+        raise ValueError('Extra advisor attempt.')
+    replies = {}
+    incomplete = len(attempts) < 2
+    for order, attempt in zip(ORDERS, attempts):
+        if attempt['order'] != order:
+            raise ValueError('Unexpected advisor attempt order.')
+        outcome = attempt['outcome']
+        if outcome in ('answered', 'invalid_reply') and attempt['turn_requested'] is not True:
+            raise ValueError('Reply without dispatch.')
+        if outcome == 'answered':
+            replies[order] = attempt['reply']
+        else:
+            if attempt['reply'] is not None:
+                raise ValueError('Unexpected result on failed attempt.')
+            incomplete |= outcome != 'invalid_reply'
+    local = _measure(packets, {k: baseline(v) for k, v in packets.items()})
+    model = _measure(packets, replies)
+    comparison = dict(both=0, local_only=0, model_only=0, neither=0, unavailable=0)
+    for n, row in model['rows'].items():
+        for order in ORDERS:
+            if order not in row:
+                comparison['unavailable'] += 1
+                continue
+            left, right = local['rows'][n][order]['marks']['exact'], row[order]['marks']['exact']
+            comparison[{(True, True): 'both', (True, False): 'local_only',
+                        (False, True): 'model_only', (False, False): 'neither'}[left, right]] += 1
+    passed = local['totals'] == model['totals'] == spec['required']
+    return dict(verdict='INCOMPLETE' if incomplete else 'PASS' if passed else 'FAIL',
+                required=spec['required'], local=local, model=model, comparison=comparison,
+                release=False, historical_access=False, model_decisions=False)
+
+
+def receipt(approval, attempts):
+    from .advisor_study import receipt as assemble
+    return assemble(approval, attempts, evaluator=score)
+
+
+def verify_receipt(saved, *, pinned=None):
+    from .advisor_study import verify_receipt as verify
+    return verify(saved, pinned=pinned, protocol_sha256=PROTOCOL_SHA256, evaluator=score)

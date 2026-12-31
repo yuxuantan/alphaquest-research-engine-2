@@ -194,20 +194,20 @@ def score(attempts):
                 release=False, historical_access=False, model_decisions=False)
 
 
-def receipt(approval, attempts):
-    body = dict(approval=approval, attempts=attempts, evaluation=score(attempts))
+def receipt(approval, attempts, *, evaluator=score):
+    body = dict(approval=approval, attempts=attempts, evaluation=evaluator(attempts))
     return dict(**body, receipt_sha256=digest(body))
 
 
-def verify_receipt(saved, *, pinned=None):
+def verify_receipt(saved, *, pinned=None, protocol_sha256=PROTOCOL_SHA256, evaluator=score):
     """Replay a local file. Only the installed pinned receipt is a trusted model observation."""
     grant = saved['approval']
     if (grant['authentication'] != 'chatgpt' or grant['model'] != 'gpt-6.3-astra'
             or grant['included_only'] is not True or grant['fallback'] is not False
             or grant['max_turns'] != 2 or grant['retries'] != 0):
         raise ValueError('Unexpected model or usage scope.')
-    expected = receipt(grant, saved['attempts'])
-    if (saved['approval']['protocol_sha256'] != PROTOCOL_SHA256 or digest(saved) != digest(expected)
+    expected = receipt(grant, saved['attempts'], evaluator=evaluator)
+    if (saved['approval']['protocol_sha256'] != protocol_sha256 or digest(saved) != digest(expected)
             or (pinned is not None and expected['receipt_sha256'] != pinned)):
         raise ValueError('Unverified synthetic advisor receipt.')
     return expected
