@@ -196,3 +196,5 @@ The operator requested automatic follow-up until ready for priority 6. Freeze th
 ## 31 December 2026 · D38–39 · Longer evidence horizon
 
 [Prospective response](milestones/D38_evidence_horizon.md) to the D36–37 failure. Require a full independent replication of the longer procedure including recovery, account for past searches and carry forward all eligibility gates. Preserve the previous verdicts.
+
+**D38–39 disposition.** [Readiness review](evidence/D39/README.md) supports beginning read-only priority 6 engineering. All four extended banks passed their fixed checks. Earlier 22-month failures and the D31 historical rejection remain intact. The 44-month selector is experimental and synthetic only. The initial priority 6 scope is an explanation of existing evidence subject to local verification. No real requests, private data transfer, historical selection changes, release or trading authority follow from this decision.

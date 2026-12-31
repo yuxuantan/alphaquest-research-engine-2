@@ -17,7 +17,11 @@ The operator requested priorities 1–5 and deferred model decisions until safeg
 | 5.8 | [Missed signals](evidence/D33/README.md) · AAR-M21-008 complete | D33 separated proposal gaps, evidence limits and coverage checks. The next proposal is to test combined improvements and stale-rule suspension on new cases. |
 | 5.9 | [Combined training and early suspension](evidence/D34/README.md) · AAR-M21-009 complete | D34 improved conditional detection. Four suspension checks missed. Test generalization separately from suspension and vary expiry timing independently of trade frequency. |
 | 5.10 | [Discovery and recovery](evidence/D35/README.md) · AAR-M21-010 complete | Both studies require further research. Next proposal is to test training-only opening boundaries and distinguish slow alerts on infrequent trades from costly restarts after expiry. |
-| 6 | AI-driven decisions from historical results · deferred | Let an approved model reason about verified evidence within explicit data, cost and tool permissions. Keep private history local unless separately authorized. |
+| 5.11 | [Training boundaries and loss monitoring](evidence/D36/README.md) · AAR-M21-011 complete | Learn thresholds inside training only. Preserve eligibility, validation veto and cash. |
+| 5.12 | [Independent replication and readiness review](evidence/D37/README.md) · AAR-M21-012 complete | Withhold readiness on the two shifted capture failures. Reconstruct the matching proposal on cash months. |
+| 5.13 | [Longer evidence horizon](evidence/D38/README.md) · AAR-M21-013 complete | Add earlier generated history, preserve tests and gates, and count the previous searches. |
+| 5.14 | [Extended replication and local decision](evidence/D39/README.md) · AAR-M21-014 complete | All four extended evaluations qualified for engineering review. Preserve the original historical rejection. |
+| 6 | AI-driven decisions from historical results · ready to start read-only development, disabled | Begin with explanations grounded in approved evidence. Require local claim verification. No model or transfer grant, historical reselection, execution or promotion. |
 
 ## Delivery sequence
 

@@ -8,6 +8,14 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
+**D38–39 · [Extended training and readiness for priority 6 development](evidence/D39/README.md)**
+
+Open **Research → Market research** and choose **Training-only opening ranges** or **Training-based pauses and restarts**. The 44-month synthetic procedure passed all 30 checks twice, including independent confirmation. [Study and walkthrough](evidence/D38/README.md) · [Discovery results](evidence/D39/discovery-report.png) · [Monitor results](evidence/D39/recovery-report.png) · [Readiness decision](evidence/D39/review.json). The next scope is a read-only research advisor. Priority 6 remains disabled. The historical procedure remains rejected and cash is preserved.
+
+**D36–37 · [Training boundaries and monitoring](evidence/D36/README.md)**
+
+The earlier 22-month procedure met all monitoring checks but missed one shifted capture requirement per bank. [Diagnosis and negative review](evidence/D37/README.md). Select 22 months to inspect that policy. The extended study retained the thresholds and counted earlier work.
+
 **D35 · [Priority 5.10 discovery and recovery](evidence/D35/README.md)**
 
 Open **Research → Market research**. Choose **Discovery under changing conditions** to compare training and opening rules or **Recovery after a pause** to inspect booked and paper trades. Both studies use synthetic data only. [Discovery](evidence/D35/discovery-report.png) met 11 of 13 checks. [Recovery](evidence/D35/recovery-report.png) met 12 of 17. Both returned RESEARCH FURTHER. The historical selector remains unchanged and priority 6 is deferred.
