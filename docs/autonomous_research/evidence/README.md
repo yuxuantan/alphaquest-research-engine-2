@@ -32,6 +32,7 @@
 | M22 · D43 | [Choosing the next experiment](D43/README.md) · [Checksums](D43/SHA256SUMS.txt) | AT53 offline demonstration. 11/12 appropriate local stops, one missed opportunity. No model result. |
 | M23 · D44 | [Library transfer](D44/README.md) · [Checksums](D44/SHA256SUMS.txt) | AT54 synthetic three-library reconciliation, full preview, bounded diagnostic and cold readback. |
 | M22 · D45 | [Planning results](D45/README.md) · [Checksums](D45/SHA256SUMS.txt) | AT53 complete. The model gained 4.29% and 3.03%, below 5%. Grant exhausted. |
+| M23 · D46 | [Mac to VPS](D46/README.md) · [Checksums](D46/SHA256SUMS.txt) | AT55 synthetic ZIP and cold portal verification. Real handoff pending. [Recovery plan](../research_continuity.md) proposed. |
 
 ## Template for future evidence
 

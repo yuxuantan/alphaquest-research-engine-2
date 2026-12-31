@@ -238,3 +238,5 @@ The operator separately authorized up to ten gpt-6.3-astra turns on the frozen D
 ## D46 · 31 December 2026 UTC · Windows transfer and continuity
 
 The operator requests the historical development dataset on Windows and a durable multi-machine research plan. [AT55](milestones/D46_portable_development.md) covers the D26 copy and its D31 handoff only. Keep private material on operator-controlled storage. Preserve the Mac library and all later attempts. The architecture plan is prospective. Historical execution still requires separate permission.
+
+**D46 disposition.** [AT55](evidence/D46/README.md) verified the synthetic Windows path only. The requested Mac data has not arrived. The [continuity plan](research_continuity.md) recommends one Windows writer, closed generations and offline verification before recovery. No authority to start a historical job or configure external replication follows from this plan.

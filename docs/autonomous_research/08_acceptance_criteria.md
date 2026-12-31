@@ -76,6 +76,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT52 | [Blinded advisor comparison](milestones/D42_blinded_advisor.md) with two remapped orders. | Withhold decisions and key. Require correct classification, priority, abstention and citations against one common rubric. Compare with an independent deterministic reader. [Evidence](evidence/D42/README.md) |
 | AT53 | [Sequential research planning](milestones/D43_research_planning.md) | Verify blind adaptive budgets, adjusted replication, appropriate stops, paired efficiency and independent confirmation. Offline demonstrations cannot establish incremental model value. |
 | AT54 | [Development library handoff](milestones/D44_library_transfer.md) | Verify original source and research inventory across isolated libraries. Reject changed evidence and stale merges. Keep the pilot preview separate from execution. [Evidence](evidence/D44/README.md) |
+| AT55 | [Private development ZIP](milestones/D46_portable_development.md) | Verify a fresh recipient against its source, reject corrupt or misplaced transfers and reopen without execution or an automatic merge. [Evidence](evidence/D46/README.md) |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 
