@@ -1,0 +1,135 @@
+// Supplement for the installed v7 Function. Only the Function creates and sends orders.
+// This adapter has no follower picker, account selection or broker submission API.
+namespace PowerLanguage.Function.EventStackV7
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Reflection;
+    using PowerLanguage.Strategy;
+    using AlphaQuest.Mirroring;
+
+    public sealed partial class Router
+    {
+        private readonly SignalObject signal;
+        private readonly AQMultiAccountRouting installed;
+        private string mirrorPrimaryProfile, mirrorPrimaryAccount;
+        private bool Active { get { return installed.Active; } }
+        private static readonly PropertyInfo review = typeof(MirrorSdkFeed).GetProperty(
+            "CurrentForReview", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        public Router(SignalObject owner)
+        {
+            if (typeof(AQRoutingRuntime).Assembly.GetName().Name != "AQOrderMirrorRuntime_27c1c6c8e0dc" ||
+                review == null || review.PropertyType != typeof(bool) || !review.CanRead)
+                throw new InvalidOperationException("Expected AlphaQuest v7 with broker order review support.");
+            signal = owner;
+            installed = new AQMultiAccountRouting(owner);
+        }
+
+        private void CheckSingleAccount(string destinations)
+        {
+            string saved;
+            if (TransmissionRequested(signal) || InputBoolean(signal, "MultiAccountMirrorPreview") ||
+                !string.IsNullOrWhiteSpace(destinations) ||
+                (!string.IsNullOrEmpty(signal.PersistData) &&
+                (!FollowerSelection.TryRead(signal.PersistData, out saved) || !string.IsNullOrWhiteSpace(saved))))
+                throw new InvalidOperationException("Event Stack requires a single account with no saved followers.");
+        }
+
+        public void StartPicker(SignalObject owner, int gap)
+        {
+            CheckSingleAccount(InputString(owner, "MultiAccountFollowers"));
+            ReleaseExecution();
+            executionLimit = gap;
+            AuditReset();
+            installed.StartPicker(owner);
+        }
+
+        public void Stop() { ReleaseExecution(); }
+        public bool OpenPicker(MouseClickArgs args) { return false; }
+
+        public bool ServiceMirror(SignalObject owner, string destinations)
+        {
+            var reason = owner.Environment.CalcReason;
+            if (reason == CalculationReason.LeftMouseClick || reason == CalculationReason.RightMouseClick)
+                return true;
+            if (reason == CalculationReason.Default)
+            {
+                CheckSingleAccount(destinations);
+                if (owner.Environment.IsAutoTradingMode && owner.Environment.IsRealTimeCalc)
+                {
+                    mirrorPrimaryProfile = owner.Profile;
+                    mirrorPrimaryAccount = owner.Account;
+                }
+            }
+            bool serviced = installed.ServiceMirror(owner, "");
+            if (installed.Active) throw new InvalidOperationException("Unexpected follower routing.");
+            return GuardCallback(owner, serviced);
+        }
+
+        public IOrderMarket MirrorMarketNextBar(Contracts c, string n, EOrderAction a, OrderExit e = null)
+        {
+            return Definition(installed.MirrorMarketNextBar(c, n, a, e), n, a, e, MirrorKind.Market);
+        }
+
+        public IOrderMarket MirrorMarketThisBar(Contracts c, string n, EOrderAction a, OrderExit e = null)
+        {
+            var order = Definition(installed.MirrorMarketThisBar(c, n, a, e), n, a, e, MirrorKind.Market);
+            AuditCloseOrder(order);
+            return order;
+        }
+
+        public IOrderPriced MirrorStop(Contracts c, string n, EOrderAction a, OrderExit e = null)
+        {
+            return Definition(installed.MirrorStop(c, n, a, e), n, a, e, MirrorKind.Stop);
+        }
+
+        public IOrderPriced MirrorLimit(Contracts c, string n, EOrderAction a, OrderExit e = null)
+        {
+            return Definition(installed.MirrorLimit(c, n, a, e), n, a, e, MirrorKind.Limit);
+        }
+
+        public void MirrorSend(IOrderMarket order, int qty)
+        {
+            AuditOrder(order, qty, null, null);
+            installed.MirrorSend(order, qty);
+        }
+
+        public void MirrorSend(IOrderPriced order, double price, int qty)
+        {
+            AuditOrder(order, qty, price, null);
+            installed.MirrorSend(order, price, qty);
+        }
+
+        public void RecordNativeExitOnClose()
+        {
+            AuditNative(MirrorNativeKind.SessionExit, 0, ESpecOrdersMode.PerContract);
+            installed.RecordNativeExitOnClose();
+        }
+
+        public sealed class Decision : IDisposable
+        {
+            private Router owner;
+            private readonly AQRoutingRuntime.MirrorDecision frame;
+            private bool complete;
+            public Decision(Router owner)
+            {
+                this.owner = owner;
+                frame = owner.installed.BeginMirrorDecision();
+                owner.AuditBegin();
+            }
+
+            public void Complete() { frame.Complete(); complete = true; }
+
+            public void Dispose()
+            {
+                if (owner == null) return;
+                try { frame.Dispose(); }
+                catch { complete = false; throw; }
+                finally { owner.AuditEnd(complete); owner = null; }
+            }
+        }
+
+        public Decision BeginMirrorDecision() { return new Decision(this); }
+    }
+}

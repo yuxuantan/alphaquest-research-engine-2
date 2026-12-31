@@ -3,10 +3,11 @@
 These are account-equity excursions including entry costs, not tick MAE/MFE.
 A limit exit's unknown ordering is retained as a bound, never a fabricated path.
 """
+from copy import copy
 from dataclasses import dataclass
 import json
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, Inexact, localcontext
 from zoneinfo import ZoneInfo
 from .decimal_math import subtract, multiply
 
@@ -40,6 +41,22 @@ class IntratradeRisk:
 
 
 class RiskCapture:
+    def portion(self, position, commission):
+        """Allocate the common held path before either tranche has exited."""
+        result = copy(self)
+        result.position, result.commission = position, commission
+
+        def scale(value):
+            with localcontext() as ctx:
+                ctx.prec = len(value.as_tuple().digits) + len(str(self.position.contracts)) + 2
+                ctx.traps[Inexact] = True
+                return value * position.contracts / self.position.contracts
+
+        for key in ('mae_lower', 'mae_upper', 'mfe_lower', 'mfe_upper'):
+            setattr(result, key, scale(getattr(self, key)))
+        result.adverse_path = [[str(scale(Decimal(v))), gap] for v, gap in self.adverse_path]
+        return result
+
     def __init__(self, position, config, commission, reference, phase):
         self.position, self.config, self.commission = position, config, commission
         self.entry_phase = phase

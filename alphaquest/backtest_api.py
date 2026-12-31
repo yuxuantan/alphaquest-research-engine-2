@@ -152,6 +152,7 @@ def prepare_backtest_report(store, output, dataset, definition, parameters, conf
             capture_entry_protection=protection), 'replay')
         with timings.span('report_writing'):
             manifest = generate_report(events, output, config,
+                                       partial_exits=getattr(definition.module, 'PARTIAL_EXITS', False),
                                        execution_assumption='ordered_trade_ticks_completed_minute_decisions' if dataset.get('tick_data') else definition.execution_assumption,
                                        metadata=metadata, expected_bar_count=total, on_saving=lambda: stage("saving_report"),
                                        detail=report_detail, compress=compress_report, capture_risk=True, market_benchmark=comparison, capture_decisions=capture_decisions,

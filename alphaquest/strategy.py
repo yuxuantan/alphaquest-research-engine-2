@@ -196,12 +196,17 @@ class ReverseIntent:
 
 @dataclass(frozen=True, slots=True)
 class BracketIntent:
-    """Full-position stop, limit, or both OCO, active for the next bar only."""
+    """Next-bar protection. A smaller target leaves the remaining stop active."""
 
     stop_price: Decimal | None
     target_price: Decimal | None = None
+    target_contracts: int | None = None
 
     def __post_init__(self):
+        if self.target_contracts is not None:
+            _positive_integer("target_contracts", self.target_contracts)
+            if self.target_price is None:
+                raise ValueError("A target quantity requires a limit price.")
         if self.stop_price is None and self.target_price is None:
             raise ValueError("A bracket requires at least one exit price.")
         if self.stop_price is not None:

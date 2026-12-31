@@ -11,6 +11,23 @@
   };
   const campaigns = [
     {
+      id: "event_stack", name: "Event Stack", multiChartsSignal: "OFB_EventStack_Signal",
+      hypothesis: "Five setups share one position. Calendar entries take priority over a rebound on the same close.",
+      overview: {
+        steps: [
+          "At 17:05 CT, buy ahead of a listed FOMC decision or on Sunday evening for a qualifying Monday. The trend filter uses 200 cash closes once available.",
+          "At 08:30 CT, sell short on the third Friday or buy in the next observed session. Each scheduled opportunity is checked once while flat.",
+          "After a weak cash close, watch for a dip of 0.4 ATR. Buy at the next open after a reclaim or submit a one-bar buy stop at the level.",
+          "The entry bar is unprotected. From the following bar, use a 60-point stop and take half off at 60 points. Lock in 25 points after a 100-point move and trail by 150 after 200. FOMC exits at 12:55 CT. Flatten by 15:10 CT.",
+        ],
+        example: "A six-contract long at 20,000 has a first target of 20,060 for three contracts. After that fill the stop covers the remaining three.",
+      },
+      dataNotes: ["Use one-minute close labels in Chicago time. Verify the instrument’s tick size, point value and quantity. Include at least a year of identical warmup in both platforms. Skip five leading bars."],
+      interpretationNotes: ["Each exit counts as a trade. The strategy retains its Chicago session and event schedule. Only the earlier MNQH7 historical runs have matched MultiCharts. Paper execution remains unverified."],
+      broad: ["Setup switches, exit distances and entry times."],
+      narrow: ["Selected Broad values stay locked unless an eligible numeric axis is refined."],
+    },
+    {
       id: "vwap_pullback_adx", multiChartsSignal: "OFB_VwapPullbackADX_Signal",
       hypothesis: "A breakout of the day’s opening range followed by a pullback into VWAP signals continuation.",
       overview: {

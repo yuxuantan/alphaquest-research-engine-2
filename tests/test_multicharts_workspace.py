@@ -4,6 +4,7 @@ import pytest
 
 from alphaquest.multicharts_workspace import discover
 from alphaquest.multicharts_workbook import STRATEGIES
+from alphaquest.multicharts_audit_contract import AUDITS
 
 
 def workspace(signal="OFB_RelStrength_Signal", account="FULL-TEST001"):
@@ -32,8 +33,9 @@ def workspace(signal="OFB_RelStrength_Signal", account="FULL-TEST001"):
     text += section(proxy, Name="Paper")
     text += section(proxy + r"\Proxy\MCPluginProxy\AdditionalInfo", Binary=f"Account = '{account}'".encode().hex(" ").upper())
     text += section(r"Strategy\SignalObject_0", IdName="\x07s_" + signal)
+    mirror = signal not in AUDITS or AUDITS[signal].mirroring
     for helper in ["InputHelper", "CustomInputHelperDT"]:
-        for k, v in dict(MultiAccountMirrorPreview="False", MultiAccountOrderMirroring="True", MultiAccountFollowers="Paper|B",
+        for k, v in dict(MultiAccountMirrorPreview="False", MultiAccountOrderMirroring=str(mirror), MultiAccountFollowers="Paper|B" if mirror else "",
                          MultiAccountInstanceId="unique", NumContracts=2).items():
             text += section(rf"Strategy\SignalObject_0\SignalHelper\{helper}\Input_{k}", Value=v)
     text += section(r"Strategy\StrategyATPersistHelper", ATOn="True", NeedActivateAT="True", Profile="Paper",
@@ -47,7 +49,7 @@ def test_historical_clone(signal):
     charts, gaps = discover(workspace(signal), "Live")
     assert not gaps and len(charts) == 1
     item = charts[0]
-    assert item.chart.account == "FULL-TEST001" and item.chart.mirroring
+    assert item.chart.account == "FULL-TEST001" and item.chart.mirroring == AUDITS[signal].mirroring
     assert item.chart.inputs["NumContracts"] == "2"
     raw = item.render(datetime(2026, 12, 18, 22, tzinfo=timezone.utc))
     assert b"FinishDateId = '46374'" in raw
@@ -66,7 +68,8 @@ def test_combined_audit_workspace_isolates_every_window():
     with ZipFile(BytesIO(setup_bundle(items))) as archive:
         assert sorted(archive.namelist()) == ["AQExpectedTrades.cs", "AlphaQuest_Audit.wsp.disabled", "Setup.md"]
         text = archive.read("AlphaQuest_Audit.wsp.disabled").decode("latin1")
-    assert "'{0}{1}{2}{3}{4}'" in text and "WindowCount = '5'" in text
+    assert "'" + "".join(f"{{{i}}}" for i in range(len(items))) + "'" in text
+    assert f"WindowCount = '{len(items)}'" in text
     assert "MCBroker" not in text and "FULL-TEST001" not in text
     windows = list(WINDOW.finditer(text))
     assert len(windows) == len(items)

@@ -24,6 +24,7 @@
   };
   const label = (name) => {
     if (name === "contracts") return "Number of contracts";
+    if (name === "event_stack") return "Event Stack";
     if (name === "overnight_bias_orb") return "Overnight Bias ORB";
     if (name === "noise") return "Noise";
     if (name === "relative_strength") return "Relative Strength";
@@ -65,6 +66,16 @@
     const calendar = state.strategy?.session_calendar;
     status.hidden = !calendar;
     if (!calendar) return false;
+    if (state.strategy.id === "event_stack") {
+      const symbol = String(selectedDataset()?.symbol || "").trim().toUpperCase();
+      const scheduled = new RegExp(`^(?:${calendar.symbol_pattern})$`).test(symbol);
+      status.textContent = !symbol
+        ? "Choose any one-minute instrument. Check its tick size, point value and quantity."
+        : scheduled
+          ? "NQ/MNQ calendar · The scheduled session close is the backup exit. Use Chicago close labels."
+          : "Chicago strategy times apply. No exchange calendar for this symbol. Historical session exits use observed bars.";
+      return !symbol;
+    }
     const twin = state.strategy?.id === "twin_continuation";
     const includesTrue = name => mechanicSetup()
       ? state.strategy.parameters.find(p => p.name === name)?.default
@@ -133,7 +144,9 @@
       state.strategy = null;
       showError({ message: "This strategy uses a parameter type this screen does not support." });
     }
-    get("#backtest-fill-assumption").textContent = strategy?.id === "twin_continuation"
+    get("#backtest-fill-assumption").textContent = strategy?.id === "event_stack"
+      ? "Signals enter at the next open or by a next-bar rebound stop. The entry bar is unprotected. The first target closes half the contracts, rounded down. Each exit counts as a trade. Timed exits fill at the Chicago bar close."
+      : strategy?.id === "twin_continuation"
       ? "Use full-session one-minute close-labelled bars. Signals calculate at Close; Momentum enters next Open and Breakout uses next-bar OCO stops. Minute execution follows MultiCharts: visit the extreme nearer Open first, Low first on ties. Immediate protection defaults on and follows only the remaining path after fill. Reports include High-first and Low-first diagnostic replays. Enable Replay across data gaps to carry positions through missing prices and resolve overdue exits at the first observed Open."
       : strategy?.id === "overnight_bias_orb"
       ? "Use close-labelled one-minute Globex OHLC. Decisions run on 15-minute closes in Eastern time. Market orders fill at the next open, with signal-close stop and target active on the entry bar. Within each minute, the engine uses the nearest-extreme-first path, Low first on ties."
@@ -420,7 +433,11 @@
       const nextOpen = flatten.order_timing === "next_open";
       const cutoff = String(metadata.strategy.parameters.eod_flat_time ?? 1555).padStart(4, "0");
       const fill = nextOpen ? "submit at cutoff; fill next observed bar Open" : "cutoff Close fill (earlier execution model)";
-      if (flatten.mode === "overnight_bias_orb_chart_close_v1") {
+      if (["event_stack_v1", "event_stack_v2", "event_stack_v3"].includes(flatten.mode)) {
+        const time = value => String(value).padStart(4, "0").replace(/(..)(..)$/, "$1:$2");
+        pair.append(element("dt", "", "Event Stack exits"), element("dd", "",
+          `FOMC exit at ${time(flatten.fomc_exit)} CT. Flatten at ${time(flatten.flat_time)} CT${flatten.calendar ? " or the earlier scheduled close" : " with no exchange calendar"}. Each exit counts separately. The equity CSV includes closed lots only.`));
+      } else if (flatten.mode === "overnight_bias_orb_chart_close_v1") {
         const time = value => String(value).padStart(4, "0").replace(/(..)(..)$/, "$1:$2");
         const chartClose = flatten.calendar ? `Scheduled Globex close via ${flatten.calendar.file}. Reviewed coverage ${flatten.calendar.coverage_start} through ${flatten.calendar.coverage_end}.` : `Fixed ${time(flatten.chart_session_close)} ET chart close.`;
         const resetZone = flatten.overnight_reset_timezone ||
