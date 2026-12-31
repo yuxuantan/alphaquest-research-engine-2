@@ -117,6 +117,10 @@ def test_only_two_attempts(tmp_path, monkeypatch, blocked):
 
     monkeypatch.setattr(codex, 'connection', connection)
     grant = digest(cli.approval())
+    with pytest.raises(ValueError, match='spent'):
+        cli.run(grant)
+    assert not calls
+    monkeypatch.setattr(study, 'RECEIPT_SHA256', None)
     with pytest.raises(ValueError):
         cli.run('0'*64)
     assert not calls
@@ -137,3 +141,30 @@ def test_only_two_attempts(tmp_path, monkeypatch, blocked):
             study.verify_receipt(wrong)
         with pytest.raises(ValueError):
             study.verify_receipt(result, pinned='f'*64)
+
+
+def test_installed_pair_against_independent_table(monkeypatch):
+    monkeypatch.setattr(codex, 'exchange', lambda *_: pytest.fail('unexpected dispatch'))
+    saved = study.installed()
+    spec = json.loads(cli.FROZEN.read_bytes())
+    assert saved['evaluation']['verdict'] == 'PASS'
+    assert len(saved['attempts']) == 2
+    assert digest(saved['approval']) == '239ff185f81a1798f522c56bcab970de7cbf4b285f8271aaf7194c5b67695dcd'
+    for i, order in enumerate(('forward', 'reverse')):
+        started = json.loads((cli.FROZEN.parent/(order+'-reserved.json')).read_bytes())
+        observed = saved['attempts'][i]
+        assert started['approval'] == digest(saved['approval'])
+        assert started['request_sha256'] == digest(spec['requests'][i])
+        assert started['started_utc'] < observed['ended_utc']
+        assert observed['order'] == order and observed['turn_requested'] and observed['outcome'] == 'answered'
+        rows = observed['reply']['answers']
+        assert [x['id'] for x in rows] == list(TABLE)[::(-1 if i else 1)]
+        for x in rows:
+            v, f, lead, refs = TABLE[x['id']]
+            assert (x['verdict'], x['final'], x['finding']) == (v, f, lead)
+            assert sorted(x['claims']) == sorted(refs)
+    # Even a self-consistent replacement with identical scores cannot replace the installed evidence.
+    replacement = deepcopy(saved['attempts'])
+    replacement[0]['ended_utc'] = 'changed'
+    with pytest.raises(ValueError):
+        study.verify_receipt(study.receipt(saved['approval'], replacement), pinned=study.RECEIPT_SHA256)

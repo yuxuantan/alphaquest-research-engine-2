@@ -1002,5 +1002,44 @@
     };
     view.append(el("h3","Operational review"),check,status,more("Full mandate, transfers and ledger",r));
   }
-  window.researchProgram={preview,report};
+  function advisorStudy(host,api) {
+    const box=el("details"), body=el("div");
+    box.className="panel advisor-study";
+    box.append(el("summary","Synthetic advisor evaluation · Priority 6.2"),body);
+    host.append(box);
+    box.ontoggle=async()=>{
+      if (!box.open || body.childElementCount) return;
+      body.append(el("p","Verifying the saved responses…"));
+      try {
+        const {receipt,examples}=await api("/advisor-study");
+        const {evaluation:e,attempts,approval}=receipt, t=e.totals;
+        const path="/api/research-sessions/advisor-study?download=";
+        const titles={cash_benchmark:"Did not beat cash",matched_ties:"Matched ties",coverage:"Too few months",
+          tail_timing:"Timing control failed",exposure:"Tested exposure",no_final_rule:"No final rule",
+          sensitivity:"Sensitivity",control_coverage:"Missing controls",fixed_exposure:"Fixed exposure failed"};
+        const label=x=>titles[x]||x?.replaceAll("_"," ")||"Unavailable";
+        const lead=x=>x ? (x.priority?"✓ ":"✗ ")+label(x.finding) : "Unavailable";
+        const rows=Object.entries(e.cases).map(([id,c])=>{
+          const example=examples[id], evidence=el("details");
+          evidence.append(el("summary",id+" · "+label(c.expected)),el("p",example.reason),
+            el("small","Expected evidence · "+example.claims.join(" + ")),
+            more("Synthetic claims and model replies",{claims:example.facts,
+              replies:attempts.map(a=>a.reply?.answers.find(x=>x.id===id)||a.outcome)}));
+          return [evidence,c.verdict+" · "+c.final,label(c.baseline),lead(c.forward),lead(c.reverse)];
+        });
+        body.replaceChildren(el("h3",e.verdict+" · "+t.priority+" of 16 priorities matched"),
+          el("p",approval.model+" · "+attempts.filter(a=>a.turn_requested).length+
+            " signed-in turns requested. Eight invented cases were presented in opposite orders. Opening this report makes no model request."),
+          el("strong",t.preserved+"/16 decisions preserved · "+t.grounded+"/16 supported by cited evidence · "+t.stable+"/8 consistent pairs"),
+          el("p","The local advisor matched "+e.baseline+" of 8 priorities. The model received explicit prioritization rules. Expand a case to inspect the evidence and both replies."),
+          grid(["Case and expected priority","Saved decision","Local advisor","First order","Reverse order"],rows),
+          el("p","The same eight cases appear twice. This checks a fixed rubric only. Historical AI decisions, trading and release remain disabled."),
+          link("Download verified responses",path+"receipt"),link("Download frozen protocol",path+"protocol"),
+          more("Attempt status and usage",attempts.map(({reply,...meta})=>meta)));
+      } catch (error) {
+        body.replaceChildren(el("p","Cannot verify the saved evaluation. "+error.message));
+      }
+    };
+  }
+  window.researchProgram={preview,report,advisorStudy};
 })();

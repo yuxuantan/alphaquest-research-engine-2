@@ -211,3 +211,29 @@ def verify_receipt(saved, *, pinned=None):
             or (pinned is not None and expected['receipt_sha256'] != pinned)):
         raise ValueError('Unverified synthetic advisor receipt.')
     return expected
+
+
+# Pinned after the one authorized pair. Recompute from the two bounded replies on every read.
+RECEIPT_SHA256 = '5271be3f9ce32119bbfabba2cdaa8b1895d085f4dfa14b81170e5f2a07b46ff2'
+
+
+def installed():
+    import json
+    from pathlib import Path
+    from .research import ResearchConflict
+    try:
+        raw = Path(__file__).with_name('advisor_study_v1.json').read_bytes()
+        return verify_receipt(json.loads(raw), pinned=RECEIPT_SHA256)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise ResearchConflict('The installed synthetic evidence is missing or changed.') from exc
+
+
+def examples():
+    rows = {}
+    for k, claims in cases().items():
+        finding, refs = KEY[k]
+        item = advisor.findings(claims)[finding]
+        if item['claims'] != refs:
+            raise ValueError('The expected claim references changed.')
+        rows[k] = dict(reason=item['text'], claims=refs, facts=claims)
+    return rows

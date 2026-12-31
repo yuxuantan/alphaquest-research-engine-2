@@ -53,6 +53,8 @@ def record(order, result):
 
 
 def run(confirmation):
+    if study.RECEIPT_SHA256:
+        raise ValueError('The two AT51 requests are spent. Only offline verification is available.')
     grant = approval()
     if digest(grant) != confirmation:
         raise ValueError('Approval must match this exact protocol and executable.')
@@ -90,7 +92,7 @@ def main():
         print(json.dumps(dict(approval=grant, approval_sha256=digest(grant)), indent=2))
         return
     if args.verify:
-        report = study.verify_receipt(json.loads(args.verify.read_bytes()))
+        report = study.verify_receipt(json.loads(args.verify.read_bytes()), pinned=study.RECEIPT_SHA256)
     else:
         report = run(args.approve_two_included_turns)
     print(json.dumps(dict(verdict=report['evaluation']['verdict'], totals=report['evaluation']['totals'],

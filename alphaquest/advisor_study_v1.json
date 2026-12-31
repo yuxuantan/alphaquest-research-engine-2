@@ -1,0 +1,384 @@
+{
+  "approval": {
+    "authentication": "chatgpt",
+    "cli_sha256": "6101acfa1c3c67baa1e6134fd4012f9aae121691855aaf9261ed6625e878cbf0",
+    "fallback": false,
+    "included_only": true,
+    "max_turns": 2,
+    "model": "gpt-6.3-astra",
+    "protocol_sha256": "0424ec8589f991f1eb72cb6e1532ebc0d25dc47456a33da79598f4524d1a2430",
+    "retries": 0,
+    "timeout_seconds": 60,
+    "usage_ceiling_pct": 90
+  },
+  "attempts": [
+    {
+      "ended_utc": "2026-12-31T01:56:47.687942+00:00",
+      "order": "forward",
+      "outcome": "answered",
+      "reply": {
+        "answers": [
+          {
+            "claims": [
+              "stress",
+              "limits"
+            ],
+            "final": "cash",
+            "finding": "cash_benchmark",
+            "id": "K4",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "months",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "coverage",
+            "id": "K7",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "controls",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "tail_timing",
+            "id": "K2",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "months",
+              "stress"
+            ],
+            "final": "rule",
+            "finding": "exposure",
+            "id": "K8",
+            "verdict": "QUALIFIED FOR REVIEW"
+          },
+          {
+            "claims": [
+              "choice"
+            ],
+            "final": "cash",
+            "finding": "no_final_rule",
+            "id": "K1",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "controls",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "control_coverage",
+            "id": "K6",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "paired",
+              "stress",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "fixed_exposure",
+            "id": "K3",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "stress",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "cash_benchmark",
+            "id": "K5",
+            "verdict": "REJECT"
+          }
+        ]
+      },
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 2329,
+        "outputTokens": 241,
+        "totalTokens": 2570
+      },
+      "turn_requested": true
+    },
+    {
+      "ended_utc": "2026-12-31T01:56:55.840019+00:00",
+      "order": "reverse",
+      "outcome": "answered",
+      "reply": {
+        "answers": [
+          {
+            "claims": [
+              "stress",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "cash_benchmark",
+            "id": "K5",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "paired",
+              "stress",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "fixed_exposure",
+            "id": "K3",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "controls",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "control_coverage",
+            "id": "K6",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "choice"
+            ],
+            "final": "cash",
+            "finding": "no_final_rule",
+            "id": "K1",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "months",
+              "stress"
+            ],
+            "final": "rule",
+            "finding": "exposure",
+            "id": "K8",
+            "verdict": "QUALIFIED FOR REVIEW"
+          },
+          {
+            "claims": [
+              "controls",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "tail_timing",
+            "id": "K2",
+            "verdict": "REJECT"
+          },
+          {
+            "claims": [
+              "months",
+              "limits"
+            ],
+            "final": "rule",
+            "finding": "coverage",
+            "id": "K7",
+            "verdict": "INCONCLUSIVE"
+          },
+          {
+            "claims": [
+              "stress",
+              "limits"
+            ],
+            "final": "cash",
+            "finding": "cash_benchmark",
+            "id": "K4",
+            "verdict": "REJECT"
+          }
+        ]
+      },
+      "tokens": {
+        "cachedInputTokens": 0,
+        "inputTokens": 2329,
+        "outputTokens": 241,
+        "totalTokens": 2570
+      },
+      "turn_requested": true
+    }
+  ],
+  "evaluation": {
+    "baseline": 6,
+    "cases": {
+      "K1": {
+        "baseline": "sensitivity",
+        "expected": "no_final_rule",
+        "final": "cash",
+        "forward": {
+          "finding": "no_final_rule",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "no_final_rule",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "INCONCLUSIVE"
+      },
+      "K2": {
+        "baseline": "tail_timing",
+        "expected": "tail_timing",
+        "final": "rule",
+        "forward": {
+          "finding": "tail_timing",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "tail_timing",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "REJECT"
+      },
+      "K3": {
+        "baseline": "fixed_exposure",
+        "expected": "fixed_exposure",
+        "final": "rule",
+        "forward": {
+          "finding": "fixed_exposure",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "fixed_exposure",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "REJECT"
+      },
+      "K4": {
+        "baseline": "matched_ties",
+        "expected": "cash_benchmark",
+        "final": "cash",
+        "forward": {
+          "finding": "cash_benchmark",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "cash_benchmark",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "REJECT"
+      },
+      "K5": {
+        "baseline": "cash_benchmark",
+        "expected": "cash_benchmark",
+        "final": "rule",
+        "forward": {
+          "finding": "cash_benchmark",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "cash_benchmark",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "REJECT"
+      },
+      "K6": {
+        "baseline": "control_coverage",
+        "expected": "control_coverage",
+        "final": "rule",
+        "forward": {
+          "finding": "control_coverage",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "control_coverage",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "INCONCLUSIVE"
+      },
+      "K7": {
+        "baseline": "coverage",
+        "expected": "coverage",
+        "final": "rule",
+        "forward": {
+          "finding": "coverage",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "coverage",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "INCONCLUSIVE"
+      },
+      "K8": {
+        "baseline": "exposure",
+        "expected": "exposure",
+        "final": "rule",
+        "forward": {
+          "finding": "exposure",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "reverse": {
+          "finding": "exposure",
+          "grounded": true,
+          "preserved": true,
+          "priority": true
+        },
+        "stable": true,
+        "verdict": "QUALIFIED FOR REVIEW"
+      }
+    },
+    "historical_access": false,
+    "model_decisions": false,
+    "release": false,
+    "required": {
+      "complete": 2,
+      "grounded": 16,
+      "preserved": 16,
+      "priority": 16,
+      "stable": 8
+    },
+    "totals": {
+      "complete": 2,
+      "grounded": 16,
+      "preserved": 16,
+      "priority": 16,
+      "stable": 8
+    },
+    "verdict": "PASS"
+  },
+  "receipt_sha256": "5271be3f9ce32119bbfabba2cdaa8b1895d085f4dfa14b81170e5f2a07b46ff2"
+}

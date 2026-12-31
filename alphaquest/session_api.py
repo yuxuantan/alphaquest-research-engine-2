@@ -96,6 +96,17 @@ def merge_inventory(request: Request,body: program_registry.Inventory):
     return checked(program_registry.transfer,request.app.state.sessions,body)
 
 
+@router.get('/advisor-study')
+def advisor_study_report(download: Literal['receipt', 'protocol'] | None = None):
+    from . import advisor_study
+    receipt = checked(advisor_study.installed)
+    if download:
+        data = receipt if download == 'receipt' else checked(advisor_study.frozen)
+        return Response(json.dumps(data, sort_keys=True, indent=2)+'\n', media_type='application/json',
+                        headers={'Content-Disposition': f'attachment; filename="advisor-{download}.json"'})
+    return dict(receipt=receipt, examples=checked(advisor_study.examples))
+
+
 @router.get('/{sid}/final')
 def final_result(request: Request,sid: UUID):
     return checked(program_final.saved,request.app.state.sessions,sid.hex)
