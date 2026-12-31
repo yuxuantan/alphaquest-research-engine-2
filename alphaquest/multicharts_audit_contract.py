@@ -32,6 +32,12 @@ PROTECTION = ("Stop Loss", "Profit Target")
 SESSION = ("End of Day Exit",)
 
 AUDITS = {spec.signal: spec for spec in (
+    StrategyAudit("event_stack", "OFB_EventStack_Signal", 1, ("Qty",),
+                  ("FOMC+", "MON+", "OPEX-", "POST+", "REB+M", "REB+"),
+                  ("FOMC+", "MON+", "OPEX-", "POST+", "REB+M"),
+                  this_bar=("LX-N", "SX-N", "LX-F", "LX-T", "SX-T"),
+                  resting=("LX-S", "SX-S", "LX-P", "SX-P", "REB+"), native=SESSION,
+                  mirroring=False, oco="TP1 reduces exposure. Stop applies to remaining contracts."),
     StrategyAudit("relative_strength", "OFB_RelStrength_Signal", 2, ("NumContracts",),
                   ("RS.L", "RS.S"), ("RS.L", "RS.S"), this_bar=("RS.LF", "RS.SF"), native=PROTECTION),
     StrategyAudit("noise", "OFB_Noise_Signal", 1, ("ContractsPerTrade",),
@@ -68,6 +74,10 @@ class ReplayContract:
 
 
 REPLAY = {
+    "event_stack": ReplayContract(1,
+        "UseFomc UseMonday UseOpex UseRebound UsePostOpex StopPoints TP1Points BETrigger BEOffset "
+        "TrailStart TrailDist IBSMax DipATR ATRLen FirstEntryTime RebLastTime MornEntryTime FomcExitTime "
+        "FlatTime MonTrendLen Qty", "event_stack", ("mon_trend_len", "atr_len"), cosmetic=()),
     "relative_strength": ReplayContract(1,
         "DecideHHMM ZMin BetaDays StopFrac TgtFrac AtrDays TradeDir NumContracts "
         "RthStartHHMM RthEndHHMM FlatHHMM SkipHolidays", "native", ("beta_days", "atr_days")),

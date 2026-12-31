@@ -12,6 +12,7 @@ const deleting = new Set();
 const MAX_BYTES = 1_000_000_000;
 
 const strategyNames = new Map([
+  ['event_stack', 'Event Stack'],
   ['twin_continuation', 'Twin Continuation'],
   ['vwap_pullback_adx', 'VWAP Pullback ADX'],
 ]);

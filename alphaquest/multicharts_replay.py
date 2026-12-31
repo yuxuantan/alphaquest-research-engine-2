@@ -111,6 +111,8 @@ def exit_signal(style, trade, minutes, first_stop):
     if reason not in ("stop_loss", "take_profit"):
         return reason
     stop = reason == "stop_loss"
+    if style == "event_stack":
+        return ("LX-" if long else "SX-") + ("S" if stop else "P")
     first = trade.entry_bar_number == trade.exit_bar_number
     if style == "twin" and (not first or stop and trade.entry_reason.startswith("BO-")):
         if first:
@@ -135,8 +137,12 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
                                            columns=PAIRED_COLUMNS if spec.series == 2 else COLUMNS))
     # Calculation instrument controls strategy risk distances. Broker multipliers
     # remain on Chart for actual slippage diagnostics.
-    config = ExecutionConfig(D(mapping["model"]["InitCapital"]), D(".25"),
-                             D(2 if chart.symbol.startswith("MNQ") else 20), 0, D(0))
+    tick, point = D(".25"), D(2 if chart.symbol.startswith("MNQ") else 20)
+    if spec.strategy_id == "event_stack" and chart.symbol == chart.contract:
+        if not chart.tick or not chart.point_value:
+            raise ValueError("Event Stack replay needs the chart tick and point value.")
+        tick, point = D(str(chart.tick)), D(str(chart.point_value))
+    config = ExecutionConfig(D(mapping["model"]["InitCapital"]), tick, point, 0, D(0))
     strategy = definition.create(params, config, instrument_symbol=chart.symbol)
     for attr in ("calendar", "_calendar"):
         if getattr(strategy, attr, None) is not None:
@@ -200,8 +206,11 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
             result["level"] = str(level)
         events.append(result)
 
+    position_number = 0
+
     def entered(intent, bar, reference):
-        nonlocal first_stop
+        nonlocal first_stop, position_number
+        position_number += 1
         level = None
         if isinstance(trace.pending, StopEntriesIntent):
             level = next(p for order, p in trace.pending.orders if order.side == intent.side)
@@ -210,7 +219,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
         if spec.replay.protection == "twin" and intent.reason.startswith("BO-") and intent.protection:
             first_stop = breakout_stop(intent.protection, pos, config.tick_size)
         name = intent.reason if intent.reason != "vwap_pullback" else intent.side.title()
-        event(len(events)//2 + 1, "Entry", bar.timestamp_utc, intent.side, name, intent.contracts,
+        event(position_number, "Entry", bar.timestamp_utc, intent.side, name, intent.contracts,
               reference, level, intent.reason)
 
     try:
@@ -219,7 +228,7 @@ def simulate(chart, mapping, bars, calendar, *, warm_before=None):
                 level = None
                 if trace.levels and trade.exit_reason in ("take_profit", "stop_loss"):
                     level = trace.levels.target_price if trade.exit_reason == "take_profit" else trace.levels.stop_price
-                event(trade.trade_number, "Exit", trade.exit_time_utc, trade.side,
+                event(position_number, "Exit", trade.exit_time_utc, trade.side,
                       exit_signal(spec.replay.protection, trade, chart.minutes, first_stop), trade.contracts,
                       trade.exit_fill_price, level, trade.exit_reason)
     except _Cutoff:

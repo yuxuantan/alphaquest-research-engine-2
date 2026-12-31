@@ -21,10 +21,12 @@ def serial(value):
     return (datetime.fromisoformat(value) - datetime(1899, 12, 30)).total_seconds() / 86400
 
 
-def workbook(*legs, strategy=RS, enabled="Off", end="2026-12-08T16:00", opened=0, closed=1, **mapping):
-    settings = [["Settings"], [strategy], ["Symbol Name", "MNQZ6"], ["Compression", "1 Minute"],
-                ["Start Date", serial("2026-11-20")], ["End Date", serial(end)],
+def workbook(*legs, strategy=RS, enabled="Off", end="2026-12-08T16:00", opened=0, closed=1,
+             start="2026-11-20", study_inputs=None, **mapping):
+    settings = [["Settings"], [strategy], ["Symbol Name", mapping.get("symbol", "MNQZ6")], ["Compression", "1 Minute"],
+                ["Start Date", serial(start)], ["End Date", serial(end)],
                 ["Backtesting Mode", "Classic"], ["Automate Trading (H)", enabled], ["NumContracts", 2]]
+    settings.extend((study_inputs or {}).items())
     trades = [["Trade #", "Order #", "Type", "Signal", "Date", "Time", "Price", "Contracts"]]
     for number, order, kind, name, when, price, qty in legs or [ENTRY, EXIT]:
         trades.append([number, order, kind, name, serial(when), serial(when), price, qty])
