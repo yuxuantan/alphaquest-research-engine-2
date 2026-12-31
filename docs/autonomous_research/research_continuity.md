@@ -1,10 +1,10 @@
 # Moving AlphaQuest between machines
 
-31 December 2026 UTC · [D46 transfer](evidence/D46/README.md) · [D47 closed recovery](evidence/D47/README.md) · [D48 Google Drive setup](evidence/D48/README.md). The managed launcher now supports automatic post-session backups and single-writer synchronization. The Windows VPS passed a synthetic Google transfer. Private synchronization remains off. Use the D48 guide for current behavior. Daily scheduling, retention pruning and full machine-loss recovery below remain proposals.
+31 December 2026 UTC · [D46 transfer](evidence/D46/README.md) · [D47 closed recovery](evidence/D47/README.md) · [D48 Google Drive setup](evidence/D48/README.md). The managed launcher now supports automatic post-session backups and single-writer synchronization. Both hosts are paired. [D49 private generation 1](evidence/D49/README.md#private-generation-1) covers verification, recovery codes and launcher commands. Daily scheduling, retention pruning and full machine-loss recovery below remain proposals.
 
 ## Practical decision
 
-Use the Windows VPS as the working machine once the development transfer is verified. Any computer with access to that desktop can use the same AQ instance. A disconnected desktop and a lost VPS are different cases. For a planned move or a failed VPS, restore a verified snapshot to a new local directory. Keep only one writable copy of a given research history.
+Start the managed profile on the machine where you intend to work. Wait for **Ready for handoff** and **Unclaimed** before switching. Any computer with access to that desktop can use the same AQ instance. A disconnected desktop and a lost VPS are different cases. For a planned move or a failed VPS, restore a verified snapshot to a new local directory. Keep only one writable copy of a given research history.
 
 **What to preserve today**
 

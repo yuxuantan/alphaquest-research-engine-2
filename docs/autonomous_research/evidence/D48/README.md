@@ -2,7 +2,7 @@
 
 31 December 2026 UTC · AAR-M23-005 · AT57 · [Scope](../../milestones/D48_drive_sync.md) · [Continuity plan](../../research_continuity.md) · [Windows snapshot verification](../D47/README.md)
 
-**The VPS is connected. Private synchronization is off.** Google sign-in, refresh from Windows Credential Manager, quota lookup and a single encrypted synthetic upload, SHA-256 comparison, download and decryption succeeded against the dedicated account. A small test file remains in an AQ folder. Its temporary test key was discarded. No historical files, source code or private workspace were sent. No ongoing service was installed. No new authorization for historical experiments, external models, merging old attempts or protected data follows from storage access.
+**At D48 the VPS was connected for synthetic testing only.** [D49](../D49/README.md#private-generation-1) records the later private activation. Google sign-in, refresh from Windows Credential Manager, quota lookup and a single encrypted synthetic upload, SHA-256 comparison, download and decryption succeeded against the dedicated account. A small test file remains in an AQ folder. Its temporary test key was discarded. No historical files, source code or private workspace were sent. No ongoing service was installed. No new authorization for historical experiments, external models, merging old attempts or protected data follows from storage access.
 
 ## What to expect
 
@@ -69,7 +69,7 @@ profile="$HOME/Library/Application Support/AQSync"
 "$p" -m scripts.aq_drive --profile "$profile" serve --allow-platform-handoff
 ```
 
-Without the flag, D47 requires the original engine. With it, only a new development working copy may cross Windows and macOS with matching Python implementation and patch version, package names and versions, lock bytes, all engine source hashes, calendar and two Python backend identities. File order, platform path separators and interpreter build text can differ. Historical seals and reuse checks remain unchanged. Native binary differences or other mismatches block the move. This comparison was simulated on Windows. A real Mac restore remains unverified.
+Without the flag, D47 requires the original engine. With it, only a new development working copy may cross Windows and macOS with matching Python implementation and patch version, package names and versions, lock bytes, all engine source hashes, calendar and two Python backend identities. File order, platform path separators and interpreter build text can differ. Historical seals and reuse checks remain unchanged. Native binary differences or other mismatches block the move. This comparison was simulated on Windows in D48 and exercised on a physical Mac in D49.
 
 ## Failure recovery and privacy
 

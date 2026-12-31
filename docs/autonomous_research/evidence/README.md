@@ -34,8 +34,8 @@
 | M22 · D45 | [Planning results](D45/README.md) · [Checksums](D45/SHA256SUMS.txt) | AT53 complete. The model gained 4.29% and 3.03%, below 5%. Grant exhausted. |
 | M23 · D46 | [Mac to VPS](D46/README.md) · [Synthetic checksums](D46/SHA256SUMS.txt) | AT55 synthetic checks and private D26 import verified. D31 inventory checked only. [Recovery plan](../research_continuity.md) proposed. |
 | M23 · D47 | [Closed development backup](D47/README.md) · [Synthetic seals](D47/synthetic.json) | AT56 verified locally on Windows. A separate host, automatic replication and Mac recovery remain pending. |
-| M23 · D48 | [Managed Drive handoff](D48/README.md) · [Chrome](D48/storage.png) · [Status](D48/status.json) | AT57 verified on Windows with a provider double plus separate live Google synthetic transfer. Private activation and physical Mac drill pending. |
-| M23 · D49 | [Mac/VPS rehearsal](D49/README.md) · [Windows receipt](D49/windows.json) · [Round trip](D49/roundtrip.json) | AT58 synthetic round trip verified through generation 3. D31 receipts matched with 23 saved sessions and all 720 grids. |
+| M23 · D48 | [Managed Drive handoff](D48/README.md) · [Chrome](D48/storage.png) · [Status](D48/status.json) | AT57 verified on Windows with a provider double plus separate live Google synthetic transfer. See D49 for the physical handoff. |
+| M23 · D49 | [Mac/VPS rehearsal](D49/README.md) · [Windows receipt](D49/windows.json) · [Round trip](D49/roundtrip.json) | AT58 synthetic round trip verified through generation 3. [Private generation 1](D49/README.md#private-generation-1) verified on the VPS with 23 saved sessions and all 720 grids. |
 
 ## Template for future evidence
 

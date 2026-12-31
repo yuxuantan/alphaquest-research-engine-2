@@ -8,13 +8,13 @@ Start a bounded research session, close the browser and return to a defensible s
 
 ## Autonomous program
 
-**D49 · [Cross-machine rehearsal](evidence/D49/README.md)** · Windows → Mac → Windows recovery verified with a synthetic study. The original development history reconciled. Private activation is separate.
+**D49 · [Private backup and machine switching](evidence/D49/README.md#private-generation-1)** · Mac published encrypted generation 1. The paired VPS verified all 1,564 files and the closed inventory. Both managed profiles were idle at verification. Use the managed launcher for future sessions.
 
-**D48 · [Google Drive setup and recovery](evidence/D48/README.md)** · The opt-in launcher passed synthetic Windows handoff checks. The VPS connected to Google and verified one encrypted test file. Private sync is off. A Mac drill remains pending.
+**D48 · [Google Drive setup and recovery](evidence/D48/README.md)** · The launcher handles startup checks, exclusive ownership and encrypted backups after sessions settle. D49 records the subsequent live handoff.
 
-**D47 · [Backup and restore](evidence/D47/README.md)** · Closed development recovery passed in a fresh Windows folder. Backups are manual and local. Keep the Mac originals. [Continuity plan](research_continuity.md)
+**D47 · [Backup and restore](evidence/D47/README.md)** · Closed development recovery passed in a fresh Windows folder. Keep this independent local backup and the Mac originals. [Continuity plan](research_continuity.md)
 
-**D46 · [NQ transfer from the Mac to the VPS](evidence/D46/README.md)** · The private development dataset passed import and cold reopen. The 720 prior grids await a separate merge.
+**D46 · [NQ transfer from the Mac to the VPS](evidence/D46/README.md)** · The private development dataset passed import and cold reopen. D49 preserved the 720 prior grids in the full Mac history without a merge.
 
 **D45 · [Priority 6.4 results](evidence/D45/README.md)** · Open **Research → Research planning results**. The model made 24/24 appropriate stops. Efficiency improved 4.29% on the primary set and 3.03% on confirmation. Both fell short of the prespecified 5% threshold. All ten requests are spent. Keep deterministic authority.
 

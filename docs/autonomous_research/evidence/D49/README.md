@@ -2,7 +2,7 @@
 
 31 December 2026 UTC · AAR-M23-005 / AT58 · [Scope](../../milestones/D49_machine_drill.md) · [Managed portal](../D48/README.md) · [Live synthetic recovery receipt](windows.json)
 
-**Windows → Mac → Windows verified with synthetic data. Historical synchronization remains off.** The operator ran the helper on macOS. Windows verified the Mac receipt against the encrypted Drive history. The [round-trip receipt](roundtrip.json) records 57.33 seconds for the Mac leg and 32.11 seconds for the Windows return. These timings exclude environment setup, operator time and sign-in. They do not predict recovery times for a full historical library.
+**Windows → Mac → Windows verified with synthetic data. [Private generation 1](#private-generation-1) subsequently passed Mac publication and Windows recovery.** The operator ran the helper on macOS. Windows verified the Mac receipt against the encrypted Drive history. The [round-trip receipt](roundtrip.json) records 57.33 seconds for the Mac leg and 32.11 seconds for the Windows return. These timings exclude environment setup, operator time and sign-in. They do not predict recovery times for a full historical library.
 
 Generation 2 came from a different enrolled device with a macOS runtime manifest. Its encrypted return record bound generation 1 to the original proof. A second client saw ownership and refused a claim. The Mac released its publication and restored it. Windows reopened both downloads, published and released generation 3, then restored it with a separate pairing from a fresh local folder. The 11,760 bars, one REJECT verdict, 30 attempted grids and the source, access, registry, ZIP and report hashes matched. This exercises refusal after an observed claim. A simultaneous live contention race remains untested.
 
@@ -127,6 +127,41 @@ kit="$HOME/Downloads/AQ-D49/activate_d31.pyz"
 
 The five focused cases in `tests/test_drive_rehearsal.py` passed on Windows. The new generated control used the same SQLite capture as the Mac stage. A direct filesystem copy in the initial fixture had different SQLite headers. Using the actual capture path preserved strict file checks. A changed stage and wrong account blocked publication. A lost archive response followed by retries produced exactly one archive with claim, publish and release records. A damaged pairing response failed before enrollment. Two passive restores matched all 30 synthetic attempts and left the workspace unclaimed.
 
-The private VPS preparation checked the dedicated account and Windows history again. The transferred activation bundle matched on readback. The Mac publication and VPS restore still require live evidence.
+The private VPS preparation checked the dedicated account and Windows history again. The transferred activation bundle matched on readback. The private verification below followed the synthetic rehearsal.
 
 **Proposed next pilot.** After storage verification, exercise one bounded development session with an advisory planner on generated inputs. Persist the proposals, accepted and rejected choices, budget and stop reason. Verify recovery after interruption and cross-host readback without repeating completed work or restoring consumed allowances. Keep deterministic selection and rejection authoritative. Recurring schedules are blocked by the managed launcher. Historical execution and model calls each require separate authorization. D45 did not qualify autonomous AI selection.
+
+## Private generation 1
+
+31 December 2026 UTC · AAR-M23-005 / AT58 · eaf58ac. The Mac published and released generation 1 on the dedicated Drive. On Windows the activation bundle and sealed response matched their independently supplied SHA-256 values. The helper rechecked the closed Windows recipient, paired a new profile, downloaded the encrypted archive, authenticated it and restored a temporary working copy under the Windows/macOS compatibility check. Pairing and verification took 27.28 seconds on the VPS, excluding the redirected file transfer and Mac publication.
+
+All 1,564 restored files and the closed catalogue matched the reviewed Mac stage. The inventory contained two datasets, 23 sessions, 48 saved backtest runs, 720 grids and 67 access events. The temporary restore closed and the verified local ZIP remained in the profile vault. A separate process reopened the profile and checked the local archive, Mac runtime manifest, Drive metadata and claim → publish → release history. Generation 1 was unclaimed with no pending work. No portal started. No original was replaced, merged or used for new research.
+
+Drive recorded 61,205,690 encrypted bytes. Account usage was 68,000,374 bytes against AQ's 12,000,000,000-byte ceiling at the check. Full snapshots accumulate. Review available storage before long programs. The private restore receipt stays outside Git. The following commands assume the existing D49 installations and paired profiles. Do not repeat initialization.
+
+### Save a recovery code privately
+
+Use a trusted Mac terminal without recording or screen sharing. Store the output securely offline, separate from Drive, the redirected folder and the machines. Never paste it into chat. Independent storage of that code has not been confirmed.
+
+```sh
+work="$HOME/Library/Application Support/AlphaQuest/D49"
+cd "$work/checkout" && ALPHAQUEST_PROP_BACKEND=python "$work/venv/bin/python" -m scripts.aq_drive --profile "$work/../NQ-Drive" recovery-code
+```
+
+### Start one managed portal
+
+In PowerShell from the Windows repository root use the following.
+
+```powershell
+$env:ALPHAQUEST_PROP_BACKEND = "python"
+& .\build\aar43\venv\Scripts\python.exe -m scripts.aq_drive --profile "$env:LOCALAPPDATA\AlphaQuest\Research\NQ-Drive" serve --allow-platform-handoff
+```
+
+For macOS use the following from Terminal.
+
+```sh
+work="$HOME/Library/Application Support/AlphaQuest/D49"
+cd "$work/checkout" && ALPHAQUEST_PROP_BACKEND=python "$work/venv/bin/python" -m scripts.aq_drive --profile "$work/../NQ-Drive" serve --allow-platform-handoff
+```
+
+Visit [Research storage](http://127.0.0.1:8765/storage) locally. Starting the launcher claims the workspace when available. Leave it running through settlement and backup. For manual handoff select **Back up and switch machine**. Wait for **Ready for handoff**, **Unclaimed** and the expected published generation before stopping the launcher with Ctrl+C or opening it elsewhere. Automatic post-session publication has synthetic coverage. The private verification used passive restore only. A running session still depends on its current machine. No always-on synchronization service, historical research run or model request was started.
