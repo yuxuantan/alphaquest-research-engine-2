@@ -79,6 +79,7 @@ Use an isolated temporary data root, ordinary dataset import, actual normal port
 | AT55 | [Private development ZIP](milestones/D46_portable_development.md) | Verify a fresh recipient against its source, reject corrupt or misplaced transfers and reopen without execution or an automatic merge. [Evidence](evidence/D46/README.md) |
 | AT56 | [Offline continuity](milestones/D47_closed_backup.md) | Preserve sealed development results, check cold restoration, reject unsafe inputs and stale generations. [Evidence](evidence/D47/README.md) |
 | AT57 | [Managed Google Drive handoff](milestones/D48_drive_sync.md) | Verify startup, single writer, automatic closed backup, authenticated recovery, quota and interruption handling. [Evidence and pending cross-host checks](evidence/D48/README.md) |
+| AT58 | [Physical machine drill](milestones/D49_machine_drill.md) | Require bidirectional recovery, an occupied-owner refusal, preserved report seals and original history reconciliation. [Partial evidence](evidence/D49/README.md) |
 
 [D22 observations and commands](evidence/M9/README.md) cover the local development extension. M8 elapsed verification remains separate.
 
