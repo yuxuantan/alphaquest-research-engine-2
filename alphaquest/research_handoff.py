@@ -120,15 +120,21 @@ def _proposal(source, scope):
                 duration_seconds=7200, purpose='Test intraday mechanisms against cash and all six controls on previously used development history')
 
 
+def verified_reference(body):
+    """Validate the sealed evidence and portable inventory before importing prices."""
+    try:
+        s, original = _reference(body)
+        incoming, earlier = _reconcile(s, body.inventory)
+        return s, original, incoming, earlier
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError) as error:
+        raise ResearchConflict('Malformed development report, readiness or inventory.') from error
+
+
 def review(state, body):
     owner = state.sessions
     require(owner.enabled and body.development_only,
             'Confirm the entire development-only file in an enabled isolated library.')
-    try:
-        s, original = _reference(body)
-        incoming, earlier = _reconcile(s, body.inventory)
-    except (KeyError, IndexError, TypeError, ValueError, AttributeError, RecursionError) as error:
-        raise ResearchConflict('Malformed development report, readiness or inventory.') from error
+    s, original, incoming, earlier = verified_reference(body)
     source = _check_source(state, body.dataset_id, s, original)
     with owner.lock:
         local = registry.transfer(owner)

@@ -234,3 +234,7 @@ The operator separately authorized up to ten gpt-6.3-astra turns on the frozen D
 **D45 disposition.** [The ten signed-in turns](evidence/D45/README.md) exhausted the grant. The model gained one bit on P6 and saved one experiment on W6. The frozen verdict is NO ADVANTAGE. Neither 4.29% nor 3.03% reached 5%. Preserve deterministic authority. No retries, new requests or historical decisions.
 
 **D44 disposition.** [Synthetic reconciliation](evidence/D44/README.md) passed across three isolated Windows roots. The Mac library remains the simplest option if available. No private file transfer, new historical run, protected access, trading or release occurred.
+
+## D46 · 31 December 2026 UTC · Windows transfer and continuity
+
+The operator requests the historical development dataset on Windows and a durable multi-machine research plan. [AT55](milestones/D46_portable_development.md) covers the D26 copy and its D31 handoff only. Keep private material on operator-controlled storage. Preserve the Mac library and all later attempts. The architecture plan is prospective. Historical execution still requires separate permission.
